@@ -52,4 +52,8 @@ object Optimistic {
         if (list.any { it.id == id }) return s
         return s.copy(groceries = list + Grocery(id, name, null), groceryOpen = (s.groceryOpen ?: list.size) + 1)
     }
+
+    /** Workout Done / Skipped; the same status again clears it, like the app's buttons. */
+    fun classStatus(s: Summary, classId: String, status: String?): Summary =
+        s.copy(fitness = s.fitness?.map { if (it.id == classId) it.copy(status = status) else it })
 }

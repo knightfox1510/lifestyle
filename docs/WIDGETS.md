@@ -51,6 +51,23 @@ Every POST replies `{ok: true, summary}` with the fresh summary for the blocks i
 
 `refreshAt` is the next dose time if it is within 15 minutes, otherwise now + 15 minutes: use it as the timeline's next refresh. `rings` and `next` only include goals for modules the household has switched on. `streak` is `null` unless `rings` was requested.
 
+### Optional sections
+
+The default call returns `rings,next,arc,groceries`. These cost extra queries and are only built when named in `?sections=` (for example `?sections=rings,next,food,fitness`). Each is dropped when its module is switched off for the household.
+
+| Section | Shape |
+| --- | --- |
+| `food` | `{kcal, goal, protein, proteinGoal, carbs, fat}` for today |
+| `weight` | `{kg, target}` latest reading and goal |
+| `steps` | `{day, steps, sleepMin, restingHr}` latest wearable day |
+| `cooking` | `{plan: [{meal, title}], expiring: [{name, days}]}` |
+| `fitness` | `{classes: [{id, name, time, status: done\|skipped\|null}]}` today's classes |
+| `upcoming` | `[{kind, label, days}]` maintenance, documents, subscriptions, occasions, soonest first (max 8) |
+
+`private` mode only hides medicine names; weight, food and steps are shown as they are. Child, lab, bladder and other medical data are never in the widget API.
+
+`POST /api/widget/fitness` takes `{classId, status: "done"|"skipped"|null}` (null clears) and replies with a summary that includes `fitness`.
+
 ### Errors
 
 | Status | Meaning | What the app should do |

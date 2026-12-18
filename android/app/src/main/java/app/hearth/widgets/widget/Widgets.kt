@@ -61,6 +61,13 @@ object HearthWidgets {
         WaterWidget().updateAll(ctx)
         GroceryWidget().updateAll(ctx)
         QuickLogWidget().updateAll(ctx)
+        DayArcWidget().updateAll(ctx)
+        NextUpWidget().updateAll(ctx)
+        CaloriesWidget().updateAll(ctx)
+        BodyWidget().updateAll(ctx)
+        CookingWidget().updateAll(ctx)
+        FitnessWidget().updateAll(ctx)
+        ComingUpWidget().updateAll(ctx)
     }
 }
 

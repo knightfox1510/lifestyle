@@ -8,4 +8,18 @@
     <string name="widget_water_desc">Water so far today with +250 and +500 ml buttons.</string>
     <string name="widget_groceries_desc">The shared grocery list. Tap an item to tick it off.</string>
     <string name="widget_quick_desc">One tap for water, a meal, your next dose, weight or just say it.</string>
+    <string name="widget_dayarc">Hearth · Day timeline</string>
+    <string name="widget_dayarc_desc">Dots for everything you logged today along the day.</string>
+    <string name="widget_nextup">Hearth · Next up</string>
+    <string name="widget_nextup_desc">The next three things to do, with one-tap buttons.</string>
+    <string name="widget_calories">Hearth · Food</string>
+    <string name="widget_calories_desc">Calories and protein against today\'s goals.</string>
+    <string name="widget_body">Hearth · Body</string>
+    <string name="widget_body_desc">Weight, steps and sleep.</string>
+    <string name="widget_cooking">Hearth · Cooking</string>
+    <string name="widget_cooking_desc">Today\'s meal plan and pantry items to use soon.</string>
+    <string name="widget_fitness">Hearth · Workouts</string>
+    <string name="widget_fitness_desc">Today\'s classes with Done and Skip buttons.</string>
+    <string name="widget_comingup">Hearth · Coming up</string>
+    <string name="widget_comingup_desc">Renewals, maintenance, documents and birthdays due soon.</string>
 </resources>

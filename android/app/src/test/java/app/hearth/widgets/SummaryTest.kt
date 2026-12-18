@@ -4,6 +4,7 @@ import app.hearth.widgets.data.Pairing
 import app.hearth.widgets.model.Next
 import app.hearth.widgets.model.Optimistic
 import app.hearth.widgets.model.SummaryJson
+import app.hearth.widgets.model.inDays
 import app.hearth.widgets.model.lateText
 import app.hearth.widgets.model.litres
 import app.hearth.widgets.model.time12
@@ -122,5 +123,45 @@ class SummaryTest {
         assertNull(Pairing.normalizeHost(""))
         assertTrue(Pairing.looksLikeToken("hw_" + "a".repeat(43)))
         assertFalse(Pairing.looksLikeToken("hth_" + "a".repeat(43)))
+    }
+
+    private fun withExtras() = SummaryJson.parse(org.json.JSONObject(SAMPLE).apply {
+        put("food", org.json.JSONObject("""{"kcal":1200,"goal":2000,"protein":60,"proteinGoal":None,"carbs":100,"fat":40}""".replace("None", "null")))
+        put("weight", org.json.JSONObject("""{"kg":71.4,"target":68}"""))
+        put("steps", org.json.JSONObject("""{"day":"2026-12-17","steps":8000,"sleepMin":430,"restingHr":null}"""))
+        put("cooking", org.json.JSONObject("""{"plan":[{"meal":"dinner","title":"Dal"}],"expiring":[{"name":"Milk","days":1}]}"""))
+        put("fitness", org.json.JSONObject("""{"classes":[{"id":"c1","name":"Yoga","time":"07:00","status":null}]}"""))
+        put("upcoming", org.json.JSONArray("""[{"kind":"document","label":"Passport expires","days":12}]"""))
+    })
+
+    @Test fun parsesAndRoundTripsTheExtraBlocks() {
+        val e = withExtras()
+        assertEquals(1200, e.food?.kcal)
+        assertNull(e.food?.proteinGoal)
+        assertEquals(71.4, e.weight?.kg!!, 0.001)
+        assertEquals(430, e.steps?.sleepMin)
+        assertNull(e.steps?.restingHr)
+        assertEquals("Milk", e.cooking?.expiring?.first()?.name)
+        assertEquals(12, e.upcoming?.first()?.days)
+        assertEquals(e, SummaryJson.parse(SummaryJson.toJson(e)))
+    }
+
+    @Test fun plainSummaryHasNoExtras() {
+        assertNull(s.food); assertNull(s.fitness); assertNull(s.upcoming)
+    }
+
+    @Test fun workoutStatusIsOptimistic() {
+        val e = withExtras()
+        assertEquals("done", Optimistic.classStatus(e, "c1", "done").fitness?.first()?.status)
+        assertNull(Optimistic.classStatus(Optimistic.classStatus(e, "c1", "done"), "c1", null).fitness?.first()?.status)
+    }
+
+    @Test fun refreshKeepsExtrasTheNewResponseLeftOut() {
+        val e = withExtras()
+        assertEquals(e.food, SummaryJson.merge(e, s).food)
+    }
+
+    @Test fun dayWords() {
+        assertEquals("today", inDays(0)); assertEquals("tomorrow", inDays(1)); assertEquals("in 5 days", inDays(5)); assertEquals("3 days ago", inDays(-3))
     }
 }

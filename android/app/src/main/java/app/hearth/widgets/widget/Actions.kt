@@ -46,3 +46,17 @@ class TickGroceryAction : ActionCallback {
         Sync.tap(context, "/api/widget/grocery", JSONObject().put("toggle", id).put("checked", true)) { Optimistic.groceryTicked(it, id) }
     }
 }
+
+val CLASS_ID = ActionParameters.Key<String>("classId")
+val CLASS_STATUS = ActionParameters.Key<String>("status")
+
+/** Workout Done / Skipped. Tapping the status it already has clears it. */
+class MarkClassAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val id = parameters[CLASS_ID] ?: return
+        val wanted = parameters[CLASS_STATUS] ?: return
+        val current = Store.summary(context)?.fitness?.firstOrNull { it.id == id }?.status
+        val next = if (current == wanted) null else wanted
+        Sync.tap(context, "/api/widget/fitness", JSONObject().put("classId", id).put("status", next ?: JSONObject.NULL)) { Optimistic.classStatus(it, id, next) }
+    }
+}

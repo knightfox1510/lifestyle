@@ -61,7 +61,7 @@ object Sync {
     suspend fun refresh(ctx: Context): Boolean = withContext(Dispatchers.IO) {
         val creds = Store.creds(ctx) ?: return@withContext false
         try {
-            val s = SummaryJson.parse(Api.get(creds, "/api/widget/summary"))
+            val s = SummaryJson.parse(Api.get(creds, "/api/widget/summary?sections=" + Sections.forInstalled(ctx)))
             // Keep taps that haven't reached the server yet: don't overwrite them with older numbers.
             if (Store.outboxSize(ctx) == 0) Store.merge(ctx, s)
             Store.setNeedsRepair(ctx, false)

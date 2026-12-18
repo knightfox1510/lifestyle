@@ -10,6 +10,15 @@ Home-screen widgets for Hearth (Kotlin, Jetpack Glance). Built for a Samsung Gal
 | Water | 2×2 | Progress ring with **+250** and **+500 ml** buttons. |
 | Groceries | 2×3 | The shared list. Tap an item to tick it off, **+** to add one. |
 | Quick log | 4×1 | Water, meal, next dose, weight, and "just say it". |
+| Next up | 4×2 | The next three things due, each with a one-tap button. |
+| Day timeline | 4×2 | Dots for everything logged today along the day. |
+| Food | 2×2 | Calories against goal, plus protein, carbs, fat. |
+| Body | 2×2 | Weight to target, steps, sleep, resting heart rate. |
+| Cooking | 4×2 | Today's meal plan and pantry items to use soon. |
+| Workouts | 4×2 | Today's classes with Done and Skip buttons. |
+| Coming up | 4×2 | Renewals, maintenance, documents, birthdays. |
+
+The app asks the server only for the extra data of widgets you have actually placed.
 
 Taps change the widget at once and are delivered by a background worker. Each request carries its own id, so a retry never logs twice. If you're offline they wait and go when you're back.
 

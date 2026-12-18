@@ -15,6 +15,14 @@ sealed interface Next {
 }
 
 data class Dot(val t: String, val k: String)
+data class Food(val kcal: Int, val goal: Int?, val protein: Int, val proteinGoal: Int?, val carbs: Int, val fat: Int)
+data class Weight(val kg: Double?, val target: Double?)
+data class Steps(val day: String, val steps: Int?, val sleepMin: Int?, val restingHr: Int?)
+data class PlanMeal(val meal: String, val title: String)
+data class Expiring(val name: String, val days: Int)
+data class Cooking(val plan: List<PlanMeal>, val expiring: List<Expiring>)
+data class ClassItem(val id: String, val name: String, val time: String, val status: String?)
+data class Upcoming(val kind: String, val label: String, val days: Int)
 data class Grocery(val id: String, val name: String, val qty: String?)
 
 data class Summary(
@@ -36,11 +44,20 @@ data class Summary(
     val groceryOpen: Int?,
     val generatedAt: Long,
     val refreshAt: Long,
+    // Optional blocks: only present when asked for (see Sections) and the module is on.
+    val food: Food? = null,
+    val weight: Weight? = null,
+    val steps: Steps? = null,
+    val cooking: Cooking? = null,
+    val fitness: List<ClassItem>? = null,
+    val upcoming: List<Upcoming>? = null,
 ) {
     fun ring(k: String) = rings.firstOrNull { it.k == k }
 }
 
 private fun JSONObject.str(k: String): String? = if (isNull(k) || !has(k)) null else getString(k)
+private fun JSONObject.intOrNull(k: String): Int? = if (isNull(k) || !has(k)) null else getInt(k)
+private fun JSONObject.dblOrNull(k: String): Double? = if (isNull(k) || !has(k)) null else getDouble(k)
 private fun JSONObject.intOr(k: String, d: Int) = if (isNull(k) || !has(k)) d else getInt(k)
 
 private inline fun <T> JSONArray?.mapObjects(f: (JSONObject) -> T): List<T> =
@@ -78,6 +95,17 @@ object SummaryJson {
             groceryOpen = g?.intOr("open", 0),
             generatedAt = runCatching { Instant.parse(o.getString("generatedAt")).toEpochMilli() }.getOrDefault(0L),
             refreshAt = runCatching { Instant.parse(o.getString("refreshAt")).toEpochMilli() }.getOrDefault(0L),
+            food = o.optJSONObject("food")?.let { Food(it.getInt("kcal"), it.intOrNull("goal"), it.getInt("protein"), it.intOrNull("proteinGoal"), it.getInt("carbs"), it.getInt("fat")) },
+            weight = o.optJSONObject("weight")?.let { Weight(it.dblOrNull("kg"), it.dblOrNull("target")) },
+            steps = o.optJSONObject("steps")?.let { Steps(it.optString("day", ""), it.intOrNull("steps"), it.intOrNull("sleepMin"), it.intOrNull("restingHr")) },
+            cooking = o.optJSONObject("cooking")?.let { c ->
+                Cooking(
+                    c.optJSONArray("plan").mapObjects { PlanMeal(it.getString("meal"), it.getString("title")) },
+                    c.optJSONArray("expiring").mapObjects { Expiring(it.getString("name"), it.getInt("days")) },
+                )
+            },
+            fitness = o.optJSONObject("fitness")?.optJSONArray("classes")?.mapObjects { ClassItem(it.getString("id"), it.getString("name"), it.getString("time"), it.str("status")) },
+            upcoming = o.optJSONArray("upcoming")?.mapObjects { Upcoming(it.getString("kind"), it.getString("label"), it.getInt("days")) },
         )
     }
 
@@ -100,6 +128,16 @@ object SummaryJson {
             }
         }))
         put("arc", JSONArray(s.arc.map { JSONObject().put("t", it.t).put("k", it.k) }))
+        s.food?.let { put("food", JSONObject().put("kcal", it.kcal).put("goal", it.goal ?: JSONObject.NULL).put("protein", it.protein).put("proteinGoal", it.proteinGoal ?: JSONObject.NULL).put("carbs", it.carbs).put("fat", it.fat)) }
+        s.weight?.let { put("weight", JSONObject().put("kg", it.kg ?: JSONObject.NULL).put("target", it.target ?: JSONObject.NULL)) }
+        s.steps?.let { put("steps", JSONObject().put("day", it.day).put("steps", it.steps ?: JSONObject.NULL).put("sleepMin", it.sleepMin ?: JSONObject.NULL).put("restingHr", it.restingHr ?: JSONObject.NULL)) }
+        s.cooking?.let { c ->
+            put("cooking", JSONObject()
+                .put("plan", JSONArray(c.plan.map { JSONObject().put("meal", it.meal).put("title", it.title) }))
+                .put("expiring", JSONArray(c.expiring.map { JSONObject().put("name", it.name).put("days", it.days) })))
+        }
+        s.fitness?.let { list -> put("fitness", JSONObject().put("classes", JSONArray(list.map { JSONObject().put("id", it.id).put("name", it.name).put("time", it.time).put("status", it.status ?: JSONObject.NULL) }))) }
+        s.upcoming?.let { list -> put("upcoming", JSONArray(list.map { JSONObject().put("kind", it.kind).put("label", it.label).put("days", it.days) })) }
         s.groceries?.let { items ->
             put("groceries", JSONObject().put("open", s.groceryOpen ?: items.size).put("items", JSONArray(items.map { JSONObject().put("id", it.id).put("name", it.name).put("qty", it.qty ?: JSONObject.NULL) })))
         }
@@ -110,5 +148,11 @@ object SummaryJson {
         streak = incoming.streak ?: old?.streak,
         groceries = incoming.groceries ?: old?.groceries,
         groceryOpen = incoming.groceryOpen ?: old?.groceryOpen,
+        food = incoming.food ?: old?.food,
+        weight = incoming.weight ?: old?.weight,
+        steps = incoming.steps ?: old?.steps,
+        cooking = incoming.cooking ?: old?.cooking,
+        fitness = incoming.fitness ?: old?.fitness,
+        upcoming = incoming.upcoming ?: old?.upcoming,
     )
 }

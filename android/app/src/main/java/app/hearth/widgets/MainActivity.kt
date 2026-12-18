@@ -52,6 +52,13 @@ import app.hearth.widgets.widget.GroceryWidgetReceiver
 import app.hearth.widgets.widget.HearthWidgets
 import app.hearth.widgets.widget.QuickLogWidgetReceiver
 import app.hearth.widgets.widget.TodayWidgetReceiver
+import app.hearth.widgets.widget.NextUpWidgetReceiver
+import app.hearth.widgets.widget.DayArcWidgetReceiver
+import app.hearth.widgets.widget.CaloriesWidgetReceiver
+import app.hearth.widgets.widget.BodyWidgetReceiver
+import app.hearth.widgets.widget.CookingWidgetReceiver
+import app.hearth.widgets.widget.FitnessWidgetReceiver
+import app.hearth.widgets.widget.ComingUpWidgetReceiver
 import app.hearth.widgets.widget.WaterWidgetReceiver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -150,6 +157,13 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
                     PinButton("Water (2×2)", WaterWidgetReceiver::class.java)
                     PinButton("Groceries (2×3)", GroceryWidgetReceiver::class.java)
                     PinButton("Quick log strip (4×1)", QuickLogWidgetReceiver::class.java)
+                    PinButton("Next up list (4×2)", NextUpWidgetReceiver::class.java)
+                    PinButton("Day timeline (4×2)", DayArcWidgetReceiver::class.java)
+                    PinButton("Food and calories (2×2)", CaloriesWidgetReceiver::class.java)
+                    PinButton("Body: weight, steps, sleep (2×2)", BodyWidgetReceiver::class.java)
+                    PinButton("Cooking and pantry (4×2)", CookingWidgetReceiver::class.java)
+                    PinButton("Workouts Done / Skip (4×2)", FitnessWidgetReceiver::class.java)
+                    PinButton("Coming up (4×2)", ComingUpWidgetReceiver::class.java)
                 }
             }
             Card(modifier = Modifier.fillMaxWidth()) {

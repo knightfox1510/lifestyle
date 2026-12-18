@@ -53,5 +53,33 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/quick_widget_info" />
         </receiver>
+        <receiver android:name=".widget.DayArcWidgetReceiver" android:exported="true" android:label="@string/widget_dayarc">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/dayarc_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.NextUpWidgetReceiver" android:exported="true" android:label="@string/widget_nextup">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/nextup_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.CaloriesWidgetReceiver" android:exported="true" android:label="@string/widget_calories">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/calories_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.BodyWidgetReceiver" android:exported="true" android:label="@string/widget_body">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/body_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.CookingWidgetReceiver" android:exported="true" android:label="@string/widget_cooking">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cooking_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.FitnessWidgetReceiver" android:exported="true" android:label="@string/widget_fitness">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/fitness_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.ComingUpWidgetReceiver" android:exported="true" android:label="@string/widget_comingup">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/comingup_widget_info" />
+        </receiver>
     </application>
 </manifest>

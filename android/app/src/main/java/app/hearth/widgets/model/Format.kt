@@ -41,3 +41,14 @@ fun dateText(iso: String): String = runCatching {
 }.getOrDefault(iso)
 
 fun mealLabel(meal: String) = meal.replaceFirstChar { it.uppercase() }
+
+/** "today", "tomorrow", "in 5 days", "3 days ago". */
+fun inDays(d: Int): String = when {
+    d < -1 -> "${-d} days ago"
+    d == -1 -> "yesterday"
+    d == 0 -> "today"
+    d == 1 -> "tomorrow"
+    else -> "in $d days"
+}
+
+fun hoursMinutes(min: Int): String = "${min / 60}h ${min % 60}m"

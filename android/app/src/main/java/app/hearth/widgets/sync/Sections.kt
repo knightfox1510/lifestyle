@@ -1,0 +1,25 @@
+package app.hearth.widgets.sync
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import app.hearth.widgets.widget.BodyWidgetReceiver
+import app.hearth.widgets.widget.CaloriesWidgetReceiver
+import app.hearth.widgets.widget.ComingUpWidgetReceiver
+import app.hearth.widgets.widget.CookingWidgetReceiver
+import app.hearth.widgets.widget.FitnessWidgetReceiver
+
+/** Asks the server only for data the placed widgets actually draw, which keeps every refresh quick. */
+object Sections {
+    fun forInstalled(ctx: Context): String {
+        val mgr = AppWidgetManager.getInstance(ctx)
+        fun has(c: Class<*>) = mgr.getAppWidgetIds(ComponentName(ctx, c)).isNotEmpty()
+        val wanted = mutableListOf("rings", "next", "arc", "groceries")
+        if (has(CaloriesWidgetReceiver::class.java)) wanted += "food"
+        if (has(BodyWidgetReceiver::class.java)) wanted += listOf("weight", "steps")
+        if (has(CookingWidgetReceiver::class.java)) wanted += "cooking"
+        if (has(FitnessWidgetReceiver::class.java)) wanted += "fitness"
+        if (has(ComingUpWidgetReceiver::class.java)) wanted += "upcoming"
+        return wanted.joinToString(",")
+    }
+}
