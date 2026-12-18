@@ -3,7 +3,8 @@ import "server-only";
 import { addDays, localDate, localTime, todayIn, zonedIso } from "@/lib/dates";
 import { loadDays, waterSettings } from "@/lib/today";
 import { streakWithRest } from "@/lib/streak";
-import { shapeSummary, type WidgetSection, type WidgetSummary } from "@/modules/widget/summary";
+import { extraSections, shapeSummary, type WidgetSection, type WidgetSummary } from "@/modules/widget/summary";
+import { loadExtras } from "./extras";
 import type { WidgetCtx } from "./auth";
 
 /** Modules the person's household has switched on. Also proves the person is still a member. */
@@ -27,7 +28,8 @@ export async function loadWidgetSummary(ctx: WidgetCtx, sections: Set<WidgetSect
   const wantRings = sections.has("rings");
   const wantGroceries = sections.has("groceries");
 
-  const [enabled, water, day, activity, grocery] = await Promise.all([
+  const extraWanted = extraSections(sections);
+  const [enabled, water, day, activity, grocery, extras] = await Promise.all([
     enabledModules(ctx),
     waterSettings(ctx.db, ctx.userId),
     // Only today is needed. All goals are loaded, then filtered by what the household has on.
@@ -36,6 +38,7 @@ export async function loadWidgetSummary(ctx: WidgetCtx, sections: Set<WidgetSect
     wantGroceries
       ? ctx.db.from("grocery_items").select("id, name, quantity").eq("household_id", ctx.householdId).eq("checked", false).is("deleted_at", null).order("created_at").limit(40)
       : Promise.resolve({ data: null }),
+    extraWanted.size ? loadExtras(ctx, extraWanted, today) : Promise.resolve(undefined),
   ]);
   if (!enabled) return null;
 
@@ -51,6 +54,8 @@ export async function loadWidgetSummary(ctx: WidgetCtx, sections: Set<WidgetSect
     day: { ...day, rings: day.today.rings },
     streak: dates ? streakWithRest(dates, today) : null,
     groceries: (grocery.data ?? undefined) as { id: string; name: string; quantity: string | null }[] | undefined,
+    extras,
+    enabledModules: enabled,
     atToday: (t) => zonedIso(today, t, ctx.tz),
   });
 }

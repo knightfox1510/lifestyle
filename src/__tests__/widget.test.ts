@@ -98,3 +98,70 @@ describe("request helpers", () => {
     expect([...parseSections("nope")].length).toBe(4);
   });
 });
+
+import { buildCooking, buildFitness, buildFood, buildUpcoming, pruneExtras } from "@/modules/widget/extras";
+import type { FitnessClass, Occasion } from "@/lib/types";
+
+describe("extra blocks", () => {
+  it("totals today's food against the goal", () => {
+    const f = buildFood([{ calories: 400.4, protein_g: 20, carbs_g: 50, fat_g: 10 }, { calories: 250, protein_g: null, carbs_g: 30, fat_g: 5 }], { calories: 1800, protein_g: 90 });
+    expect(f).toEqual({ kcal: 650, goal: 1800, protein: 20, proteinGoal: 90, carbs: 80, fat: 15 });
+    expect(buildFood([], null).goal).toBeNull();
+  });
+
+  it("lists only today's classes with their done/skipped state", () => {
+    // 2026-12-18 is a Friday (5)
+    const cls = [
+      { id: "a", name: "Yoga", start_time: "18:00", days_of_week: [5], active: true },
+      { id: "b", name: "Gym", start_time: "07:00", days_of_week: [5], active: true },
+      { id: "c", name: "Swim", start_time: "08:00", days_of_week: [1], active: true },
+    ] as unknown as FitnessClass[];
+    const out = buildFitness(cls, [{ class_id: "b", status: "done" }], "2026-12-18");
+    expect(out.classes.map((c) => [c.name, c.status])).toEqual([["Gym", "done"], ["Yoga", null]]);
+  });
+
+  it("merges what's coming up, soonest first, and caps it", () => {
+    const occ = [{ id: "o", title: "Anika's birthday", kind: "birthday", month: 12, day: 20, year: 1995, recurring: true }] as unknown as Occasion[];
+    const u = buildUpcoming(
+      {
+        maintenance: [{ title: "AC filter", next_due_on: "2026-12-17" }, { title: "No date", next_due_on: null }],
+        documents: [{ title: "Passport", expires_on: "2027-01-10" }],
+        subscriptions: [{ name: "Netflix", next_renewal_on: "2026-12-19" }],
+        occasions: occ,
+      },
+      "2026-12-18",
+    );
+    expect(u.map((x) => [x.label, x.days])).toEqual([["AC filter", -1], ["Netflix renews", 1], ["Anika's birthday · turns 31", 2], ["Passport expires", 23]]);
+    expect(buildUpcoming({ maintenance: Array.from({ length: 20 }, (_, i) => ({ title: `t${i}`, next_due_on: "2026-12-20" })) }, "2026-12-18").length).toBe(8);
+  });
+
+  it("builds tonight's plan and what's about to expire", () => {
+    const c = buildCooking(
+      [{ meal: "dinner", recipe_id: "r1", title: null }, { meal: "breakfast", recipe_id: null, title: "Poha" }],
+      new Map([["r1", "Matki usal"]]),
+      [{ name: "Spinach", expires_on: "2026-12-20" }, { name: "Rice", expires_on: "2027-03-01" }, { name: "Curd", expires_on: "2026-12-21" }],
+      "2026-12-18",
+    );
+    expect(c.plan.map((p) => p.title)).toEqual(["Poha", "Matki usal"]);
+    expect(c.expiring).toEqual([{ name: "Spinach", days: 2 }, { name: "Curd", days: 3 }]);
+  });
+
+  it("drops blocks from modules the household switched off", () => {
+    const all = {
+      food: { kcal: 1, goal: null, protein: 0, proteinGoal: null, carbs: 0, fat: 0 },
+      weight: { kg: 60, target: 55 },
+      cooking: { plan: [{ meal: "dinner", title: "X" }], expiring: [{ name: "Y", days: 1 }] },
+      upcoming: [{ kind: "document" as const, label: "Passport expires", days: 3 }, { kind: "occasion" as const, label: "B", days: 5 }],
+    };
+    const out = pruneExtras(all, new Set(["recipes", "occasions"]));
+    expect(out.food).toBeUndefined();
+    expect(out.weight).toBeUndefined();
+    expect(out.cooking).toEqual({ plan: [{ meal: "dinner", title: "X" }], expiring: [] });
+    expect(out.upcoming?.map((u) => u.label)).toEqual(["B"]);
+  });
+
+  it("only returns extras when they are named", () => {
+    expect([...parseSections(null)].sort()).toEqual(["arc", "groceries", "next", "rings"]);
+    expect([...parseSections("rings,food,upcoming")].sort()).toEqual(["food", "rings", "upcoming"]);
+  });
+});

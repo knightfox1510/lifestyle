@@ -3,6 +3,7 @@
  * widget needs in one small JSON. No I/O here, so it is cheap to test.
  * The contract is documented in docs/WIDGETS.md; bump `v` when it changes shape.
  */
+import { EXTRA_SECTIONS, pruneExtras, type ExtraSection, type Extras } from "@/modules/widget/extras";
 import { dayClosed, dayScore, nextUp, rings, waterPace, type Ring, type RingInput, type RingKey } from "@/modules/engagement/rings";
 
 export type WidgetPrivacy = "private" | "full";
@@ -13,7 +14,7 @@ export type WidgetNext =
   | { kind: "meal"; meal: "breakfast" | "lunch" | "dinner" }
   | { kind: "check" };
 
-export type WidgetSummary = {
+export type WidgetSummary = Extras & {
   v: 1;
   generatedAt: string;
   /** Ask again at this time at the latest (next dose, or 15 min). Widgets should schedule their refresh from it. */
@@ -53,6 +54,10 @@ export type SummaryInput = {
   };
   streak: number | null;
   groceries?: { id: string; name: string; quantity: string | null }[];
+  /** Optional blocks (food, weight, steps, cooking, fitness, upcoming), already loaded. */
+  extras?: Extras;
+  /** Modules the household has on, used to drop extras from switched-off ones. */
+  enabledModules?: Set<string>;
   /** Resolves a local "HH:MM" today to an ISO instant (needs the timezone, so it is passed in). */
   atToday: (time: string) => string;
 };
@@ -114,17 +119,25 @@ export function shapeSummary(i: SummaryInput): WidgetSummary {
     ...(i.enabled.groceries && i.groceries
       ? { groceries: { open: i.groceries.length, items: i.groceries.slice(0, 10).map((g) => ({ id: g.id, name: g.name, qty: g.quantity })) } }
       : {}),
+    ...(i.extras ? pruneExtras(i.extras, i.enabledModules ?? new Set()) : {}),
   };
 }
 
 /** Which blocks the caller wants. Skipping one skips its queries, which is what keeps a refresh quick. */
 export const WIDGET_SECTIONS = ["rings", "next", "arc", "groceries"] as const;
-export type WidgetSection = (typeof WIDGET_SECTIONS)[number];
+export type WidgetSection = (typeof WIDGET_SECTIONS)[number] | ExtraSection;
+const ALL_SECTIONS: readonly string[] = [...WIDGET_SECTIONS, ...EXTRA_SECTIONS];
 
+/** No list = the four base blocks (the quick default). Extras (food, weight, …) only come when named. */
 export function parseSections(raw: string | null): Set<WidgetSection> {
-  if (!raw) return new Set(WIDGET_SECTIONS);
-  const asked = raw.split(",").map((s) => s.trim()).filter((s): s is WidgetSection => (WIDGET_SECTIONS as readonly string[]).includes(s));
-  return new Set(asked.length ? asked : WIDGET_SECTIONS);
+  const base = new Set<WidgetSection>(WIDGET_SECTIONS);
+  if (!raw) return base;
+  const asked = raw.split(",").map((s) => s.trim()).filter((s): s is WidgetSection => ALL_SECTIONS.includes(s));
+  return asked.length ? new Set(asked) : base;
+}
+
+export function extraSections(sections: Set<WidgetSection>): Set<ExtraSection> {
+  return new Set([...sections].filter((s): s is ExtraSection => (EXTRA_SECTIONS as readonly string[]).includes(s)));
 }
 
 export const WIDGET_TOKEN_PREFIX = "hw_";
