@@ -389,6 +389,8 @@ export const PHRASES: Record<string, { hi: string; mr: string }> = {
   "Privacy & data": { hi: "गोपनीयता और डेटा", mr: "गोपनीयता आणि डेटा" },
   "App lock, download your data, delete your account.": { hi: "ऐप लॉक, अपना डेटा डाउनलोड करें, अकाउंट हटाएँ।", mr: "ॲप लॉक, तुमचा डेटा डाउनलोड करा, खाते हटवा." },
   "Home widgets": { hi: "होम विजेट", mr: "होम विजेट्स" },
+  "Phone widgets": { hi: "फ़ोन विजेट", mr: "फोन विजेट्स" },
+  "Pair your phone for home and lock screen widgets.": { hi: "होम और लॉक स्क्रीन विजेट के लिए अपना फ़ोन जोड़ें।", mr: "होम आणि लॉक स्क्रीन विजेट्ससाठी तुमचा फोन जोडा." },
   "Pick and arrange the quick-log widgets on Home.": { hi: "होम पर जल्दी-नोट विजेट चुनें और सजाएँ।", mr: "होमवरील झटपट-नोंद विजेट्स निवडा आणि मांडा." },
   "Time for {name}": { hi: "{name} लेने का समय", mr: "{name} घेण्याची वेळ" },
   "{name} at {time}": { hi: "{name} {time} बजे", mr: "{name} {time} वाजता" },
