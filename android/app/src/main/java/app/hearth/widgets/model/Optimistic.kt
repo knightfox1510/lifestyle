@@ -1,0 +1,55 @@
+package app.hearth.widgets.model
+
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * What the widget shows the instant you tap, before the server confirms.
+ * The server's reply replaces it a moment later (or after the queue empties).
+ */
+object Optimistic {
+    private fun rebuild(s: Summary, rings: List<Ring>): Summary {
+        val left = rings.count { it.p < 1.0 }
+        val score = if (rings.isEmpty()) 0 else (rings.map { it.p }.average() * 100).roundToInt()
+        return s.copy(rings = rings, score = score, left = left, closed = rings.isNotEmpty() && left == 0)
+    }
+
+    fun water(s: Summary, ml: Int): Summary {
+        val rings = s.rings.map {
+            if (it.k == "water") {
+                val v = it.v + ml
+                it.copy(v = v, p = if (it.t > 0) min(1.0, v.toDouble() / it.t) else 1.0)
+            } else it
+        }
+        val behind = max(0, s.waterBehind - ml)
+        val next = s.next.mapNotNull {
+            if (it is Next.Water) (if (behind < 200) null else it.copy(ml = it.ml + ml, behind = behind)) else it
+        }
+        return rebuild(s.copy(waterMl = s.waterMl + ml, waterBehind = behind, next = next, arc = s.arc + Dot(s.now, "water")), rings)
+    }
+
+    fun dose(s: Summary, medicineId: String, time: String): Summary {
+        val had = s.next.any { it is Next.Dose && it.medicineId == medicineId && it.time == time }
+        val next = s.next.filterNot { it is Next.Dose && it.medicineId == medicineId && it.time == time }
+        val rings = s.rings.map {
+            if (it.k == "meds" && had) {
+                val v = min(it.t, it.v + 1)
+                it.copy(v = v, p = if (it.t > 0) v.toDouble() / it.t else 1.0)
+            } else it
+        }
+        return rebuild(s.copy(next = next, arc = if (had) s.arc + Dot(s.now, "meds") else s.arc), rings)
+    }
+
+    fun groceryTicked(s: Summary, id: String): Summary {
+        val list = s.groceries ?: return s
+        val rest = list.filterNot { it.id == id }
+        return s.copy(groceries = rest, groceryOpen = max(0, (s.groceryOpen ?: list.size) - (list.size - rest.size)))
+    }
+
+    fun groceryAdded(s: Summary, id: String, name: String): Summary {
+        val list = s.groceries ?: emptyList()
+        if (list.any { it.id == id }) return s
+        return s.copy(groceries = list + Grocery(id, name, null), groceryOpen = (s.groceryOpen ?: list.size) + 1)
+    }
+}

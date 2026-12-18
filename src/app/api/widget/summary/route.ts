@@ -5,7 +5,7 @@ import { parseSections } from "@/modules/widget/summary";
 /**
  * GET /api/widget/summary?sections=rings,next,arc,groceries
  * Everything a home-screen or lock-screen widget needs in one small JSON.
- * Ask only for the blocks the widget shows: a skipped block skips its queries.
+ * Leaving out `rings` skips the streak scan; leaving out `groceries` skips the list query.
  */
 export const GET = widgetRoute(async (ctx, request) => {
   const summary = await loadWidgetSummary(ctx, parseSections(new URL(request.url).searchParams.get("sections")));

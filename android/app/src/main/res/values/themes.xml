@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Hearth" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+    <style name="Theme.Hearth.Floating" parent="@android:style/Theme.Translucent.NoTitleBar" />
+    <color name="ic_launcher_background">#25594B</color>
+</resources>

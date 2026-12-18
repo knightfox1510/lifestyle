@@ -22,7 +22,7 @@ All calls send `Authorization: Bearer hw_…`. Responses are `Cache-Control: pri
 
 | Call | Purpose |
 | --- | --- |
-| `GET /api/widget/summary?sections=rings,next,arc,groceries` | Everything a widget draws. Ask only for the blocks you show; a skipped block skips its queries. |
+| `GET /api/widget/summary?sections=rings,next,arc,groceries` | Everything a widget draws. The slow extras are optional: leaving out `rings` skips the 400-day streak scan (`streak` is then `null`), and leaving out `groceries` skips the list query. Today's rings, next-up items and arc always come back, because they share one set of queries. |
 | `POST /api/widget/water` `{ml, requestId?}` | Log water (50–1500 ml). `requestId` (a UUID you make per tap) makes a retry harmless. |
 | `POST /api/widget/dose` `{medicineId, time:"HH:MM", status?:"taken"\|"skipped"}` | Take or skip one of today's scheduled doses. Repeating it is harmless. |
 | `POST /api/widget/grocery` `{add, id?}` or `{toggle, checked}` | Add an item, or tick/untick one. |
@@ -63,6 +63,11 @@ Every POST replies `{ok: true, summary}` with the fresh summary for the blocks i
 
 ## Speed notes
 
+- Skip `rings` and `groceries` when a widget doesn't show them.
 - Token and profile are cached in memory for 60 s per server instance, so a warm call needs one round of database queries.
 - The proxy skips the cookie session check on `/api/widget/*`.
 - `last_used_at` is written after the response and at most every 10 minutes.
+
+## Android app
+
+`android/` is the Android widget app (Kotlin, Jetpack Glance, Android 12+). See `android/README.md` to build and install it.

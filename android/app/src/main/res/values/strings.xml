@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Hearth widgets</string>
+    <string name="widget_today">Hearth · Today</string>
+    <string name="widget_water">Hearth · Water</string>
+    <string name="widget_groceries">Hearth · Groceries</string>
+    <string name="widget_quick">Hearth · Quick log</string>
+    <string name="widget_today_desc">Your day\'s goals and what to do next, with one-tap buttons.</string>
+    <string name="widget_water_desc">Water so far today with +250 and +500 ml buttons.</string>
+    <string name="widget_groceries_desc">The shared grocery list. Tap an item to tick it off.</string>
+    <string name="widget_quick_desc">One tap for water, a meal, your next dose, weight or just say it.</string>
+</resources>
