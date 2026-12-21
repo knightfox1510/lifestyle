@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { ChevronLeft, ChevronRight, Flame } from "lucide-react";
 import { getSession } from "@/lib/session";
-import { DEFAULT_WIDGETS, WIDGET_BY_KEY } from "@/modules/widgets";
+import { DEFAULT_WIDGETS, WIDGET_BY_KEY, WIDGET_GROUPS, groupOf } from "@/modules/widgets";
 import type { UserWidget, WidgetSize } from "@/lib/types";
 import { Widget } from "@/components/widgets";
 import { InstallPrompt } from "@/components/install-prompt";
@@ -139,6 +139,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const layout: { key: string; size: WidgetSize }[] = (saved.length ? saved.map((w) => ({ key: w.widget_key, size: w.size })) : DEFAULT_WIDGETS.map((key) => ({ key, size: WIDGET_BY_KEY[key].defaultSize }))).filter(
     (w) => w.key !== "core.today",
   );
+
+  const used = WIDGET_GROUPS.filter((g) => layout.some((w) => groupOf(w.key) === g)).length;
 
   return (
     <PullToRefresh>
@@ -355,11 +357,20 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <h2 className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("More on your day")}</h2>
           <Link href="/customize" className="text-[13px] text-fg-muted hover:text-fg">{t("Edit")}</Link>
         </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {layout.map((w) => (
-            <Widget key={w.key} widgetKey={w.key} size={w.size} session={session} />
-          ))}
-        </div>
+        {WIDGET_GROUPS.map((g) => {
+          const mine = layout.filter((w) => groupOf(w.key) === g);
+          if (!mine.length) return null;
+          return (
+            <div key={g} className="space-y-2">
+              {used > 1 ? <h3 className="px-1 text-[12px] font-medium text-fg-muted">{t(g)}</h3> : null}
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                {mine.map((w) => (
+                  <Widget key={w.key} widgetKey={w.key} size={w.size} session={session} />
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </section> : null}
     </div>
     </PullToRefresh>
