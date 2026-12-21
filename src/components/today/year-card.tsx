@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Mountain, Timer } from "lucide-react";
-import { Card } from "@/components/ui";
+import { Card, CountUp } from "@/components/ui";
 import { GoalMountain } from "@/components/goals/mountain";
 import { NextSteps, type NextStep } from "@/components/goals/next-tick";
 
@@ -24,7 +24,7 @@ export function YearCard({ pct, active, step, writable, tasks, focusMin, t }: {
       <Link href="/plan" className="pressable flex items-end justify-between gap-2 pl-4 sm:pl-5" aria-label={t("Open your plan")}>
         <div className="pb-4">
           <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Your year")}</p>
-          <p className="text-[34px] font-semibold leading-none tracking-[-0.04em] tabular">{pct}%</p>
+          <p className="text-[34px] font-semibold leading-none tracking-[-0.04em] tabular"><CountUp n={pct} />%</p>
           <p className="mt-1 text-[12px] text-fg-muted">{active === 1 ? t("1 active goal") : t("{n} active goals", { n: active })}</p>
         </div>
         <GoalMountain

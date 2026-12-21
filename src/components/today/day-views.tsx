@@ -76,7 +76,7 @@ export function DayArc({ events, now, score, rings, t, past = false }: { events:
           <div key={ring.key} className="flex items-center gap-2 text-[13px]">
             <span className="size-2.5 shrink-0 rounded-full" style={{ background: RING_META[ring.key].color }} />
             <span className="text-fg-muted">{t(RING_META[ring.key].label)}</span>
-            <span className="ml-auto whitespace-nowrap font-medium tabular">{ring.pct >= 1 ? "✓" : ringValue(ring, t, past)}</span>
+            <span className="ml-auto whitespace-nowrap font-medium tabular">{ring.pct >= 1 ? <span className="inline-block text-accent [animation:pop_.45s_.9s_ease-out_both]">✓</span> : ringValue(ring, t, past)}</span>
           </div>
         ))}
       </div>
@@ -112,8 +112,9 @@ export function DayBars({ rings, t, past = false }: { rings: Ring[]; t: T; past?
 export function DayTiles({ rings, t, past = false }: { rings: Ring[]; t: T; past?: boolean }) {
   return (
     <div className="grid grid-cols-2 gap-2.5">
-      {rings.map((ring) => (
-        <div key={ring.key} className="flex min-h-[112px] flex-col justify-between rounded-[22px] p-4" style={{ background: RING_META[ring.key].bg }}>
+      {rings.map((ring, k) => (
+        <div key={ring.key} className="relative flex min-h-[112px] flex-col justify-between rounded-[22px] p-4 [animation:rise-in_.45s_cubic-bezier(.2,.8,.2,1)_both]" style={{ background: RING_META[ring.key].bg, animationDelay: `${k * 70}ms` }}>
+          {ring.pct >= 1 ? <span aria-hidden className="absolute right-3 top-3 grid size-6 place-items-center rounded-full text-[12px] font-bold text-white [animation:pop_.5s_.6s_ease-out_both]" style={{ background: RING_META[ring.key].color }}>✓</span> : null}
           <span className="text-[13px] font-medium">{t(RING_META[ring.key].label)}</span>
           <div>
             <p className="text-[24px] font-semibold leading-none tracking-[-0.03em] tabular">{ringValue(ring, t, past)}</p>
@@ -132,8 +133,8 @@ export function DayTiles({ rings, t, past = false }: { rings: Ring[]; t: T; past
 export function WeekStrip({ week, today, selected = today, t, locale }: { week: DayStatus[]; today: string; selected?: string; t: T; locale: string }) {
   return (
     <div className="grid grid-cols-7 gap-1.5 text-center" aria-label={t("This week")}>
-      {week.map((d) => (
-        <Link key={d.date} href={d.date === today ? "/" : `/?date=${d.date}`} scroll={false} className="pressable space-y-1 rounded-xl" aria-current={d.date === selected ? "date" : undefined}>
+      {week.map((d, k) => (
+        <Link key={d.date} href={d.date === today ? "/" : `/?date=${d.date}`} scroll={false} className="pressable space-y-1 rounded-xl [animation:rise-in_.4s_cubic-bezier(.2,.8,.2,1)_both]" style={{ animationDelay: `${k * 45}ms` }} aria-current={d.date === selected ? "date" : undefined}>
           <span className={cx("block text-[11px]", d.date === selected ? "font-semibold text-fg" : "text-fg-muted")}>
             {new Date(`${d.date}T12:00:00Z`).toLocaleDateString(locale, { weekday: "narrow", timeZone: "UTC" })}
           </span>
