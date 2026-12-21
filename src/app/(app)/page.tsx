@@ -1,10 +1,11 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { ChevronLeft, ChevronRight, Flame } from "lucide-react";
 import { getSession } from "@/lib/session";
 import { DEFAULT_WIDGETS, WIDGET_BY_KEY, WIDGET_GROUPS, groupOf } from "@/modules/widgets";
 import type { UserWidget, WidgetSize } from "@/lib/types";
-import { Widget } from "@/components/widgets";
+import { Widget, WidgetSkeleton } from "@/components/widgets";
 import { InstallPrompt } from "@/components/install-prompt";
 import { getT } from "@/lib/i18n/server";
 import { addDays, localDate, localTime, startOfLocalDayIso, todayIn } from "@/lib/dates";
@@ -365,7 +366,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
               {used > 1 ? <h3 className="px-1 text-[12px] font-medium text-fg-muted">{t(g)}</h3> : null}
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {mine.map((w) => (
-                  <Widget key={w.key} widgetKey={w.key} size={w.size} session={session} />
+                  <Suspense key={w.key} fallback={<WidgetSkeleton size={w.size} />}>
+                    <Widget widgetKey={w.key} size={w.size} session={session} />
+                  </Suspense>
                 ))}
               </div>
             </div>
