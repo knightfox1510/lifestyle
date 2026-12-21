@@ -12,7 +12,7 @@ select set_config('request.jwt.claim.sub', :m, false);
 select public.create_household('P4 home') as hid \gset
 select public.create_invite(:'hid') as code \gset
 do $$ begin
-  assert (select count(*) from public.household_modules where enabled) = 21, 'phase 4 modules on';
+  assert (select count(*) from public.household_modules where enabled) = 22, 'phase 4 modules on (21 features and goals)';
 end $$;
 select set_config('request.jwt.claim.sub', :n, false);
 select public.accept_invite(:'code');

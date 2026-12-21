@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const lang = await getLang(session);
   const t = makeT(lang);
   const enabled = MODULES.filter((m) => m.href && session.isShown(m.key));
-  const groupOrder = ["Health", "Food", "Family & home", "Leisure", "Admin"] as const;
+  const groupOrder = ["Planner", "Health", "Food", "Family & home", "Leisure", "Admin"] as const;
   const groups: NavGroup[] = [
     { title: null, items: [{ href: "/", label: t("Today"), icon: "today" }, { href: "/assistant", label: t("Ask AI"), icon: "ai" }] },
     ...groupOrder
@@ -27,9 +27,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       .filter((g) => g.items.length),
     { title: null, items: [{ href: "/settings", label: t("Settings"), icon: "settings" }] },
   ];
-  // Phones: Today · Health · ＋ · Food · Me. Everything else lives in the Health and Me hubs.
+  // Phones: Today · Plan · ＋ · Health · Food · Family. Everything else lives in the Health and Me hubs.
   const tabs: NavItem[] = [
     { href: "/", label: t("Today"), icon: "today" },
+    ...(session.isShown("goals") ? [{ href: "/plan", label: t("Plan"), icon: "goals", match: TAB_MATCH.plan }] : []),
     { href: "/health", label: t("Health"), icon: "health", match: TAB_MATCH.health },
     { href: session.isModuleEnabled("food_diary") ? "/food" : "/groceries", label: t("Food"), icon: "food", match: TAB_MATCH.food },
     { href: "/me", label: t("Family"), icon: "me", match: TAB_MATCH.family },
