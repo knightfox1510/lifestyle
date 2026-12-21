@@ -13,6 +13,8 @@ export default async function BodyLayout({ children }: LayoutProps<"/body">) {
       tabs={[
         { href: "/body", label: "Progress" },
         { href: "/body/strength", label: "Strength" },
+        { href: "/body/photos", label: "Photos" },
+        { href: "/body/recap", label: "Monthly" },
         { href: "/body/vitals", label: "Vitals" },
         { href: "/body/coach", label: "AI coach" },
       ]}
