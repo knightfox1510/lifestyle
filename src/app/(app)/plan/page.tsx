@@ -53,6 +53,14 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
         </div>
       </Card>
 
+      <Link href="/plan/focus" className="pressable flex items-center justify-between rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] hover:bg-surface-2/50">
+        <span>
+          <span className="block font-medium">{t("Focus timer")}</span>
+          <span className="block text-[13px] text-fg-muted">{t("Climb the summit while you work on a goal.")}</span>
+        </span>
+        <ChevronRight className="size-4 text-fg-muted" aria-hidden />
+      </Link>
+
       {steps.length ? (
         <Card className="space-y-3">
           <h2 className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Next steps")}</h2>

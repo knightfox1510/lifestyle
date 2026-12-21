@@ -48,3 +48,13 @@ describe("goal screens render", () => {
     expect(html).toContain("No goals run through 2030 yet.");
   });
 });
+
+describe("focus climb", () => {
+  it("moves the climber with the minutes and lights the fire only while running", async () => {
+    const { FocusClimb } = await import("@/components/goals/focus-timer");
+    const half = renderToStaticMarkup(<FocusClimb pct={0.5} running label="Halfway" />);
+    expect(half).toContain("translate(190px, 92px)");
+    expect(half).toContain('opacity="1"');
+    expect(renderToStaticMarkup(<FocusClimb pct={0} running={false} label="Start" />)).toContain('opacity="0.45"');
+  });
+});
