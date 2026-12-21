@@ -64,3 +64,20 @@ export function ChartsSkeleton({ tiles = 3, charts = 2 }: { tiles?: number; char
     </Busy>
   );
 }
+
+/** The Plan screen: the mountain, the next steps and a couple of goal rows. */
+export function PlanSkeleton() {
+  return (
+    <Busy>
+      <Skeleton className="h-52 rounded-[22px]" />
+      <div className="space-y-3 rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
+        <Skeleton className="h-3.5 w-24 rounded-md" />
+        {Array.from({ length: 3 }, (_, i) => (
+          <div key={i} className="flex items-center gap-3"><Skeleton className="size-6 rounded-full" /><div className="flex-1 space-y-1.5"><Skeleton className="h-4 w-44 rounded-md" /><Skeleton className="h-3 w-28 rounded-md" /></div></div>
+        ))}
+      </div>
+      <Skeleton className="h-36 rounded-[20px]" />
+      {Array.from({ length: 2 }, (_, i) => <Skeleton key={i} className="h-20 rounded-[20px]" />)}
+    </Busy>
+  );
+}

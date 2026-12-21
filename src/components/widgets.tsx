@@ -47,6 +47,16 @@ const span: Record<WidgetSize, string> = {
   lg: "col-span-2 md:col-span-4",
 };
 
+/** Holds a widget's place while its data loads, so the top of Today shows at once and the grid fills in. */
+export function WidgetSkeleton({ size }: { size: WidgetSize }) {
+  return (
+    <div className={cx(span[size], "min-w-0 space-y-3 rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] sm:p-5")} aria-hidden>
+      <div className="skeleton h-3.5 w-24 rounded-md" />
+      <div className="skeleton h-12 rounded-xl" />
+    </div>
+  );
+}
+
 export async function WidgetFrame({ size, title, href, children }: { size: WidgetSize; title: string; href?: string; children: React.ReactNode }) {
   const t = await getT(await getSession());
   // Quiet look: no emoji in titles, a small muted heading and a chevron link.
