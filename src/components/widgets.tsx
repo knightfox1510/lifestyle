@@ -3,9 +3,9 @@ import { ChevronRight } from "lucide-react";
 import { getSession, type AppSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 import type { MedicalEvent, WidgetSize } from "@/lib/types";
-import { Card, cx } from "@/components/ui";
+import { Card, cx, type Tone } from "@/components/ui";
 import { CATEGORY_META, formatRange } from "@/modules/medical/meta";
-import { WIDGET_BY_KEY } from "@/modules/widgets";
+import { WIDGET_BY_KEY, groupOf, type WidgetGroup } from "@/modules/widgets";
 import { QuickHealthLog } from "@/components/quick-health-log";
 import { AskAiWidget } from "@/components/ask-ai-widget";
 import { BladderQuickButtons, GroceryQuickAdd, QuickWeighIn } from "@/components/phase1-widgets";
@@ -48,6 +48,8 @@ const span: Record<WidgetSize, string> = {
 };
 
 /** Holds a widget's place while its data loads, so the top of Today shows at once and the grid fills in. */
+const GROUP_TONE: Record<WidgetGroup, Tone> = { Plan: "lilac", Health: "green", "Food & home": "orange", More: "blue" };
+
 export function WidgetSkeleton({ size }: { size: WidgetSize }) {
   return (
     <div className={cx(span[size], "min-w-0 space-y-3 rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] sm:p-5")} aria-hidden>
@@ -57,14 +59,14 @@ export function WidgetSkeleton({ size }: { size: WidgetSize }) {
   );
 }
 
-export async function WidgetFrame({ size, title, href, children }: { size: WidgetSize; title: string; href?: string; children: React.ReactNode }) {
+export async function WidgetFrame({ size, title, href, children, tone }: { size: WidgetSize; title: string; href?: string; children: React.ReactNode; tone?: Tone }) {
   const t = await getT(await getSession());
   // Quiet look: no emoji in titles, a small muted heading and a chevron link.
   title = t(title).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, "");
   return (
-    <Card className={cx(span[size], "flex min-w-0 flex-col gap-3")}>
+    <Card tone={tone} className={cx(span[size], "flex min-w-0 flex-col gap-3")}>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[13px] font-medium text-fg-muted">{title}</h2>
+        <h2 className="text-[13px] font-semibold text-fg-muted">{title}</h2>
         {href ? (
           <Link href={href} className="pressable -mr-1 grid size-7 place-items-center rounded-full text-fg-muted hover:bg-surface-2 hover:text-fg" aria-label={`${t("Open")} ${title}`}>
             <ChevronRight className="size-4" aria-hidden />
@@ -83,6 +85,8 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
   const subject = session.subject;
   const isSelf = subject.user_id === session.userId;
   const t = await getT(session);
+  // Each group of widgets gets its block colour, as on the mockup (Plan lilac, Health green, Food & home orange).
+  const tone = GROUP_TONE[groupOf(widgetKey)];
 
   switch (widgetKey) {
     case "core.today": {
@@ -90,7 +94,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: session.profile.timezone }).format(now));
       const greeting = t(hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening");
       return (
-        <WidgetFrame size={size} title="Today">
+        <WidgetFrame tone={tone} size={size} title="Today">
           <div>
             <p className="text-xl font-semibold">
               {greeting}, {session.me.display_name}
@@ -106,7 +110,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
 
     case "core.ask_ai":
       return (
-        <WidgetFrame size={size} title="✨ Ask AI" href="/assistant">
+        <WidgetFrame tone={tone} size={size} title="✨ Ask AI" href="/assistant">
           <AskAiWidget />
         </WidgetFrame>
       );
@@ -115,7 +119,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const sharedOut = session.shares.filter((s) => s.owner_id === session.userId).length;
       const sharedIn = session.shares.filter((s) => s.grantee_id === session.userId).length;
       return (
-        <WidgetFrame size={size} title="Household" href="/settings/household">
+        <WidgetFrame tone={tone} size={size} title="Household" href="/settings/household">
           <p className="text-sm">
             {session.household.name} · {session.members.map((m) => m.display_name).join(" & ")}
           </p>
@@ -132,7 +136,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const access = session.accessTo("medical_records", subject.user_id);
       if (access === "none") {
         return (
-          <WidgetFrame size={size} title="Health timeline">
+          <WidgetFrame tone={tone} size={size} title="Health timeline">
             <p className="text-sm text-fg-muted">{subject.display_name} hasn&apos;t shared medical records.</p>
           </WidgetFrame>
         );
@@ -145,7 +149,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
         .limit(5);
       const events = (data ?? []) as MedicalEvent[];
       return (
-        <WidgetFrame size={size} title={isSelf ? "Health timeline" : `${subject.display_name}'s health`} href="/medical">
+        <WidgetFrame tone={tone} size={size} title={isSelf ? "Health timeline" : `${subject.display_name}'s health`} href="/medical">
           {events.length ? (
             <ul className="space-y-1.5 text-sm">
               {events.map((e) => (
@@ -167,7 +171,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
     case "medical_records.quick_log": {
       const canWrite = session.accessTo("medical_records", subject.user_id) === "write";
       return (
-        <WidgetFrame size={size} title={isSelf ? "Quick health log" : `${t("Log for")} ${subject.display_name}`}>
+        <WidgetFrame tone={tone} size={size} title={isSelf ? "Quick health log" : `${t("Log for")} ${subject.display_name}`}>
           {canWrite ? (
             <QuickHealthLog ownerId={subject.user_id} />
           ) : (
@@ -190,7 +194,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const open = slots.filter((x) => !x.dose);
       const now = localTime(new Date(), tz);
       return (
-        <WidgetFrame size={size} title={isSelf ? "Medicines due" : `${subject.display_name} · ${t("Medicines")}`} href="/medicines">
+        <WidgetFrame tone={tone} size={size} title={isSelf ? "Medicines due" : `${subject.display_name} · ${t("Medicines")}`} href="/medicines">
           {slots.length === 0 ? (
             <p className="text-sm text-fg-muted">{t("Nothing scheduled today.")}</p>
           ) : open.length === 0 ? (
@@ -225,7 +229,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       // Only what's due today (weekly / every-few-days ones show on their days).
       const sups = ((s ?? []) as (Supplement & { created_at: string })[]).filter((x) => isDueOn(supplementRepeat(x, (iso) => localDate(iso, tzw)), today));
       return (
-        <WidgetFrame size={size} title="Supplements" href="/supplements">
+        <WidgetFrame tone={tone} size={size} title="Supplements" href="/supplements">
           {sups.length ? (
             <SupplementChecklist
               supplements={sups}
@@ -254,7 +258,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       ]);
       const [stats] = dailyStats([today], (e ?? []) as BladderEvent[], (f ?? []) as FluidIntake[], tz);
       return (
-        <WidgetFrame size={size} title="Bladder diary" href="/bladder">
+        <WidgetFrame tone={tone} size={size} title="Bladder diary" href="/bladder">
           {access === "write" ? (
             <BladderQuickButtons ownerId={subject.user_id} counts={stats} />
           ) : (
@@ -270,7 +274,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const today = todayIn(session.profile.timezone);
       const { data } = await session.supabase.from("daily_checkins").select("*").eq("owner_id", subject.user_id).eq("checkin_date", today).maybeSingle();
       return (
-        <WidgetFrame size={size} title="How are you today?" href="/checkin">
+        <WidgetFrame tone={tone} size={size} title="How are you today?" href="/checkin">
           <CheckinForm key={today} ownerId={subject.user_id} date={today} checkin={data as DailyCheckin | null} compact canWrite={access === "write"} />
         </WidgetFrame>
       );
@@ -286,7 +290,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       ]);
       const habits = (h ?? []) as Habit[];
       return (
-        <WidgetFrame size={size} title="Today's habits" href="/habits">
+        <WidgetFrame tone={tone} size={size} title="Today's habits" href="/habits">
           {habits.length ? (
             <HabitGrid
               habits={habits}
@@ -316,7 +320,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const days = ((data ?? []) as Pick<PelvicFloorSession, "performed_at" | "completed">[]).filter((x) => x.completed).map((x) => localDate(x.performed_at, tz));
       const todayCount = days.filter((d) => d === today).length;
       return (
-        <WidgetFrame size={size} title="Pelvic floor" href="/pelvic-floor">
+        <WidgetFrame tone={tone} size={size} title="Pelvic floor" href="/pelvic-floor">
           <p className="text-2xl font-display">
             {todayCount}
             <span className="text-sm font-normal text-fg-muted"> / 3 today</span>
@@ -340,7 +344,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
         .limit(50);
       const items = (data ?? []) as GroceryItem[];
       return (
-        <WidgetFrame size={size} title={`${t("Grocery list")} · ${items.length}`} href="/groceries">
+        <WidgetFrame tone={tone} size={size} title={`${t("Grocery list")} · ${items.length}`} href="/groceries">
           {items.length ? (
             <p className="line-clamp-2 text-sm">{items.map((i) => i.name).join(", ")}</p>
           ) : (
@@ -355,7 +359,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const canSomething = ["food_diary", "bladder_diary", "body_recomp"].some((k) => session.isModuleEnabled(k) && session.accessTo(k, subject.user_id) === "write");
       if (!canSomething) return null;
       return (
-        <WidgetFrame size={size} title={isSelf ? "✨ Quick log" : `✨ ${t("Log for")} ${subject.display_name}`} href="/log">
+        <WidgetFrame tone={tone} size={size} title={isSelf ? "✨ Quick log" : `✨ ${t("Log for")} ${subject.display_name}`} href="/log">
           <QuickLogBox ownerId={subject.user_id} compact />
         </WidgetFrame>
       );
@@ -368,7 +372,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const [{ ml }, target] = await Promise.all([waterToday(session, owner), waterTarget(session, owner)]);
       const pct = Math.min(100, (ml / target) * 100);
       return (
-        <WidgetFrame size={size} title={isSelf ? "Water" : acc === "none" ? "Your water" : `${t("Water")}: ${subject.display_name}`} href="/settings/notifications">
+        <WidgetFrame tone={tone} size={size} title={isSelf ? "Water" : acc === "none" ? "Your water" : `${t("Water")}: ${subject.display_name}`} href="/settings/notifications">
           <p className="text-2xl font-display tabular-nums">
             {ml.toLocaleString("en-IN")}
             <span className="text-sm font-normal text-fg-muted"> / {target.toLocaleString("en-IN")} ml</span>
@@ -394,7 +398,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const goals = g as NutritionGoals | null;
       const pct = goals?.calories ? Math.min(100, (tot.calories / goals.calories) * 100) : 0;
       return (
-        <WidgetFrame size={size} title="Calories today" href="/food">
+        <WidgetFrame tone={tone} size={size} title="Calories today" href="/food">
           <p className="text-2xl font-display tabular-nums">
             {tot.calories.toLocaleString("en-IN")}
             <span className="text-sm font-normal text-fg-muted">{goals?.calories ? ` / ${goals.calories.toLocaleString("en-IN")} kcal` : " kcal"}</span>
@@ -422,7 +426,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const last = ((m ?? []) as Pick<BodyMetric, "weight_kg">[])[0]?.weight_kg ?? null;
       const goals = g as BodyGoals | null;
       return (
-        <WidgetFrame size={size} title="Weight" href="/body">
+        <WidgetFrame tone={tone} size={size} title="Weight" href="/body">
           <p className="text-2xl font-display tabular-nums">{last ?? "–"}<span className="text-sm font-normal text-fg-muted"> kg</span></p>
           {goals?.target_weight_kg && last !== null ? (
             <p className="text-xs text-fg-muted">{Math.round(Math.abs(Number(last) - Number(goals.target_weight_kg)) * 10) / 10} kg to {goals.target_weight_kg} kg</p>
@@ -444,7 +448,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
         .limit(8);
       const items = (data ?? []) as PantryItem[];
       return (
-        <WidgetFrame size={size} title="Expiring soon" href="/pantry">
+        <WidgetFrame tone={tone} size={size} title="Expiring soon" href="/pantry">
           {items.length ? (
             <>
               <ul className="space-y-1 text-sm">
@@ -475,7 +479,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const { data: r } = ids.length ? await session.supabase.from("recipes").select("id, title").in("id", ids) : { data: [] };
       const titles = new Map(((r ?? []) as Pick<Recipe, "id" | "title">[]).map((x) => [x.id, x.title]));
       return (
-        <WidgetFrame size={size} title="Today's meals" href="/food/plan">
+        <WidgetFrame tone={tone} size={size} title="Today's meals" href="/food/plan">
           {plan.length ? (
             <ul className="space-y-1 text-sm">
               {plan.map((p) => (
@@ -499,7 +503,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const { data } = await session.supabase.from("lab_results").select("*").eq("owner_id", subject.user_id).order("test_date", { ascending: false }).limit(500);
       const flagged = byMarker((data ?? []) as LabResult[]).filter((g) => g[0].flag && g[0].flag !== "normal");
       return (
-        <WidgetFrame size={size} title="Blood work" href="/medical/labs">
+        <WidgetFrame tone={tone} size={size} title="Blood work" href="/medical/labs">
           {(data ?? []).length === 0 ? (
             <p className="text-sm text-fg-muted">No lab results yet. Upload a report and let AI read it.</p>
           ) : flagged.length ? (
@@ -529,7 +533,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const classes = classesOn((c ?? []) as FitnessClass[], today);
       const logs = (l ?? []) as WorkoutLog[];
       return (
-        <WidgetFrame size={size} title="Workout today" href="/fitness">
+        <WidgetFrame tone={tone} size={size} title="Workout today" href="/fitness">
           {classes.length ? (
             <ul className="space-y-2 text-sm">
               {classes.map((cl) => {
@@ -559,7 +563,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const dep = ((deps ?? []) as Dependent[])[0];
       if (!dep) {
         return (
-          <WidgetFrame size={size} title="Child" href="/child">
+          <WidgetFrame tone={tone} size={size} title="Child" href="/child">
             <p className="text-sm text-fg-muted">Add your child to start tracking.</p>
           </WidgetFrame>
         );
@@ -571,7 +575,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const lastMed = logs.find((x) => x.kind === "medicine");
       const sleeping = logs.find((x) => x.kind === "sleep" && !x.ended_at);
       return (
-        <WidgetFrame size={size} title={`👶 ${dep.name}`} href={`/child?c=${dep.id}`}>
+        <WidgetFrame tone={tone} size={size} title={`👶 ${dep.name}`} href={`/child?c=${dep.id}`}>
           <p className="text-sm">
             {LOG_META.feed.icon} {todays.filter((x) => x.kind === "feed").length} feeds · {LOG_META.diaper.icon} {todays.filter((x) => x.kind === "diaper").length} nappies
             {sleeping ? " · 😴 sleeping now" : ""}
@@ -609,7 +613,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       });
       const fmt = (hhmm: string) => { const h = Number(hhmm.slice(0, 2)); return `${h % 12 || 12}:${hhmm.slice(3, 5)} ${h < 12 ? "am" : "pm"}`; };
       return (
-        <WidgetFrame size={size} title="Meetings today" href="/settings/calendar">
+        <WidgetFrame tone={tone} size={size} title="Meetings today" href="/settings/calendar">
           {r.error && !r.meetings.length ? <p className="text-sm text-danger">{r.error}</p> : null}
           {!r.meetings.length && !r.error ? <p className="text-sm text-fg-muted">No meetings today.</p> : null}
           {r.meetings.length ? (
@@ -645,7 +649,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const locale = `${session.profile.language ?? "en"}-IN`;
       const writable = new Map(all.map((g) => [g.goal.id, g.canWrite]));
       return (
-        <WidgetFrame size={size} title="Goals" href="/plan">
+        <WidgetFrame tone={tone} size={size} title="Goals" href="/plan">
           {all.length === 0 ? (
             <Link href="/plan" className="text-sm text-fg-muted hover:underline">{t("Set your first goal for the year")}</Link>
           ) : (
@@ -677,7 +681,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const { timed, untimed } = todaysTasks(open, today);
       const list = [...timed, ...untimed].slice(0, 4);
       return (
-        <WidgetFrame size={size} title="Today's plan" href="/plan/tasks">
+        <WidgetFrame tone={tone} size={size} title="Today's plan" href="/plan/tasks">
           {rows.length === 0 ? (
             <Link href="/plan/tasks" className="text-sm text-fg-muted hover:underline">{t("Nothing planned. Add a task and let Hearth fit it in.")}</Link>
           ) : (
@@ -705,7 +709,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const due = (data ?? []) as Chore[];
       const nameOf = (uid: string | null) => session.members.find((m) => m.user_id === uid)?.display_name ?? "";
       return (
-        <WidgetFrame size={size} title="Chores" href="/chores">
+        <WidgetFrame tone={tone} size={size} title="Chores" href="/chores">
           {due.length === 0 ? (
             <p className="text-sm text-fg-muted">{t("Nothing due. The house is in order.")}</p>
           ) : (
@@ -730,7 +734,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const { data } = await session.supabase.from("library_items").select("*").eq("owner_id", session.subject.user_id).eq("status", "reading").order("created_at", { ascending: false }).limit(2);
       const reading = (data ?? []) as LibraryItem[];
       return (
-        <WidgetFrame size={size} title="Reading" href="/library">
+        <WidgetFrame tone={tone} size={size} title="Reading" href="/library">
           {reading.length === 0 ? (
             <Link href="/library" className="text-sm text-fg-muted hover:underline">{t("Pick your next book")}</Link>
           ) : (
@@ -766,7 +770,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       ].sort((a, b) => a.date.localeCompare(b.date));
       if (!on("maintenance") && !on("documents") && !on("subscriptions")) return null;
       return (
-        <WidgetFrame size={size} title="Coming up">
+        <WidgetFrame tone={tone} size={size} title="Coming up">
           {items.length ? (
             <ul className="space-y-1 text-sm">
               {items.slice(0, 6).map((x, i) => {
@@ -805,7 +809,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const left = steps.filter((x) => !x.done);
       if (!left.length) return null;
       return (
-        <WidgetFrame size={size} title={`${t("Getting started")} · ${steps.length - left.length}/${steps.length}`} href="/customize">
+        <WidgetFrame tone={tone} size={size} title={`${t("Getting started")} · ${steps.length - left.length}/${steps.length}`} href="/customize">
           <ul className="grid gap-1.5 sm:grid-cols-2">
             {steps.map((x) => (
               <li key={x.label} className="text-sm">
@@ -825,7 +829,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const rows = (data ?? []) as WearableDay[];
       const latest = rows[0];
       return (
-        <WidgetFrame size={size} title="⌚ Steps & sleep" href="/wearables">
+        <WidgetFrame tone={tone} size={size} title="⌚ Steps & sleep" href="/wearables">
           {latest ? (
             <div className="space-y-0.5 text-sm">
               <p><strong className="text-lg tabular-nums">{latest.steps?.toLocaleString("en-IN") ?? "–"}</strong> steps</p>
@@ -851,7 +855,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const prog = (p ?? []) as WatchProgress[];
       const pos = (x?: WatchProgress) => (x ? x.season * 1000 + x.episode : 1000);
       return (
-        <WidgetFrame size={size} title="📺 Watching" href="/watchlist">
+        <WidgetFrame tone={tone} size={size} title="📺 Watching" href="/watchlist">
           {items.length ? (
             <ul className="space-y-1.5 text-sm">
               {items.map((it) => {
@@ -875,7 +879,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
 
     case "dining.order":
       return (
-        <WidgetFrame size={size} title="🍔 Order in?">
+        <WidgetFrame tone={tone} size={size} title="🍔 Order in?">
           <p className="text-sm text-fg-muted">Not cooking tonight? Get picks that fit both your goals.</p>
           <Link href="/dining" className="text-sm font-medium text-accent hover:underline">✨ What should we order?</Link>
         </WidgetFrame>
@@ -887,7 +891,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const trip = ((data ?? []) as Trip[])[0];
       if (!trip) {
         return (
-          <WidgetFrame size={size} title="✈️ Next trip" href="/travel">
+          <WidgetFrame tone={tone} size={size} title="✈️ Next trip" href="/travel">
             <p className="text-sm text-fg-muted">No trip booked. Dreaming of Japan? Start an idea.</p>
           </WidgetFrame>
         );
@@ -896,7 +900,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const total = (pk ?? []).length;
       const packed = (pk ?? []).filter((x: { packed: boolean }) => x.packed).length;
       return (
-        <WidgetFrame size={size} title="✈️ Next trip" href={`/travel/${trip.id}`}>
+        <WidgetFrame tone={tone} size={size} title="✈️ Next trip" href={`/travel/${trip.id}`}>
           <p className="font-medium">{trip.title}</p>
           <p className="text-sm text-fg-muted">{trip.destination ? `${trip.destination} · ` : ""}in {daysUntil(trip.start_date, today)} days</p>
           {total ? (
@@ -917,7 +921,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
         .filter((x) => x.info.inDays !== null && x.info.inDays <= 30)
         .sort((a, b) => a.info.inDays! - b.info.inDays!);
       return (
-        <WidgetFrame size={size} title="🎂 Coming up" href="/occasions">
+        <WidgetFrame tone={tone} size={size} title="🎂 Coming up" href="/occasions">
           {list.length ? (
             <ul className="space-y-1 text-sm">
               {list.slice(0, 4).map(({ o, info }) => (
