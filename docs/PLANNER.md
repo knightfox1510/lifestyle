@@ -106,3 +106,13 @@ Hub tiles (Health, Me and the other landing screens, `HubGrid`) rise in a wave, 
 The whole app now uses the mockup's look: cream paper and ink (`--bg #f3eee3`, `--fg #14120f`; dusk browns in dark mode), Bricolage Grotesque for page titles and big numbers (`h1`, `.font-display`, titles end in an orange full stop), and bold colour blocks (`bg-blue`, `bg-yellow`, `bg-lilac`, `bg-orange`, `bg-green`, each with an `-ink` text colour). The bottom bar's active tab is a yellow pill.
 
 Today follows the mockup screen: a sky header with hills and the sun (the moon after dark) and the date set big ("Mon. 21"), meetings and free time on the right; "The day, 8 to 20" strip with meetings, focus sessions, logs and a now bar; Next up as a green block with the action in yellow; then colour blocks for water (with a one-tap glass), meals, meds, check-in, focus and free time. "Simple bars" in Settings still swaps the blocks for bars.
+
+### Mockup screens (Plan, Work, Review, Jars, Journal)
+
+Shared pieces in `src/components/blocks.tsx`: `ScreenHero` (sky, hills or peaks with flags, a big title with an orange full stop; `inline` for a card), `Block` (a solid colour block), `InkCard` (the dark card with a yellow kicker; it re-points the theme colours so anything inside reads on ink) and `StatChips`. `ModuleShell` takes a `hero` that replaces the plain title on your own screens; `PathHero` and `PlanHero` show it only on a feature's main screen.
+
+- Plan: "The year, in lanes." over peaks with flags; the roadmap first, then "Next milestones" as an ink card, then the mountain and goal cards.
+- Work (Focus tab): this week's focus (lilac) stacked on meeting time from Outlook (blue, orange when a day has 5 hours or more), a "packed day" hint, and your active goals as colour blocks.
+- Weekly review: a sky card with the week's headline, colour stat chips, finished goals as a green block, and next week as an ink card.
+- Jars: "Fill the jars." with the first jar as a big yellow block (orange fill) and quick-add buttons under it; the other jars as colour blocks with their percentage.
+- Journal: "{year}, in pixels." with the year's pixels first and today's entry below.

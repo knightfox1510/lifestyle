@@ -19,6 +19,7 @@ export async function ModuleShell({
   subtitle,
   tabs,
   area,
+  hero,
   children,
 }: {
   moduleKey: string;
@@ -26,6 +27,8 @@ export async function ModuleShell({
   tabs?: { href: string; label: string }[];
   /** Related features to show as a shortcut row above the title. */
   area?: AreaKey;
+  /** A mockup-style screen top (sky, hills, big title) shown instead of the plain title on your own screens. */
+  hero?: ReactNode;
   children: ReactNode;
 }) {
   const session = await getSession();
@@ -56,8 +59,7 @@ export async function ModuleShell({
   if (def.scope === "household") {
     return (
       <>
-        {areaNav}
-        <PageHeader title={name} subtitle={subtitle} />
+        {hero ? <>{hero}{areaNav}</> : <>{areaNav}<PageHeader title={name} subtitle={subtitle} /></>}
         {header}
         {children}
       </>
@@ -82,11 +84,15 @@ export async function ModuleShell({
 
   return (
     <>
-      {areaNav}
-      <PageHeader
-        title={isSelf ? name : `${subject.display_name} · ${name}`}
-        subtitle={isSelf ? subtitle : access === "write" ? t("Shared with you: you can view and add entries.") : t("Shared with you: view only.")}
-      />
+      {hero && isSelf ? <>{hero}{areaNav}</> : (
+        <>
+          {areaNav}
+          <PageHeader
+            title={isSelf ? name : `${subject.display_name} · ${name}`}
+            subtitle={isSelf ? subtitle : access === "write" ? t("Shared with you: you can view and add entries.") : t("Shared with you: view only.")}
+          />
+        </>
+      )}
       {header}
       {children}
     </>
