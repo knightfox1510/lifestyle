@@ -65,3 +65,11 @@ A bank or UPI connection for jars (on purpose: not planned), recurring automatic
 ## Database update
 
 Existing databases: run `supabase/setup/update-existing-database.sql` in the Supabase SQL editor (safe to re-run). New databases get it from `all-in-one.sql`.
+
+## Reminders and the weekly summary
+
+- **Notifications** (Settings → Notifications → "Plan and chores", on by default; run the SQL update to add the setting):
+  - Morning, at your daily hour: steps due today or late (the most overdue first), otherwise "Plan your day" when tasks are waiting and none is planned. Chores due or late, only your turn's or anyone's.
+  - Evening, 30 minutes after your "close your day" time: a journal prompt, only if nothing is written today.
+  - Quiet hours are respected, and a closed day stops the evening prompt.
+- **Weekly summary:** adds one planner line (steps ticked, tasks done, focus time, days journalled, chores points for you and your partner). The AI version is told to mention it among the wins.

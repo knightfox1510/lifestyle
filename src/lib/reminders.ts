@@ -22,6 +22,8 @@ import { toGeminiSchema } from "@/lib/ai/schemas";
 import { goalNudge, weekStartOf, type FitnessGoal } from "@/modules/fitness/goals";
 import { KIND_META } from "@/modules/fitness/meta";
 import { loadDays, waterSettings } from "@/lib/today";
+import { choresNudge, journalNudge, morningNudge } from "@/modules/planner/nudges";
+import { dayNum } from "@/modules/goals/logic";
 import { serviceSession } from "@/lib/service-session";
 import type { FitnessClass, Medicine, NotificationPrefs, Profile, Supplement, WorkoutKind } from "@/lib/types";
 
@@ -39,6 +41,7 @@ const DEFAULT_PREFS: Omit<NotificationPrefs, "user_id"> = {
   child: true,
   digest: true,
   digest_ai: false,
+  planner: true,
   occasions: true,
   travel: true,
   water: false,
@@ -242,6 +245,36 @@ async function remindUser(
 
   // Daily digest of due things, at the person's chosen hour.
   const dailyNow = inWindow(time, prefs.daily_hour * 60, WINDOW_MINUTES);
+
+  // Planner: steps due, a day to plan, chores due (at the daily hour), and a journal prompt in the evening.
+  if (prefs.planner && !quiet) {
+    if (dailyNow && on("goals")) {
+      const [{ data: goals }, { data: openTasks }, { data: planned }] = await Promise.all([
+        admin.from("goals").select("id, title").eq("household_id", hid).eq("status", "active").or(`scope.eq.household,owner_id.eq.${profile.id}`),
+        admin.from("tasks").select("id").eq("owner_id", profile.id).is("done_at", null).is("planned_date", null),
+        admin.from("tasks").select("id").eq("owner_id", profile.id).eq("planned_date", today),
+      ]);
+      const titles = new Map(((goals ?? []) as { id: string; title: string }[]).map((g) => [g.id, g.title]));
+      const { data: ms } = titles.size
+        ? await admin.from("goal_milestones").select("goal_id, title, due_date, position").in("goal_id", [...titles.keys()]).is("done_at", null).not("due_date", "is", null).lte("due_date", today).order("position")
+        : { data: [] };
+      // Only the first open step of a goal is "next", as on the Plan screen.
+      const seen = new Set<string>();
+      const steps = ((ms ?? []) as { goal_id: string; title: string; due_date: string }[]).flatMap((m) => (seen.has(m.goal_id) ? [] : (seen.add(m.goal_id), [{ title: m.title, goal: titles.get(m.goal_id) ?? "", days: dayNum(m.due_date) - dayNum(today) }])));
+      const n = morningNudge({ steps, openTasks: openTasks?.length ?? 0, plannedToday: planned?.length ?? 0 }, tr);
+      if (n) await send("planner", `plan:${today}`, n.title, n.body, n.url);
+    }
+    if (dailyNow && on("chores")) {
+      const { data } = await admin.from("chores").select("name, next_due_on, assigned_to").eq("household_id", hid).is("archived_at", null).lte("next_due_on", today);
+      const n = choresNudge(((data ?? []) as { name: string; next_due_on: string; assigned_to: string | null }[]).map((c) => ({ name: c.name, days: dayNum(c.next_due_on) - dayNum(today), assignedTo: c.assigned_to })), profile.id, tr);
+      if (n) await send("chores", `chores:${today}`, n.title, n.body, n.url);
+    }
+    if (on("journal") && !closedToday && inWindow(time, toMinutes(prefs.close_day_time.slice(0, 5)) + 30)) {
+      const { data } = await admin.from("journal_entries").select("id, body").eq("owner_id", profile.id).eq("entry_date", today).maybeSingle();
+      const n = journalNudge(Boolean(data?.body?.trim()), tr);
+      if (n) await send("journal", `journal:${today}`, n.title, n.body, n.url);
+    }
+  }
 
   // Refills: one nudge (at the daily hour) when a medicine is down to ~5 days, again only after it's restocked and runs low again.
   if (dailyNow && prefs.medicines && on("medicines")) {

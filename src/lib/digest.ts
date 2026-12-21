@@ -8,6 +8,10 @@ import { addDays, dayOfWeek, todayIn } from "@/lib/dates";
 import { loadDays, waterSettings } from "@/lib/today";
 import { dayScore } from "@/modules/engagement/rings";
 import { plainDigest } from "@/modules/engagement/plain-digest";
+import { plannerWeekLine } from "@/modules/planner/week";
+import { startOfLocalDayIso } from "@/lib/dates";
+import { minutesOn } from "@/modules/goals/plan";
+import type { FocusSession } from "@/lib/types";
 
 export function weekStart(today: string) {
   return addDays(today, -((dayOfWeek(today) + 6) % 7));
@@ -40,6 +44,33 @@ async function householdUpcoming(session: AppSession, today: string) {
     .join("\n");
 }
 
+/** What got done on the planner side this week: steps, tasks, focus, journal and chores. Empty when nothing is on. */
+async function plannerLine(session: AppSession, ws: string, today: string): Promise<string | null> {
+  const db = session.supabase;
+  const tz = session.profile.timezone;
+  const on = (k: string) => session.isShown(k);
+  const since = startOfLocalDayIso(ws);
+  const hid = session.household.id;
+  const [steps, tasks, focus, journal, chores] = await Promise.all([
+    on("goals") ? db.from("goal_milestones").select("id").gte("done_at", since) : null,
+    on("goals") ? db.from("tasks").select("id").eq("owner_id", session.userId).gte("done_at", since) : null,
+    on("goals") ? db.from("focus_sessions").select("*").eq("owner_id", session.userId).gte("started_at", since) : null,
+    on("journal") ? db.from("journal_entries").select("entry_date, body").eq("owner_id", session.userId).gte("entry_date", ws).lte("entry_date", today) : null,
+    session.isModuleEnabled("chores") ? db.from("chore_log").select("done_by, points").eq("household_id", hid).gte("done_on", ws) : null,
+  ]);
+  const log = (chores?.data ?? []) as { done_by: string; points: number }[];
+  const partner = session.partner;
+  return plannerWeekLine({
+    steps: steps?.data?.length ?? 0,
+    tasks: tasks?.data?.length ?? 0,
+    focusMin: Math.round(Array.from({ length: 7 }, (_, i) => minutesOn((focus?.data ?? []) as FocusSession[], addDays(ws, i), tz)).reduce((a, b) => a + b, 0)),
+    journalDays: ((journal?.data ?? []) as { body: string }[]).filter((j) => j.body.trim()).length,
+    choresYou: log.filter((l) => l.done_by === session.userId).reduce((n, l) => n + l.points, 0),
+    choresThem: log.filter((l) => l.done_by !== session.userId).reduce((n, l) => n + l.points, 0),
+    partner: partner ? partner.display_name : null,
+  });
+}
+
 /**
  * Everything a week's summary is built from: the week's goals and score, what
  * the household has coming up, and (for the AI version) the request to send.
@@ -49,12 +80,13 @@ export async function digestInputs(session: AppSession, opts: { ai: boolean }) {
   const ws = weekStart(today);
   const shown = (m: string) => session.isShown(m);
   const water = await waterSettings(session.supabase, session.userId);
-  const [ctx, upcoming, days] = await Promise.all([
+  const [ctx, upcoming, days, planner] = await Promise.all([
     opts.ai ? buildAiContext(session, { subjectId: session.userId, useMedicalHistory: session.profile.ai_use_medical_history, brief: true }) : Promise.resolve(null),
     householdUpcoming(session, today),
     loadDays(session.supabase, session.userId, { tz: session.profile.timezone, today, days: 14, enabled: { medicines: shown("medicines"), food: shown("food_diary"), checkin: shown("checkin"), supplements: shown("supplements") }, waterTarget: water.target, supplementTimes: session.profile.supplement_times }),
+    plannerLine(session, ws, today),
   ]);
-  const plain = () => plainDigest(days.statuses.slice(-7), days.statuses.slice(-14, -7), upcoming ? upcoming.split("\n") : []);
+  const plain = () => plainDigest(days.statuses.slice(-7), days.statuses.slice(-14, -7), upcoming ? upcoming.split("\n") : []) + (planner ? `\n🏔️ ${planner}` : "");
   if (!ctx) return { ws, plain, request: null, usedHealth: false };
   // The same score as the Health page, so the text and the screen agree.
   const scores = (list: typeof days.statuses) => list.filter((d) => d.rings.length).map((d) => ({ date: d.date, score: dayScore(d.rings) }));
@@ -76,6 +108,7 @@ If there is little data, say so briefly and suggest one thing to start tracking.
 Start the first line with the health score if given (e.g. "Score 68, up 7 on last week").
 ${scoreLine}
 
+${planner ? `Planner this week (goals, tasks, focus, journal, chores): ${planner}\nMention it in Wins if it is positive.\n` : ""}
 Household items:
 ${upcoming || "(none)"}`,
     config: { systemInstruction: `${SAFETY_INSTRUCTIONS}\n\n${ctx.text}`, temperature: 0.5 },
