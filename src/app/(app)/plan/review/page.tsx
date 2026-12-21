@@ -4,6 +4,7 @@ import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 import { todayIn } from "@/lib/dates";
 import { loadGoals } from "@/lib/goals";
+import { Block, InkCard, ScreenHero, StatChips } from "@/components/blocks";
 import { Card } from "@/components/ui";
 import { ReflectionForm } from "@/components/goals/review";
 import { AREA_BY_KEY } from "@/modules/goals/logic";
@@ -67,32 +68,23 @@ export default async function ReviewPage({ searchParams }: PageProps<"/plan/revi
         {!isCurrent ? <Link href={`/plan/review?week=${addDays(start, 7)}`} scroll={false} aria-label={t("Next week")} className="pressable grid size-9 place-items-center rounded-full text-fg-muted hover:bg-surface-2"><ChevronRight className="size-4" aria-hidden /></Link> : <span className="size-9" aria-hidden />}
       </div>
 
-      <Card className="text-center" style={{ ...rise(i++), background: "linear-gradient(180deg, var(--accent-soft), var(--surface))" }}>
-        <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Weekly review")}</p>
-        <h2 className="mt-1 text-[28px] font-display leading-tight tracking-[-0.03em]">{headline}</h2>
-        <p className="mx-auto mt-2 max-w-sm text-[14px] text-fg-muted">{lede}</p>
-      </Card>
+      <ScreenHero inline kicker={`${t("Weekly review")} · ${range}`} title={headline} subtitle={lede} height={140} />
 
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          { n: r.stepsDone, label: t("Steps ticked") },
-          { n: r.tasksDone, label: t("Tasks done") },
-          { n: r.focus.minutes, label: t("Focus minutes") },
-        ].map((x) => (
-          <Card key={x.label} className="text-center !p-3" style={rise(i++)}>
-            <p className="text-[30px] font-display leading-none tracking-[-0.04em] tabular">{x.n}</p>
-            <p className="mt-1.5 text-[12px] text-fg-muted">{x.label}</p>
-          </Card>
-        ))}
-      </div>
+      <StatChips
+        items={[
+          { tone: "blue", value: String(r.stepsDone), label: t("Steps ticked") },
+          { tone: "green", value: String(r.tasksDone), label: t("Tasks done") },
+          { tone: "lilac", value: String(r.focus.minutes), label: t("Focus minutes") },
+        ]}
+      />
 
       {r.goalsFinished.length ? (
-        <Card style={{ ...rise(i++), background: "linear-gradient(180deg, var(--accent-soft), var(--surface))" }}>
-          <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Goals finished")}</p>
+        <Block tone="green" style={rise(i++)}>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.06em] opacity-85">{t("Goals finished")}</p>
           <ul className="mt-2 space-y-1">
-            {r.goalsFinished.map((g) => <li key={g.id} className="text-[17px] font-semibold">🏔️ {g.title}</li>)}
+            {r.goalsFinished.map((g) => <li key={g.id} className="font-display text-[20px] leading-tight">🏔️ {g.title}</li>)}
           </ul>
-        </Card>
+        </Block>
       ) : null}
 
       <Card className="space-y-3" style={rise(i++)}>
@@ -103,7 +95,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/plan/revi
         <ol className="flex items-end justify-between gap-2" aria-label={t("Minutes focused each day this week")}>
           {r.focus.perDay.map((d) => (
             <li key={d.date} className="flex flex-1 flex-col items-center gap-1.5">
-              <span className="block w-full max-w-9 rounded-full" role="img" aria-label={t("{n} min", { n: d.minutes })} style={{ height: `${10 + (d.minutes / peak) * 38}px`, background: d.minutes ? "var(--sun)" : "var(--surface-2)", opacity: d.minutes ? 0.45 + 0.55 * (d.minutes / peak) : 1 }} />
+              <span className="block w-full max-w-9 rounded-full" role="img" aria-label={t("{n} min", { n: d.minutes })} style={{ height: `${10 + (d.minutes / peak) * 38}px`, background: d.minutes ? "var(--lilac)" : "var(--surface-2)", opacity: d.minutes ? 0.55 + 0.45 * (d.minutes / peak) : 1 }} />
               <span className={d.date === r.focus.bestDay ? "text-[12px] font-medium" : "text-[12px] text-fg-muted"}>{fmt(d.date, { weekday: "narrow" })}</span>
             </li>
           ))}
@@ -143,17 +135,16 @@ export default async function ReviewPage({ searchParams }: PageProps<"/plan/revi
       ) : null}
 
       {r.nextWeek.length ? (
-        <Card className="space-y-3" style={rise(i++)}>
-          <h2 className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Coming up next week")}</h2>
-          <ul className="space-y-2">
+        <InkCard kicker={t("Coming up next week")}>
+          <ul className="space-y-1.5">
             {r.nextWeek.slice(0, 5).map((n) => (
-              <li key={n.id} className="flex items-baseline justify-between gap-3 text-[15px]">
+              <li key={n.id} className="flex items-baseline justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2 text-[15px]">
                 <span className="min-w-0"><span className="block truncate">{n.title}</span><span className="block truncate text-[12px] text-fg-muted">{n.goalTitle}</span></span>
                 <span className="shrink-0 text-[13px] text-fg-muted">{fmt(n.due, { weekday: "short", day: "numeric", month: "short" })}</span>
               </li>
             ))}
           </ul>
-        </Card>
+        </InkCard>
       ) : null}
 
       <Link href={`/plan/recap?year=${today.slice(0, 4)}`} className="pressable flex items-center justify-between rounded-[20px] bg-surface px-4 py-3.5 text-[15px] shadow-[0_0_0_1px_var(--border)] hover:bg-surface-2/50">

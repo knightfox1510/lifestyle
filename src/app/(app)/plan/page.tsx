@@ -7,6 +7,7 @@ import { loadGoals } from "@/lib/goals";
 import { Badge, Card, EmptyState } from "@/components/ui";
 import { GoalMountain } from "@/components/goals/mountain";
 import { Roadmap } from "@/components/goals/roadmap";
+import { InkCard } from "@/components/blocks";
 import { NextSteps, type NextStep } from "@/components/goals/next-tick";
 import { AddGoalForm } from "@/components/goals/add-goal";
 import { AREA_BY_KEY, GOAL_AREAS, dueLabel, goalProgress, nextMilestones, overallProgress, pace } from "@/modules/goals/logic";
@@ -40,6 +41,23 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
 
   return (
     <div className="space-y-5">
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Your {year}", { year })}</h2>
+          <div className="flex items-center gap-1 text-fg-muted">
+            <Link href={`/plan?year=${year - 1}`} scroll={false} aria-label={t("Previous year")} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface-2"><ChevronLeft className="size-4" aria-hidden /></Link>
+            <Link href={`/plan?year=${year + 1}`} scroll={false} aria-label={t("Next year")} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface-2"><ChevronRight className="size-4" aria-hidden /></Link>
+          </div>
+        </div>
+        <Roadmap rows={live} year={year} today={today} t={t} />
+      </Card>
+
+      {steps.length ? (
+        <InkCard kicker={t("Next milestones")}>
+          <NextSteps steps={steps} canWrite={steps.every((s) => writable.get(s.goalId) ?? true)} />
+        </InkCard>
+      ) : null}
+
       <Card className="overflow-hidden !p-0" style={{ background: "linear-gradient(180deg, var(--accent-soft), var(--surface))" }}>
         <GoalMountain pct={overall.pct} label={t("{n}% of the way up across your goals", { n: overall.pct })} />
         <div className="flex items-end justify-between gap-3 px-4 pb-4 sm:px-5">
@@ -53,23 +71,6 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
         </div>
       </Card>
 
-      {steps.length ? (
-        <Card className="space-y-3">
-          <h2 className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Next steps")}</h2>
-          <NextSteps steps={steps} canWrite={steps.every((s) => writable.get(s.goalId) ?? true)} />
-        </Card>
-      ) : null}
-
-      <Card className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Your {year}", { year })}</h2>
-          <div className="flex items-center gap-1 text-fg-muted">
-            <Link href={`/plan?year=${year - 1}`} scroll={false} aria-label={t("Previous year")} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface-2"><ChevronLeft className="size-4" aria-hidden /></Link>
-            <Link href={`/plan?year=${year + 1}`} scroll={false} aria-label={t("Next year")} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface-2"><ChevronRight className="size-4" aria-hidden /></Link>
-          </div>
-        </div>
-        <Roadmap rows={live} year={year} today={today} t={t} />
-      </Card>
 
       {all.length === 0 ? (
         <EmptyState title={t("What do you want this year?")}>{t("Start with one goal that matters. Give it a finish line and a few steps, and it shows up here, on Today, and on your roadmap.")}</EmptyState>

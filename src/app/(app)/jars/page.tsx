@@ -4,7 +4,8 @@ import { getT } from "@/lib/i18n/server";
 import { todayIn } from "@/lib/dates";
 import { loadJars } from "@/lib/jars";
 import { loadGoals } from "@/lib/goals";
-import { Badge, Card, EmptyState } from "@/components/ui";
+import { Card, EmptyState } from "@/components/ui";
+import { Block } from "@/components/blocks";
 import { JarSvg } from "@/components/jars/jar";
 import { AddJarForm, QuickAdd } from "@/components/jars/jar-actions";
 import { balance, formatMoney, jarPace, jarPct } from "@/modules/jars/logic";
@@ -27,41 +28,57 @@ export default async function JarsPage() {
       {live.length === 0 ? (
         <EmptyState title={t("Fill your first jar")}>{t("Pick something to save for, set a target, and put money in as you set it aside. Hearth works out when it will fill.")}</EmptyState>
       ) : (
-        live.map(({ jar, entries, canWrite }) => {
-          const saved = balance(entries);
-          const pct = jarPct(saved, jar.target);
-          const pace = jarPace({ entries, target: jar.target, targetDate: jar.target_date, today });
-          const money = (n: number) => formatMoney(n, jar.currency, locale);
-          return (
-            <Card tone="yellow" key={jar.id} className="space-y-3">
-              <div className="flex items-center gap-4">
-                <JarSvg uid={jar.id} pct={pct} label={t("{name} is {pct}% full", { name: jar.name, pct })} />
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <p className="flex flex-wrap items-center gap-2 text-[12px] font-medium uppercase tracking-[0.06em] text-fg-muted">
-                    <span className="truncate">{jar.emoji ? `${jar.emoji} ` : ""}{jar.name}</span>
-                    {jar.scope === "household" ? <Badge tone="accent">{t("Shared")}</Badge> : null}
-                  </p>
-                  <p className="text-[26px] font-display leading-tight tracking-[-0.02em] tabular">{money(saved)}</p>
-                  <p className="text-[13px] text-fg-muted tabular">{t("of {target} · {pct}%", { target: money(jar.target), pct })}</p>
-                  <p className="pt-1 text-[13px] font-medium">
-                    {pace.state === "funded" ? (
-                      <span className="text-accent">{t("Funded 🎉")}</span>
-                    ) : pace.state === "no-data" ? (
-                      <span className="text-fg-muted">{pace.needPerMonth ? t("Put in about {amount} a month to finish by {date}", { amount: money(pace.needPerMonth), date: fmtDate(jar.target_date!) }) : t("Put something in and Hearth works out when it fills.")}</span>
-                    ) : (
-                      <span className={pace.state === "behind" ? "text-danger" : "text-accent"}>
-                        {t("At this pace: {date}", { date: fmtDate(pace.eta) })}
-                        {pace.state === "behind" && pace.needPerMonth ? ` · ${t("needs about {amount} a month", { amount: money(pace.needPerMonth) })}` : ""}
-                      </span>
-                    )}
-                  </p>
-                </div>
+        <>
+          {live.slice(0, 1).map(({ jar, entries, canWrite }) => {
+            const saved = balance(entries);
+            const pct = jarPct(saved, jar.target);
+            const pace = jarPace({ entries, target: jar.target, targetDate: jar.target_date, today });
+            const money = (n: number) => formatMoney(n, jar.currency, locale);
+            return (
+              <div key={jar.id} className="space-y-2.5">
+                <Link href={`/jars/${jar.id}`} className="pressable card-lift block">
+                  <Block tone="yellow" className="flex items-center gap-4" style={{ "--surface": "#fff6dc", "--fg": "#14120f", "--sun": "#f6c453" } as React.CSSProperties}>
+                    <JarSvg uid={jar.id} pct={pct} color="var(--orange)" label={t("{name} is {pct}% full", { name: jar.name, pct })} />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex flex-wrap items-center gap-2 text-[12px] font-bold uppercase tracking-[0.04em]">
+                        <span className="truncate">{jar.emoji ? `${jar.emoji} ` : ""}{jar.name}</span>
+                        {jar.scope === "household" ? <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] text-cream">{t("Shared")}</span> : null}
+                      </p>
+                      <p className="font-display mt-1 text-[34px] leading-none tabular-nums">{money(saved)}</p>
+                      <p className="mt-1 text-[13px] tabular opacity-80">{t("of {target} · {pct}%", { target: money(jar.target), pct })}</p>
+                      <p className="mt-2 text-[13px] font-bold">
+                        {pace.state === "funded"
+                          ? t("Funded 🎉")
+                          : pace.state === "no-data"
+                            ? pace.needPerMonth ? t("Put in about {amount} a month to finish by {date}", { amount: money(pace.needPerMonth), date: fmtDate(jar.target_date!) }) : t("Put something in and Hearth works out when it fills.")
+                            : `${t("At this pace: {date}", { date: fmtDate(pace.eta) })}${pace.state === "behind" && pace.needPerMonth ? ` · ${t("needs about {amount} a month", { amount: money(pace.needPerMonth) })}` : ""}`}
+                      </p>
+                    </div>
+                  </Block>
+                </Link>
+                {canWrite && isSelf ? <QuickAdd jarId={jar.id} currency={jar.currency} locale={locale} funded={pace.state === "funded"} /> : null}
               </div>
-              {canWrite && isSelf ? <QuickAdd jarId={jar.id} currency={jar.currency} locale={locale} funded={pace.state === "funded"} /> : null}
-              <Link href={`/jars/${jar.id}`} className="inline-block text-[13px] text-fg-muted hover:text-fg">{t("History and settings")}</Link>
-            </Card>
-          );
-        })
+            );
+          })}
+          {live.length > 1 ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              {live.slice(1).map(({ jar, entries }, k) => {
+                const pct = jarPct(balance(entries), jar.target);
+                const tone = (["orange", "blue", "green", "lilac"] as const)[k % 4];
+                return (
+                  <Link key={jar.id} href={`/jars/${jar.id}`} className="pressable card-lift block">
+                    <Block tone={tone} className="min-h-[112px]" style={{ animation: `rise-in .45s ${k * 60}ms cubic-bezier(.2,.8,.2,1) both` }}>
+                      <p className="truncate text-[12px] font-bold">{jar.emoji ? `${jar.emoji} ` : ""}{jar.name}</p>
+                      <p className="font-display mt-2 text-[32px] leading-none tabular-nums">{pct}%</p>
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/40" aria-hidden><div className="h-full rounded-full bg-current" style={{ width: `${pct}%` }} /></div>
+                      <p className="mt-1.5 truncate text-[12px] tabular opacity-85">{formatMoney(balance(entries), jar.currency, locale)}</p>
+                    </Block>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : null}
+        </>
       )}
 
       {isSelf ? <AddJarForm canShare={session.members.length > 1} goals={goals.filter((g) => g.canWrite && g.goal.status !== "done").map((g) => ({ id: g.goal.id, title: g.goal.title }))} /> : null}
