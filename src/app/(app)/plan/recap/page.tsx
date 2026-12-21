@@ -31,7 +31,7 @@ export default async function RecapPage({ searchParams }: PageProps<"/plan/recap
 
   const [goals, tasks, sessions, journal, books, jars, chores] = await Promise.all([
     loadGoals(session),
-    session.supabase.from("tasks").select("done_at").eq("owner_id", ownerId).gte("done_at", from).lt("done_at", to),
+    session.supabase.from("tasks").select("done_at").eq("owner_id", ownerId).is("parent_id", null).gte("done_at", from).lt("done_at", to),
     session.supabase.from("focus_sessions").select("*").eq("owner_id", ownerId).gte("started_at", from).lt("started_at", to),
     on("journal") ? session.supabase.from("journal_entries").select("entry_date, body, mood").eq("owner_id", ownerId).gte("entry_date", `${year}-01-01`).lte("entry_date", `${year}-12-31`) : { data: [] },
     on("library") ? session.supabase.from("library_items").select("title, kind, finished_on, rating").eq("owner_id", ownerId).eq("status", "done").gte("finished_on", `${year}-01-01`).lte("finished_on", `${year}-12-31`) : { data: [] },

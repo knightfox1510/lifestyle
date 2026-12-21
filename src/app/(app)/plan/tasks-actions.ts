@@ -6,6 +6,8 @@ import { todayIn } from "@/lib/dates";
 import { loadMeetings } from "@/lib/calendar/feed";
 import { busyBlocks } from "@/modules/calendar/day";
 import { planDay } from "@/modules/goals/plan";
+import { isRepeat } from "@/modules/goals/repeat";
+import { spawnNextTask } from "@/lib/tasks";
 import type { ActionResult, FocusTheme, Task } from "@/lib/types";
 
 const blank = (v: unknown) => (v === "" || v == null ? null : v);
@@ -20,6 +22,7 @@ const taskSchema = z.object({
   est_minutes: z.coerce.number().int().min(5, "At least 5 minutes").max(480, "At most 8 hours"),
   due_date: optDay,
   planned_date: optDay,
+  repeat: z.preprocess(blank, z.string().refine(isRepeat, "Pick how often").nullable()),
 });
 
 export async function addTask(_: ActionResult | null, form: FormData): Promise<ActionResult> {
@@ -49,6 +52,34 @@ export async function toggleTask(id: string, done: boolean): Promise<ActionResul
       .eq("id", id)
       .select("id");
     if (error || !data?.length) return { error: dbErrorMessage(error, "Couldn't update that task.") };
+    if (done) await spawnNextTask(session.supabase, id, todayIn(session.profile.timezone));
+    refreshModule("/plan");
+    return { ok: true };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+}
+
+const subSchema = z.object({ parentId: z.string().uuid(), title: z.string().trim().min(1, "Write the step").max(160) });
+
+/** A small step inside a task. One level only; it inherits the task's goal and has no time of its own. */
+export async function addSubtask(parentId: string, title: string): Promise<ActionResult> {
+  const parsed = subSchema.safeParse({ parentId, title });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  try {
+    const session = await requireModule("goals");
+    const { data: parent } = await session.supabase.from("tasks").select("id, owner_id, household_id, goal_id, parent_id").eq("id", parsed.data.parentId).maybeSingle();
+    if (!parent) return { error: "Couldn't find that task." };
+    if (parent.parent_id) return { error: "Subtasks can only go one level deep." };
+    const { error } = await session.supabase.from("tasks").insert({
+      owner_id: parent.owner_id,
+      household_id: parent.household_id,
+      goal_id: parent.goal_id,
+      title: parsed.data.title,
+      est_minutes: 5,
+      parent_id: parent.id,
+    });
+    if (error) return { error: dbErrorMessage(error, "Couldn't add the step.") };
     refreshModule("/plan");
     return { ok: true };
   } catch (e) {
@@ -101,7 +132,7 @@ export async function autoPlanToday(): Promise<ActionResult & { placed?: number;
     const session = await requireModule("goals");
     const tz = session.profile.timezone;
     const today = todayIn(tz);
-    const { data } = await session.supabase.from("tasks").select("*").is("done_at", null).eq("owner_id", session.userId);
+    const { data } = await session.supabase.from("tasks").select("*").is("done_at", null).is("parent_id", null).eq("owner_id", session.userId);
     // Candidates: anything unplanned, planned for today, or planned for a day that has passed.
     const open = ((data ?? []) as Task[]).filter((t) => !t.planned_date || t.planned_date <= today);
     const candidates = open.map((t) => (t.planned_date && t.planned_date < today ? { ...t, planned_date: null, planned_start: null } : t));
@@ -170,6 +201,7 @@ export async function finishFocus(id: string, completed: boolean, markTaskDone =
     if (error) return { error: dbErrorMessage(error, "Couldn't save the session.") };
     if (data?.task_id && completed && markTaskDone) {
       await session.supabase.from("tasks").update({ done_at: new Date().toISOString() }).eq("id", data.task_id);
+      await spawnNextTask(session.supabase, data.task_id, todayIn(session.profile.timezone));
     }
     refreshModule("/plan");
     return { ok: true };

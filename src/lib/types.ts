@@ -837,6 +837,11 @@ export type Task = {
   planned_date: string | null;
   planned_start: string | null;
   done_at: string | null;
+  /** daily, weekdays, weekly or monthly; null for a one-off task. */
+  repeat: "daily" | "weekdays" | "weekly" | "monthly" | null;
+  /** Set on a subtask: the task it belongs to. */
+  parent_id: string | null;
+  spawned_at: string | null;
   created_at: string;
 };
 export type FocusTheme = "climb" | "fire";
@@ -881,6 +886,8 @@ export type Jar = {
   target_date: string | null;
   currency: string;
   goal_id: string | null;
+  remind_day: number | null;
+  remind_amount: number | null;
   archived_at: string | null;
   created_at: string;
 };

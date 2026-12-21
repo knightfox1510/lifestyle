@@ -1,14 +1,15 @@
 "use client";
 
 import { useActionState, useOptimistic, useState, useTransition } from "react";
-import { CalendarClock, Check, Plus, Sparkles, Trash2, Video } from "lucide-react";
+import { CalendarClock, Check, Plus, Repeat, Sparkles, Trash2, Video } from "lucide-react";
 import { Button, Card, Field, Input, Select, cx } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { useToast, haptic } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { Burst } from "@/components/goals/burst";
-import { addTask, autoPlanToday, deleteTask, planForToday, planTask, toggleTask } from "@/app/(app)/plan/tasks-actions";
+import { addSubtask, addTask, autoPlanToday, deleteTask, planForToday, planTask, toggleTask } from "@/app/(app)/plan/tasks-actions";
 import { clockLabel } from "@/modules/goals/plan";
+import { REPEATS } from "@/modules/goals/repeat";
 import type { ActionResult } from "@/lib/types";
 
 export type TaskRow = {
@@ -22,6 +23,9 @@ export type TaskRow = {
   done: boolean;
   goalTitle: string | null;
   color: string;
+  /** "Every week" and the like, or null for a one-off. */
+  repeat: string | null;
+  subs: { id: string; title: string; done: boolean }[];
 };
 export type DayItem =
   | { kind: "meeting"; start: string; end: string; title: string; online: boolean; tentative: boolean }
@@ -96,8 +100,10 @@ export function TaskItem({ row, canWrite, clock }: { row: TaskRow; canWrite: boo
   const [done, setDone] = useOptimistic(row.done, (_, v: boolean) => v);
   const [burst, setBurst] = useState(0);
   const [, start] = useTransition();
+  const subsDone = row.subs.filter((x) => x.done).length;
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-3 py-2.5">
+    <div className="rounded-2xl border border-border bg-surface">
+    <div className="flex items-center gap-3 px-3 py-2.5">
       <span className="relative">
         <button
           disabled={!canWrite}
@@ -124,11 +130,13 @@ export function TaskItem({ row, canWrite, clock }: { row: TaskRow; canWrite: boo
       </span>
       <div className="min-w-0 flex-1">
         <p className={cx("truncate text-[15px]", done && "text-fg-muted line-through")}>{row.title}</p>
-        <p className="truncate text-[12px] text-fg-muted">
+        <p className="text-[12px] text-fg-muted">
           {clock ? <span className="tabular">{clock} · </span> : null}
           {dur(row.est)}
           {row.goalTitle ? <> · <span style={{ color: row.color }}>{row.goalTitle}</span></> : null}
           {row.due ? <span className={row.overdue ? "text-danger" : undefined}> · {row.due}</span> : null}
+          {row.repeat ? <span className="whitespace-nowrap"> · <Repeat className="-mt-0.5 inline size-3" aria-hidden /> {t(row.repeat)}</span> : null}
+          {row.subs.length ? <span> · {subsDone}/{row.subs.length}</span> : null}
         </p>
       </div>
       {canWrite && !done ? (
@@ -156,6 +164,68 @@ export function TaskItem({ row, canWrite, clock }: { row: TaskRow; canWrite: boo
             <Trash2 className="size-4" aria-hidden />
           </button>
         </div>
+      ) : null}
+    </div>
+    {row.subs.length || (canWrite && !done) ? <Subtasks parentId={row.id} subs={row.subs} canWrite={canWrite} color={row.color} /> : null}
+    </div>
+  );
+}
+
+/** The small steps inside a task: tick, remove, and add another. */
+function Subtasks({ parentId, subs, canWrite, color }: { parentId: string; subs: TaskRow["subs"]; canWrite: boolean; color: string }) {
+  const t = useT();
+  const { toast } = useToast();
+  const [, start] = useTransition();
+  const [text, setText] = useState("");
+  const [open, setOpen] = useState(false);
+  const submit = () => {
+    const title = text.trim();
+    if (!title) return;
+    setText("");
+    start(async () => {
+      const r = await addSubtask(parentId, title);
+      if (r.error) toast(r.error, { tone: "error" });
+    });
+  };
+  return (
+    <div className={cx("space-y-1 px-3 pb-2 pl-[3.25rem]", subs.length ? "border-t border-border pt-1.5" : "-mt-1")}>
+      {subs.map((x) => (
+        <div key={x.id} className="flex items-center gap-2">
+          <button
+            disabled={!canWrite}
+            aria-label={x.done ? t("Mark not done") : t("Mark done")}
+            aria-pressed={x.done}
+            onClick={() => start(async () => { const r = await toggleTask(x.id, !x.done); if (r.error) toast(r.error, { tone: "error" }); })}
+            className={cx("pressable grid size-5 shrink-0 place-items-center rounded-full border", x.done ? "border-transparent text-white" : "border-border")}
+            style={x.done ? { background: color } : undefined}
+          >
+            {x.done ? <Check className="size-3" aria-hidden /> : null}
+          </button>
+          <span className={cx("min-w-0 flex-1 truncate text-[13px]", x.done && "text-fg-muted line-through")}>{x.title}</span>
+          {canWrite ? (
+            <button aria-label={t("Delete task")} onClick={() => start(async () => { await deleteTask(x.id); })} className="pressable grid size-6 place-items-center rounded-full text-fg-muted hover:bg-surface-2">
+              <Trash2 className="size-3.5" aria-hidden />
+            </button>
+          ) : null}
+        </div>
+      ))}
+      {canWrite ? (
+        open ? (
+          <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="flex items-center gap-2">
+            <input
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              maxLength={160}
+              autoFocus
+              aria-label={t("Add a step")}
+              placeholder={t("Add a step")}
+              className="min-w-0 flex-1 rounded-lg border border-border bg-bg px-2 py-1 text-[13px]"
+            />
+            <button type="submit" className="text-[13px] text-accent">{t("Add")}</button>
+          </form>
+        ) : (
+          <button onClick={() => setOpen(true)} className="text-[12px] text-fg-muted hover:text-fg">+ {t("Add a step")}</button>
+        )
       ) : null}
     </div>
   );
@@ -189,6 +259,12 @@ export function AddTaskForm({ goals }: { goals: { id: string; title: string }[] 
           </Select>
         </Field>
         <Field label={t("Due")}><Input name="due_date" type="date" /></Field>
+        <Field label={t("Repeats")}>
+          <Select name="repeat" defaultValue="">
+            <option value="">{t("Never")}</option>
+            {REPEATS.map((r) => <option key={r.key} value={r.key}>{t(r.label)}</option>)}
+          </Select>
+        </Field>
         <div className="flex flex-wrap items-center gap-4 sm:col-span-4">
           <SubmitButton>{t("Save task")}</SubmitButton>
           <button type="button" onClick={() => setOpen(false)} className="text-sm text-fg-muted hover:text-fg">{t("Close")}</button>

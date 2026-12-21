@@ -6,6 +6,7 @@ import { loadMeetings } from "@/lib/calendar/feed";
 import { busyBlocks, freeBlocks } from "@/modules/calendar/day";
 import { AREA_BY_KEY, dayNum, dueLabel } from "@/modules/goals/logic";
 import { hhmm, taskBlocks } from "@/modules/goals/plan";
+import { repeatLabel } from "@/modules/goals/repeat";
 import { Card, EmptyState } from "@/components/ui";
 import { AddTaskForm, DayTimeline, PlanMyDay, TaskItem, type DayItem, type TaskRow } from "@/components/goals/tasks";
 import type { Task } from "@/lib/types";
@@ -28,7 +29,10 @@ export default async function TasksPage() {
     loadGoals(session),
   ]);
   const goalOf = new Map(goals.map((g) => [g.goal.id, g.goal]));
-  const tasks = ((data ?? []) as Task[]).filter((x) => x.owner_id === session.subject.user_id);
+  const mine = ((data ?? []) as Task[]).filter((x) => x.owner_id === session.subject.user_id);
+  const tasks = mine.filter((x) => !x.parent_id);
+  const subsOf = new Map<string, Task[]>();
+  for (const x of mine.filter((m) => m.parent_id)) subsOf.set(x.parent_id!, [...(subsOf.get(x.parent_id!) ?? []), x]);
   const canWrite = isSelf || session.accessTo("goals", session.subject.user_id) === "write";
 
   const row = (x: Task): TaskRow => {
@@ -45,6 +49,8 @@ export default async function TasksPage() {
       done: Boolean(x.done_at),
       goalTitle: g?.title ?? null,
       color: g ? AREA_BY_KEY[g.area].color : "var(--accent)",
+      repeat: repeatLabel(x.repeat),
+      subs: (subsOf.get(x.id) ?? []).map((c) => ({ id: c.id, title: c.title, done: Boolean(c.done_at) })),
     };
   };
 

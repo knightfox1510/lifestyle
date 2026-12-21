@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { jarReminder } from "@/modules/jars/remind";
 import { usualMealTimes } from "@/modules/food/usual-times";
 import { skipKey } from "@/modules/engagement/day-goals";
 import { refillInfo } from "@/modules/medicines/logic";
@@ -251,7 +252,7 @@ async function remindUser(
     if (dailyNow && on("goals")) {
       const [{ data: goals }, { data: openTasks }, { data: planned }] = await Promise.all([
         admin.from("goals").select("id, title").eq("household_id", hid).eq("status", "active").or(`scope.eq.household,owner_id.eq.${profile.id}`),
-        admin.from("tasks").select("id").eq("owner_id", profile.id).is("done_at", null).is("planned_date", null),
+        admin.from("tasks").select("id").eq("owner_id", profile.id).is("done_at", null).is("parent_id", null).is("planned_date", null),
         admin.from("tasks").select("id").eq("owner_id", profile.id).eq("planned_date", today),
       ]);
       const titles = new Map(((goals ?? []) as { id: string; title: string }[]).map((g) => [g.id, g.title]));
@@ -268,6 +269,19 @@ async function remindUser(
       const { data } = await admin.from("chores").select("name, next_due_on, assigned_to").eq("household_id", hid).is("archived_at", null).lte("next_due_on", today);
       const n = choresNudge(((data ?? []) as { name: string; next_due_on: string; assigned_to: string | null }[]).map((c) => ({ name: c.name, days: dayNum(c.next_due_on) - dayNum(today), assignedTo: c.assigned_to })), profile.id, tr);
       if (n) await send("chores", `chores:${today}`, n.title, n.body, n.url);
+    }
+    if (dailyNow && on("jars")) {
+      const { data: jars } = await admin.from("jars").select("id, name, emoji, remind_day, remind_amount, currency").eq("household_id", hid).is("archived_at", null).not("remind_day", "is", null).or(`scope.eq.household,owner_id.eq.${profile.id}`);
+      const list = (jars ?? []) as { id: string; name: string; emoji: string | null; remind_day: number; remind_amount: number | null; currency: string }[];
+      const monthStart = `${today.slice(0, 7)}-01`;
+      const { data: ins } = list.length ? await admin.from("jar_entries").select("jar_id, entry_date").in("jar_id", list.map((j) => j.id)).gt("amount", 0).gte("entry_date", monthStart) : { data: [] };
+      for (const j of list) {
+        const deposits = ((ins ?? []) as { jar_id: string; entry_date: string }[]).filter((e) => e.jar_id === j.id).map((e) => e.entry_date);
+        const kind = jarReminder({ day: j.remind_day, today, deposits });
+        if (!kind) continue;
+        const amount = j.remind_amount ? ` · ${new Intl.NumberFormat("en", { style: "currency", currency: j.currency, maximumFractionDigits: 0 }).format(j.remind_amount)}` : "";
+        await send("jars", `jarremind:${j.id}:${today.slice(0, 7)}:${kind}`, `${j.emoji ?? "🫙"} ${kind === "due" ? tr("Time to top up {name}", { name: j.name }) : tr("{name} is still waiting for this month", { name: j.name })}`, `${tr("Put something in, it only takes a moment.")}${amount}`, `/jars/${j.id}`);
+      }
     }
     if (on("journal") && !closedToday && inWindow(time, toMinutes(prefs.close_day_time.slice(0, 5)) + 30)) {
       const { data } = await admin.from("journal_entries").select("id, body").eq("owner_id", profile.id).eq("entry_date", today).maybeSingle();

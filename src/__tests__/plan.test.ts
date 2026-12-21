@@ -4,7 +4,7 @@ import type { FocusSession, Task } from "@/lib/types";
 
 const task = (o: Partial<Task> & { id: string }): Task => ({
   owner_id: "u", household_id: "h", goal_id: null, title: o.id, due_date: null, est_minutes: 30,
-  planned_date: null, planned_start: null, done_at: null, created_at: "2026-12-01T00:00:00Z", ...o,
+  planned_date: null, planned_start: null, done_at: null, repeat: null, parent_id: null, spawned_at: null, created_at: "2026-12-01T00:00:00Z", ...o,
 });
 const sess = (o: Partial<FocusSession> & { id: string }): FocusSession => ({
   owner_id: "u", household_id: "h", goal_id: null, task_id: null, theme: "climb", planned_minutes: 25,

@@ -33,7 +33,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/plan/revi
 
   const [goals, { data: taskRows }, { data: sessRows }, { data: entryRows }, { data: moodRows }, { data: refl }] = await Promise.all([
     loadGoals(session),
-    session.supabase.from("tasks").select("*").eq("owner_id", ownerId).gte("done_at", from).lt("done_at", to),
+    session.supabase.from("tasks").select("*").eq("owner_id", ownerId).is("parent_id", null).gte("done_at", from).lt("done_at", to),
     session.supabase.from("focus_sessions").select("*").eq("owner_id", ownerId).gte("started_at", from).lt("started_at", to),
     session.supabase.from("journal_entries").select("entry_date, body, mood").eq("owner_id", ownerId).gte("entry_date", start).lte("entry_date", end),
     session.supabase.from("daily_checkins").select("checkin_date, mood").eq("owner_id", ownerId).gte("checkin_date", start).lte("checkin_date", end),

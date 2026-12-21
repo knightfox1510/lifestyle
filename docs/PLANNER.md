@@ -78,3 +78,13 @@ Existing databases: run `supabase/setup/update-existing-database.sql` in the Sup
 
 - **Year in review** (`/plan/recap?year=2027`, linked from Plan and Review): the climb, steps ticked, tasks done, focus time (sessions, days, best day, longest run), goals finished, the furthest-along goal, days journalled with the average and brightest mood (dates only, never text), books finished, money put into jars and chores points. Years with nothing show a gentle empty state. Logic is in `src/modules/goals/recap.ts`.
 - **Goal templates:** twelve ready-made goals across the six life areas (`src/modules/goals/templates.ts`). They appear as chips above the Add a goal form and in the welcome step; picking one fills the form, which stays editable. The template text is English for now.
+
+## Repeating tasks and subtasks
+
+- **Repeat:** a task can repeat every day, on weekdays, every week or every month (Add a task → Repeats). When you tick it, the next copy appears with a due date that follows the old one (so "every Friday" stays on Fridays even if you tick it on Saturday) and always lands after today. It works the same from the Focus timer and the phone widget. A marker on the ticked task means ticking, unticking and ticking again never makes two copies.
+- **Subtasks:** each task has a small list of steps, one level deep (a step can't have steps, and can't repeat). They tick and delete on their own, show as "2/3" on the task, and don't get planned into your day or counted twice in the review, recap and weekly summary. A repeating task's next copy starts without its steps.
+- Run `supabase/setup/update-existing-database.sql` again to add the new task columns.
+
+## Jar deposit reminders
+
+A jar can carry a reminder day (1 to 28) and an optional suggested top-up amount, set from Edit jar. At the daily hour, under the "Plan and chores" notification setting, Hearth sends "Time to top up" on that day and one gentle follow-up three days later, and only while nothing has been put in that month since the reminder day. Shared jars remind both of you. The timing lives in `src/modules/jars/remind.ts`. Run the updated `update-existing-database.sql` for the new `jars.remind_day` and `jars.remind_amount` columns.
