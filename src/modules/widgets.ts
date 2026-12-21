@@ -48,7 +48,6 @@ export const WIDGETS: WidgetDef[] = [
 export const WIDGET_BY_KEY = Object.fromEntries(WIDGETS.map((w) => [w.key, w])) as Record<string, WidgetDef>;
 export const DEFAULT_WIDGETS = [
   "core.getting_started",
-  "goals.next",
   "core.meetings",
   "food_diary.today",
   "fitness.today",
@@ -72,3 +71,14 @@ export const DEFAULT_WIDGETS = [
   "medical_records.quick_log",
   "core.ask_ai",
 ];
+
+/** Headings for the widget area on Today, in the order they appear. */
+export const WIDGET_GROUPS = ["Plan", "Health", "Food & home", "More"] as const;
+export type WidgetGroup = (typeof WIDGET_GROUPS)[number];
+const GROUP_OF: Record<string, WidgetGroup> = {
+  "goals.next": "Plan", "goals.plan": "Plan", "core.meetings": "Plan", "chores.due": "Plan", "library.now": "Plan", "habits.today": "Plan", "core.coming_up": "Plan", "travel.next": "Plan", "occasions.upcoming": "Plan",
+  "medical_records.quick_log": "Health", "medical_records.timeline": "Health", "medical_records.labs": "Health", "medicines.today": "Health", "supplements.today": "Health", "bladder_diary.quick": "Health", "checkin.today": "Health",
+  "pelvic_floor.today": "Health", "body_recomp.weight": "Health", "fitness.today": "Health", "wearables.today": "Health", "child.today": "Health", "core.water": "Health",
+  "food_diary.today": "Food & home", "pantry.expiring": "Food & home", "recipes.today": "Food & home", "groceries.list": "Food & home", "dining.order": "Food & home",
+};
+export const groupOf = (key: string): WidgetGroup => GROUP_OF[key] ?? "More";

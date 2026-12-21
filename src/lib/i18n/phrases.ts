@@ -11,6 +11,7 @@ export const PHRASES: Record<string, { hi: string; mr: string }> = {
   "{done} of {total} tasks today": { hi: "आज {total} में से {done} काम", mr: "आज {total} पैकी {done} कामे" },
   "{n} min focused": { hi: "{n} मिनट फ़ोकस", mr: "{n} मिनिटे एकाग्रता" },
   "Start focus": { hi: "फ़ोकस शुरू करें", mr: "एकाग्रता सुरू करा" },
+  "Food & home": { hi: "खाना और घर", mr: "जेवण आणि घर" },
   "Home": { hi: "होम", mr: "होम" },
   "Ask AI": { hi: "AI से पूछें", mr: "AI ला विचारा" },
   "Settings": { hi: "सेटिंग्स", mr: "सेटिंग्ज" },
