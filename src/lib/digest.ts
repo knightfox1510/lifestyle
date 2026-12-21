@@ -53,7 +53,7 @@ async function plannerLine(session: AppSession, ws: string, today: string): Prom
   const hid = session.household.id;
   const [steps, tasks, focus, journal, chores] = await Promise.all([
     on("goals") ? db.from("goal_milestones").select("id").gte("done_at", since) : null,
-    on("goals") ? db.from("tasks").select("id").eq("owner_id", session.userId).gte("done_at", since) : null,
+    on("goals") ? db.from("tasks").select("id").eq("owner_id", session.userId).is("parent_id", null).gte("done_at", since) : null,
     on("goals") ? db.from("focus_sessions").select("*").eq("owner_id", session.userId).gte("started_at", since) : null,
     on("journal") ? db.from("journal_entries").select("entry_date, body").eq("owner_id", session.userId).gte("entry_date", ws).lte("entry_date", today) : null,
     session.isModuleEnabled("chores") ? db.from("chore_log").select("done_by, points").eq("household_id", hid).gte("done_on", ws) : null,

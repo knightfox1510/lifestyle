@@ -20,7 +20,7 @@ export default async function FocusPage() {
 
   const [{ data: rows }, { data: taskRows }, goals] = await Promise.all([
     session.supabase.from("focus_sessions").select("*").eq("owner_id", session.subject.user_id).gte("started_at", since).order("started_at", { ascending: false }),
-    session.supabase.from("tasks").select("*").eq("owner_id", session.subject.user_id).is("done_at", null).order("created_at"),
+    session.supabase.from("tasks").select("*").eq("owner_id", session.subject.user_id).is("done_at", null).is("parent_id", null).order("created_at"),
     loadGoals(session),
   ]);
   const sessions = (rows ?? []) as FocusSession[];

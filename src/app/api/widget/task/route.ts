@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { todayIn } from "@/lib/dates";
+import { spawnNextTask } from "@/lib/tasks";
 import { json, readJson, widgetRoute } from "@/lib/widget/auth";
 import { enabledModules, loadWidgetSummary } from "@/lib/widget/summary";
 import { parseSections } from "@/modules/widget/summary";
@@ -23,5 +25,6 @@ export const POST = widgetRoute(async (ctx, request) => {
     .select("id");
   if (error) return json({ error: "Couldn't save" }, 500);
   if (!data?.length) return json({ error: "Task not found" }, 404);
+  if (done) await spawnNextTask(ctx.db, id, todayIn(ctx.tz), ctx.userId);
   return json({ ok: true, summary: await loadWidgetSummary(ctx, parseSections("rings,plan")) });
 });

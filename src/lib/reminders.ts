@@ -251,7 +251,7 @@ async function remindUser(
     if (dailyNow && on("goals")) {
       const [{ data: goals }, { data: openTasks }, { data: planned }] = await Promise.all([
         admin.from("goals").select("id, title").eq("household_id", hid).eq("status", "active").or(`scope.eq.household,owner_id.eq.${profile.id}`),
-        admin.from("tasks").select("id").eq("owner_id", profile.id).is("done_at", null).is("planned_date", null),
+        admin.from("tasks").select("id").eq("owner_id", profile.id).is("done_at", null).is("parent_id", null).is("planned_date", null),
         admin.from("tasks").select("id").eq("owner_id", profile.id).eq("planned_date", today),
       ]);
       const titles = new Map(((goals ?? []) as { id: string; title: string }[]).map((g) => [g.id, g.title]));
