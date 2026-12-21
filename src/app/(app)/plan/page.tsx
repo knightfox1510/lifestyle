@@ -111,6 +111,11 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
         })
       )}
 
+      <Link href={`/plan/recap?year=${thisYear}`} className="pressable flex items-center justify-between rounded-[20px] bg-surface px-4 py-3.5 text-[15px] shadow-[0_0_0_1px_var(--border)] hover:bg-surface-2/50">
+        <span>{t("Your {year} in review", { year: thisYear })}</span>
+        <ChevronRight className="size-4 text-fg-muted" aria-hidden />
+      </Link>
+
       {isSelf ? <AddGoalForm canShare={session.members.length > 1} /> : null}
     </div>
   );

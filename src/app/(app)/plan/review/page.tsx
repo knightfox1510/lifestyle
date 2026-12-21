@@ -156,6 +156,11 @@ export default async function ReviewPage({ searchParams }: PageProps<"/plan/revi
         </Card>
       ) : null}
 
+      <Link href={`/plan/recap?year=${today.slice(0, 4)}`} className="pressable flex items-center justify-between rounded-[20px] bg-surface px-4 py-3.5 text-[15px] shadow-[0_0_0_1px_var(--border)] hover:bg-surface-2/50">
+        <span>{t("Your {year} in review", { year: today.slice(0, 4) })}</span>
+        <ChevronRight className="size-4 text-fg-muted" aria-hidden />
+      </Link>
+
       <ReflectionForm key={start} week={start} win={reflection?.win ?? ""} nextFocus={reflection?.next_focus ?? ""} canWrite={isSelf} />
       <p className="sr-only">{weekDays(start).join(", ")}</p>
     </div>
