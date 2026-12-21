@@ -9,13 +9,14 @@ const PERSONAL: [string, "owner_id" | "user_id"][] = [
   ["habits", "owner_id"], ["habit_logs", "owner_id"], ["nutrition_goals", "owner_id"], ["food_entries", "owner_id"],
   ["body_metrics", "owner_id"], ["body_goals", "owner_id"], ["fitness_classes", "owner_id"], ["workout_logs", "owner_id"],
   ["documents", "owner_id"], ["gift_ideas", "owner_id"], ["wearable_daily", "owner_id"], ["goals", "owner_id"], ["tasks", "owner_id"], ["focus_sessions", "owner_id"], ["journal_entries", "owner_id"], ["weekly_reflections", "owner_id"],
+  ["jars", "owner_id"], ["library_items", "owner_id"],
   ["notification_prefs", "user_id"], ["digests", "user_id"], ["user_widgets", "user_id"], ["module_shares", "owner_id"], ["ai_usage", "user_id"],
 ];
 // Household-shared tables (exported for the active household).
 const HOUSEHOLD = [
   "grocery_items", "pantry_items", "recipes", "meal_plan", "dependents", "child_logs", "vaccinations", "growth_records",
   "maintenance_tasks", "maintenance_log", "subscriptions", "watchlist_items", "watch_progress", "dining_places", "dining_dishes",
-  "dining_orders", "trips", "trip_items", "trip_packing", "packing_templates", "occasions",
+  "dining_orders", "trips", "trip_items", "trip_packing", "packing_templates", "occasions", "chores", "chore_log",
 ];
 
 /** Downloads everything the signed-in user owns (plus their household's shared lists) as JSON. */
@@ -39,6 +40,10 @@ export async function GET() {
   // Steps belong to a goal rather than a person, so they're fetched by their goals.
   const goalIds = ((personal.goals ?? []) as { id: string }[]).map((g) => g.id);
   personal.goal_milestones = goalIds.length ? ((await db.from("goal_milestones").select("*").in("goal_id", goalIds).limit(50000)).data ?? []) : [];
+
+  // Jar entries belong to a jar, so they too are fetched by their jars.
+  const jarIds = ((personal.jars ?? []) as { id: string }[]).map((j) => j.id);
+  personal.jar_entries = jarIds.length ? ((await db.from("jar_entries").select("*").in("jar_id", jarIds).limit(50000)).data ?? []) : [];
 
   // Uploaded medical files: time-limited links (24 h) instead of embedding the files.
   const docs = (personal.medical_documents ?? []) as { id: string; title: string; storage_path: string }[];

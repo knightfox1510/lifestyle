@@ -868,3 +868,56 @@ export type WeeklyReflection = {
   win: string | null;
   next_focus: string | null;
 };
+
+export type Jar = {
+  id: string;
+  owner_id: string;
+  household_id: string;
+  scope: "personal" | "household";
+  name: string;
+  emoji: string | null;
+  target: number;
+  target_date: string | null;
+  currency: string;
+  goal_id: string | null;
+  archived_at: string | null;
+  created_at: string;
+};
+export type JarEntry = { id: string; jar_id: string; amount: number; entry_date: string; note: string | null; created_by: string | null; created_at: string };
+
+export type LibraryKind = "book" | "course" | "article";
+export type LibraryStatus = "want" | "reading" | "done";
+export type LibraryItem = {
+  id: string;
+  owner_id: string;
+  household_id: string;
+  kind: LibraryKind;
+  title: string;
+  author: string | null;
+  status: LibraryStatus;
+  total_pages: number | null;
+  current_page: number;
+  rating: number | null;
+  notes: string | null;
+  goal_id: string | null;
+  started_on: string | null;
+  finished_on: string | null;
+  created_at: string;
+};
+
+export type Chore = {
+  id: string;
+  household_id: string;
+  created_by: string | null;
+  name: string;
+  emoji: string | null;
+  every_days: number;
+  points: number;
+  assign: "anyone" | "alternate";
+  assigned_to: string | null;
+  last_done_on: string | null;
+  next_due_on: string;
+  archived_at: string | null;
+  created_at: string;
+};
+export type ChoreLog = { id: string; chore_id: string; household_id: string; done_by: string; done_on: string; points: number; created_at: string };

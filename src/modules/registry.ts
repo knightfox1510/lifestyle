@@ -29,6 +29,9 @@ export type ModuleDef = {
 export const MODULES: ModuleDef[] = [
   { key: "goals", name: "Goals & planner", description: "Goals for the year by life area, with milestones, a roadmap and a climb to the summit. Shared goals for you both.", group: "Planner", scope: "mixed", status: "available", phase: 6, href: "/plan", icon: "🏔️" },
   { key: "journal", name: "Journal & year in pixels", description: "A few words and a mood each day, and your year as a grid of coloured pixels. Private to you unless you share it.", group: "Planner", scope: "personal", status: "available", phase: 6, sensitive: true, href: "/journal", icon: "📓" },
+  { key: "jars", name: "Savings jars", description: "Jars you fill towards something, with a pace and a fill date. You type the amounts: Hearth never connects to a bank. Shared jars for you both.", group: "Planner", scope: "mixed", status: "available", phase: 6, href: "/jars", icon: "🫙" },
+  { key: "library", name: "Library", description: "Books, courses and articles to get through: what you're reading, what's next, and what you finished this year.", group: "Leisure", scope: "personal", status: "available", phase: 6, href: "/library", icon: "📚" },
+  { key: "chores", name: "Chores", description: "Who does what around the house, with points so the load stays fair. Shared by everyone in the household.", group: "Family & home", scope: "household", status: "available", phase: 6, href: "/chores", icon: "🧹" },
   {
     key: "medical_records",
     name: "Medical records",

@@ -1,6 +1,6 @@
-# Planner (goals, tasks, focus, review, journal) — Phases 1 to 3
+# Planner (goals, tasks, focus, review, journal, jars, library, chores) — Phases 1 to 4
 
-Hearth is growing from a tracker of your day into a planner for your year. Phase 1 added **goals** and put them on **Today**. Phase 2 added **tasks**, **time-blocking around your meetings** and a **focus timer**. Phase 3 adds a **weekly review** and a **journal with a year in pixels**.
+Hearth is growing from a tracker of your day into a planner for your year. Phase 1 added **goals** and put them on **Today**. Phase 2 added **tasks**, **time-blocking around your meetings** and a **focus timer**. Phase 3 added a **weekly review** and a **journal with a year in pixels**. Phase 4 adds **savings jars**, a **library** and **chores**.
 
 ## What's in it
 
@@ -43,9 +43,24 @@ Tables `tasks` and `focus_sessions` (`supabase/migrations/20261222000001_tasks_f
 
 Tables `journal_entries` and `weekly_reflections` (`supabase/migrations/20261223000001_journal_review.sql`). Pure logic (weeks, the review numbers, the pixel grid, the mood merge) is in `src/modules/goals/review.ts` and unit-tested.
 
-## Not yet (later phases)
+## Phase 4: jars, library and chores
 
-Money jars, library and chores. See the design canvas for the look.
+Three new modules, each on by default and switchable under Settings → Features. All three appear in the Planner row (Plan, Journal, Jars, Library) or the Family group (Chores), and as Home widgets.
+
+- **Savings jars** (`jars`, `/jars`): a jar has a name, a target and an optional fill-by date. A jar can be personal (private unless you share Jars) or **shared** (both of you see it and add to it); only the person who made a jar can delete it, and ownership never changes.
+  - You put money in with one tap (+1,000, +5,000, +10,000), a custom amount, or take some out (never more than is in the jar). **Amounts are typed by hand: Hearth never connects to a bank.**
+  - From the last 90 days of net deposits it works out your pace, the date the jar fills at that pace, and, with a fill-by date, whether you're on track or what you'd need per month.
+  - Each jar has a history page where entries can be removed, plus edit, put away and delete.
+- **Library** (`library`, `/library`): books, courses and articles. Want to read → Reading → Finished. Log pages with +10, +25 or "now on page…"; reaching the last page finishes it. Shows percent, pages a day since you started and the day you'd finish. Finished items get a star rating and line up as spines on a shelf for the year. Private unless you share it. An item can be linked to a goal.
+- **Chores** (`chores`, `/chores`): household chores shared by everyone in the household. A chore has how often it comes round, points (bigger jobs, more points) and who does it: whoever gets to it, or **we take turns** (the turn passes to the other person each time). Tap the circle to mark one done: it schedules the next time, awards the points and offers Undo. You can only record and undo your own. The top card shows each person's points for the week and whether it's nicely even.
+- **Home widgets:** "Chores due" (`chores.due`) and "Reading now" (`library.now`). Add them under Home widgets.
+- The data export includes jars (with their entries), library items, chores and the chore log.
+
+Tables `jars`, `jar_entries`, `library_items`, `chores`, `chore_log` (`supabase/migrations/20261224000001_money_library_chores.sql`). Pure logic is in `src/modules/jars/logic.ts`, `src/modules/library/logic.ts` and `src/modules/chores/logic.ts`, all unit-tested.
+
+## Not yet
+
+A bank or UPI connection for jars (on purpose: not planned), recurring automatic jar deposits, and iPhone/Android widgets for the planner.
 
 ## Database update
 
