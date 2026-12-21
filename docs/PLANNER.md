@@ -73,3 +73,8 @@ Existing databases: run `supabase/setup/update-existing-database.sql` in the Sup
   - Evening, 30 minutes after your "close your day" time: a journal prompt, only if nothing is written today.
   - Quiet hours are respected, and a closed day stops the evening prompt.
 - **Weekly summary:** adds one planner line (steps ticked, tasks done, focus time, days journalled, chores points for you and your partner). The AI version is told to mention it among the wins.
+
+## Year in review and goal templates
+
+- **Year in review** (`/plan/recap?year=2027`, linked from Plan and Review): the climb, steps ticked, tasks done, focus time (sessions, days, best day, longest run), goals finished, the furthest-along goal, days journalled with the average and brightest mood (dates only, never text), books finished, money put into jars and chores points. Years with nothing show a gentle empty state. Logic is in `src/modules/goals/recap.ts`.
+- **Goal templates:** twelve ready-made goals across the six life areas (`src/modules/goals/templates.ts`). They appear as chips above the Add a goal form and in the welcome step; picking one fills the form, which stays editable. The template text is English for now.

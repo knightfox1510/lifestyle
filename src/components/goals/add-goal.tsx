@@ -7,6 +7,8 @@ import { Card, Checkbox, Field, Input, Select, Textarea } from "@/components/ui"
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { useT } from "@/lib/i18n/client";
 import { GOAL_AREAS } from "@/modules/goals/logic";
+import type { GoalTemplate } from "@/modules/goals/templates";
+import { TemplateChips } from "@/components/goals/template-chips";
 import { addGoal } from "@/app/(app)/plan/actions";
 import type { ActionResult } from "@/lib/types";
 
@@ -15,6 +17,7 @@ export function AddGoalForm({ canShare }: { canShare: boolean }) {
   const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [tpl, setTpl] = useState<GoalTemplate | null>(null);
   const [state, action] = useActionState(async (prev: ActionResult | null, form: FormData) => {
     const r = await addGoal(prev, form);
     if (r.ok && r.id) router.push(`/plan/${r.id}`);
@@ -28,17 +31,18 @@ export function AddGoalForm({ canShare }: { canShare: boolean }) {
     );
   }
   return (
-    <Card>
-      <form action={action} className="grid gap-3 sm:grid-cols-4">
-        <Field label={t("What do you want?")} className="sm:col-span-3"><Input name="title" required maxLength={120} placeholder={t("Run a half marathon")} /></Field>
+    <Card className="space-y-3">
+      <TemplateChips onPick={setTpl} picked={tpl?.key} />
+      <form key={tpl?.key ?? "blank"} action={action} className="grid gap-3 sm:grid-cols-4">
+        <Field label={t("What do you want?")} className="sm:col-span-3"><Input name="title" required maxLength={120} defaultValue={tpl ? t(tpl.title) : ""} placeholder={t("Run a half marathon")} /></Field>
         <Field label={t("Area")}>
-          <Select name="area" defaultValue="health">
+          <Select name="area" defaultValue={tpl?.area ?? "health"}>
             {GOAL_AREAS.map((a) => <option key={a.key} value={a.key}>{a.emoji} {t(a.label)}</option>)}
           </Select>
         </Field>
-        <Field label={t("Why it matters")} className="sm:col-span-4"><Input name="why" maxLength={500} placeholder={t("So I can keep up with the kids on hikes")} /></Field>
+        <Field label={t("Why it matters")} className="sm:col-span-4"><Input name="why" maxLength={500} defaultValue={tpl ? t(tpl.why) : ""} placeholder={t("So I can keep up with the kids on hikes")} /></Field>
         <Field label={t("Finish line")}><Input name="due_date" type="date" /></Field>
-        <Field label={t("Steps, one per line")} className="sm:col-span-3"><Textarea name="steps" rows={3} placeholder={t("Run 5 km without stopping")} /></Field>
+        <Field label={t("Steps, one per line")} className="sm:col-span-3"><Textarea name="steps" rows={tpl ? Math.min(tpl.steps.length, 6) : 3} defaultValue={tpl ? tpl.steps.map((x) => t(x)).join("\n") : ""} placeholder={t("Run 5 km without stopping")} /></Field>
         <div className="flex flex-wrap items-center gap-4 sm:col-span-4">
           {canShare ? <Checkbox name="scope" value="household" label={t("A shared goal (we both see it and tick it off)")} /> : null}
           <SubmitButton>{t("Save goal")}</SubmitButton>
