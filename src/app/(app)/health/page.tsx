@@ -1,5 +1,5 @@
 import { getSession } from "@/lib/session";
-import { PageHeader } from "@/components/ui";
+import { ScreenHero } from "@/components/blocks";
 import { HubGrid, HubList } from "@/components/hub";
 import { MODULES } from "@/modules/registry";
 import { getT } from "@/lib/i18n/server";
@@ -55,7 +55,7 @@ export default async function HealthHub() {
   ];
   return (
     <div className="space-y-6">
-      <PageHeader title={t("Health")} subtitle={t("Medicines, records and daily health tracking.")} />
+      <ScreenHero title={t("Health")} subtitle={t("Medicines, records and daily health tracking.")} />
       <HealthScoreCard statuses={days.statuses} t={t} />
       <Link href="/health/patterns" className="pressable block rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] hover:bg-surface-2/50">
         <p className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Patterns")}</p>

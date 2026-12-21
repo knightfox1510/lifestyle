@@ -1,5 +1,5 @@
 import { getSession } from "@/lib/session";
-import { PageHeader } from "@/components/ui";
+import { ScreenHero } from "@/components/blocks";
 import { HubGrid, HubList } from "@/components/hub";
 import { MODULES } from "@/modules/registry";
 import { getT } from "@/lib/i18n/server";
@@ -23,7 +23,7 @@ export default async function MeHub() {
     }));
   return (
     <div className="space-y-6">
-      <PageHeader title={session.household.name} subtitle={[session.me.display_name, session.partner?.display_name].filter(Boolean).join(" & ")} />
+      <ScreenHero title={session.household.name.replace(/[.!?]+$/, "")} subtitle={[session.me.display_name, session.partner?.display_name].filter(Boolean).join(" & ")} />
       <HubGrid title={t("Home & family")} items={tile(["Family & home"])} />
       <HubGrid title={t("Plans & fun")} items={tile(["Leisure"]).filter((i) => i.iconKey !== "dining")} />
       <HubGrid title={t("Paperwork")} items={tile(["Admin"])} />
