@@ -1,55 +1,80 @@
 @import "tailwindcss";
 
-/* Hearth "Quiet" system: ink + one green accent; category colours only on data
-   (validated categorical slots: water=blue, food=orange, meds=aqua, check-in=yellow). */
+/* Hearth "Warm blocks" system (the agreed mockup): cream paper + ink, Bricolage display type,
+   and bold colour blocks (blue, yellow, lilac, orange, green) for the things you act on. */
 :root {
-  --bg: #fbfbfa;
-  --surface: #ffffff;
-  --surface-2: #f3f3f1;
-  --border: #ebebe8;
-  --fg: #0d0d0c;
-  --fg-muted: #6e6d68;
+  --bg: #f3eee3;
+  --surface: #fbf8f1;
+  --surface-2: #ece6d8;
+  --border: #e2dacb;
+  --fg: #14120f;
+  --fg-muted: #6b665a;
   --accent: #1f7a63;
   --accent-fg: #ffffff;
-  --accent-soft: #eaf3ef;
+  --accent-soft: #dcebe2;
   --danger: #b4412f;
-  --danger-soft: #f8e4df;
-  --warn-soft: #fbf0d6;
+  --danger-soft: #f6ddd5;
+  --warn-soft: #fbecc6;
   --series-1: #2a78d6;
   --series-2: #eb6834;
-  --grid: #ececea;
+  --grid: #e6dfd0;
   --cat-water: #2a78d6;
   --cat-food: #eb6834;
   --cat-meds: #1baf7a;
-  --cat-check: #eda100;
-  --sun: #d9822b;
-  --arc-track: #efece6;
+  --cat-check: #e0a100;
+  --sun: #e8893a;
+  --arc-track: #e8e1d2;
+  /* Blocks: a fill and the ink that reads on it. Same in light and dark, like the mockup. */
+  --blue: #2a78d6;
+  --blue-ink: #ffffff;
+  --yellow: #f6c453;
+  --yellow-ink: #14120f;
+  --lilac: #b9a4e4;
+  --lilac-ink: #2e2150;
+  --orange: #eb6834;
+  --orange-ink: #14120f;
+  --green: #1f7a63;
+  --green-ink: #ffffff;
+  --mint: #8fc9ae;
+  --ink: #14120f;
+  --cream: #f3eee3;
+  /* The sky behind Today's header. */
+  --sky-top: #f9c9a0;
+  --sky-mid: #fbe3c8;
+  --hill-far: #8fc9ae;
+  --hill-near: #1f7a63;
+  --sky-sun: #f6c453;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0b0b0a;
-    --surface: #141413;
-    --surface-2: #1c1c1a;
-    --border: #252522;
-    --fg: #f2f1ee;
-    --fg-muted: #9a988f;
+    --bg: #14120f;
+    --surface: #211e1a;
+    --surface-2: #2f2c27;
+    --border: #34302a;
+    --fg: #f3eee3;
+    --fg-muted: #a8a396;
     --accent: #5fc4a5;
     --accent-fg: #06140f;
-    --accent-soft: #13221d;
+    --accent-soft: #1b2e27;
     --danger: #ec8a77;
     --danger-soft: #3d221c;
     --warn-soft: #3a3120;
     --series-1: #3987e5;
-    --series-2: #d95926;
-    --grid: #22221f;
+    --series-2: #eb6834;
+    --grid: #2a2722;
     --cat-water: #3987e5;
-    --cat-food: #d95926;
-    --cat-meds: #199e70;
-    --cat-check: #c98500;
-    --sun: #e09a4a;
-    --arc-track: #23211d;
+    --cat-food: #eb6834;
+    --cat-meds: #1fa77a;
+    --cat-check: #e0a100;
+    --sun: #f0a24e;
+    --arc-track: #3a362f;
+    --sky-top: #2d2a5e;
+    --sky-mid: #5a3a66;
+    --hill-far: #2b6a58;
+    --hill-near: #174a3b;
+    --sky-sun: #f3eee3;
     color-scheme: dark;
   }
 }
@@ -75,8 +100,23 @@
   --color-cat-meds: var(--cat-meds);
   --color-cat-check: var(--cat-check);
   --color-sun: var(--sun);
+  --color-arc-track: var(--arc-track);
+  --color-blue: var(--blue);
+  --color-blue-ink: var(--blue-ink);
+  --color-yellow: var(--yellow);
+  --color-yellow-ink: var(--yellow-ink);
+  --color-lilac: var(--lilac);
+  --color-lilac-ink: var(--lilac-ink);
+  --color-orange: var(--orange);
+  --color-orange-ink: var(--orange-ink);
+  --color-green: var(--green);
+  --color-green-ink: var(--green-ink);
+  --color-mint: var(--mint);
+  --color-ink: var(--ink);
+  --color-cream: var(--cream);
   /* Geist for Latin, Mukta for Devanagari (Hindi/Marathi), then system fonts. */
   --font-sans: var(--font-geist-sans), "Mukta", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Bricolage Grotesque", var(--font-geist-sans), "Mukta", ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
 
@@ -101,6 +141,12 @@ body {
 h1, h2, h3 {
   letter-spacing: -0.025em;
   text-wrap: balance;
+}
+/* Page titles and big numbers use the display face, like the mockup ("Mon. 21", "Fill the jars."). */
+h1, .font-display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.04em;
 }
 
 .tabular {

@@ -10,7 +10,7 @@ export function Card({ className, interactive, ...props }: ComponentProps<"secti
   return (
     <section
       className={cx(
-        "rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] sm:p-5",
+        "rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] sm:p-5",
         interactive && "pressable card-lift cursor-pointer hover:bg-surface-2/60",
         className,
       )}
@@ -36,7 +36,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="header-glow mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em]">{title}</h1>
+        <h1 className="text-[34px] leading-[0.98]">{title}{/[.!?]$/.test(title) ? null : <span className="text-orange">.</span>}</h1>
         {subtitle ? <p className="mt-1.5 max-w-prose text-sm text-fg-muted">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
@@ -44,10 +44,11 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-type Variant = "primary" | "accent" | "secondary" | "soft" | "ghost" | "danger";
+type Variant = "primary" | "accent" | "sun" | "secondary" | "soft" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
   primary: "bg-fg text-bg hover:opacity-90",
   accent: "bg-accent text-accent-fg hover:opacity-90",
+  sun: "bg-yellow text-yellow-ink hover:opacity-90",
   secondary: "bg-surface-2 text-fg hover:bg-border/70",
   soft: "bg-accent-soft text-accent hover:opacity-90",
   ghost: "text-fg hover:bg-surface-2",
