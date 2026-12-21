@@ -24,4 +24,14 @@
     <string name="widget_comingup_desc">Renewals, maintenance, documents and birthdays due soon.</string>
     <string name="widget_meetings">Hearth · Meetings</string>
     <string name="widget_meetings_desc">Today\'s work meetings and what they mean for doses, lunch and water.</string>
+    <string name="widget_goals">Hearth · Next steps</string>
+    <string name="widget_goals_desc">Your goals\' next steps, with a Done button.</string>
+    <string name="widget_plan">Hearth · Today\'s plan</string>
+    <string name="widget_plan_desc">Today\'s planned tasks, tick them off from your home screen.</string>
+    <string name="widget_chores">Hearth · Chores</string>
+    <string name="widget_chores_desc">Chores due today with a Done button and this week\'s points.</string>
+    <string name="widget_jars">Hearth · Savings jars</string>
+    <string name="widget_jars_desc">How full each savings jar is. View only.</string>
+    <string name="widget_reading">Hearth · Reading now</string>
+    <string name="widget_reading_desc">Books and courses in progress, with their percent.</string>
 </resources>

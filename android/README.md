@@ -18,6 +18,11 @@ Home-screen widgets for Hearth (Kotlin, Jetpack Glance). Built for a Samsung Gal
 | Workouts | 4×2 | Today's classes with Done and Skip buttons. |
 | Coming up | 4×2 | Renewals, maintenance, documents, birthdays. |
 | Meetings | 4×2 | Today's work meetings and notes about doses, lunch and water around them. Needs the work calendar connected in Hearth. |
+| Next steps | 4×2 | Your goals' next steps with a **Done** button, and the overall climb. |
+| Today's plan | 4×2 | Today's planned tasks, tick them off. Shows minutes focused. |
+| Chores | 4×2 | Chores due with **Done**, whose turn it is, and this week's points. |
+| Savings jars | 4×2 | How full each jar is. View only: nothing here moves money. |
+| Reading now | 4×2 | Books and courses in progress with their percent. |
 
 The app asks the server only for the extra data of widgets you have actually placed.
 

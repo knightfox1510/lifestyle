@@ -4,7 +4,11 @@
  * built when its section is asked for and its module is on.
  */
 import { addDays, dayOfWeek } from "@/lib/dates";
-import type { FitnessClass, Occasion, WorkoutLog } from "@/lib/types";
+import type { Chore, FitnessClass, Goal, GoalMilestone, Jar, LibraryItem, Occasion, Task, WorkoutLog } from "@/lib/types";
+import { dueIn, sortChores } from "@/modules/chores/logic";
+import { nextMilestones, overallProgress } from "@/modules/goals/logic";
+import { balance, jarPct } from "@/modules/jars/logic";
+import { readPct } from "@/modules/library/logic";
 import { classesOn } from "@/modules/fitness/meta";
 import { occasionInfo } from "@/modules/occasions/logic";
 import { daysUntil } from "@/modules/pantry/match";
@@ -23,10 +27,22 @@ export type Extras = {
   cooking?: CookingBlock;
   fitness?: FitnessBlock;
   upcoming?: UpcomingItem[];
+  goals?: GoalsBlock;
+  plan?: PlanBlock;
+  chores?: ChoresBlock;
+  jars?: JarBlock[];
+  reading?: ReadingBlock[];
 };
 
+// ---- planner blocks. Goals, jars and books are not redacted in "private" mode: they hold no health data.
+export type GoalsBlock = { pct: number; active: number; done: number; next: { id: string; title: string; goal: string; area: string; days: number | null }[] };
+export type PlanBlock = { tasks: { id: string; title: string; start: string | null; min: number; done: boolean; goal: string | null }[]; done: number; total: number; focusMin: number };
+export type ChoresBlock = { due: { id: string; name: string; emoji: string | null; points: number; days: number; turn: "you" | "them" | "none" }[]; weekYou: number; weekThem: number };
+export type JarBlock = { id: string; name: string; emoji: string | null; pct: number; saved: number; target: number; currency: string; shared: boolean };
+export type ReadingBlock = { id: string; title: string; kind: string; pct: number | null; page: number; total: number | null };
+
 /** Sections that cost extra queries. Not part of the default call. */
-export const EXTRA_SECTIONS = ["food", "weight", "steps", "cooking", "fitness", "upcoming"] as const;
+export const EXTRA_SECTIONS = ["food", "weight", "steps", "cooking", "fitness", "upcoming", "goals", "plan", "chores", "jars", "reading"] as const;
 export type ExtraSection = (typeof EXTRA_SECTIONS)[number];
 
 type Entry = { calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null };
@@ -98,6 +114,58 @@ export function buildCooking(
   };
 }
 
+/** Overall climb plus the first open step of the next few active goals. */
+export function buildGoals(goals: Goal[], milestones: GoalMilestone[], today: string): GoalsBlock {
+  const withSteps = goals.map((goal) => ({ goal, milestones: milestones.filter((m) => m.goal_id === goal.id) }));
+  const o = overallProgress(withSteps);
+  return {
+    pct: o.pct,
+    active: o.active,
+    done: o.done,
+    next: nextMilestones(withSteps, today, 4).map((n) => ({ id: n.milestone.id, title: n.milestone.title, goal: n.goal.title, area: n.goal.area, days: n.inDays })),
+  };
+}
+
+/** Today's planned tasks in clock order (untimed last), done ones kept so the widget can show the tick. */
+export function buildPlan(tasks: Task[], titles: Map<string, string>, focusMin: number): PlanBlock {
+  const sorted = [...tasks].sort((a, b) => (a.planned_start ?? "99:99").localeCompare(b.planned_start ?? "99:99") || a.created_at.localeCompare(b.created_at));
+  return {
+    tasks: sorted.map((t) => ({ id: t.id, title: t.title, start: t.planned_start ? t.planned_start.slice(0, 5) : null, min: t.est_minutes, done: Boolean(t.done_at), goal: t.goal_id ? titles.get(t.goal_id) ?? null : null })),
+    done: sorted.filter((t) => t.done_at).length,
+    total: sorted.length,
+    focusMin,
+  };
+}
+
+/** Chores due today or overdue, most overdue first, plus this week's points for you and everyone else. */
+export function buildChores(chores: Chore[], tally: { userId: string; points: number }[], userId: string, today: string): ChoresBlock {
+  const due = sortChores(chores.filter((c) => !c.archived_at && dueIn(c, today) <= 0)).slice(0, 6);
+  return {
+    due: due.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji, points: c.points, days: dueIn(c, today), turn: !c.assigned_to ? "none" : c.assigned_to === userId ? "you" : "them" })),
+    weekYou: tally.filter((t) => t.userId === userId).reduce((n, t) => n + t.points, 0),
+    weekThem: tally.filter((t) => t.userId !== userId).reduce((n, t) => n + t.points, 0),
+  };
+}
+
+/** Live jars, fullest first, view-only (the widget never moves money). */
+export function buildJars(jars: Jar[], entries: { jar_id: string; amount: number }[]): JarBlock[] {
+  return jars
+    .filter((j) => !j.archived_at)
+    .map((j) => {
+      const saved = balance(entries.filter((e) => e.jar_id === j.id));
+      return { id: j.id, name: j.name, emoji: j.emoji, pct: jarPct(saved, Number(j.target)), saved, target: Number(j.target), currency: j.currency, shared: j.scope === "household" };
+    })
+    .sort((a, b) => b.pct - a.pct)
+    .slice(0, 4);
+}
+
+export function buildReading(items: LibraryItem[]): ReadingBlock[] {
+  return items
+    .filter((i) => i.status === "reading")
+    .slice(0, 4)
+    .map((i) => ({ id: i.id, title: i.title, kind: i.kind, pct: readPct(i), page: i.current_page, total: i.total_pages }));
+}
+
 const KIND_MODULE: Record<UpcomingItem["kind"], string> = { maintenance: "maintenance", document: "documents", subscription: "subscriptions", occasion: "occasions" };
 
 /** Drops anything whose module the household has switched off. */
@@ -110,6 +178,11 @@ export function pruneExtras(e: Extras, enabled: Set<string>): Extras {
   if (e.cooking && (enabled.has("recipes") || enabled.has("pantry"))) {
     out.cooking = { plan: enabled.has("recipes") ? e.cooking.plan : [], expiring: enabled.has("pantry") ? e.cooking.expiring : [] };
   }
+  if (e.goals && enabled.has("goals")) out.goals = e.goals;
+  if (e.plan && enabled.has("goals")) out.plan = e.plan;
+  if (e.chores && enabled.has("chores")) out.chores = e.chores;
+  if (e.jars && enabled.has("jars")) out.jars = e.jars;
+  if (e.reading && enabled.has("library")) out.reading = e.reading;
   if (e.upcoming) {
     const kept = e.upcoming.filter((u) => enabled.has(KIND_MODULE[u.kind]));
     if (["maintenance", "documents", "subscriptions", "occasions"].some((m) => enabled.has(m))) out.upcoming = kept;

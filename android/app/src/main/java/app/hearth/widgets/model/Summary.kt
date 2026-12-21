@@ -29,6 +29,14 @@ data class Calendar(
     val minutesToNext: Int?, val events: List<Meeting>, val free: List<Slot>, val tips: List<String>,
 )
 data class Upcoming(val kind: String, val label: String, val days: Int)
+data class GoalStep(val id: String, val title: String, val goal: String, val area: String, val days: Int?)
+data class Goals(val pct: Int, val active: Int, val done: Int, val next: List<GoalStep>)
+data class PlanTask(val id: String, val title: String, val start: String?, val min: Int, val done: Boolean, val goal: String?)
+data class Plan(val tasks: List<PlanTask>, val done: Int, val total: Int, val focusMin: Int)
+data class ChoreItem(val id: String, val name: String, val emoji: String?, val points: Int, val days: Int, val turn: String)
+data class Chores(val due: List<ChoreItem>, val weekYou: Int, val weekThem: Int)
+data class JarItem(val id: String, val name: String, val emoji: String?, val pct: Int, val saved: Double, val target: Double, val currency: String, val shared: Boolean)
+data class Book(val id: String, val title: String, val kind: String, val pct: Int?, val page: Int, val total: Int?)
 data class Grocery(val id: String, val name: String, val qty: String?)
 
 data class Summary(
@@ -58,6 +66,11 @@ data class Summary(
     val fitness: List<ClassItem>? = null,
     val upcoming: List<Upcoming>? = null,
     val calendar: Calendar? = null,
+    val goals: Goals? = null,
+    val plan: Plan? = null,
+    val chores: Chores? = null,
+    val jars: List<JarItem>? = null,
+    val reading: List<Book>? = null,
 ) {
     fun ring(k: String) = rings.firstOrNull { it.k == k }
 }
@@ -113,6 +126,17 @@ object SummaryJson {
             },
             fitness = o.optJSONObject("fitness")?.optJSONArray("classes")?.mapObjects { ClassItem(it.getString("id"), it.getString("name"), it.getString("time"), it.str("status")) },
             upcoming = o.optJSONArray("upcoming")?.mapObjects { Upcoming(it.getString("kind"), it.getString("label"), it.getInt("days")) },
+            goals = o.optJSONObject("goals")?.let { g ->
+                Goals(g.optInt("pct"), g.optInt("active"), g.optInt("done"), g.optJSONArray("next").mapObjects { GoalStep(it.getString("id"), it.getString("title"), it.getString("goal"), it.optString("area", ""), it.intOrNull("days")) })
+            },
+            plan = o.optJSONObject("plan")?.let { p ->
+                Plan(p.optJSONArray("tasks").mapObjects { PlanTask(it.getString("id"), it.getString("title"), it.str("start"), it.optInt("min", 30), it.optBoolean("done"), it.str("goal")) }, p.optInt("done"), p.optInt("total"), p.optInt("focusMin"))
+            },
+            chores = o.optJSONObject("chores")?.let { c ->
+                Chores(c.optJSONArray("due").mapObjects { ChoreItem(it.getString("id"), it.getString("name"), it.str("emoji"), it.optInt("points", 1), it.optInt("days"), it.optString("turn", "none")) }, c.optInt("weekYou"), c.optInt("weekThem"))
+            },
+            jars = o.optJSONArray("jars")?.mapObjects { JarItem(it.getString("id"), it.getString("name"), it.str("emoji"), it.optInt("pct"), it.optDouble("saved"), it.optDouble("target"), it.optString("currency", "INR"), it.optBoolean("shared")) },
+            reading = o.optJSONArray("reading")?.mapObjects { Book(it.getString("id"), it.getString("title"), it.optString("kind", "book"), it.intOrNull("pct"), it.optInt("page"), it.intOrNull("total")) },
             calendar = o.optJSONObject("calendar")?.let { c ->
                 Calendar(
                     error = c.optBoolean("error"), count = c.optInt("count"), busyMin = c.optInt("busyMin"), level = c.optString("level", "free"),
@@ -160,6 +184,11 @@ object SummaryJson {
                 .put("free", JSONArray(c.free.map { JSONObject().put("start", it.start).put("end", it.end) }))
                 .put("tips", JSONArray(c.tips)))
         }
+        s.goals?.let { g -> put("goals", JSONObject().put("pct", g.pct).put("active", g.active).put("done", g.done).put("next", JSONArray(g.next.map { JSONObject().put("id", it.id).put("title", it.title).put("goal", it.goal).put("area", it.area).put("days", it.days ?: JSONObject.NULL) }))) }
+        s.plan?.let { p -> put("plan", JSONObject().put("done", p.done).put("total", p.total).put("focusMin", p.focusMin).put("tasks", JSONArray(p.tasks.map { JSONObject().put("id", it.id).put("title", it.title).put("start", it.start ?: JSONObject.NULL).put("min", it.min).put("done", it.done).put("goal", it.goal ?: JSONObject.NULL) }))) }
+        s.chores?.let { c -> put("chores", JSONObject().put("weekYou", c.weekYou).put("weekThem", c.weekThem).put("due", JSONArray(c.due.map { JSONObject().put("id", it.id).put("name", it.name).put("emoji", it.emoji ?: JSONObject.NULL).put("points", it.points).put("days", it.days).put("turn", it.turn) }))) }
+        s.jars?.let { list -> put("jars", JSONArray(list.map { JSONObject().put("id", it.id).put("name", it.name).put("emoji", it.emoji ?: JSONObject.NULL).put("pct", it.pct).put("saved", it.saved).put("target", it.target).put("currency", it.currency).put("shared", it.shared) })) }
+        s.reading?.let { list -> put("reading", JSONArray(list.map { JSONObject().put("id", it.id).put("title", it.title).put("kind", it.kind).put("pct", it.pct ?: JSONObject.NULL).put("page", it.page).put("total", it.total ?: JSONObject.NULL) })) }
         s.upcoming?.let { list -> put("upcoming", JSONArray(list.map { JSONObject().put("kind", it.kind).put("label", it.label).put("days", it.days) })) }
         s.groceries?.let { items ->
             put("groceries", JSONObject().put("open", s.groceryOpen ?: items.size).put("items", JSONArray(items.map { JSONObject().put("id", it.id).put("name", it.name).put("qty", it.qty ?: JSONObject.NULL) })))
@@ -177,6 +206,11 @@ object SummaryJson {
         cooking = incoming.cooking ?: old?.cooking,
         fitness = incoming.fitness ?: old?.fitness,
         upcoming = incoming.upcoming ?: old?.upcoming,
+        goals = incoming.goals ?: old?.goals,
+        plan = incoming.plan ?: old?.plan,
+        chores = incoming.chores ?: old?.chores,
+        jars = incoming.jars ?: old?.jars,
+        reading = incoming.reading ?: old?.reading,
         // A failed calendar fetch keeps yesterday's good list rather than blanking the widget.
         calendar = if (incoming.calendar?.error == true && old?.calendar != null) old.calendar else incoming.calendar ?: old?.calendar,
     )

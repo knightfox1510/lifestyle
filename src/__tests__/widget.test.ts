@@ -101,7 +101,7 @@ describe("request helpers", () => {
   });
 });
 
-import { buildCooking, buildFitness, buildFood, buildUpcoming, pruneExtras } from "@/modules/widget/extras";
+import { buildCooking, buildFitness, buildFood, buildUpcoming, pruneExtras, buildGoals, buildPlan, buildChores, buildJars, buildReading } from "@/modules/widget/extras";
 import type { FitnessClass, Occasion } from "@/lib/types";
 
 describe("extra blocks", () => {
@@ -189,3 +189,51 @@ describe("calendar block in the summary", () => {
   });
 });
 
+
+describe("planner blocks", () => {
+  const goal = (id: string, over: Partial<import("@/lib/types").Goal> = {}) =>
+    ({ id, owner_id: "me", household_id: "h", scope: "personal", area: "work", title: `Goal ${id}`, why: null, start_date: "2027-01-01", due_date: null, status: "active", completed_at: null, created_at: `2027-01-0${id}`, ...over }) as import("@/lib/types").Goal;
+  const step = (id: string, goal_id: string, position: number, done = false, due: string | null = null) =>
+    ({ id, goal_id, title: `Step ${id}`, due_date: due, done_at: done ? "2027-01-02T00:00:00Z" : null, position, created_at: "" }) as import("@/lib/types").GoalMilestone;
+
+  it("shows the first open step of each active goal and the overall climb", () => {
+    const b = buildGoals([goal("1"), goal("2")], [step("a", "1", 0, true), step("b", "1", 1, false, "2027-01-12"), step("c", "2", 0, false)], "2027-01-10");
+    expect(b.pct).toBe(25);
+    expect(b.next.map((n) => [n.id, n.days])).toEqual([["b", 2], ["c", null]]);
+  });
+
+  it("lists today's tasks in clock order with untimed ones last", () => {
+    const t = (id: string, start: string | null, done: boolean) =>
+      ({ id, title: id, planned_start: start, est_minutes: 30, done_at: done ? "x" : null, goal_id: id === "a" ? "1" : null, created_at: id }) as import("@/lib/types").Task;
+    const p = buildPlan([t("c", null, false), t("b", "14:00:00", true), t("a", "09:30:00", false)], new Map([["1", "Ship it"]]), 25);
+    expect(p.tasks.map((x) => x.id)).toEqual(["a", "b", "c"]);
+    expect(p.tasks[0]).toMatchObject({ start: "09:30", goal: "Ship it" });
+    expect([p.done, p.total, p.focusMin]).toEqual([1, 3, 25]);
+  });
+
+  it("keeps only chores due now, most overdue first, and splits the week's points", () => {
+    const c = (id: string, next: string, assigned: string | null) =>
+      ({ id, name: id, emoji: null, points: 3, next_due_on: next, assigned_to: assigned, archived_at: null }) as import("@/lib/types").Chore;
+    const b = buildChores([c("later", "2027-01-20", null), c("today", "2027-01-10", "me"), c("late", "2027-01-08", "her")], [{ userId: "me", points: 5 }, { userId: "her", points: 9 }], "me", "2027-01-10");
+    expect(b.due.map((d) => [d.id, d.days, d.turn])).toEqual([["late", -2, "them"], ["today", 0, "you"]]);
+    expect([b.weekYou, b.weekThem]).toEqual([5, 9]);
+  });
+
+  it("fills jars from their entries, hides archived ones and never reports a full jar early", () => {
+    const j = (id: string, target: number, archived: string | null = null) =>
+      ({ id, name: id, emoji: null, target, currency: "INR", scope: "household", archived_at: archived }) as import("@/lib/types").Jar;
+    const out = buildJars([j("a", 1000), j("b", 1000), j("gone", 10, "x")], [{ jar_id: "a", amount: 999 }, { jar_id: "b", amount: 250 }, { jar_id: "gone", amount: 10 }]);
+    expect(out.map((x) => [x.id, x.pct, x.shared])).toEqual([["a", 99, true], ["b", 25, true]]);
+  });
+
+  it("lists books being read with their percent", () => {
+    const i = (id: string, status: "reading" | "want", page: number) => ({ id, title: id, kind: "book", status, current_page: page, total_pages: 200 }) as import("@/lib/types").LibraryItem;
+    expect(buildReading([i("x", "reading", 50), i("y", "want", 0)])).toEqual([{ id: "x", title: "x", kind: "book", pct: 25, page: 50, total: 200 }]);
+  });
+
+  it("drops each block when its module is off, and only asks for them by name", () => {
+    const all = { goals: { pct: 1, active: 1, done: 0, next: [] }, plan: { tasks: [], done: 0, total: 0, focusMin: 0 }, chores: { due: [], weekYou: 0, weekThem: 0 }, jars: [], reading: [] };
+    expect(Object.keys(pruneExtras(all, new Set(["goals", "library"]))).sort()).toEqual(["goals", "plan", "reading"]);
+    expect([...parseSections("goals,plan,chores,jars,reading,nope")].sort()).toEqual(["chores", "goals", "jars", "plan", "reading"]);
+  });
+});

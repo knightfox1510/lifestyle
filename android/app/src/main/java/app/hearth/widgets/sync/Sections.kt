@@ -4,6 +4,11 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import app.hearth.widgets.widget.BodyWidgetReceiver
+import app.hearth.widgets.widget.ChoresWidgetReceiver
+import app.hearth.widgets.widget.GoalsWidgetReceiver
+import app.hearth.widgets.widget.JarsWidgetReceiver
+import app.hearth.widgets.widget.PlanWidgetReceiver
+import app.hearth.widgets.widget.ReadingWidgetReceiver
 import app.hearth.widgets.widget.CaloriesWidgetReceiver
 import app.hearth.widgets.widget.ComingUpWidgetReceiver
 import app.hearth.widgets.widget.CookingWidgetReceiver
@@ -21,6 +26,11 @@ object Sections {
         if (has(CookingWidgetReceiver::class.java)) wanted += "cooking"
         if (has(FitnessWidgetReceiver::class.java)) wanted += "fitness"
         if (has(ComingUpWidgetReceiver::class.java)) wanted += "upcoming"
+        if (has(GoalsWidgetReceiver::class.java)) wanted += "goals"
+        if (has(PlanWidgetReceiver::class.java)) wanted += "plan"
+        if (has(ChoresWidgetReceiver::class.java)) wanted += "chores"
+        if (has(JarsWidgetReceiver::class.java)) wanted += "jars"
+        if (has(ReadingWidgetReceiver::class.java)) wanted += "reading"
         if (has(MeetingsWidgetReceiver::class.java)) { wanted += "calendar"; if ("fitness" !in wanted) wanted += "fitness" }
         return wanted.joinToString(",")
     }

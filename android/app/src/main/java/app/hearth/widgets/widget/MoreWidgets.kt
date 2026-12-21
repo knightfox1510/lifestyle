@@ -38,20 +38,20 @@ import app.hearth.widgets.model.mealLabel
 import app.hearth.widgets.model.time12
 
 @Composable
-private fun Title(text: String, sub: String? = null) {
+internal fun Title(text: String, sub: String? = null) {
     Text(text, style = TextStyle(color = Pal.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
     if (sub != null) Text(sub, style = TextStyle(color = Pal.muted, fontSize = 11.sp), maxLines = 1)
 }
 
 @Composable
-private fun Empty(text: String) {
+internal fun Empty(text: String) {
     Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(text, style = TextStyle(color = Pal.muted, fontSize = 12.sp))
     }
 }
 
 @Composable
-private fun Line(left: String, right: String? = null, rightColor: androidx.glance.unit.ColorProvider = Pal.muted, modifier: GlanceModifier = GlanceModifier) {
+internal fun Line(left: String, right: String? = null, rightColor: androidx.glance.unit.ColorProvider = Pal.muted, modifier: GlanceModifier = GlanceModifier) {
     Row(modifier = modifier.fillMaxWidth().height(26.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(left, style = TextStyle(color = Pal.fg, fontSize = 13.sp), maxLines = 1, modifier = GlanceModifier.defaultWeight())
         if (right != null) Text(right, style = TextStyle(color = rightColor, fontSize = 12.sp), maxLines = 1)
@@ -59,7 +59,7 @@ private fun Line(left: String, right: String? = null, rightColor: androidx.glanc
 }
 
 @Composable
-private fun Bar(ctx: Context, p: Double, color: Int, widthDp: Int) {
+internal fun Bar(ctx: Context, p: Double, color: Int, widthDp: Int) {
     val d = ctx.resources.displayMetrics.density
     val w = (widthDp * d).toInt().coerceAtLeast(20)
     val h = (8 * d).toInt()
