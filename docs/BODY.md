@@ -32,3 +32,9 @@
 
 - **Recovery** (Wearables, with a sky top): a readiness block ("Your body is ready." / "A steady day." / "Your body needs rest.") and cards for sleep, HRV and resting heart rate, each with last night's number, whether it's above, below or in your normal range, and a 30-day line over your normal band (mean ± one standard deviation of the 60 days before). Shown only when last night's data has synced.
 - **The AI coach knows the recomp picture**: with Workouts, Weight and Food shared to it, it now reads your weight trend and recomp verdict, body fat and lean mass, protein days against target, hard sets a week per muscle (and which are light), estimated 1RM trends, and today's readiness (`src/modules/body/coach-text.ts`).
+
+## Round four
+
+- **Training week** (Fitness, with a sky top "Train for the year."): one column per day, Monday to Sunday. Each has your Outlook meeting load as a small bar (orange on 5-hour days) and your sessions as chips in their colour: green strength, blue cardio, lilac pilates and mobility, orange sport. Solid means done, dashed means still planned, struck through means skipped or missed. Days you logged lifts count as a strength session. Today is highlighted in yellow.
+- **Sessions by type, last 8 weeks**: a grid with a row per type and a cell per week that deepens with each session.
+- The chips on top now show sessions done against this week's plan (or your weekly goal), minutes, lifting days and skips. Logic in `src/modules/fitness/week.ts`.
