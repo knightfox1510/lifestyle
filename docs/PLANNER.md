@@ -94,3 +94,7 @@ A jar can carry a reminder day (1 to 28) and an optional suggested top-up amount
 Shared in `globals.css` and `ui.tsx`, so every screen gets them without changes: screen blocks rise in one after another (`.page-rise`), progress bars grow from the left, whole-number stat tiles count up (`CountUp`), tappable cards lift on hover, ticked checkboxes pop, empty-state art drifts and page headers carry a soft accent glow. All of it is switched off by the reduced-motion setting.
 
 A jar that is full shows a one-time confetti burst and a short "full" note the first time you open it on a device (`JarCelebrate`).
+
+## Today hero
+
+Today opens with `TodayHero` (`src/components/today/hero.tsx`): a sky tint that follows the hour (morning, afternoon, evening, night), the greeting and "things left", the day's score as a filling ring, and a streak flame that flickers while the streak is alive. Next up shows a count and rises in; overdue items get a red edge; Close your day has a swaying moon.

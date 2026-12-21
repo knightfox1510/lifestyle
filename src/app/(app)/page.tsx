@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { PullToRefresh } from "@/components/pull-to-refresh";
-import { ChevronLeft, ChevronRight, Flame } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getSession } from "@/lib/session";
 import { DEFAULT_WIDGETS, WIDGET_BY_KEY, WIDGET_GROUPS, groupOf } from "@/modules/widgets";
 import type { UserWidget, WidgetSize } from "@/lib/types";
@@ -27,6 +27,7 @@ import { DayArc, DayBars, DayTiles, WeekStrip } from "@/components/today/day-vie
 import { NextUp } from "@/components/today/next-up";
 import { PartnerCard } from "@/components/today/partner-card";
 import { Celebrate } from "@/components/today/celebrate";
+import { TodayHero } from "@/components/today/hero";
 import { YearCard } from "@/components/today/year-card";
 import { loadGoals } from "@/lib/goals";
 import { AREA_BY_KEY, dueLabel, nextMilestones, overallProgress } from "@/modules/goals/logic";
@@ -146,8 +147,14 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <PullToRefresh>
     <div className="space-y-5">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+      <TodayHero
+        hour={hour}
+        title={past ? (isSelf ? t("Your day") : t("{person}'s day", { person: subject.display_name })) : isSelf ? `${greeting}, ${session.me.display_name}.` : t("{person}'s day", { person: subject.display_name })}
+        status={rs.length === 0 ? "" : left === 0 ? t("Day closed.") : past ? (left === 1 ? t("1 goal missed.") : t("{n} goals missed.", { n: left })) : left === 1 ? t("1 thing left.") : t("{n} things left.", { n: left })}
+        score={rs.length ? score : null}
+        streak={me.streak}
+        streakLabel={t("Day streak (one rest day a week is fine)")}
+        nav={
           <div className="-ml-3 flex items-center gap-0.5 text-[13px] text-fg-muted">
             <Link href={`/?date=${addDays(viewDate, -1)}`} scroll={false} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface-2" aria-label={t("Previous day")}>
               <ChevronLeft className="size-4" aria-hidden />
@@ -165,18 +172,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             ) : null}
             {past ? <Link href="/" className="ml-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-fg">{t("Back to today")}</Link> : null}
           </div>
-          <h1 className="mt-0.5 text-[28px] font-semibold leading-[1.1] tracking-[-0.035em]">
-            {past ? (isSelf ? t("Your day") : t("{person}'s day", { person: subject.display_name })) : isSelf ? `${greeting}, ${session.me.display_name}.` : t("{person}'s day", { person: subject.display_name })}{" "}
-            <span className="text-fg-muted">
-              {rs.length === 0 ? "" : left === 0 ? t("Day closed.") : past ? (left === 1 ? t("1 goal missed.") : t("{n} goals missed.", { n: left })) : left === 1 ? t("1 thing left.") : t("{n} things left.", { n: left })}
-            </span>
-          </h1>
-        </div>
-        <span className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-[14px] font-medium tabular shadow-[0_0_0_1px_var(--border)]" title={t("Day streak (one rest day a week is fine)")}>
-          <Flame className="size-4 text-sun" aria-hidden />
-          {me.streak}
-        </span>
-      </header>
+        }
+      />
 
       {isSelf && !past && (session.profile as { welcome_done_at?: string | null }).welcome_done_at === null ? (
         <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-accent-soft p-4 [animation:toast-in_.3s_ease-out]">
@@ -321,7 +318,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
       {isSelf && !past && !closedToday && Number(now.slice(0, 2)) >= 18 ? (
         <Link href="/close" className="pressable flex items-center justify-between rounded-[20px] bg-fg px-5 py-4 text-bg">
-          <span className="text-[15px] font-medium">{t("Close your day")}</span>
+          <span className="flex items-center gap-2 text-[15px] font-medium"><span aria-hidden className="inline-block [animation:sway_4s_ease-in-out_infinite]">🌙</span>{t("Close your day")}</span>
           <span className="text-[13px] opacity-75">{left ? t("{n} left · 30 seconds", { n: left }) : t("All done · 10 seconds")}</span>
         </Link>
       ) : null}
@@ -363,7 +360,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           if (!mine.length) return null;
           return (
             <div key={g} className="space-y-2">
-              {used > 1 ? <h3 className="px-1 text-[12px] font-medium text-fg-muted">{t(g)}</h3> : null}
+              {used > 1 ? <h3 className="flex items-center gap-1.5 px-1 text-[12px] font-medium text-fg-muted"><span aria-hidden className="size-1.5 rounded-full bg-accent" />{t(g)}</h3> : null}
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {mine.map((w) => (
                   <Suspense key={w.key} fallback={<WidgetSkeleton size={w.size} />}>
