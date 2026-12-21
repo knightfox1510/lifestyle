@@ -29,6 +29,7 @@ export const PHRASES: Record<string, { hi: string; mr: string }> = {
   "Remind me on day of the month (1 to 28)": { hi: "महीने के किस दिन याद दिलाएँ (1 से 28)", mr: "महिन्याच्या कोणत्या दिवशी आठवण करायची (1 ते 28)" },
   "Suggested top-up": { hi: "सुझाई गई राशि", mr: "सुचवलेली रक्कम" },
   "Pick a day from 1 to 28": { hi: "1 से 28 के बीच कोई दिन चुनें", mr: "1 ते 28 मधला दिवस निवडा" },
+  "{name} is full. Well done.": { hi: "{name} भर गया। शाबाश!", mr: "{name} भरले. छान!" },
   "Plan and chores": { hi: "योजना और घरेलू काम", mr: "योजना आणि घरकामे" },
   "Steps due or late, a day still to plan and chores due (morning), and a journal prompt in the evening.": { hi: "देय या देर से कदम, योजना बनाने को बचा दिन और बाकी घरेलू काम (सुबह), और शाम को जर्नल का सुझाव।", mr: "देय किंवा उशिरा पावले, आखायचा राहिलेला दिवस आणि बाकी घरकामे (सकाळी), आणि संध्याकाळी जर्नलची आठवण." },
   "Start with one goal that matters. Give it a few steps and it shows up on Today and on your plan.": { hi: "एक ज़रूरी लक्ष्य से शुरू करें। कुछ कदम जोड़ें और वह Today और आपकी योजना में दिखेगा।", mr: "एका महत्त्वाच्या ध्येयाने सुरुवात करा. काही पावले जोडा आणि ते Today आणि तुमच्या योजनेत दिसेल." },
