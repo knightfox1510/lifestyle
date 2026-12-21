@@ -38,3 +38,28 @@ describe("search", () => {
     expect(searchPages(idx, "")).toEqual([]);
   });
 });
+
+import { plannerHits } from "@/modules/search-planner";
+describe("planner search", () => {
+  it("shapes rows into hits and never leaks journal text", () => {
+    const hits = plannerHits({
+      goals: [{ id: "g1", title: "Run a 10K", status: "active", scope: "household" }],
+      steps: [{ title: "Run 5 km", goal_id: "g1" }],
+      tasks: [{ title: "Book race", planned_date: "2027-01-05", due_date: null }],
+      journal: [{ entry_date: "2027-01-02", body: "SECRET words" }],
+      jars: [{ id: "j1", name: "Trip", emoji: "🏖️", scope: "personal" }],
+      library: [{ title: "Dune", author: "Herbert", status: "reading" }],
+      chores: [{ name: "Bins", emoji: null }],
+    });
+    expect(hits.map((h) => h.group)).toEqual(["Goals", "Goal steps", "Tasks", "Journal", "Jars", "Library", "Chores"]);
+    expect(hits[0]).toMatchObject({ hint: "shared", href: "/plan/g1" });
+    expect(hits[1]).toMatchObject({ hint: "Run a 10K", href: "/plan/g1" });
+    expect(hits[3].title).toBe("2 January 2027");
+    expect(JSON.stringify(hits)).not.toContain("SECRET");
+    expect(hits[5].hint).toBe("Herbert · reading");
+  });
+  it("lists the planner screens in the page index", () => {
+    const titles = pageIndex().map((p) => p.href);
+    for (const h of ["/plan/tasks", "/plan/focus", "/plan/review", "/journal", "/jars", "/library", "/chores"]) expect(titles).toContain(h);
+  });
+});

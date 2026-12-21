@@ -8,6 +8,7 @@ import { getT } from "@/lib/i18n/server";
 import { MyFeatureToggle } from "../settings/features/toggle";
 import { ShareSelect } from "../settings/sharing/share-select";
 import { WelcomeSteps } from "./steps";
+import { FirstGoal } from "./first-goal";
 
 export const metadata = { title: "Welcome" };
 
@@ -26,6 +27,9 @@ export default async function WelcomePage() {
     <div className="mx-auto max-w-lg">
       <WelcomeSteps
         steps={[
+          ...(session.isShown("goals")
+            ? [{ title: t("What do you want this year?"), intro: t("Start with one goal that matters. Give it a few steps and it shows up on Today and on your plan."), body: <FirstGoal /> }]
+            : []),
           {
             title: t("Pick what you'll use"),
             intro: t("Turn off anything you don't need. It only changes your own menus and Today; nothing is deleted and you can change it any time in Settings."),

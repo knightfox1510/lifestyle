@@ -5,6 +5,9 @@ export type PageEntry = { href: string; title: string; hint: string; module: str
 
 const PAGES: PageEntry[] = [
   { href: "/", title: "Today", hint: "Your day, goals and what's next", module: null, words: "home dashboard rings" },
+  { href: "/plan/tasks", title: "Tasks", hint: "Things to do, plan them into your day", module: "goals", words: "todo to do plan my day" },
+  { href: "/plan/focus", title: "Focus timer", hint: "A focused stretch: climb the summit or keep the fire", module: "goals", words: "pomodoro timer concentrate deep work" },
+  { href: "/plan/review", title: "Weekly review", hint: "What went well and what is next", module: "goals", words: "reflection retro sunday" },
   { href: "/food/plan", title: "Week plan", hint: "Plan meals for the week, shopping day, portions", module: "food_diary", words: "meal plan weekly menu shopping" },
   { href: "/food/goals", title: "Nutrition goals", hint: "Calories, protein, carbs, fat, water", module: "food_diary", words: "macros target diet calories" },
   { href: "/food/report", title: "Weekly food report", hint: "How the week went against your goals", module: "food_diary", words: "nutrition summary" },
