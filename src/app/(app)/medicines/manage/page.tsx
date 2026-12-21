@@ -1,11 +1,14 @@
 import { getSession } from "@/lib/session";
+import { PillLookPicker } from "@/components/pill-look-picker";
 import { Badge, Card, buttonClass } from "@/components/ui";
 import type { Medicine } from "@/lib/types";
-import { DAY_LETTERS, doseLabel, refillInfo } from "@/modules/medicines/logic";
+import { doseLabel, refillInfo } from "@/modules/medicines/logic";
+import { describeRepeat, nextDueOn } from "@/modules/schedule";
 import { formatDate } from "@/modules/medical/meta";
 import { MedicineForm } from "./medicine-form";
-import { deleteMedicine, restockMedicine, setMedicineActive } from "../actions";
-import { todayIn } from "@/lib/dates";
+import { restockMedicine, setMedicineActive } from "../actions";
+import { shortDate, todayIn } from "@/lib/dates";
+import { DeleteMedicineButton } from "./delete-button";
 
 export const metadata = { title: "Manage medicines" };
 
@@ -15,6 +18,7 @@ export default async function ManageMedicinesPage({ searchParams }: PageProps<"/
   const canWrite = session.accessTo("medicines", ownerId) === "write";
   const isOwner = ownerId === session.userId;
   const { edit } = await searchParams;
+  const today = todayIn(session.profile.timezone);
 
   const { data } = await session.supabase
     .from("medicines")
@@ -32,7 +36,7 @@ export default async function ManageMedicinesPage({ searchParams }: PageProps<"/
           key={editing?.id ?? "new"}
           ownerId={ownerId}
           medicine={editing}
-          today={todayIn(session.profile.timezone)}
+          today={today}
           timelineAvailable={session.isModuleEnabled("medical_records")}
         />
       ) : null}
@@ -44,23 +48,28 @@ export default async function ManageMedicinesPage({ searchParams }: PageProps<"/
             <li key={m.id}>
               <Card className={m.active ? "" : "opacity-70"}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                  <PillLookPicker kind="medicine" id={m.id} ownerId={ownerId} shape={(m as { pill_shape?: string | null }).pill_shape ?? null} color={(m as { pill_color?: string | null }).pill_color ?? null} canEdit={canWrite} />
                   <div className="min-w-0">
                     <p className="font-medium">
                       {m.name} {m.strength ? <span className="text-fg-muted">{m.strength}</span> : null}
                     </p>
                     <p className="text-xs text-fg-muted">
                       {doseLabel(m)} · {m.times.length ? m.times.join(", ") : "as needed"}
-                      {m.days_of_week ? ` · ${m.days_of_week.map((d) => DAY_LETTERS[d]).join(" ")}` : ""}
+                      {m.times.length && (m.days_of_week || m.repeat_every_days) ? ` · ${describeRepeat({ days_of_week: m.days_of_week, repeat_every_days: m.repeat_every_days })}${m.repeat_every_days ? `, next ${shortDate(nextDueOn({ days_of_week: null, repeat_every_days: m.repeat_every_days, start: m.start_date }, today) ?? today)}` : ""}` : ""}
                       {m.end_date ? ` · until ${formatDate(m.end_date)}` : ""}
                     </p>
+                    {m.ingredients ? <p className="text-xs text-fg-muted">Contains: {m.ingredients}</p> : null}
                     {m.reason || m.prescribed_by ? (
                       <p className="text-xs text-fg-muted">{[m.reason && `For ${m.reason}`, m.prescribed_by && `Dr: ${m.prescribed_by}`].filter(Boolean).join(" · ")}</p>
                     ) : null}
                   </div>
+                  </div>
                   <div className="flex flex-wrap gap-1">
-                    {!m.active ? <Badge>stopped</Badge> : null}
+                    {!m.active ? <Badge>stopped</Badge> : m.start_date > today ? <Badge tone="accent">starts {shortDate(m.start_date)}</Badge> : m.end_date && m.end_date < today ? <Badge>ended</Badge> : null}
                     {r ? <Badge tone={r.low ? "danger" : "neutral"}>{r.stock} in stock{r.daysLeft !== null ? ` · ~${r.daysLeft}d` : ""}</Badge> : null}
                     {!m.include_in_ai ? <Badge>hidden from AI</Badge> : null}
+                    {m.nutrients && Object.keys(m.nutrients).length ? <Badge tone="accent">counts in nutrients</Badge> : null}
                   </div>
                 </div>
                 {canWrite ? (
@@ -75,11 +84,7 @@ export default async function ManageMedicinesPage({ searchParams }: PageProps<"/
                     <form action={setMedicineActive.bind(null, m.id, ownerId, !m.active)}>
                       <button className={buttonClass("ghost", "sm")}>{m.active ? "Stop" : "Resume"}</button>
                     </form>
-                    {isOwner ? (
-                      <form action={deleteMedicine.bind(null, m.id)}>
-                        <button className={buttonClass("danger", "sm")}>Delete</button>
-                      </form>
-                    ) : null}
+                    {isOwner || m.created_by === session.userId ? <DeleteMedicineButton id={m.id} ownerId={ownerId} name={m.name} /> : null}
                   </div>
                 ) : null}
               </Card>

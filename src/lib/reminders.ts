@@ -2,16 +2,31 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { usualMealTimes } from "@/modules/food/usual-times";
+import { skipKey } from "@/modules/engagement/day-goals";
+import { refillInfo } from "@/modules/medicines/logic";
+import { retestsDue } from "@/modules/medical/labs";
 import { notifyUser } from "@/lib/push";
 import { addDays, dayOfWeek, localDate, localTime, startOfLocalDayIso } from "@/lib/dates";
 import { isScheduledOn } from "@/modules/medicines/logic";
+import { TIMING_LABEL, supplementRepeat, timingTimes } from "@/modules/supplements/meta";
+import { isDueOn } from "@/modules/schedule";
 import { nextOccurrence } from "@/modules/occasions/logic";
-import type { Occasion } from "@/lib/types";
+import type { Occasion, LabResult } from "@/lib/types";
 import { daysUntil } from "@/modules/pantry/match";
-import { generateDigest, weekStart } from "@/lib/digest";
+import { digestInputs, generateDigest, saveDigest, weekStart } from "@/lib/digest";
+import { collectBatches, submitBatch } from "@/lib/ai/batch";
+import { applySeasons, seasonPrompt, seasonShows, type SeasonShow } from "@/lib/watch-seasons";
+import { seasonCheckSchema } from "@/lib/ai/watch-schemas";
+import { toGeminiSchema } from "@/lib/ai/schemas";
+import { goalNudge, weekStartOf, type FitnessGoal } from "@/modules/fitness/goals";
+import { KIND_META } from "@/modules/fitness/meta";
 import { loadDays, waterSettings } from "@/lib/today";
 import { serviceSession } from "@/lib/service-session";
-import type { FitnessClass, Medicine, NotificationPrefs, Profile } from "@/lib/types";
+import type { FitnessClass, Medicine, NotificationPrefs, Profile, Supplement, WorkoutKind } from "@/lib/types";
+
+/** When the weekly-goal nudge goes out (local time): early evening, still time for a walk or the gym. */
+const GOAL_NUDGE_MINUTES = 18 * 60 + 30;
 import { makeT, isLang } from "@/lib/i18n/core";
 import { WINDOW_MINUTES, dueWaterSlot, inQuietHours, inWindow, shouldRemind, toMinutes } from "@/modules/notifications/timing";
 
@@ -23,6 +38,7 @@ const DEFAULT_PREFS: Omit<NotificationPrefs, "user_id"> = {
   maintenance: true,
   child: true,
   digest: true,
+  digest_ai: false,
   occasions: true,
   travel: true,
   water: false,
@@ -93,6 +109,11 @@ async function remindUser(
   };
 
   // Medicine doses: always (even in quiet hours: they're time-critical).
+  // A day closed with "Close my day": its evening nudges stop, and anything skipped on purpose isn't chased.
+  const { data: closeRow } = await admin.from("day_closes").select("closed_at, skipped").eq("owner_id", profile.id).eq("day", today).maybeSingle();
+  const closedToday = Boolean(closeRow?.closed_at);
+  const skippedToday = new Set<string>((closeRow?.skipped as string[] | null) ?? []);
+
   if (prefs.medicines && on("medicines")) {
     const [{ data: meds }, { data: doses }] = await Promise.all([
       admin.from("medicines").select("*").eq("owner_id", profile.id).eq("active", true),
@@ -101,12 +122,36 @@ async function remindUser(
     const due = ((meds ?? []) as Medicine[]).flatMap((m) =>
       isScheduledOn(m, today) ? m.times.filter((t) => inWindow(time, toMinutes(t)) && !(doses ?? []).some((d: { medicine_id: string; scheduled_time: string | null }) => d.medicine_id === m.id && d.scheduled_time === t)).map((t) => ({ m, t })) : [],
     );
-    for (const { m, t } of due) {
+    for (const { m, t } of due.filter(({ m, t }) => !skippedToday.has(skipKey.dose(m.id, t)))) {
       await send("medicine", `med:${m.id}:${today}:${t}`, `💊 ${tr("Time for {name}", { name: m.name })}`, `${m.dose_amount} ${m.dose_unit}${m.instructions ? ` · ${m.instructions}` : ""} (${t})`, "/medicines");
+    }
+    // One follow-up 30 minutes later if it still isn't logged.
+    const late = ((meds ?? []) as Medicine[]).flatMap((m) =>
+      isScheduledOn(m, today) ? m.times.filter((t) => inWindow(time, toMinutes(t) + 30) && !(doses ?? []).some((d: { medicine_id: string; scheduled_time: string | null }) => d.medicine_id === m.id && d.scheduled_time === t)).map((t) => ({ m, t })) : [],
+    );
+    for (const { m, t } of late.filter(({ m, t }) => !skippedToday.has(skipKey.dose(m.id, t)))) {
+      await send("medicine", `medlate:${m.id}:${today}:${t}`, `⏰ ${tr("Still to take: {name}", { name: m.name })}`, tr("It was due at {time}. Tap to log it.", { time: t }), "/medicines");
     }
   }
 
   if (quiet) return result;
+
+  // Supplements: one nudge per time of day ("Morning supplements: D3, B12"), at the person's own times.
+  if (prefs.medicines && on("supplements") && !closedToday) {
+    const [{ data: sups }, { data: logs }] = await Promise.all([
+      admin.from("supplements").select("*").eq("owner_id", profile.id).eq("active", true),
+      admin.from("supplement_logs").select("supplement_id").eq("owner_id", profile.id).eq("log_date", today),
+    ]);
+    const times = timingTimes((profile as { supplement_times?: Record<string, string> | null }).supplement_times);
+    const taken = new Set(((logs ?? []) as { supplement_id: string }[]).map((l) => l.supplement_id));
+    const due = ((sups ?? []) as (Supplement & { created_at: string })[]).filter(
+      (x) => !taken.has(x.id) && times[x.timing] && inWindow(time, toMinutes(times[x.timing]!)) && isDueOn(supplementRepeat(x, (iso) => localDate(iso, tz)), today),
+    );
+    for (const timing of [...new Set(due.map((x) => x.timing))]) {
+      const names = due.filter((x) => x.timing === timing).map((x) => x.name);
+      await send("supplement", `supp:${timing}:${today}`, `🌿 ${tr("{when} supplements", { when: tr(TIMING_LABEL[timing]) })}`, names.join(", "), "/medicines");
+    }
+  }
 
   // Fitness classes, N minutes before.
   if (prefs.fitness && on("fitness")) {
@@ -121,10 +166,20 @@ async function remindUser(
         await send("fitness", `fit:${c.id}:${classDay}`, `🏋️ ${tr("{name} at {time}", { name: c.name, time: c.start_time.slice(0, 5) })}`, `${c.duration_minutes} min${c.location ? ` · ${c.location}` : ""}`, "/fitness");
       }
     }
+    // Weekly goals that are slipping: one nudge in the early evening, while there's still time to go.
+    if (!closedToday && inWindow(time, GOAL_NUDGE_MINUTES)) {
+      const ws = weekStartOf(today);
+      const [{ data: goals }, { data: wlogs }] = await Promise.all([
+        admin.from("fitness_goals").select("kind, times_per_week, min_minutes").eq("owner_id", profile.id).eq("active", true),
+        admin.from("workout_logs").select("performed_on, kind, status, duration_minutes").eq("owner_id", profile.id).gte("performed_on", ws),
+      ]);
+      const nudge = goals?.length ? goalNudge(goals as FitnessGoal[], (wlogs ?? []) as never, today, (k) => (k === "any" ? tr("Workouts") : tr(KIND_META[k as WorkoutKind]?.label ?? k))) : null;
+      if (nudge) await send("fitness", `fitgoal:${today}`, nudge.title, nudge.body, "/fitness");
+    }
   }
 
   // Water: at each slot between start and end, only if behind pace.
-  if (prefs.water) {
+  if (prefs.water && !closedToday && !skippedToday.has(skipKey.water)) {
     const [{ data: drinks }, { data: goal }] = await Promise.all([
       admin.from("fluid_intake").select("volume_ml, occurred_at, drink").eq("owner_id", profile.id).gte("occurred_at", startOfLocalDayIso(today)),
       prefs.water_target_ml ? Promise.resolve({ data: null }) : admin.from("nutrition_goals").select("water_ml").eq("owner_id", profile.id).maybeSingle(),
@@ -155,15 +210,29 @@ async function remindUser(
     }
   }
 
+  // Meals: a nudge ~45 minutes after the time this person usually logs a meal, if it isn't logged yet today.
+  if (prefs.close_day && on("food_diary") && !closedToday) {
+    const { data: recent } = await admin.from("food_entries").select("eaten_at, meal").eq("owner_id", profile.id).gte("eaten_at", new Date(now.getTime() - 22 * 864e5).toISOString()).limit(800);
+    const rows = (recent ?? []) as { eaten_at: string; meal: string }[];
+    const usual = usualMealTimes(rows.filter((r) => localDate(r.eaten_at, tz) !== today).map((r) => ({ day: localDate(r.eaten_at, tz), meal: r.meal, minutes: toMinutes(localTime(r.eaten_at, tz)) })));
+    for (const [meal, at] of Object.entries(usual) as ["breakfast" | "lunch" | "dinner", number][]) {
+      if (!inWindow(time, at + 45)) continue;
+      if (rows.some((r) => r.meal === meal && localDate(r.eaten_at, tz) === today)) continue;
+      const label = tr(meal === "breakfast" ? "Breakfast" : meal === "lunch" ? "Lunch" : "Dinner");
+      await send("meal", `meal:${meal}:${today}`, `🍛 ${tr("{meal} not logged yet", { meal: label })}`, tr("Say it or snap it: it takes a few seconds."), `/food?meal=${meal}`);
+    }
+  }
+
   // Evening "close your day": one nudge, only if goals are left.
-  if (prefs.close_day && inWindow(time, toMinutes(prefs.close_day_time.slice(0, 5)))) {
+  if (prefs.close_day && !closedToday && inWindow(time, toMinutes(prefs.close_day_time.slice(0, 5)))) {
     const water = await waterSettings(admin, profile.id);
     const day = await loadDays(admin, profile.id, {
       tz,
       today,
       days: 1,
-      enabled: { medicines: on("medicines"), food: on("food_diary"), checkin: on("checkin") },
+      enabled: { medicines: on("medicines"), food: on("food_diary"), checkin: on("checkin"), supplements: on("supplements") },
       waterTarget: water.target,
+      supplementTimes: (profile as { supplement_times?: Record<string, string> | null }).supplement_times,
     });
     const left = day.today.rings.filter((r) => r.pct < 1).length;
     if (day.today.rings.length && left > 0) {
@@ -173,6 +242,34 @@ async function remindUser(
 
   // Daily digest of due things, at the person's chosen hour.
   const dailyNow = inWindow(time, prefs.daily_hour * 60, WINDOW_MINUTES);
+
+  // Refills: one nudge (at the daily hour) when a medicine is down to ~5 days, again only after it's restocked and runs low again.
+  if (dailyNow && prefs.medicines && on("medicines")) {
+    const { data: meds } = await admin.from("medicines").select("*").eq("owner_id", profile.id).eq("active", true).not("stock_count", "is", null);
+    for (const m of (meds ?? []) as Medicine[]) {
+      if (m.end_date && m.end_date < today) continue;
+      const r = refillInfo(m, today);
+      if (!r?.low) continue;
+      await send("refill", `refill:${m.id}:${m.stock_count}`, `💊 ${tr("Time to reorder {name}", { name: m.name })}`, r.daysLeft !== null ? tr("About {n} days left. Your refill list is in Medicines.", { n: r.daysLeft }) : tr("Running low. Your refill list is in Medicines."), "/medicines");
+    }
+  }
+
+  // Lab re-checks: one nudge (at the daily hour) when an out-of-range test is due to be re-done.
+  if (dailyNow && on("medical_records")) {
+    const { data: labRows } = await admin.from("lab_results").select("id, marker, test_date, flag, value, value_text, unit, panel").eq("owner_id", profile.id).gte("test_date", addDays(today, -730)).limit(2000);
+    for (const r of retestsDue((labRows ?? []) as LabResult[], today).filter((x) => x.status === "due")) {
+      await send("lab_retest", `retest:${r.marker.toLowerCase()}:${r.lastDate}`, `🧪 ${tr("Time to re-check {marker}", { marker: r.marker })}`, tr("It was {value} on {date}. Book the test, or ask your doctor.", { value: r.value, date: r.lastDate }), "/medical/labs");
+    }
+  }
+
+  // AI coach: once a plan's review date arrives, one nudge (at the daily hour) to see how it went.
+  if (dailyNow && on("body_recomp")) {
+    const { data: rep } = await admin.from("coach_reports").select("id, created_at, result").eq("owner_id", profile.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const review = (rep?.result as { plan?: { review_in_days?: number } } | undefined)?.plan?.review_in_days;
+    if (rep && review && addDays(localDate(rep.created_at, tz), review) <= today) {
+      await send("coach", `coach:${rep.id}`, `🧭 ${tr("Coach check-in")}`, tr("{n} days on your plan: see how it went and get the next one.", { n: review }), "/");
+    }
+  }
   if (dailyNow) {
     if (prefs.expiries && on("pantry")) {
       const { data } = await admin.from("pantry_items").select("name, expires_on").eq("household_id", hid).is("used_up_at", null).lte("expires_on", addDays(today, 1)).gte("expires_on", today);
@@ -241,22 +338,73 @@ async function remindUser(
     }
   }
 
-  // Weekly AI digest: Sunday 18:00 local.
-  if (prefs.digest && dayOfWeek(today) === 0 && inWindow(time, 18 * 60)) {
+  // Weekly summary, Sunday 18:00 local. Built from the week's numbers (free) unless the person chose
+  // "write it with AI": then it goes to Google's half-price batch mode and arrives a little later.
+  const sundayNow = dayOfWeek(today) === 0 && inWindow(time, 18 * 60);
+  const needSession = sundayNow || (await admin.from("ai_batches").select("id", { count: "exact", head: true }).eq("user_id", profile.id).eq("status", "pending")).count || (new Date(`${today}T12:00:00Z`).getUTCDate() === 1 && inWindow(time, prefs.daily_hour * 60, WINDOW_MINUTES));
+  const session = needSession ? await serviceSession(profile.id) : null;
+  if (session && prefs.digest && sundayNow) {
     const ws = weekStart(today);
-    const { data: existing } = await admin.from("digests").select("id").eq("user_id", profile.id).eq("week_start", ws).maybeSingle();
-    if (!existing) {
-      const session = await serviceSession(profile.id);
-      if (session) {
-        try {
+    const [{ data: existing }, { count: queued }] = await Promise.all([
+      admin.from("digests").select("id").eq("user_id", profile.id).eq("week_start", ws).maybeSingle(),
+      admin.from("ai_batches").select("id", { count: "exact", head: true }).eq("user_id", profile.id).eq("feature", "weekly_digest").gte("created_at", new Date(now.getTime() - 20 * 3600_000).toISOString()),
+    ]);
+    if (!existing && !queued) {
+      try {
+        const wantsAi = Boolean((prefs as { digest_ai?: boolean }).digest_ai);
+        const input = wantsAi ? await digestInputs(session, { ai: true }) : null;
+        const queuedNow = input?.request ? await submitBatch(admin, session, "weekly_digest", input.request, { ws }, { usedHealth: input.usedHealth }).catch(() => false) : false;
+        if (!queuedNow) {
           await generateDigest(session);
           result.digests += 1;
           await send("digest", `digest:${ws}`, `📬 ${tr("Your weekly summary is ready")}`, tr("Wins, things to watch and what's coming up."), "/digest/wrap");
-        } catch (err) {
-          console.warn("digest failed", profile.id, (err as Error).message);
         }
+      } catch (err) {
+        console.warn("digest failed", profile.id, (err as Error).message);
       }
     }
+  }
+
+  // Once a month (the 1st, at the daily hour), the household creator's run checks the watchlist's series for new seasons, in batch mode.
+  if (session && new Date(`${today}T12:00:00Z`).getUTCDate() === 1 && inWindow(time, prefs.daily_hour * 60, WINDOW_MINUTES) && session.household.created_by === profile.id && on("watchlist")) {
+    const { count: recent } = await admin.from("ai_batches").select("id", { count: "exact", head: true }).eq("household_id", hid).eq("feature", "watch_seasons").gte("created_at", new Date(now.getTime() - 20 * 864e5).toISOString());
+    const shows = recent ? [] : await seasonShows(admin, hid);
+    if (shows.length) {
+      await submitBatch(admin, session, "watch_seasons", { contents: seasonPrompt(shows), config: { temperature: 0.1, tools: [{ googleSearch: {} }], responseMimeType: "application/json", responseJsonSchema: toGeminiSchema(seasonCheckSchema) } }, { shows }).catch((e) => console.warn("season batch failed", (e as Error).message));
+    }
+  }
+
+  // Batch jobs that have finished since the last run.
+  if (session) {
+    const notices = await collectBatches(admin, session, {
+      weekly_digest: {
+        onDone: async ({ text }, p) => {
+          await saveDigest(profile.id, String(p.ws), text);
+          result.digests += 1;
+          return { kind: "digest", refKey: `digest:${p.ws}`, title: `📬 ${tr("Your weekly summary is ready")}`, body: tr("Wins, things to watch and what's coming up."), url: "/digest/wrap" };
+        },
+        onFail: async (p) => {
+          await generateDigest(session);
+          return { kind: "digest", refKey: `digest:${p.ws}`, title: `📬 ${tr("Your weekly summary is ready")}`, body: tr("Wins, things to watch and what's coming up."), url: "/digest/wrap" };
+        },
+      },
+      watch_seasons: {
+        onDone: async ({ text }, p) => {
+          let parsed;
+          try {
+            parsed = seasonCheckSchema.safeParse(JSON.parse(text.replace(/^```(json)?|```$/g, "")));
+          } catch {
+            return null;
+          }
+          if (!parsed.success) return null;
+          const shows = (p.shows ?? []) as SeasonShow[];
+          const fresh = await applySeasons(admin, hid, shows, parsed.data);
+          return fresh ? { kind: "watchlist", refKey: `seasons:${today}`, title: `🆕 ${fresh === 1 ? tr("A show you watch has a new season") : tr("{n} shows you watch have new seasons", { n: fresh })}`, body: tr("See them on the watchlist."), url: "/watchlist" } : null;
+        },
+        onFail: async () => null,
+      },
+    });
+    for (const n of notices) await send(n.kind, n.refKey, n.title, n.body, n.url);
   }
   return result;
 }

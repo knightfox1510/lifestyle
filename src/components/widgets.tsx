@@ -11,7 +11,7 @@ import { AskAiWidget } from "@/components/ask-ai-widget";
 import { BladderQuickButtons, GroceryQuickAdd, QuickWeighIn } from "@/components/phase1-widgets";
 import { QuickLogBox } from "@/components/quick-log-box";
 import { WaterButtons } from "@/components/water-buttons";
-import { waterTarget, waterToday } from "@/lib/water";
+import { waterTarget, waterToday, waterAccess } from "@/lib/water";
 import { loadMeetings } from "@/lib/calendar/feed";
 import { dayLoad, insights } from "@/modules/calendar/day";
 import { loadDays, waterSettings } from "@/lib/today";
@@ -25,6 +25,8 @@ import { DoseButtons } from "@/app/(app)/medicines/dose-buttons";
 import { SupplementChecklist } from "@/app/(app)/supplements/checklist";
 import { CheckinForm } from "@/app/(app)/checkin/checkin-form";
 import { HabitGrid } from "@/app/(app)/habits/habit-grid";
+import { isDueOn } from "@/modules/schedule";
+import { supplementRepeat } from "@/modules/supplements/meta";
 import { addDays, lastNDays, localDate, localTime, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import { streak } from "@/lib/streak";
 import { slotsForDay, doseLabel } from "@/modules/medicines/logic";
@@ -62,7 +64,7 @@ export async function WidgetFrame({ size, title, href, children }: { size: Widge
 export async function Widget({ widgetKey, size, session }: { widgetKey: string; size: WidgetSize; session: AppSession }) {
   const def = WIDGET_BY_KEY[widgetKey];
   if (!def) return null;
-  if (def.module && !session.isModuleEnabled(def.module)) return null;
+  if (def.module && !session.isShown(def.module)) return null;
   const subject = session.subject;
   const isSelf = subject.user_id === session.userId;
   const t = await getT(session);
@@ -204,7 +206,9 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
         session.supabase.from("supplements").select("*").eq("owner_id", subject.user_id).eq("active", true).order("sort"),
         session.supabase.from("supplement_logs").select("supplement_id").eq("owner_id", subject.user_id).eq("log_date", today),
       ]);
-      const sups = (s ?? []) as Supplement[];
+      const tzw = session.profile.timezone;
+      // Only what's due today (weekly / every-few-days ones show on their days).
+      const sups = ((s ?? []) as (Supplement & { created_at: string })[]).filter((x) => isDueOn(supplementRepeat(x, (iso) => localDate(iso, tzw)), today));
       return (
         <WidgetFrame size={size} title="Supplements" href="/supplements">
           {sups.length ? (
@@ -343,11 +347,13 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
     }
 
     case "core.water": {
-      // Always your own water (logging is per person); the target comes from reminders or food goals.
-      const [{ ml }, target] = await Promise.all([waterToday(session), waterTarget(session)]);
+      // The person you're viewing, if they share their water with you; otherwise your own.
+      const acc = isSelf ? "write" : waterAccess(session, subject.user_id);
+      const owner = acc === "none" ? session.userId : subject.user_id;
+      const [{ ml }, target] = await Promise.all([waterToday(session, owner), waterTarget(session, owner)]);
       const pct = Math.min(100, (ml / target) * 100);
       return (
-        <WidgetFrame size={size} title={isSelf ? "Water" : "Your water"} href="/settings/notifications">
+        <WidgetFrame size={size} title={isSelf ? "Water" : acc === "none" ? "Your water" : `${t("Water")}: ${subject.display_name}`} href="/settings/notifications">
           <p className="text-2xl font-semibold tabular-nums">
             {ml.toLocaleString("en-IN")}
             <span className="text-sm font-normal text-fg-muted"> / {target.toLocaleString("en-IN")} ml</span>
@@ -355,7 +361,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
           <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="Water today">
             <div className="h-full rounded-full bg-series-2" style={{ width: `${pct}%` }} />
           </div>
-          <WaterButtons />
+          {acc === "write" ? <WaterButtons ownerId={owner === session.userId ? undefined : owner} /> : null}
         </WidgetFrame>
       );
     }
@@ -454,7 +460,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const { data: r } = ids.length ? await session.supabase.from("recipes").select("id, title").in("id", ids) : { data: [] };
       const titles = new Map(((r ?? []) as Pick<Recipe, "id" | "title">[]).map((x) => [x.id, x.title]));
       return (
-        <WidgetFrame size={size} title="Today's meals" href="/recipes/plan">
+        <WidgetFrame size={size} title="Today's meals" href="/food/plan">
           {plan.length ? (
             <ul className="space-y-1 text-sm">
               {plan.map((p) => (
@@ -619,7 +625,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
     case "core.coming_up": {
       const today = todayIn(session.profile.timezone);
       const until = addDays(today, 30);
-      const on = (k: string) => session.isModuleEnabled(k);
+      const on = (k: string) => session.isShown(k);
       const [m, d, sb] = await Promise.all([
         on("maintenance") ? session.supabase.from("maintenance_tasks").select("title, next_due_on").eq("household_id", session.household.id).lte("next_due_on", until) : null,
         on("documents") ? session.supabase.from("documents").select("title, expires_on").eq("household_id", session.household.id).lte("expires_on", addDays(today, 60)) : null,

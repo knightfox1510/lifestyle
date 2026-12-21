@@ -1,10 +1,12 @@
 "use server";
 
 import { z } from "zod";
-import { errorMessage, refreshModule, requireWrite } from "@/lib/guards";
-import { getSession } from "@/lib/session";
-import { todayIn } from "@/lib/dates";
+import { dbErrorMessage, errorMessage, isMissingColumn, refreshModule, requireWrite } from "@/lib/guards";
+import { todayIn, zonedIso } from "@/lib/dates";
 import { MEDICINE_FORMS, type ActionResult } from "@/lib/types";
+import { SUPPLEMENT_KEYS } from "@/modules/nutrition/supplements";
+
+const NUTRIENT_KEYS_FOR_MEDS = SUPPLEMENT_KEYS as [string, ...string[]];
 
 const MODULE = "medicines";
 const blankToNull = (v: unknown) => (typeof v === "string" && v.trim() === "" ? null : v);
@@ -24,6 +26,7 @@ const medicineSchema = z
     instructions: optText(300),
     times: z.array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Times must be HH:MM")).max(8),
     days_of_week: z.array(z.coerce.number().int().min(0).max(6)).max(7),
+    repeat_every_days: z.preprocess(blankToNull, z.coerce.number().int().min(2).max(365).nullable()),
     start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a start date"),
     end_date: optDate,
     stock_count: optNum,
@@ -32,6 +35,18 @@ const medicineSchema = z
     prescribed_by: optText(120),
     include_in_ai: z.boolean(),
     add_to_timeline: z.boolean(),
+    ingredients: optText(400),
+    nutrients: z.preprocess(
+      (v) => {
+        if (typeof v !== "string" || !v.trim()) return {};
+        try {
+          return JSON.parse(v);
+        } catch {
+          return {};
+        }
+      },
+      z.partialRecord(z.enum(NUTRIENT_KEYS_FOR_MEDS), z.number().min(0).max(100000)),
+    ),
   })
   .refine((v) => !v.end_date || v.end_date >= v.start_date, { message: "End date is before start date" });
 
@@ -51,16 +66,32 @@ export async function saveMedicine(_: ActionResult | null, form: FormData): Prom
     days_of_week: days_of_week.length === 0 || days_of_week.length === 7 ? null : [...new Set(days_of_week)].sort(),
   };
 
+  // Databases without the composition/nutrients columns yet still save the rest.
+  const { ingredients, nutrients, repeat_every_days, ...basic } = row;
+  let note = "";
   try {
     const session = await requireWrite(MODULE, ownerId);
     if (id) {
-      const { error } = await session.supabase.from("medicines").update(row).eq("id", id).eq("owner_id", ownerId);
-      if (error) return { error: "Couldn't save the medicine." };
+      let { error } = await session.supabase.from("medicines").update(row).eq("id", id).eq("owner_id", ownerId);
+      if (isMissingColumn(error)) {
+        ({ error } = await session.supabase.from("medicines").update(basic).eq("id", id).eq("owner_id", ownerId));
+        if (!error && (ingredients || Object.keys(nutrients).length || repeat_every_days)) note = " Some details (composition, nutrients, every-N-days) weren't saved: run the latest database update in Supabase.";
+      }
+      if (error) {
+        console.error("save medicine failed", error.code, error.message);
+        return { error: dbErrorMessage(error, "Couldn't save the medicine.") };
+      }
     } else {
-      const { error } = await session.supabase
-        .from("medicines")
-        .insert({ ...row, owner_id: ownerId, created_by: session.userId, household_id: session.household.id });
-      if (error) return { error: "Couldn't add the medicine." };
+      const meta = { owner_id: ownerId, created_by: session.userId, household_id: session.household.id };
+      let { error } = await session.supabase.from("medicines").insert({ ...row, ...meta });
+      if (isMissingColumn(error)) {
+        ({ error } = await session.supabase.from("medicines").insert({ ...basic, ...meta }));
+        if (!error && (ingredients || Object.keys(nutrients).length || repeat_every_days)) note = " Some details (composition, nutrients, every-N-days) weren't saved: run the latest database update in Supabase.";
+      }
+      if (error) {
+        console.error("add medicine failed", error.code, error.message);
+        return { error: dbErrorMessage(error, "Couldn't add the medicine.") };
+      }
 
       // Mirror into the medical timeline so history (and AI) sees it.
       if (add_to_timeline && session.isModuleEnabled("medical_records") && session.accessTo("medical_records", ownerId) === "write") {
@@ -86,7 +117,7 @@ export async function saveMedicine(_: ActionResult | null, form: FormData): Prom
     return { error: errorMessage(e) };
   }
   refreshModule("/medicines");
-  return { ok: true, message: id ? "Saved." : "Medicine added." };
+  return { ok: true, message: (id ? "Saved." : "Medicine added.") + note };
 }
 
 export async function setMedicineActive(id: string, ownerId: string, active: boolean) {
@@ -99,10 +130,23 @@ export async function setMedicineActive(id: string, ownerId: string, active: boo
   refreshModule("/medicines");
 }
 
-export async function deleteMedicine(id: string) {
-  const session = await getSession();
-  await session.supabase.from("medicines").delete().eq("id", id).eq("owner_id", session.userId);
+/**
+ * Removes a medicine added by mistake, with its dose history. The owner can
+ * always; a partner with write access can remove ones they added.
+ */
+export async function deleteMedicine(id: string, ownerId: string): Promise<ActionResult> {
+  if (!z.uuid().safeParse(id).success) return { error: "Not found." };
+  try {
+    const session = await requireWrite(MODULE, ownerId);
+    const { data, error } = await session.supabase.from("medicines").delete().eq("id", id).eq("owner_id", ownerId).select("id");
+    if (error || !data?.length) {
+      return { error: ownerId === session.userId ? "Couldn't delete the medicine." : "Only the person it belongs to, or whoever added it, can delete it. Stop it instead." };
+    }
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
   refreshModule("/medicines");
+  return { ok: true, message: "Medicine deleted." };
 }
 
 export async function restockMedicine(id: string, ownerId: string, form: FormData) {
@@ -117,17 +161,33 @@ export async function restockMedicine(id: string, ownerId: string, form: FormDat
   refreshModule("/medicines");
 }
 
-/** Mark a scheduled slot (or an as-needed dose when time is null) taken or skipped. */
+/**
+ * Mark a scheduled slot (or an as-needed dose when time is null) taken or
+ * skipped, today or on an earlier day. Past doses are timed at their slot
+ * (as-needed ones at noon), and logging a day before the medicine's start
+ * date moves the start date back to it.
+ */
 export async function logDose(
   medicineId: string,
   ownerId: string,
   date: string,
   time: string | null,
   status: "taken" | "skipped",
+  /** When it was actually taken (a tap saved offline and sent later); within the last 3 days. */
+  takenAtIso?: string,
 ): Promise<ActionResult> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (time !== null && !/^\d{2}:\d{2}$/.test(time))) return { error: "Invalid slot" };
   try {
     const session = await requireWrite(MODULE, ownerId);
+    const tz = session.profile.timezone;
+    const today = todayIn(tz);
+    if (date > today) return { error: "You can't log a dose for a future day." };
+    const queued = takenAtIso && Date.parse(takenAtIso) <= Date.now() && Date.parse(takenAtIso) > Date.now() - 3 * 864e5 ? new Date(takenAtIso).toISOString() : null;
+    const takenAt = queued ?? (date < today ? zonedIso(date, time ?? "12:00", tz) : new Date().toISOString());
+    if (date < today) {
+      const { data: med } = await session.supabase.from("medicines").select("start_date").eq("id", medicineId).maybeSingle();
+      if (med && date < med.start_date && med.start_date <= today) await session.supabase.from("medicines").update({ start_date: date }).eq("id", medicineId);
+    }
     if (time) {
       const { data: existing } = await session.supabase
         .from("medicine_doses")
@@ -137,7 +197,7 @@ export async function logDose(
         .eq("scheduled_time", time)
         .maybeSingle();
       if (existing) {
-        await session.supabase.from("medicine_doses").update({ status, taken_at: new Date().toISOString() }).eq("id", existing.id);
+        await session.supabase.from("medicine_doses").update({ status, taken_at: takenAt }).eq("id", existing.id);
         refreshModule("/medicines");
         return { ok: true, id: existing.id };
       }
@@ -148,6 +208,7 @@ export async function logDose(
       scheduled_date: date,
       scheduled_time: time,
       status,
+      taken_at: takenAt,
       logged_by: session.userId,
     }).select("id").single();
     if (error) return { error: "Couldn't log the dose." };
@@ -162,4 +223,23 @@ export async function undoDose(doseId: string, ownerId: string) {
   const session = await requireWrite(MODULE, ownerId);
   await session.supabase.from("medicine_doses").delete().eq("id", doseId);
   refreshModule("/medicines");
+}
+
+/** Fix a logged dose: taken or skipped, and the time it was taken. */
+export async function updateDose(doseId: string, ownerId: string, input: Record<string, unknown>): Promise<ActionResult> {
+  const parsed = z.object({ status: z.enum(["taken", "skipped"]), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Pick a time") }).safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  try {
+    const session = await requireWrite(MODULE, ownerId);
+    const { data: dose } = await session.supabase.from("medicine_doses").select("scheduled_date").eq("id", doseId).eq("owner_id", ownerId).maybeSingle();
+    if (!dose) return { error: "Dose not found." };
+    const takenAt = zonedIso(dose.scheduled_date, parsed.data.time, session.profile.timezone);
+    if (Date.parse(takenAt) > Date.now() + 5 * 60_000) return { error: "That time is in the future." };
+    const { error } = await session.supabase.from("medicine_doses").update({ status: parsed.data.status, taken_at: takenAt }).eq("id", doseId).eq("owner_id", ownerId);
+    if (error) return { error: dbErrorMessage(error, "Couldn't save the dose.") };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refreshModule("/medicines");
+  return { ok: true, message: "Dose updated." };
 }

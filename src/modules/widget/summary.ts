@@ -92,10 +92,12 @@ export function shapeSummary(i: SummaryInput): WidgetSummary {
     },
     4,
   );
-  const next: WidgetNext[] = items.map((it) => {
-    if (it.kind === "dose") return { kind: "dose", medicineId: it.medicineId, time: it.time, overdue: it.overdue, ...redactDose(it, i.privacy) };
-    if (it.kind === "water") return { kind: "water", ml: it.ml, target: it.target, behind: it.behind };
-    return it;
+  // Supplements aren't part of the widget contract yet; v1 clients only know doses, water, meals and the check-in.
+  const next: WidgetNext[] = items.flatMap((it): WidgetNext[] => {
+    if (it.kind === "supplement") return [];
+    if (it.kind === "dose") return [{ kind: "dose", medicineId: it.medicineId, time: it.time, overdue: it.overdue, ...redactDose(it, i.privacy) }];
+    if (it.kind === "water") return [{ kind: "water", ml: it.ml, target: it.target, behind: it.behind }];
+    return [it];
   });
 
   const upcoming = i.enabled.medicines

@@ -5,8 +5,10 @@ import Link from "next/link";
 import { Button, Card, Checkbox, Field, Input, Select, Textarea, cx } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { MEDICINE_FORMS, type Medicine } from "@/lib/types";
-import { DAY_LETTERS } from "@/modules/medicines/logic";
+import { FrequencyPicker, repeatColumns, type FrequencyValue } from "@/components/frequency-picker";
+import { frequencyOf } from "@/modules/schedule";
 import { saveMedicine } from "../actions";
+import { MedicineLookupButtons, MedicineNutrientFields } from "./medicine-lookup";
 
 const PRESETS: Record<string, string[]> = {
   "Once a day": ["08:00"],
@@ -29,12 +31,30 @@ export function MedicineForm({
 }) {
   const [open, setOpen] = useState(Boolean(medicine));
   const [times, setTimes] = useState<string[]>(medicine?.times ?? ["08:00"]);
-  const [days, setDays] = useState<number[]>(medicine?.days_of_week ?? [0, 1, 2, 3, 4, 5, 6]);
+  const [freq, setFreq] = useState<FrequencyValue>(() => {
+    const r = { days_of_week: medicine?.days_of_week ?? null, repeat_every_days: medicine?.repeat_every_days ?? null };
+    return { frequency: frequencyOf(r), days: r.days_of_week ?? [0, 1, 2, 3, 4, 5, 6], every: r.repeat_every_days ?? 14 };
+  });
+  const cols = repeatColumns(freq);
+  const days = cols.days_of_week ?? [];
+  const [name, setName] = useState(medicine?.name ?? "");
+  const [strength, setStrength] = useState(medicine?.strength ?? "");
+  const [form, setForm] = useState<string>(medicine?.form ?? "tablet");
+  const [unit, setUnit] = useState(medicine?.dose_unit ?? "tablet");
+  const [ingredients, setIngredients] = useState(medicine?.ingredients ?? "");
+  const [nutrients, setNutrients] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(medicine?.nutrients ?? {}).map(([k, v]) => [k, String(v)])));
+  const nutrientJson = JSON.stringify(Object.fromEntries(Object.entries(nutrients).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v as number) && (v as number) > 0)));
   const [state, action] = useActionState(async (prev: Awaited<ReturnType<typeof saveMedicine>> | null, form: FormData) => {
     const res = await saveMedicine(prev, form);
     if (res.ok && !medicine) {
       setTimes(["08:00"]);
-      setDays([0, 1, 2, 3, 4, 5, 6]);
+      setFreq({ frequency: "daily", days: [0, 1, 2, 3, 4, 5, 6], every: 14 });
+      setName("");
+      setStrength("");
+      setForm("tablet");
+      setUnit("tablet");
+      setIngredients("");
+      setNutrients({});
     }
     return res;
   }, null);
@@ -55,19 +75,36 @@ export function MedicineForm({
         {times.map((t, i) => (
           <input key={i} type="hidden" name="times" value={t} />
         ))}
+        <input type="hidden" name="repeat_every_days" value={cols.repeat_every_days ?? ""} />
         {days.map((d) => (
           <input key={d} type="hidden" name="days_of_week" value={d} />
         ))}
+        <input type="hidden" name="nutrients" value={nutrientJson} />
         <h2 className="font-semibold">{medicine ? `Edit ${medicine.name}` : "New medicine"}</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Name" className="sm:col-span-2">
-            <Input name="name" required maxLength={120} defaultValue={medicine?.name} placeholder="e.g. Solifenacin" />
+            <Input name="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Solifenacin" />
           </Field>
           <Field label="Strength">
-            <Input name="strength" maxLength={60} defaultValue={medicine?.strength ?? ""} placeholder="5 mg" />
+            <Input name="strength" maxLength={60} value={strength} onChange={(e) => setStrength(e.target.value)} placeholder="5 mg" />
+          </Field>
+          <MedicineLookupButtons
+            name={name}
+            strength={strength}
+            onResult={(info) => {
+              if (info.name && !name.trim()) setName(info.name);
+              if (info.strength && !strength.trim()) setStrength(info.strength);
+              if (info.form) setForm(info.form);
+              if (info.unit) setUnit(info.unit);
+              if (info.ingredients) setIngredients(info.ingredients);
+              setNutrients(Object.fromEntries(Object.entries(info.per_unit).filter(([, v]) => v != null && v > 0).map(([k, v]) => [k, String(v)])));
+            }}
+          />
+          <Field label="Contains (composition)" className="sm:col-span-3">
+            <Input name="ingredients" maxLength={400} value={ingredients} onChange={(e) => setIngredients(e.target.value)} placeholder="e.g. Calcium carbonate 1250 mg + Vitamin D3 250 IU" />
           </Field>
           <Field label="Form">
-            <Select name="form" defaultValue={medicine?.form ?? "tablet"}>
+            <Select name="form" value={form} onChange={(e) => setForm(e.target.value)}>
               {MEDICINE_FORMS.map((f) => (
                 <option key={f} value={f}>{f}</option>
               ))}
@@ -77,9 +114,11 @@ export function MedicineForm({
             <Input name="dose_amount" type="number" min={0.25} step={0.25} required defaultValue={medicine?.dose_amount ?? 1} />
           </Field>
           <Field label="Unit">
-            <Input name="dose_unit" required maxLength={20} defaultValue={medicine?.dose_unit ?? "tablet"} placeholder="tablet / ml / puff" />
+            <Input name="dose_unit" required maxLength={20} value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="tablet / ml / puff" />
           </Field>
         </div>
+
+        <MedicineNutrientFields values={nutrients} unit={unit} onChange={setNutrients} />
 
         <div className="space-y-2">
           <span className="text-sm font-medium">When</span>
@@ -120,21 +159,7 @@ export function MedicineForm({
             ) : null}
             {times.length === 0 ? <span className="text-xs text-fg-muted">Taken as needed (no schedule)</span> : null}
           </div>
-          {times.length ? (
-            <div className="flex gap-1" role="group" aria-label="Days">
-              {DAY_LETTERS.map((l, d) => (
-                <button
-                  key={d}
-                  type="button"
-                  aria-pressed={days.includes(d)}
-                  onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])}
-                  className={cx("size-8 rounded-full text-xs", days.includes(d) ? "bg-accent text-accent-fg" : "bg-surface-2 text-fg-muted")}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          {times.length ? <FrequencyPicker value={freq} onChange={setFreq} startLabel="the start date below" /> : null}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">

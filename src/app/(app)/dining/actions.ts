@@ -3,7 +3,8 @@
 import { z } from "zod";
 import { errorMessage, refreshModule, requireModule } from "@/lib/guards";
 import { todayIn } from "@/lib/dates";
-import { menuItemSchema, MEALS } from "@/lib/ai/phase2-schemas";
+import { diningImportSchema, menuItemSchema, MEALS } from "@/lib/ai/phase2-schemas";
+import { planImport } from "@/modules/dining/bulk";
 import { getSession } from "@/lib/session";
 import { addFoodItems } from "@/app/(app)/food/actions";
 import { scaleDish } from "@/modules/dining/menu";
@@ -111,7 +112,7 @@ export async function deleteDish(id: string) {
  * notes; new ones are added.
  */
 export async function importMenu(placeId: string, items: unknown): Promise<ActionResult> {
-  const parsed = z.array(menuItemSchema).min(1).max(250).safeParse(items);
+  const parsed = z.array(menuItemSchema).min(1).max(800).safeParse(items);
   if (!z.uuid().safeParse(placeId).success || !parsed.success) return { error: "Some dishes are invalid." };
   try {
     const session = await requireModule("dining");
@@ -145,8 +146,10 @@ export async function importMenu(placeId: string, items: unknown): Promise<Actio
         source: "menu_import",
       }));
     const updated = rows.filter((r) => idByName.has(r.name.toLowerCase())).length;
-    const { error } = await session.supabase.from("dining_dishes").upsert(rows, { onConflict: "id" });
-    if (error) return { error: "Couldn't save the menu." };
+    for (let i = 0; i < rows.length; i += 300) {
+      const { error } = await session.supabase.from("dining_dishes").upsert(rows.slice(i, i + 300), { onConflict: "id" });
+      if (error) return { error: i ? `Saved ${i} dishes, but couldn't save the rest.` : "Couldn't save the menu." };
+    }
     refreshModule("/dining");
     return { ok: true, message: `Saved ${rows.length - updated} new dish${rows.length - updated === 1 ? "" : "es"}${updated ? ` and updated ${updated}` : ""}.` };
   } catch (e) {
@@ -198,6 +201,88 @@ export async function createPlaceQuick(name: string): Promise<ActionResult & { i
     if (error || !data) return { error: "Couldn't add the place." };
     refreshModule("/dining");
     return { ok: true, id: data.id };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+}
+
+/** Shared: run a household-scoped update with a schema, for the inline editors. */
+async function householdUpdate(module: string, table: string, id: string, values: Record<string, unknown>, path: string): Promise<ActionResult> {
+  try {
+    const session = await requireModule(module);
+    const { data, error } = await session.supabase.from(table).update(values).eq("id", id).eq("household_id", session.household.id).select("id");
+    if (error || !data?.length) return { error: "Couldn't save the changes." };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refreshModule(path);
+  return { ok: true, message: "Saved." };
+}
+const strings = (input: Record<string, unknown>) => Object.fromEntries(Object.entries(input).map(([k, v]) => [k, v == null ? "" : v]));
+
+export async function updatePlace(id: string, input: Record<string, unknown>): Promise<ActionResult> {
+  const parsed = placeSchema.safeParse(strings(input));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  return householdUpdate("dining", "dining_places", id, parsed.data, "/dining");
+}
+
+export async function updateDish(id: string, input: Record<string, unknown>): Promise<ActionResult> {
+  const parsed = dishSchema.omit({ placeId: true, go_to_for: true }).safeParse(strings(input));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  return householdUpdate("dining", "dining_dishes", id, parsed.data, "/dining");
+}
+
+export async function updateOrder(id: string, input: Record<string, unknown>): Promise<ActionResult> {
+  const parsed = orderSchema.extend({ ordered_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date") }).safeParse(strings(input));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  return householdUpdate("dining", "dining_orders", id, parsed.data, "/dining");
+}
+
+/**
+ * Saves a reviewed bulk import: new restaurants, the dishes ordered there
+ * (go-to for you if ordered twice or more), and past orders. Places already
+ * saved are matched by name; dishes and orders already there are skipped.
+ */
+export async function importDiningBulk(places: unknown): Promise<ActionResult> {
+  const parsed = diningImportSchema.shape.places.min(1).safeParse(places);
+  if (!parsed.success) return { error: "Some of the restaurants are invalid." };
+  try {
+    const session = await requireModule("dining");
+    const db = session.supabase;
+    const hid = session.household.id;
+    const today = todayIn(session.profile.timezone);
+    const [{ data: ep }, { data: ed }, { data: eo }] = await Promise.all([
+      db.from("dining_places").select("id, name").eq("household_id", hid),
+      db.from("dining_dishes").select("place_id, name").eq("household_id", hid),
+      db.from("dining_orders").select("place_id, ordered_on, items").eq("household_id", hid).gte("ordered_on", `${Number(today.slice(0, 4)) - 3}-01-01`),
+    ]);
+    const plan = planImport(parsed.data, { places: ep ?? [], dishes: ed ?? [], orders: eo ?? [] }, today);
+
+    const toInsert = plan.places.filter((p) => p.insert);
+    const ids = new Map(plan.places.filter((p) => p.existingId).map((p) => [p.key, p.existingId!]));
+    if (toInsert.length) {
+      const { data, error } = await db
+        .from("dining_places")
+        .insert(toInsert.map((p) => ({ ...p.insert, household_id: hid, created_by: session.userId })))
+        .select("id");
+      if (error || !data) return { error: "Couldn't add the restaurants." };
+      toInsert.forEach((p, i) => ids.set(p.key, data[i].id));
+    }
+    const dishes = plan.places.flatMap((p) =>
+      p.dishes.map((d) => ({ place_id: ids.get(p.key)!, household_id: hid, name: d.name, price: d.price, veg: d.veg, calories: d.calories, protein_g: d.protein_g, carbs_g: d.carbs_g, fat_g: d.fat_g, nutrition_estimated: true, source: "menu_import", go_to_for: d.goTo ? [session.userId] : [] })),
+    );
+    const orders = plan.places.flatMap((p) => p.orders.map((o) => ({ ...o, place_id: ids.get(p.key)!, household_id: hid, ordered_by: session.userId })));
+    for (let i = 0; i < dishes.length; i += 300) {
+      const { error } = await db.from("dining_dishes").insert(dishes.slice(i, i + 300));
+      if (error) return { error: "Restaurants added, but couldn't save the dishes." };
+    }
+    for (let i = 0; i < orders.length; i += 300) {
+      const { error } = await db.from("dining_orders").insert(orders.slice(i, i + 300));
+      if (error) return { error: "Restaurants and dishes added, but couldn't save the orders." };
+    }
+    refreshModule("/dining");
+    const n = (x: number, one: string, many: string) => `${x} ${x === 1 ? one : many}`;
+    return { ok: true, message: `Added ${n(toInsert.length, "restaurant", "restaurants")}${plan.places.length > toInsert.length ? ` (${plan.places.length - toInsert.length} already saved)` : ""}, ${n(dishes.length, "dish", "dishes")} and ${n(orders.length, "past order", "past orders")}.` };
   } catch (e) {
     return { error: errorMessage(e) };
   }

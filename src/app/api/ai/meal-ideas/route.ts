@@ -3,15 +3,15 @@ import { getSession } from "@/lib/session";
 import { AiError } from "@/lib/ai/gemini";
 import { aiHandler, runJson } from "@/lib/ai/run";
 import { MEALS, mealIdeasSchema } from "@/lib/ai/phase2-schemas";
-import { SAFETY_INSTRUCTIONS, buildAiContext } from "@/lib/ai/context";
+import { SAFETY_INSTRUCTIONS, FOOD_TRACKING, buildAiContext } from "@/lib/ai/context";
 import { personFacts } from "@/lib/ai/person-facts";
 import { addDays, localDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import { totals } from "@/modules/food/meta";
 import { daysUntil, inPantry } from "@/modules/pantry/match";
 import type { FoodEntry, PantryItem } from "@/lib/types";
 
-/** Photo and long AI requests can take a while; allow up to a minute on Vercel. */
-export const maxDuration = 60;
+/** Long AI jobs (documents, photos, whole-week plans) can take a while: up to 5 minutes on Vercel. */
+export const maxDuration = 300;
 
 const body = z.object({
   subjectId: z.uuid(),
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     const today = todayIn(tz);
 
     const [ctx, facts, pantryRes, foodRes] = await Promise.all([
-      buildAiContext(session, { subjectId: input.subjectId, useMedicalHistory: input.useMedicalHistory }),
+      buildAiContext(session, { subjectId: input.subjectId, useMedicalHistory: input.useMedicalHistory, brief: true, only: FOOD_TRACKING }),
       personFacts(session, input.subjectId),
       session.isModuleEnabled("pantry")
         ? session.supabase.from("pantry_items").select("*").eq("household_id", session.household.id).is("used_up_at", null).limit(300)
@@ -73,7 +73,7 @@ ${pantryText}
 Mark each ingredient's in_pantry honestly against the pantry list. Calories and macros are per serving. Keep steps short and practical.`;
 
     const result = await runJson(session, {
-      feature: "meal_ideas",
+      feature: "meal_ideas", maxDuration,
       schema: mealIdeasSchema,
       parts: [{ text: prompt }],
       system: `${SAFETY_INSTRUCTIONS}\nYou are also a practical home cook who knows Indian and global home cooking.\n\n${ctx.text}`,

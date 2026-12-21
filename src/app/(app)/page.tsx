@@ -1,58 +1,118 @@
 import Link from "next/link";
-import { Flame } from "lucide-react";
+import { PullToRefresh } from "@/components/pull-to-refresh";
+import { ChevronLeft, ChevronRight, Flame } from "lucide-react";
 import { getSession } from "@/lib/session";
 import { DEFAULT_WIDGETS, WIDGET_BY_KEY } from "@/modules/widgets";
 import type { UserWidget, WidgetSize } from "@/lib/types";
 import { Widget } from "@/components/widgets";
 import { InstallPrompt } from "@/components/install-prompt";
 import { getT } from "@/lib/i18n/server";
-import { localTime, todayIn } from "@/lib/dates";
+import { addDays, localDate, localTime, startOfLocalDayIso, todayIn } from "@/lib/dates";
+import { DateJump } from "@/components/date-jump";
+import { buttonClass, cx } from "@/components/ui";
 import { loadDays, waterSettings } from "@/lib/today";
+import { waterAccess } from "@/lib/water";
+import { WaterButtons } from "@/components/water-buttons";
+import { finishWelcome } from "./welcome/actions";
+import { loadCoachCheckin } from "@/lib/coach";
+import { CoachCheckinCard } from "@/components/today/coach-checkin";
+import { DayNote, ReopenDayButton } from "@/components/today/day-close";
+import { PillIcon } from "@/components/pill-icon";
+import { MEAL_META } from "@/modules/food/meta";
+import { jointWeek, partnerHint } from "@/modules/engagement/us";
 import { activityFor, checkMilestones, recentCheers } from "@/lib/engagement";
-import { dayScore, nextUp } from "@/modules/engagement/rings";
+import { dayScore, missedOn, nextUp } from "@/modules/engagement/rings";
 import { DayArc, DayBars, DayTiles, WeekStrip } from "@/components/today/day-views";
 import { NextUp } from "@/components/today/next-up";
 import { PartnerCard } from "@/components/today/partner-card";
 import { Celebrate } from "@/components/today/celebrate";
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: PageProps<"/">) {
   const session = await getSession();
   const t = await getT(session);
   const subject = session.subject;
   const isSelf = subject.user_id === session.userId;
   const tz = session.profile.timezone;
   const today = todayIn(tz);
-  const now = localTime(new Date(), tz);
+  // ?date= shows an earlier day (up to a year back) to look at and catch up on.
+  const { date: dParam } = await searchParams;
+  const asked = typeof dParam === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dParam) ? dParam : today;
+  const viewDate = asked > today ? today : asked < addDays(today, -365) ? addDays(today, -365) : asked;
+  const past = viewDate < today;
+  const now = past ? "23:59" : localTime(new Date(), tz);
   const locale = `${session.profile.language ?? "en"}-IN`;
-  const can = (m: string) => session.isModuleEnabled(m) && session.accessTo(m, subject.user_id) !== "none";
+  const can = (m: string) => session.isShown(m) && session.accessTo(m, subject.user_id) !== "none";
 
   const water = await waterSettings(session.supabase, subject.user_id);
-  const [day, me, partner, widgetsRes] = await Promise.all([
+  const waterAcc = isSelf ? "write" : waterAccess(session, subject.user_id);
+  // Your partner's day for the "Us" card: only what they share with you.
+  const pid = isSelf && session.partner && !past ? session.partner.user_id : null;
+  const canP = (m: string) => Boolean(pid) && session.isModuleEnabled(m) && session.accessTo(m, pid!) !== "none";
+  const [day, me, partner, widgetsRes, { data: photoRows }, partnerDays] = await Promise.all([
     loadDays(session.supabase, subject.user_id, {
       tz,
-      today,
+      today: viewDate,
       days: 30,
-      enabled: { medicines: can("medicines"), food: can("food_diary"), checkin: can("checkin") },
+      enabled: { medicines: can("medicines"), food: can("food_diary"), checkin: can("checkin"), supplements: can("supplements"), water: waterAcc !== "none" },
       waterTarget: water.target,
+      supplementTimes: session.profile.supplement_times,
     }),
     activityFor(session, subject.user_id, today),
-    isSelf && session.partner ? activityFor(session, session.partner.user_id, today) : Promise.resolve(null),
+    isSelf && session.partner && !past ? activityFor(session, session.partner.user_id, today) : Promise.resolve(null),
     session.supabase.from("user_widgets").select("*").eq("user_id", session.userId).order("position"),
+    // Meal photos of the day shown, as a strip under the day view.
+    can("food_diary")
+      ? session.supabase.from("food_entries").select("photo_path, eaten_at, description").eq("owner_id", subject.user_id).not("photo_path", "is", null).gte("eaten_at", startOfLocalDayIso(viewDate)).lt("eaten_at", startOfLocalDayIso(addDays(viewDate, 2))).order("eaten_at").limit(30)
+      : Promise.resolve({ data: [] }),
+    pid
+      ? waterSettings(session.supabase, pid).then((w) =>
+          loadDays(session.supabase, pid, {
+            tz,
+            today,
+            days: 7,
+            enabled: { medicines: canP("medicines"), food: canP("food_diary"), checkin: canP("checkin"), supplements: canP("supplements"), water: waterAccess(session, pid) !== "none" },
+            waterTarget: w.target,
+            supplementTimes: null,
+          }),
+        )
+      : Promise.resolve(null),
   ]);
-  const [fresh, cheers] = isSelf ? await Promise.all([checkMilestones(session, day, me.streak, today), recentCheers(session)]) : [[], []];
+  const [[fresh, cheers], checkin] = await Promise.all([
+    isSelf && !past ? Promise.all([checkMilestones(session, day, me.streak, today), recentCheers(session)]) : Promise.resolve([[], []] as [Awaited<ReturnType<typeof checkMilestones>>, Awaited<ReturnType<typeof recentCheers>>]),
+    isSelf && !past ? loadCoachCheckin(session).catch(() => null) : Promise.resolve(null),
+  ]);
+
+  const dayPhotos = [...new Map(((photoRows ?? []) as { photo_path: string; eaten_at: string; description: string }[]).filter((p) => localDate(p.eaten_at, tz) === viewDate).map((p) => [p.photo_path, p])).values()].slice(0, 8);
+  const photoLinks = dayPhotos.length ? ((await session.supabase.storage.from("food-photos").createSignedUrls(dayPhotos.map((p) => p.photo_path), 3600)).data ?? []) : [];
+  const plates = dayPhotos.map((p) => ({ ...p, url: photoLinks.find((l) => l.path === p.photo_path)?.signedUrl ?? null })).filter((p) => p.url);
 
   const rs = day.today.rings;
   const score = dayScore(rs);
   const left = rs.filter((r) => r.pct < 1).length;
-  const items = isSelf
-    ? nextUp({
+  const missed = {
+    dueDoses: day.dueDoses,
+    dueSupplements: day.dueSupplements,
+    water: { ml: day.waterMl, target: water.target, start: water.start, end: water.end },
+    mealsLogged: can("food_diary") ? day.mealsToday : null,
+    checkinDone: can("checkin") ? day.checkinToday : null,
+  };
+  // Closed today: Today turns to tomorrow (no more "Next up" for today).
+  const closedToday = isSelf && !past && Boolean(day.close?.closed_at);
+  const dayStatus = day.today;
+  const { data: planRows } = closedToday && can("food_diary")
+    ? await session.supabase.from("meal_plan").select("id, meal, title, for_user").eq("household_id", session.household.id).eq("plan_date", day.tomorrow.date).not("title", "is", null)
+    : { data: [] };
+  const tomorrowMeals = ((planRows ?? []) as { id: string; meal: "breakfast" | "lunch" | "dinner" | "snack"; title: string; for_user: string | null }[])
+    .filter((m) => !m.for_user || m.for_user === session.userId)
+    .sort((a, b) => ["breakfast", "lunch", "snack", "dinner"].indexOf(a.meal) - ["breakfast", "lunch", "snack", "dinner"].indexOf(b.meal));
+  const items = !isSelf ? [] : past ? missedOn(missed) : nextUp({
         now,
         dueDoses: day.dueDoses,
+        dueSupplements: day.dueSupplements,
         water: { ml: day.waterMl, target: water.target, start: water.start, end: water.end },
         mealsLogged: can("food_diary") ? day.mealsToday : null,
         checkinDone: can("checkin") ? day.checkinToday : null,
-      })
-    : [];
+      });
   const view = session.profile.home_view ?? "arc";
   const hour = Number(now.slice(0, 2));
   const greeting = t(hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening");
@@ -63,16 +123,31 @@ export default async function HomePage() {
   );
 
   return (
+    <PullToRefresh>
     <div className="space-y-5">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[13px] text-fg-muted">
-            {new Date().toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", timeZone: tz })}
-          </p>
+          <div className="-ml-3 flex items-center gap-0.5 text-[13px] text-fg-muted">
+            <Link href={`/?date=${addDays(viewDate, -1)}`} scroll={false} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface-2" aria-label={t("Previous day")}>
+              <ChevronLeft className="size-4" aria-hidden />
+            </Link>
+            <DateJump
+              date={viewDate}
+              today={today}
+              basePath="/"
+              label={past && viewDate === addDays(today, -1) ? t("Yesterday") : new Date(`${viewDate}T12:00:00Z`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}
+            />
+            {past ? (
+              <Link href={addDays(viewDate, 1) === today ? "/" : `/?date=${addDays(viewDate, 1)}`} scroll={false} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface-2" aria-label={t("Next day")}>
+                <ChevronRight className="size-4" aria-hidden />
+              </Link>
+            ) : null}
+            {past ? <Link href="/" className="ml-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-fg">{t("Back to today")}</Link> : null}
+          </div>
           <h1 className="mt-0.5 text-[28px] font-semibold leading-[1.1] tracking-[-0.035em]">
-            {isSelf ? `${greeting}, ${session.me.display_name}.` : t("{person}'s day", { person: subject.display_name })}{" "}
+            {past ? (isSelf ? t("Your day") : t("{person}'s day", { person: subject.display_name })) : isSelf ? `${greeting}, ${session.me.display_name}.` : t("{person}'s day", { person: subject.display_name })}{" "}
             <span className="text-fg-muted">
-              {rs.length === 0 ? "" : left === 0 ? t("Day closed.") : left === 1 ? t("1 thing left.") : t("{n} things left.", { n: left })}
+              {rs.length === 0 ? "" : left === 0 ? t("Day closed.") : past ? (left === 1 ? t("1 goal missed.") : t("{n} goals missed.", { n: left })) : left === 1 ? t("1 thing left.") : t("{n} things left.", { n: left })}
             </span>
           </h1>
         </div>
@@ -82,37 +157,170 @@ export default async function HomePage() {
         </span>
       </header>
 
-      {isSelf ? <Celebrate milestones={fresh.map((m) => ({ key: m.key, title: m.title, detail: m.detail }))} closedToday={day.today.closed} date={today} /> : null}
+      {isSelf && !past && (session.profile as { welcome_done_at?: string | null }).welcome_done_at === null ? (
+        <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-accent-soft p-4 [animation:toast-in_.3s_ease-out]">
+          <span className="text-2xl" aria-hidden>👋</span>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">{t("Welcome to Hearth")}</p>
+            <p className="text-[13px] text-fg-muted">{t("Three quick steps: pick your features, share with {name}, put the app on your home screen.", { name: session.partner?.display_name ?? t("your partner") })}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <form action={finishWelcome}><button className="text-[13px] text-fg-muted hover:text-fg">{t("Not now")}</button></form>
+            <Link href="/welcome" className={buttonClass("primary", "sm")}>{t("Start")}</Link>
+          </div>
+        </section>
+      ) : null}
+
+      {isSelf && !past ? <Celebrate milestones={fresh.map((m) => ({ key: m.key, title: m.title, detail: m.detail }))} closedToday={day.today.closed} date={today} /> : null}
 
       <section className="space-y-5 rounded-[24px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] sm:p-5">
         {rs.length === 0 ? (
           <p className="text-sm text-fg-muted">{t("Turn on medicines, food or check-ins to see your daily goals here.")}</p>
         ) : view === "bars" ? (
-          <DayBars rings={rs} t={t} />
+          <DayBars rings={rs} t={t} past={past} />
         ) : view === "tiles" ? (
-          <DayTiles rings={rs} t={t} />
+          <DayTiles rings={rs} t={t} past={past} />
         ) : (
-          <DayArc events={day.events} now={now} score={score} rings={rs} t={t} />
+          <DayArc events={day.events} now={now} score={score} rings={rs} t={t} past={past} />
         )}
-        <WeekStrip week={day.week} today={today} t={t} locale={locale} />
+        {!isSelf && waterAcc === "write" ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2/60 px-3 py-2">
+            <span className="text-[13px] text-fg-muted">{t("Water for {name}", { name: subject.display_name })}</span>
+            <WaterButtons ownerId={subject.user_id} date={past ? viewDate : undefined} />
+          </div>
+        ) : null}
+        {!isSelf && waterAcc === "none" ? (
+          <p className="text-[12px] text-fg-muted">{t("{name} hasn't shared water with you, so it isn't shown. They can turn it on in Settings → Sharing → Water intake.", { name: subject.display_name })}</p>
+        ) : null}
+        {plates.length ? (
+          <Link href={viewDate === today ? "/food" : `/food?date=${viewDate}`} className="block">
+            <p className="mb-1.5 text-[12px] text-fg-muted">{past ? t("Plates that day") : t("Plates today")}</p>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {plates.map((p, i) => (
+                <span key={p.photo_path} className="relative shrink-0" style={{ animation: `pop .4s ${(i * 0.06).toFixed(2)}s ease-out both` }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.url!} alt={p.description} className="size-16 rounded-2xl object-cover shadow-[0_0_0_1px_var(--border)]" loading="lazy" />
+                  <span className="absolute bottom-1 left-1 rounded-full bg-black/55 px-1.5 text-[10px] font-medium text-white">{localTime(p.eaten_at, tz)}</span>
+                </span>
+              ))}
+            </div>
+          </Link>
+        ) : null}
+        <WeekStrip week={day.week} today={today} selected={viewDate} t={t} locale={locale} />
       </section>
 
-      {isSelf ? <NextUp items={items} ownerId={session.userId} date={today} /> : null}
+      {closedToday ? (
+        <section className="space-y-3 rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] [animation:toast-in_.3s_ease-out]">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-10 place-items-center rounded-2xl bg-accent text-accent-fg" aria-hidden>✓</span>
+              <div>
+                <p className="font-semibold">{t("Day closed")}</p>
+                <p className="text-[13px] text-fg-muted">
+                  {t("at {time}", { time: localTime(day.close!.closed_at!, tz) })} · {t("{n}% of the day's goals", { n: score })}
+                  {(day.close?.skipped ?? []).length ? ` · ${t("{n} skipped on purpose", { n: day.close!.skipped.length })}` : ""}
+                </p>
+              </div>
+            </div>
+            <ReopenDayButton date={today} />
+          </div>
+          <DayNote date={today} note={day.close?.note ?? null} canEdit />
+        </section>
+      ) : null}
 
-      {isSelf && left > 0 && Number(now.slice(0, 2)) >= 18 ? (
+      {closedToday ? (
+        <section className="space-y-2">
+          <h2 className="px-1 text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Tomorrow")}</h2>
+          <ul className="divide-y divide-border rounded-[20px] bg-surface px-4 shadow-[0_0_0_1px_var(--border)]">
+            {[...day.tomorrow.doses.map((d) => ({ key: `d-${d.name}-${d.time}`, time: d.time, label: d.name, look: d })), ...day.tomorrow.supplements.map((x) => ({ key: `s-${x.name}`, time: x.time ?? "", label: x.name, look: x }))]
+              .sort((a, b) => (a.time || "99").localeCompare(b.time || "99"))
+              .slice(0, 5)
+              .map((x) => (
+                <li key={x.key} className="flex items-center gap-3 py-3">
+                  <PillIcon shape={x.look.pillShape} color={x.look.pillColor} size={26} />
+                  <span className="min-w-0 flex-1 truncate text-[15px]">{x.label}</span>
+                  <span className="font-mono text-[13px] text-fg-muted">{x.time || t("any time")}</span>
+                </li>
+              ))}
+            {tomorrowMeals.map((m) => (
+              <li key={m.id} className="flex items-center gap-3 py-3">
+                <span className="grid size-[26px] place-items-center text-lg" aria-hidden>{MEAL_META[m.meal]?.icon ?? "🍽️"}</span>
+                <span className="min-w-0 flex-1 truncate text-[15px]">{m.title}</span>
+                <span className="text-[13px] text-fg-muted">{t(MEAL_META[m.meal]?.label ?? "Meal")}</span>
+              </li>
+            ))}
+            {!day.tomorrow.doses.length && !day.tomorrow.supplements.length && !tomorrowMeals.length ? (
+              <li className="py-3 text-[14px] text-fg-muted">{t("Nothing scheduled yet. Plan meals in Food → Week plan.")}</li>
+            ) : null}
+          </ul>
+        </section>
+      ) : null}
+
+      {isSelf && !closedToday ? <NextUp items={items} ownerId={session.userId} date={viewDate} past={past} /> : null}
+
+      {past && (isSelf || dayStatus?.note) ? (
+        <section className="space-y-1 rounded-[20px] bg-surface px-3 py-2 shadow-[0_0_0_1px_var(--border)]">
+          {dayStatus?.closedAt ? <p className="px-1 text-[12px] text-fg-muted">✓ {t("Closed at {time}", { time: localTime(dayStatus.closedAt, tz) })}</p> : null}
+          <DayNote date={viewDate} note={dayStatus?.note ?? null} canEdit={isSelf} />
+        </section>
+      ) : null}
+
+      {past ? (
+        <section className="space-y-2">
+          <h2 className="px-1 text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Add or fix that day")}</h2>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { href: `/food?date=${viewDate}`, label: t("Food diary"), on: can("food_diary") },
+              { href: `/medicines?date=${viewDate}`, label: t("Medicines"), on: can("medicines") },
+              { href: "/supplements", label: t("Supplements"), on: can("supplements") },
+              { href: `/checkin?date=${viewDate}`, label: t("Check-in"), on: can("checkin") },
+              { href: `/bladder?date=${viewDate}`, label: t("Bladder diary"), on: can("bladder_diary") },
+            ]
+              .filter((x) => x.on)
+              .map((x) => (
+                <Link key={x.href} href={x.href} className={cx(buttonClass("secondary", "sm"))}>{x.label}</Link>
+              ))}
+          </div>
+        </section>
+      ) : null}
+
+      {checkin ? <CoachCheckinCard facts={checkin.facts} t={t} /> : null}
+
+      {isSelf && !past && !closedToday && Number(now.slice(0, 2)) >= 18 ? (
         <Link href="/close" className="pressable flex items-center justify-between rounded-[20px] bg-fg px-5 py-4 text-bg">
           <span className="text-[15px] font-medium">{t("Close your day")}</span>
-          <span className="text-[13px] opacity-75">{t("{n} left · 30 seconds", { n: left })}</span>
+          <span className="text-[13px] opacity-75">{left ? t("{n} left · 30 seconds", { n: left }) : t("All done · 10 seconds")}</span>
         </Link>
       ) : null}
 
       {partner && session.partner ? (
-        <PartnerCard partner={{ id: session.partner.user_id, name: session.partner.display_name, streak: partner.streak, loggedToday: partner.loggedToday }} cheers={cheers.map((c) => ({ name: c.name, emoji: c.emoji }))} />
+        <PartnerCard
+          partner={{ id: session.partner.user_id, name: session.partner.display_name, streak: partner.streak, loggedToday: partner.loggedToday }}
+          cheers={cheers.map((c) => ({ name: c.name, emoji: c.emoji }))}
+          us={
+            partnerDays
+              ? {
+                  me: rs.map((r) => ({ key: r.key, pct: r.pct })),
+                  them: partnerDays.today.rings.map((r) => ({ key: r.key, pct: r.pct })),
+                  meName: session.me.display_name,
+                  joint: jointWeek(day.week, partnerDays.week, today),
+                  hint: partnerHint({
+                    name: session.partner.display_name,
+                    now,
+                    waterPct: partnerDays.today.rings.find((r) => r.key === "water")?.pct ?? null,
+                    lastWater: partnerDays.events.filter((e) => e.kind === "water").at(-1)?.time ?? null,
+                    mealsLogged: canP("food_diary") ? partnerDays.mealsToday.filter((m) => m !== "snack" && m !== "other").length : null,
+                    dosesLeftOverdue: partnerDays.dueDoses.filter((d) => d.time < now).length,
+                  }),
+                }
+              : null
+          }
+        />
       ) : null}
 
-      <InstallPrompt compact />
+      {!past ? <InstallPrompt compact /> : null}
 
-      <section className="space-y-2.5">
+      {!past ? <section className="space-y-2.5">
         <div className="flex items-baseline justify-between px-1">
           <h2 className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("More on your day")}</h2>
           <Link href="/customize" className="text-[13px] text-fg-muted hover:text-fg">{t("Edit")}</Link>
@@ -122,8 +330,9 @@ export default async function HomePage() {
             <Widget key={w.key} widgetKey={w.key} size={w.size} session={session} />
           ))}
         </div>
-      </section>
+      </section> : null}
     </div>
+    </PullToRefresh>
   );
 }
 

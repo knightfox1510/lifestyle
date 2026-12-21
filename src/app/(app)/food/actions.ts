@@ -7,6 +7,12 @@ import { foodItemSchema, MEALS, nutritionGoalSchema } from "@/lib/ai/phase2-sche
 import type { ActionResult } from "@/lib/types";
 import { NUTRIENT_KEYS, scale, splitMacros, type Nutrients } from "@/modules/nutrition/nutrients";
 import { cleanIrritants } from "@/modules/nutrition/irritants";
+import { addDays, localDate, localTime, todayIn, zonedIso } from "@/lib/dates";
+import { mealTimeOn } from "@/modules/food/meta";
+import { removePhotoIfUnused } from "@/lib/photo-cleanup";
+import { inPantry } from "@/modules/pantry/match";
+import { addToGroceryList } from "@/app/(app)/recipes/actions";
+import { dishKey } from "@/modules/food/plan";
 
 const MODULE = "food_diary";
 const when = z.iso.datetime({ offset: true }).optional();
@@ -84,12 +90,17 @@ export async function addManualFood(_: ActionResult | null, form: FormData): Pro
   return { ok: true, message: "Added." };
 }
 
-/** Logs a previous entry again, now. */
-export async function repeatFood(entryId: string, ownerId: string, meal: (typeof MEALS)[number], eatenAt?: string) {
-  const session = await requireWrite(MODULE, ownerId);
+/** Logs a previous entry again (now, or at `eatenAt`). Returns the new entry's id, for Undo. */
+export async function repeatFood(entryId: string, ownerId: string, meal: (typeof MEALS)[number], eatenAt?: string): Promise<ActionResult> {
+  let session;
+  try {
+    session = await requireWrite(MODULE, ownerId);
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
   const { data } = await session.supabase.from("food_entries").select("*").eq("id", entryId).single();
-  if (!data || !MEALS.includes(meal) || !when.safeParse(eatenAt).success) return;
-  await session.supabase.from("food_entries").insert({
+  if (!data || !MEALS.includes(meal) || !when.safeParse(eatenAt).success) return { error: "That food couldn't be found." };
+  const { data: row, error } = await session.supabase.from("food_entries").insert({
     owner_id: ownerId,
     created_by: session.userId,
     household_id: session.household.id,
@@ -108,14 +119,230 @@ export async function repeatFood(entryId: string, ownerId: string, meal: (typeof
     accuracy: data.accuracy ?? "estimated",
     irritants: data.irritants ?? [],
     ...(eatenAt ? { eaten_at: eatenAt } : {}),
-  });
+  }).select("id").single();
+  if (error || !row) return { error: "Couldn't add it." };
   refreshModule("/food");
+  return { ok: true, id: row.id, message: `${data.description} added to ${meal}${data.calories != null ? ` (${Math.round(Number(data.calories))} kcal)` : ""}.` };
 }
 
-export async function deleteFood(id: string) {
+const targetsSchema = z.array(z.object({ ownerId: z.uuid(), factor: z.number().min(0.25).max(3) })).min(1).max(8);
+const copySchema = z.object({
+  entryIds: z.array(z.uuid()).min(1).max(30),
+  /** Whose diary, each with their portion (½× … 2×). */
+  targets: targetsSchema,
+  meal: z.enum(MEALS),
+  toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+type FoodLike = Record<string, unknown>;
+
+/** Food rows for each person, scaled to their portion; several people share a group_id. */
+function scaledRows(items: FoodLike[], targets: { ownerId: string; factor: number }[], meal: string, at: (item: FoodLike) => string, who: { userId: string; householdId: string }) {
+  const groupId = targets.length > 1 ? crypto.randomUUID() : null;
+  return targets.flatMap(({ ownerId, factor }) => {
+    const k = (v: unknown) => (v == null ? null : Math.round(Number(v) * factor * 10) / 10);
+    const portion = factor === 1 ? "" : `${Math.round(factor * 100)}% portion`;
+    return items.map((e) => ({
+      owner_id: ownerId,
+      created_by: who.userId,
+      household_id: who.householdId,
+      meal,
+      eaten_at: at(e),
+      description: e.description,
+      quantity: portion ? `${e.quantity ? `${e.quantity}, ` : ""}${portion}`.slice(0, 60) : (e.quantity ?? null),
+      calories: e.calories == null ? null : Math.min(5000, Math.round(Number(e.calories) * factor)),
+      protein_g: k(e.protein_g),
+      carbs_g: k(e.carbs_g),
+      fat_g: k(e.fat_g),
+      fiber_g: k(e.fiber_g),
+      grams: k(e.grams),
+      micros: Object.fromEntries(Object.entries((e.micros ?? {}) as Record<string, number>).map(([key, v]) => [key, Math.round(Number(v) * factor * 100) / 100])),
+      recipe_id: e.recipe_id ?? null,
+      dish_id: e.dish_id ?? null,
+      source: e.source ?? "manual",
+      accuracy: e.accuracy ?? "estimated",
+      irritants: e.irritants ?? [],
+      group_id: groupId,
+      ...(e.photo_path ? { photo_path: e.photo_path } : {}),
+    }));
+  });
+}
+
+function insertedMessage(rows: { owner_id: string; calories: number | null }[], meal: string, session: { userId: string; members: { user_id: string; display_name: string }[] }) {
+  const owners = [...new Set(rows.map((r) => r.owner_id))];
+  const names = owners.map((o) => (o === session.userId ? "you" : session.members.find((m) => m.user_id === o)?.display_name ?? "them"));
+  const kcal = Math.round(rows.filter((r) => r.owner_id === owners[0]).reduce((a, r) => a + Number(r.calories ?? 0), 0));
+  const per = rows.length / owners.length;
+  return `Added ${per} item${per === 1 ? "" : "s"} to ${meal}${owners.length > 1 ? ` for ${names.join(" and ")}` : ""} (${kcal} kcal${owners.length > 1 ? ` for ${names[0]}` : ""}).`;
+}
+
+/**
+ * Copies logged foods into a meal: a partner's lunch you shared, or the same
+ * meal on another day, for one or more people, each with their own portion:
+ * calories, macros, vitamins and grams all follow. Times keep their clock
+ * time on the new day. Reading the originals goes through the sharing rules.
+ */
+export async function copyEntries(input: unknown): Promise<ActionResult & { ids?: string[] }> {
+  const parsed = copySchema.safeParse(input);
+  if (!parsed.success) return { error: "Pick what to copy." };
+  const { entryIds, targets, meal, toDate } = parsed.data;
+  try {
+    const session = await getSession();
+    if (!session.isModuleEnabled(MODULE)) return { error: "Food diary is turned off." };
+    const allowed = targets.filter((x) => session.accessTo(MODULE, x.ownerId) === "write");
+    if (!allowed.length) return { error: "You can't log food for that person." };
+    const tz = session.profile.timezone;
+    const { data } = await session.supabase.from("food_entries").select("*").in("id", entryIds);
+    const rows = (data ?? []) as FoodLike[];
+    if (!rows.length) return { error: "Those foods couldn't be found (or aren't shared with you)." };
+    const now = Date.now();
+    const at = (e: FoodLike) => {
+      const t = zonedIso(toDate, localTime(String(e.eaten_at), tz), tz);
+      return Date.parse(t) > now ? new Date(now).toISOString() : t;
+    };
+    const { data: inserted, error } = await session.supabase
+      .from("food_entries")
+      .insert(scaledRows(rows, allowed, meal, at, { userId: session.userId, householdId: session.household.id }))
+      .select("id, owner_id, calories");
+    if (error || !inserted) return { error: "Couldn't copy those foods." };
+    refreshModule("/food");
+    return { ok: true, ids: inserted.map((r) => r.id as string), message: insertedMessage(inserted as { owner_id: string; calories: number | null }[], meal, session) };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+}
+
+// ------------------------------------------------------------ saved meals --
+
+const templateItemKeys = ["description", "quantity", "calories", "protein_g", "carbs_g", "fat_g", "fiber_g", "grams", "micros", "accuracy", "irritants", "source", "recipe_id", "dish_id", "photo_path"] as const;
+
+/** Saves the foods in a meal as a named meal ("Our usual breakfast") for the household. */
+export async function saveMealTemplate(input: unknown): Promise<ActionResult> {
+  const parsed = z.object({ entryIds: z.array(z.uuid()).min(1).max(30), name: z.string().trim().min(1).max(80), meal: z.enum(MEALS) }).safeParse(input);
+  if (!parsed.success) return { error: "Name the meal." };
   const session = await getSession();
-  await session.supabase.from("food_entries").delete().eq("id", id).eq("owner_id", session.userId);
+  const { data } = await session.supabase.from("food_entries").select("*").in("id", parsed.data.entryIds).order("eaten_at");
+  const rows = (data ?? []) as FoodLike[];
+  if (!rows.length) return { error: "Nothing to save." };
+  const items = rows.map((e) => Object.fromEntries(templateItemKeys.map((k) => [k, e[k] ?? null])));
+  const { error } = await session.supabase.from("meal_templates").insert({ household_id: session.household.id, created_by: session.userId, name: parsed.data.name, meal: parsed.data.meal, items });
+  if (error) return { error: error.code === "42P01" ? "Run the latest database update in Supabase first." : "Couldn't save the meal." };
   refreshModule("/food");
+  return { ok: true, message: `Saved “${parsed.data.name}”. Find it under + Add on any meal.` };
+}
+
+/** Adds a saved meal (all or some of its items) for one or more people, each with their portion. */
+export async function logMealTemplate(input: unknown): Promise<ActionResult & { ids?: string[] }> {
+  const parsed = z.object({ templateId: z.uuid(), items: z.array(z.number().int().min(0).max(29)).min(1).max(30), targets: targetsSchema, meal: z.enum(MEALS), toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).safeParse(input);
+  if (!parsed.success) return { error: "Pick what to add." };
+  const { templateId, items, targets, meal, toDate } = parsed.data;
+  try {
+    const session = await getSession();
+    if (!session.isModuleEnabled(MODULE)) return { error: "Food diary is turned off." };
+    const allowed = targets.filter((x) => session.accessTo(MODULE, x.ownerId) === "write");
+    if (!allowed.length) return { error: "You can't log food for that person." };
+    const { data: tpl } = await session.supabase.from("meal_templates").select("id, items, uses").eq("id", templateId).eq("household_id", session.household.id).maybeSingle();
+    if (!tpl) return { error: "That saved meal is gone." };
+    const chosen = items.map((i) => (tpl.items as FoodLike[])[i]).filter(Boolean);
+    if (!chosen.length) return { error: "Pick what to add." };
+    const tz = session.profile.timezone;
+    const today = todayIn(tz);
+    const at = () => (toDate === today ? new Date().toISOString() : mealTimeOn(toDate, meal, tz));
+    const { data: inserted, error } = await session.supabase
+      .from("food_entries")
+      .insert(scaledRows(chosen, allowed, meal, at, { userId: session.userId, householdId: session.household.id }))
+      .select("id, owner_id, calories");
+    if (error || !inserted) return { error: "Couldn't add the saved meal." };
+    await session.supabase.from("meal_templates").update({ uses: Number(tpl.uses ?? 0) + 1, last_used_at: new Date().toISOString() }).eq("id", templateId);
+    refreshModule("/food");
+    return { ok: true, ids: inserted.map((r) => r.id as string), message: insertedMessage(inserted as { owner_id: string; calories: number | null }[], meal, session) };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+}
+
+export async function deleteMealTemplate(id: string): Promise<ActionResult> {
+  if (!z.uuid().safeParse(id).success) return { error: "Invalid." };
+  const session = await getSession();
+  const { error } = await session.supabase.from("meal_templates").delete().eq("id", id).eq("household_id", session.household.id);
+  if (error) return { error: "Couldn't delete it." };
+  refreshModule("/food");
+  return { ok: true, message: "Saved meal deleted." };
+}
+
+/** Undo for a copy: removes the entries it added (only ones you added). */
+export async function undoFoodEntries(ids: string[]): Promise<ActionResult> {
+  if (!z.array(z.uuid()).min(1).max(240).safeParse(ids).success) return { error: "Nothing to undo." };
+  const session = await getSession();
+  await session.supabase.from("food_entries").delete().in("id", ids).eq("created_by", session.userId);
+  refreshModule("/food");
+  return { ok: true };
+}
+
+/**
+ * Deletes a logged food. The person it belongs to can always; whoever logged
+ * it (e.g. a partner logging a shared meal) can while they have write access.
+ */
+export async function deleteFood(id: string, ownerId: string): Promise<ActionResult> {
+  try {
+    const session = await requireWrite(MODULE, ownerId);
+    const { data, error } = await session.supabase.from("food_entries").delete().eq("id", id).eq("owner_id", ownerId).select("id, photo_path");
+    if (error || !data?.length) return { error: "Only the person it belongs to, or whoever logged it, can delete this." };
+    await removePhotoIfUnused(session.supabase, (data[0] as { photo_path?: string | null }).photo_path).catch(() => undefined);
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refreshModule("/food");
+  return { ok: true, message: "Deleted." };
+}
+
+const editSchema = z.object({
+  description: z.string().trim().min(1, "Give it a name").max(200),
+  quantity: z.preprocess(blank, z.string().trim().max(60).nullable()),
+  meal: z.enum(MEALS),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Pick a time"),
+  /** Portion change: 0.5 = half of what was logged, 2 = double. Nutrients and grams scale with it. */
+  factor: z.number().min(0.1).max(10),
+});
+
+/** Rename a logged food, change the amount, move it to another meal or time (same day). */
+export async function updateFoodEntry(id: string, ownerId: string, input: unknown): Promise<ActionResult> {
+  const parsed = editSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the details." };
+  const v = parsed.data;
+  try {
+    const session = await requireWrite(MODULE, ownerId);
+    const { data: e } = await session.supabase.from("food_entries").select("*").eq("id", id).eq("owner_id", ownerId).maybeSingle();
+    if (!e) return { error: "Entry not found." };
+    const tz = session.profile.timezone;
+    const date = localDate(e.eaten_at, tz);
+    const f = v.factor;
+    const r1 = (n: unknown) => (n == null ? null : Math.round(Number(n) * f * 10) / 10);
+    const micros = Object.fromEntries(Object.entries((e.micros ?? {}) as Record<string, number>).map(([k, n]) => [k, Math.round(Number(n) * f * 100) / 100]));
+    const patch = {
+      description: v.description,
+      quantity: v.quantity,
+      meal: v.meal,
+      eaten_at: zonedIso(date, v.time, tz),
+      ...(f !== 1
+        ? {
+            calories: e.calories == null ? null : Math.min(5000, Math.round(Number(e.calories) * f)),
+            protein_g: r1(e.protein_g),
+            carbs_g: r1(e.carbs_g),
+            fat_g: r1(e.fat_g),
+            fiber_g: r1(e.fiber_g),
+            grams: e.grams == null ? null : Math.min(10000, r1(e.grams) ?? 0),
+            micros,
+          }
+        : {}),
+    };
+    const { error } = await session.supabase.from("food_entries").update(patch).eq("id", id).eq("owner_id", ownerId);
+    if (error) return { error: "Couldn't save the changes." };
+  } catch (err) {
+    return { error: errorMessage(err) };
+  }
+  refreshModule("/food");
+  return { ok: true, message: "Saved." };
 }
 
 // ------------------------------------------------------------------ goals --
@@ -187,7 +414,8 @@ const peopleSchema = z.array(z.object({ ownerId: z.uuid(), factor: z.number().mi
  * Logs items (with micronutrients) for one or more people, each with their
  * own portion factor. One cooked meal → one row per person, linked by group_id.
  */
-export async function logFoodForPeople(people: unknown, meal: (typeof MEALS)[number], items: unknown, eatenAt?: string): Promise<ActionResult> {
+export async function logFoodForPeople(people: unknown, meal: (typeof MEALS)[number], items: unknown, eatenAt?: string, photoPath?: string | null): Promise<ActionResult> {
+  const photo = photoPath && /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/.test(photoPath) ? photoPath : null;
   const p = peopleSchema.safeParse(people);
   const it = z.array(detailedItemSchema).min(1).max(20).safeParse(items);
   if (!p.success || !it.success || !MEALS.includes(meal) || !when.safeParse(eatenAt).success) return { error: "Some items are invalid." };
@@ -223,6 +451,7 @@ export async function logFoodForPeople(people: unknown, meal: (typeof MEALS)[num
         dish_id: i.dish_id ?? null,
         source: i.source,
         group_id: groupId,
+        ...(photo ? { photo_path: photo } : {}),
       };
     }),
   );
@@ -267,4 +496,150 @@ export async function deleteCustomFood(id: string) {
   const session = await getSession();
   await session.supabase.from("custom_foods").delete().eq("id", id).eq("household_id", session.household.id);
   refreshModule("/food");
+}
+
+/** Copies everything from one meal on an earlier day (e.g. yesterday's breakfast) to the same meal on `toDate`. */
+export async function copyMeal(ownerId: string, fromDate: string, meal: (typeof MEALS)[number], toDate: string): Promise<ActionResult> {
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!iso.test(fromDate) || !iso.test(toDate) || !MEALS.includes(meal)) return { error: "Pick a meal." };
+  try {
+    const session = await requireWrite(MODULE, ownerId);
+    const tz = session.profile.timezone;
+    const { data } = await session.supabase
+      .from("food_entries")
+      .select("*")
+      .eq("owner_id", ownerId)
+      .eq("meal", meal)
+      .gte("eaten_at", zonedIso(fromDate, "00:00", tz))
+      .lt("eaten_at", zonedIso(addDays(fromDate, 1), "00:00", tz));
+    const rows = (data ?? []) as Record<string, unknown>[];
+    if (!rows.length) return { error: "Nothing was logged for that meal." };
+    const now = Date.now();
+    const shift = (at: string) => {
+      const t = zonedIso(toDate, localTime(at, tz), tz);
+      return Date.parse(t) > now ? new Date(now).toISOString() : t;
+    };
+    const { error } = await session.supabase.from("food_entries").insert(
+      rows.map((e) => ({
+        owner_id: ownerId,
+        created_by: session.userId,
+        household_id: session.household.id,
+        meal,
+        eaten_at: shift(String(e.eaten_at)),
+        description: e.description,
+        quantity: e.quantity,
+        calories: e.calories,
+        protein_g: e.protein_g,
+        carbs_g: e.carbs_g,
+        fat_g: e.fat_g,
+        fiber_g: e.fiber_g,
+        recipe_id: e.recipe_id,
+        source: e.source,
+        micros: e.micros ?? {},
+        grams: e.grams,
+        accuracy: e.accuracy ?? "estimated",
+        irritants: e.irritants ?? [],
+      })),
+    );
+    if (error) return { error: "Couldn't copy the meal." };
+    refreshModule("/food");
+    return { ok: true, message: `Added ${rows.length} item${rows.length === 1 ? "" : "s"}.` };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+}
+
+const rememberSchema = z
+  .array(
+    z.object({
+      name: z.string().trim().min(1).max(80),
+      label: z.string().trim().min(1).max(200),
+      ref: z.record(z.string(), z.unknown()),
+      per100: z.record(z.string(), z.number().min(0).max(100000)),
+      source: z.string().max(40).nullable(),
+      fixed: z.boolean(),
+    }),
+  )
+  .max(40);
+
+/**
+ * Remembers the food each logged ingredient was matched to, so the same name
+ * gets the same numbers next time. One you picked yourself ("fixed") is never
+ * replaced by an automatic match.
+ */
+export async function rememberFoods(input: unknown): Promise<ActionResult> {
+  const parsed = rememberSchema.safeParse(input);
+  if (!parsed.success || !parsed.data.length) return { ok: true };
+  try {
+    const session = await getSession();
+    const keys = [...new Set(parsed.data.map((c) => dishKey(c.name)).filter(Boolean))];
+    const { data: existing, error: readError } = await session.supabase.from("food_aliases").select("name_key, confirmed, uses").eq("household_id", session.household.id).in("name_key", keys);
+    if (readError) return { ok: true }; // database not updated yet: nothing to remember
+    const have = new Map(((existing ?? []) as { name_key: string; confirmed: boolean; uses: number }[]).map((e) => [e.name_key, e]));
+    const rows = new Map<string, Record<string, unknown>>();
+    for (const c of parsed.data) {
+      const key = dishKey(c.name);
+      if (!key || c.per100.calories === undefined) continue;
+      const prev = have.get(key);
+      if (prev?.confirmed && !c.fixed) continue;
+      rows.set(key, {
+        household_id: session.household.id,
+        name_key: key,
+        label: c.label,
+        ref: c.ref,
+        per100: c.per100,
+        source: c.source,
+        confirmed: c.fixed || Boolean(prev?.confirmed),
+        uses: (prev?.uses ?? 0) + 1,
+        created_by: session.userId,
+        updated_at: new Date().toISOString(),
+      });
+    }
+    if (rows.size) await session.supabase.from("food_aliases").upsert([...rows.values()], { onConflict: "household_id,name_key" });
+    return { ok: true };
+  } catch {
+    return { ok: true };
+  }
+}
+
+/** Forget a remembered match (e.g. it was the wrong food). */
+export async function forgetFood(nameKey: string): Promise<ActionResult> {
+  const session = await getSession();
+  const { error } = await session.supabase.from("food_aliases").delete().eq("household_id", session.household.id).eq("name_key", nameKey);
+  if (error) return { error: "Couldn't remove it." };
+  refreshModule("/food");
+  return { ok: true, message: "Forgotten. It will be matched afresh next time." };
+}
+
+/**
+ * Puts what's needed for a saved meal on the grocery list: a saved recipe's
+ * ingredients, otherwise the food itself ("Greek yogurt", "Bananas"). Things
+ * already in the pantry, or already on the list, are skipped.
+ */
+export async function templateToGroceries(templateId: string, itemIndexes: number[]): Promise<ActionResult> {
+  if (!z.uuid().safeParse(templateId).success || !z.array(z.number().int().min(0).max(29)).min(1).safeParse(itemIndexes).success) return { error: "Pick what to add." };
+  const session = await getSession();
+  if (!session.isModuleEnabled("groceries")) return { error: "The grocery list is turned off." };
+  const { data: tpl } = await session.supabase.from("meal_templates").select("items").eq("id", templateId).eq("household_id", session.household.id).maybeSingle();
+  if (!tpl) return { error: "That saved meal is gone." };
+  const chosen = itemIndexes.map((i) => (tpl.items as FoodLike[])[i]).filter(Boolean);
+  const recipeIds = [...new Set(chosen.map((c) => c.recipe_id).filter((x): x is string => typeof x === "string"))];
+  const [{ data: recipes }, { data: pantry }] = await Promise.all([
+    recipeIds.length ? session.supabase.from("recipes").select("id, ingredients").in("id", recipeIds) : Promise.resolve({ data: [] }),
+    session.isModuleEnabled("pantry") ? session.supabase.from("pantry_items").select("name, used_up_at").eq("household_id", session.household.id).is("used_up_at", null).limit(500) : Promise.resolve({ data: [] }),
+  ]);
+  const byRecipe = new Map(((recipes ?? []) as { id: string; ingredients: { name: string; quantity?: string | null }[] }[]).map((r) => [r.id, r.ingredients]));
+  const wanted = chosen.flatMap((c) => {
+    const ing = typeof c.recipe_id === "string" ? byRecipe.get(c.recipe_id) : undefined;
+    if (ing?.length) return ing.map((i) => ({ name: String(i.name).slice(0, 120), quantity: i.quantity ? String(i.quantity).slice(0, 40) : null }));
+    // A plain food: its name without amounts ("2 rotis with ghee" → "rotis with ghee").
+    const name = String(c.description ?? "").replace(/\(.*?\)/g, "").replace(/^\s*[\d½¼¾.]+\s*(x|×)?\s*/i, "").trim();
+    return name ? [{ name: name.slice(0, 120), quantity: null }] : [];
+  });
+  const pantryRows = (pantry ?? []) as { name: string; used_up_at: string | null }[];
+  const toBuy = wanted.filter((w) => !inPantry(w.name, pantryRows));
+  const inStock = wanted.length - toBuy.length;
+  if (!toBuy.length) return { ok: true, message: wanted.length ? `All ${wanted.length} already in the pantry.` : "Nothing to add." };
+  const r = await addToGroceryList(toBuy.slice(0, 100));
+  return r.error ? r : { ...r, message: `${r.message}${inStock ? ` ${inStock} already in the pantry.` : ""}` };
 }

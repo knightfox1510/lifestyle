@@ -5,8 +5,8 @@ import { AiError } from "@/lib/ai/gemini";
 import { aiHandler, imagePart, runJson } from "@/lib/ai/run";
 import { menuExtractSchema } from "@/lib/ai/phase2-schemas";
 
-/** Photo and long AI requests can take a while; allow up to a minute on Vercel. */
-export const maxDuration = 60;
+/** Long AI jobs (documents, photos, whole-week plans) can take a while: up to 5 minutes on Vercel. */
+export const maxDuration = 300;
 
 const MAX_IMAGES = 6;
 
@@ -16,6 +16,7 @@ const PROMPT = `Extract the restaurant menu from these screenshots/photos and/or
 - section = the menu heading the dish sits under.
 - Skip offers, coupons, ratings, delivery info, "customisable" labels, add-ons/extras, and app UI text. Don't repeat dishes that appear in several screenshots.
 - Estimate nutrition per ONE person's share: realistic Indian restaurant portions, which are richer than home cooking (more oil, butter, cream, sugar). If a dish says "serves 2", set serves=2 and give per-person numbers.
+- Pasted text may be a whole restaurant web page (or one part of it) copied with the "Copy menu to Hearth" button: labels in [brackets] such as [Veg Item] or [Non-veg item] belong to the dish right after them. Ignore ratings, reviews, "Bestseller", "ADD", "Customisable", offers and page navigation. The part may start or end mid-dish: skip a dish if its name is cut off.
 - Don't invent dishes that aren't visible.`;
 
 export async function POST(request: Request) {
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
     if (!images.length && !text) throw new AiError("Add menu screenshots or paste the menu text.");
 
     return runJson(session, {
-      feature: "menu_import",
+      feature: "menu_import", maxDuration, quick: true,
       schema: menuExtractSchema,
       parts: [
         ...images,

@@ -26,12 +26,18 @@ export function AiSettings({
   limit,
   usedToday,
   model,
+  budget = null,
+  searchLimit = null,
+  spentInr = 0,
 }: {
   isOwner: boolean;
   hasCustomKey: boolean;
   limit: number;
   usedToday: number;
   model: "standard" | "best";
+  budget?: number | null;
+  searchLimit?: number | null;
+  spentInr?: number;
 }) {
   const [limitState, limitAction] = useActionState(saveAiLimit, null);
   const [modelState, modelAction] = useActionState(saveAiModel, null);
@@ -44,7 +50,7 @@ export function AiSettings({
         <h2 className="font-semibold">AI (Gemini)</h2>
         <p className="text-sm text-fg-muted">
           {hasCustomKey ? "Using your household's own Gemini key." : "Using the app's shared Gemini key."} {usedToday} of {limit} requests
-          used today.
+          used today. <a href="/settings/ai-usage" className="text-accent underline">See which features use the most</a>
         </p>
       </div>
       <form action={testAction} className="flex flex-wrap items-center gap-2">
@@ -57,7 +63,7 @@ export function AiSettings({
             <Field label="AI model" className="min-w-60 flex-1" hint="If the chosen model is busy, Hearth retries and then falls back to a lighter one automatically.">
               <Select name="ai_model" defaultValue={model}>
                 <option value="standard">Standard (Flash): faster, more free requests</option>
-                <option value="best">Best (Pro): smarter, slower, fewer free requests</option>
+                <option value="best">Best (Pro) for health reasoning only (coach, visit summary, medicine checks): about 4× the cost; everything else stays on Flash</option>
               </Select>
             </Field>
             <SubmitButton variant="secondary">Save model</SubmitButton>
@@ -69,7 +75,13 @@ export function AiSettings({
             <Field label="Daily request limit" className="w-40">
               <Input type="number" name="ai_daily_limit" min={0} max={1000} defaultValue={limit} />
             </Field>
-            <SubmitButton variant="secondary">Save limit</SubmitButton>
+            <Field label="Monthly budget (₹)" className="w-44" hint={`About ₹${Math.round(spentInr)} used this month (estimate). Blank = no cap; you're warned at 80%.`}>
+              <Input type="number" name="ai_monthly_budget_inr" min={10} max={1000000} defaultValue={budget ?? ""} placeholder="No cap" />
+            </Field>
+            <Field label="Web searches a day" className="w-44" hint="Watchlist lookups, suggestions, online menus. Blank = no limit.">
+              <Input type="number" name="ai_search_daily_limit" min={0} max={500} defaultValue={searchLimit ?? ""} placeholder="No limit" />
+            </Field>
+            <SubmitButton variant="secondary">Save limits</SubmitButton>
             <div className="basis-full">
               <ActionMessage state={limitState} />
             </div>

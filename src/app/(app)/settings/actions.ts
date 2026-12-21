@@ -9,7 +9,7 @@ import { encryptSecret } from "@/lib/crypto";
 import { generate } from "@/lib/ai/gemini";
 import { GoogleGenAI } from "@google/genai";
 import { MODELS, classifyAiError, cleanGeminiKey, isPlausibleGeminiKey } from "@/lib/ai/retry";
-import { MODULE_BY_KEY } from "@/modules/registry";
+import { MODULE_BY_KEY, SHARE_ONLY } from "@/modules/registry";
 import { cookies } from "next/headers";
 import { LANGS, LANG_COOKIE } from "@/lib/i18n/core";
 import type { ActionResult } from "@/lib/types";
@@ -101,6 +101,22 @@ export async function setModuleEnabled(moduleKey: string, enabled: boolean) {
   refreshAll();
 }
 
+/** Switch a feature off (or back on) just for me: it leaves my menus, hubs and Today. */
+export async function setModuleHiddenForMe(moduleKey: string, hidden: boolean): Promise<ActionResult> {
+  const def = MODULE_BY_KEY[moduleKey];
+  if (!def || def.status !== "available") return { error: "Unknown feature." };
+  const session = await getSession();
+  const { data, error: readError } = await session.supabase.from("profiles").select("hidden_modules").eq("id", session.userId).single();
+  if (readError) return { error: "Run the latest database update in Supabase to switch features per person." };
+  const cur = new Set<string>((data?.hidden_modules as string[] | null) ?? []);
+  if (hidden) cur.add(moduleKey);
+  else cur.delete(moduleKey);
+  const { error } = await session.supabase.from("profiles").update({ hidden_modules: [...cur] }).eq("id", session.userId);
+  if (error) return { error: "Couldn't save." };
+  refreshAll();
+  return { ok: true, message: hidden ? `${def.name} is off for you.` : `${def.name} is on for you.` };
+}
+
 // --------------------------------------------------------------------- AI ----
 
 export async function saveAiModel(_: ActionResult | null, form: FormData): Promise<ActionResult> {
@@ -119,7 +135,7 @@ export async function testAi(): Promise<ActionResult> {
   const session = await getSession();
   const started = Date.now();
   try {
-    const res = await generate(session, { contents: "Reply with the single word OK.", config: { temperature: 0, maxOutputTokens: 16 } });
+    const res = await generate(session, { contents: "Reply with the single word OK.", config: { temperature: 0, maxOutputTokens: 16 } }, { feature: "ai_test" });
     return { ok: true, message: `Working: ${res.modelUsed} answered in ${((Date.now() - started) / 1000).toFixed(1)} s.` };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "The AI test failed." };
@@ -129,9 +145,18 @@ export async function testAi(): Promise<ActionResult> {
 export async function saveAiLimit(_: ActionResult | null, form: FormData): Promise<ActionResult> {
   const limit = z.coerce.number().int().min(0).max(1000).safeParse(form.get("ai_daily_limit"));
   if (!limit.success) return { error: "Enter a number between 0 and 1000." };
+  const optional = (max: number, min = 0) => z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int().min(min).max(max).nullable());
+  const budget = optional(1_000_000, 10).safeParse(form.get("ai_monthly_budget_inr"));
+  const searches = optional(500).safeParse(form.get("ai_search_daily_limit"));
+  if (!budget.success) return { error: "The monthly budget should be at least ₹10, or blank." };
+  if (!searches.success) return { error: "Web searches a day: a number up to 500, or blank." };
   const session = await getSession();
   if (session.me.role !== "owner") return { error: "Only the household owner can change this." };
-  await session.supabase.from("households").update({ ai_daily_limit: limit.data }).eq("id", session.household.id);
+  const { error } = await session.supabase.from("households").update({ ai_daily_limit: limit.data, ai_monthly_budget_inr: budget.data, ai_search_daily_limit: searches.data }).eq("id", session.household.id);
+  if (error) {
+    await session.supabase.from("households").update({ ai_daily_limit: limit.data }).eq("id", session.household.id);
+    return { error: "Saved the daily limit. The budget needs the latest database update in Supabase." };
+  }
   refreshAll();
   return { ok: true, message: "Saved." };
 }
@@ -192,8 +217,8 @@ export async function removeGeminiKey() {
 // ---------------------------------------------------------------- sharing ----
 
 export async function setShare(granteeId: string, moduleKey: string, level: "none" | "read" | "write") {
-  const def = MODULE_BY_KEY[moduleKey];
-  if (!def || def.scope === "household") return;
+  const def = MODULE_BY_KEY[moduleKey] ?? SHARE_ONLY.find((m) => m.key === moduleKey);
+  if (!def || ("scope" in def && def.scope === "household")) return;
   const session = await getSession();
   if (!session.members.some((m) => m.user_id === granteeId) || granteeId === session.userId) return;
 
@@ -222,4 +247,21 @@ export async function switchHousehold(hid: string) {
     refreshAll();
     redirect("/");
   }
+}
+
+/** My clock times for supplement timings (morning, with a meal…); blank = the default. */
+export async function saveSupplementTimes(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const keys = ["morning", "with_meal", "afternoon", "post_workout", "evening", "bedtime"];
+  const times: Record<string, string> = {};
+  for (const k of keys) {
+    const v = String(form.get(k) ?? "").trim();
+    if (!v) continue;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return { error: "Use times like 07:30." };
+    times[k] = v;
+  }
+  const session = await getSession();
+  const { error } = await session.supabase.from("profiles").update({ supplement_times: times }).eq("id", session.userId);
+  if (error) return { error: "Couldn't save. If you've just updated the app, run the latest database update in Supabase." };
+  refreshAll();
+  return { ok: true, message: "Times saved." };
 }

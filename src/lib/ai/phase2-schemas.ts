@@ -152,11 +152,12 @@ export const menuExtractSchema = z.object({
 const irritantEnum = z.enum(["caffeine", "alcohol", "spicy", "citrus", "tomato", "carbonated", "sweetener", "chocolate"]);
 
 export const componentSchema = z.object({
-  name: z.string().min(1).max(80).describe("Ingredient, e.g. 'whole wheat flour', 'toor dal (raw)', 'ghee'"),
-  grams: z.number().min(0).max(3000).describe("Grams of this ingredient in the amount eaten (raw/dry weight for grains and pulses)"),
-  staple_key: z.string().max(40).nullable().describe("Key from the built-in staples list if one matches, else null"),
-  custom_food: z.string().max(120).nullable().describe("Exact name from the household's own foods if one matches, else null"),
-  search: z.string().max(80).nullable().describe("English search term for the USDA database if neither matches, e.g. 'paneer', 'basmati rice cooked'"),
+  name: z.string().min(1).max(80).describe("Ingredient"),
+  grams: z.number().min(0).max(3000).describe("Grams eaten (raw/dry for grains, pulses)"),
+  staple_key: z.string().max(40).nullable().describe("Built-in staple key, or null"),
+  custom_food: z.string().max(120).nullable().describe("Household food name, or null"),
+  search: z.string().max(80).nullable().describe("Plain USDA search term if neither, e.g. 'guava raw'"),
+  kcal_per_100g: z.number().min(0).max(900).describe("Your kcal/100 g estimate, as weighed"),
 });
 
 export const mealCalcSchema = z.object({
@@ -166,13 +167,13 @@ export const mealCalcSchema = z.object({
       z.object({
         description: z.string().min(1).max(200),
         quantity: z.string().max(60).nullable(),
-        recipe_title: z.string().max(150).nullable().describe("Exact title from the household's recipes if this item is one of them"),
-        recipe_servings: z.number().min(0.1).max(20).nullable().describe("Servings of that recipe eaten"),
-        dish_key: z.string().max(40).nullable().describe("Key of a built-in Indian dish, when this item is one of them and not a saved recipe"),
-        dish_servings: z.number().min(0.1).max(20).nullable().describe("Servings of that dish eaten, in its standard serving size"),
-        components: z.array(componentSchema).max(15).describe("Ingredient breakdown with grams, when not a saved recipe"),
-        estimate: foodItemSchema.pick({ calories: true, protein_g: true, carbs_g: true, fat_g: true, fiber_g: true }).describe("Your own overall estimate, used only if ingredients can't be matched"),
-        irritants: z.array(irritantEnum).max(8).describe("Bladder irritants present: caffeine, alcohol, spicy (chilli-hot), citrus, tomato, carbonated, sweetener (artificial), chocolate"),
+        recipe_title: z.string().max(150).nullable().describe("Household recipe title, or null"),
+        recipe_servings: z.number().min(0.1).max(20).nullable(),
+        dish_key: z.string().max(40).nullable().describe("Built-in dish key, or null"),
+        dish_servings: z.number().min(0.1).max(20).nullable().describe("In standard servings"),
+        components: z.array(componentSchema).max(15).describe("Empty for a recipe or dish"),
+        estimate: foodItemSchema.pick({ calories: true, protein_g: true, carbs_g: true, fat_g: true, fiber_g: true }).describe("Your own overall estimate"),
+        irritants: z.array(irritantEnum).max(8),
       }),
     )
     .max(15),
@@ -217,3 +218,72 @@ export const labelSchema = z.object({
   irritants: z.array(irritantEnum).max(8),
   note: z.string().max(200).nullable(),
 });
+
+export const weekPlanSchema = z.object({
+  meals: z
+    .array(
+      z.object({
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("One of the dates given"),
+        meal: z.enum(MEALS),
+        title: z.string().min(1).max(150).describe("Dish name as the household would write it, e.g. 'Poha', 'Dal tadka + jeera rice'"),
+        recipe_title: z.string().max(150).nullable().describe("Exact title from the household's saved recipes if it is one of them, else null"),
+        usual: z.boolean().describe("True if this is one of their usual meals"),
+        for: z.string().max(10).describe("'all' if everyone eats it, or one person's key (p1, p2…) for a dish just for them"),
+        portions: z
+          .array(z.object({ person: z.string().max(10).describe("Person key, e.g. p1"), servings: z.number().min(0.25).max(4) }))
+          .max(6)
+          .describe("Servings for each person who eats it, sized to their calorie and protein targets (1 = a standard serving)"),
+        kcal_per_serving: z.number().int().min(0).max(2500).describe("Calories in ONE standard serving"),
+        protein_g: z.number().min(0).max(200),
+        carbs_g: z.number().min(0).max(400),
+        fat_g: z.number().min(0).max(200),
+        ingredients: z
+          .array(z.object({ name: z.string().min(1).max(80), quantity: z.string().max(40).nullable(), category: z.enum(GROCERY_CATEGORIES) }))
+          .max(14)
+          .describe("What to buy for this dish for ALL the portions above, in Indian household quantities; skip salt, water and basic masalas"),
+      }),
+    )
+    .max(45),
+  note: z.string().max(400).nullable().describe("One or two sentences on how the week is balanced for each person"),
+});
+export type WeekPlan = z.infer<typeof weekPlanSchema>;
+
+// ----------------------------------------------- Dining: bulk import ----
+
+export const DINING_PLATFORMS = ["swiggy", "zomato", "eatsure", "magicpin", "direct", "dine_in", "other"] as const;
+
+const orderedItemSchema = z.object({
+  name: z.string().min(1).max(120).describe("Dish name as printed, without the quantity"),
+  quantity: z.number().int().min(1).max(50),
+  price: z.number().min(0).max(100000).nullable().describe("Price for ONE of this item in ₹ if shown, else null"),
+  veg: z.boolean().nullable(),
+  calories: z.number().int().min(0).max(5000).describe("Estimated kcal for ONE person's portion of one item"),
+  protein_g: z.number().min(0).max(500),
+  carbs_g: z.number().min(0).max(1000),
+  fat_g: z.number().min(0).max(500),
+});
+
+export const diningImportSchema = z.object({
+  places: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(120).describe("Restaurant name as shown; if it matches one of the saved restaurants, use the saved name exactly"),
+        cuisine: z.string().max(60).nullable().describe("Short cuisine, e.g. North Indian, Biryani, Pizza, Cafe"),
+        area: z.string().max(80).nullable().describe("Locality/outlet if shown, e.g. Baner"),
+        platform: z.enum(DINING_PLATFORMS).nullable().describe("Where it was ordered from or found"),
+        orders: z
+          .array(
+            z.object({
+              date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().describe("Order date as YYYY-MM-DD; work out relative dates like 'Yesterday' from today's date"),
+              items: z.array(orderedItemSchema).max(30),
+              total: z.number().min(0).max(1000000).nullable().describe("Amount paid in ₹"),
+            }),
+          )
+          .max(60)
+          .describe("Past orders from this place; empty for a plain list of restaurants"),
+      }),
+    )
+    .max(60),
+  note: z.string().max(300).nullable(),
+});
+export type DiningImport = z.infer<typeof diningImportSchema>;

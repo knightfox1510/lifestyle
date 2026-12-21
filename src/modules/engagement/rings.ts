@@ -10,9 +10,24 @@ export function rings(inputs: RingInput[]): Ring[] {
   return inputs.filter((r) => r.target > 0).map((r) => ({ ...r, pct: Math.min(1, Math.max(0, r.value / r.target)) }));
 }
 
-/** Average completion, 0–100. */
+/** Water counts as one item per this many ml (2 L → 4 glasses-worth of items). */
+export const WATER_ML_PER_ITEM = 500;
+
+/** How many "things" a ring stands for: each dose, each main meal, the check-in, and water in 500 ml steps. */
+function ringItems(r: Ring) {
+  return r.key === "water" ? r.target / WATER_ML_PER_ITEM : r.target;
+}
+
+/**
+ * Share of today's things done, 0–100. Every dose, meal and the check-in
+ * counts as one thing, and water counts per 500 ml, so finishing one small
+ * ring early (say, a single morning tablet) no longer jumps the day to 25–33%.
+ */
 export function dayScore(rs: Ring[]) {
-  return rs.length ? Math.round((rs.reduce((a, r) => a + r.pct, 0) / rs.length) * 100) : 0;
+  const total = rs.reduce((a, r) => a + ringItems(r), 0);
+  if (!total) return 0;
+  const done = rs.reduce((a, r) => a + ringItems(r) * r.pct, 0);
+  return Math.round((done / total) * 100);
 }
 
 /** A day is closed when every goal shown that day is complete. */
@@ -39,20 +54,35 @@ export function waterPace(now: string, start: string, end: string, target: numbe
 
 export type NextUpInput = {
   now: string;
-  dueDoses: { medicineId: string; name: string; strength: string | null; time: string }[];
+  dueDoses: { medicineId: string; name: string; strength: string | null; time: string; pillShape?: string | null; pillColor?: string | null }[];
+  /** Supplements not ticked yet today; `time` null = any time (e.g. post-workout), never pushed. */
+  dueSupplements?: { supplementId: string; name: string; dose: string | null; time: string | null; pillShape?: string | null; pillColor?: string | null }[];
   water: { ml: number; target: number; start: string; end: string } | null;
   mealsLogged: string[] | null;
   checkinDone: boolean | null;
 };
 export type NextUpItem =
-  | { kind: "dose"; medicineId: string; name: string; strength: string | null; time: string; overdue: boolean }
+  | { kind: "dose"; medicineId: string; name: string; strength: string | null; time: string; overdue: boolean; pillShape?: string | null; pillColor?: string | null }
+  | { kind: "supplement"; supplementId: string; name: string; dose: string | null; time: string; overdue: boolean; pillShape?: string | null; pillColor?: string | null }
   | { kind: "water"; ml: number; target: number; behind: number }
   | { kind: "meal"; meal: (typeof MAIN_MEALS)[number] }
   | { kind: "check" };
 
 const MEAL_WINDOWS: Record<(typeof MAIN_MEALS)[number], [string, string]> = { breakfast: ["06:30", "11:00"], lunch: ["12:00", "15:30"], dinner: ["19:00", "22:30"] };
 
-/** The few things worth doing now: overdue/soon doses first, then water if behind, the current meal, the evening check-in. */
+/** Everything left undone on an earlier day: every dose and supplement not ticked, water short of the target, meals not logged, no check-in. */
+export function missedOn(i: Omit<NextUpInput, "now">): NextUpItem[] {
+  const out: NextUpItem[] = [
+    ...[...i.dueDoses].sort((a, b) => a.time.localeCompare(b.time)).map((d) => ({ kind: "dose" as const, ...d, overdue: true })),
+    ...(i.dueSupplements ?? []).map((x) => ({ kind: "supplement" as const, ...x, time: x.time ?? "", overdue: true })),
+  ];
+  if (i.water && i.water.ml < i.water.target) out.push({ kind: "water", ml: i.water.ml, target: i.water.target, behind: i.water.target - i.water.ml });
+  if (i.mealsLogged) for (const meal of MAIN_MEALS) if (!i.mealsLogged.includes(meal)) out.push({ kind: "meal", meal });
+  if (i.checkinDone === false) out.push({ kind: "check" });
+  return out;
+}
+
+/** The few things worth doing now: overdue/soon doses and supplements first, then water if behind, the current meal, the evening check-in. */
 export function nextUp(i: NextUpInput, limit = 5): NextUpItem[] {
   const n = toMin(i.now);
   const out: NextUpItem[] = [];
@@ -61,6 +91,12 @@ export function nextUp(i: NextUpInput, limit = 5): NextUpItem[] {
     .sort((a, b) => a.time.localeCompare(b.time))
     .map((d) => ({ kind: "dose" as const, ...d, overdue: toMin(d.time) < n }));
   out.push(...doses);
+  // Supplements once their time of day has come (or is within the hour); they're gentler than doses, so "overdue" waits 2 hours.
+  const supps = (i.dueSupplements ?? [])
+    .filter((x): x is { supplementId: string; name: string; dose: string | null; time: string; pillShape?: string | null; pillColor?: string | null } => x.time !== null && toMin(x.time) <= n + 60)
+    .sort((a, b) => a.time.localeCompare(b.time))
+    .map((x) => ({ kind: "supplement" as const, ...x, overdue: toMin(x.time) + 120 < n }));
+  out.push(...supps);
   if (i.water && i.water.ml < i.water.target) {
     const behind = waterPace(i.now, i.water.start, i.water.end, i.water.target) - i.water.ml;
     if (behind >= 200) out.push({ kind: "water", ml: i.water.ml, target: i.water.target, behind });

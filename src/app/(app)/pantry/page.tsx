@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PantrySwipe } from "./pantry-swipe";
 import { getSession } from "@/lib/session";
 import { shortDate, todayIn } from "@/lib/dates";
 import { Badge, Card, EmptyState, buttonClass, cx } from "@/components/ui";
@@ -7,7 +8,9 @@ import { CATEGORY_META } from "@/modules/groceries/meta";
 import { daysUntil } from "@/modules/pantry/match";
 import { AddPantryForm } from "./add-form";
 import { LeftoverEat } from "./leftover-eat";
-import { deletePantryItem, setExpiry, setOpened } from "./actions";
+import { deletePantryItem, setExpiry, setOpened, updatePantryItem } from "./actions";
+import { EditRecord } from "@/components/edit-record";
+import { GROCERY_CATEGORIES } from "@/lib/types";
 import { PantryItemActions } from "./item-actions";
 
 export const metadata = { title: "Pantry" };
@@ -68,7 +71,8 @@ export default async function PantryPage() {
                 {list.map((i) => {
                   const d = daysUntil(i.expires_on, today);
                   return (
-                    <li key={i.id} className="rounded-xl border border-border bg-surface px-3 py-2">
+                    <PantrySwipe key={i.id} id={i.id} name={i.name}>
+                    <div className="rounded-xl border border-border bg-surface px-3 py-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="min-w-0">
                           <p className="truncate text-sm">
@@ -89,6 +93,18 @@ export default async function PantryPage() {
                         <div className="flex flex-wrap items-center gap-1">
                           {canLogFood && i.recipe_id && (i.portions ?? 0) > 0 ? <LeftoverEat pantryId={i.id} people={eaters} me={session.userId} /> : null}
                           <PantryItemActions id={i.id} staple={Boolean(i.staple)} runningLow={Boolean(i.running_low)} groceriesOn={groceriesOn} />
+                          <EditRecord
+                            fields={[
+                              { name: "name", label: "Item", type: "text", maxLength: 120 },
+                              { name: "quantity", label: "Quantity", type: "text", maxLength: 40 },
+                              { name: "location", label: "Kept in", type: "select", options: [{ value: "fridge", label: "Fridge" }, { value: "freezer", label: "Freezer" }, { value: "pantry", label: "Pantry / shelf" }] },
+                              { name: "category", label: "Category", type: "select", allowEmpty: true, options: GROCERY_CATEGORIES.map((c) => ({ value: c, label: `${CATEGORY_META[c].icon} ${CATEGORY_META[c].label}` })) },
+                              { name: "expires_on", label: "Expires", type: "date" },
+                              ...(i.recipe_id ? [{ name: "portions", label: "Portions left", type: "number" as const, min: 0, max: 100, step: 0.5 }] : []),
+                            ]}
+                            values={{ name: i.name, quantity: i.quantity, location: i.location, category: i.category, expires_on: i.expires_on, portions: i.portions ?? null }}
+                            onSave={updatePantryItem.bind(null, i.id)}
+                          />
                           <details className="relative">
                             <summary className={cx(buttonClass("ghost", "sm"), "list-none")}>⋯</summary>
                             <div className="absolute right-0 z-10 mt-1 w-56 space-y-2 rounded-xl border border-border bg-surface p-3 shadow-lg">
@@ -106,7 +122,8 @@ export default async function PantryPage() {
                           </details>
                         </div>
                       </div>
-                    </li>
+                    </div>
+                    </PantrySwipe>
                   );
                 })}
               </ul>

@@ -43,6 +43,8 @@ export const MODULES: ModuleDef[] = [
   { key: "supplements", name: "Supplement stack", description: "Daily supplement checklist with adherence history.", group: "Health", scope: "personal", status: "available", phase: 1, href: "/supplements", icon: "🧴" },
   { key: "bladder_diary", name: "Bladder diary", description: "Leaks, urgency, fluids and triggers with doctor-ready reports.", group: "Health", scope: "personal", status: "available", phase: 1, href: "/bladder", sensitive: true, icon: "💧" },
   { key: "pelvic_floor", name: "Pelvic floor trainer", description: "Guided Kegel sessions and streaks.", group: "Health", scope: "personal", status: "available", phase: 1, href: "/pelvic-floor", sensitive: true, icon: "🧘" },
+  { key: "cycle", name: "Cycle tracker", description: "Periods, symptoms and predictions, with how the cycle affects the bladder.", group: "Health", scope: "personal", status: "available", phase: 5, href: "/cycle", sensitive: true, icon: "🌸" },
+  { key: "private_log", name: "Private log", description: "Drinks, intimacy, solo sex, smoking and anything else you'd rather keep to yourself: counts and patterns, never shared or sent to AI unless you choose.", group: "Health", scope: "personal", status: "available", phase: 5, href: "/private", sensitive: true, icon: "🔒" },
   { key: "checkin", name: "Daily check-in", description: "Sleep, mood, energy and stress in 10 seconds.", group: "Health", scope: "personal", status: "available", phase: 1, href: "/checkin", icon: "🌤️" },
   { key: "habits", name: "Habits", description: "Build and track daily habits.", group: "Health", scope: "personal", status: "available", phase: 1, href: "/habits", icon: "✅" },
   { key: "groceries", name: "Grocery list", description: "Shared, offline-ready grocery list.", group: "Food", scope: "household", status: "available", phase: 1, href: "/groceries", icon: "🛒" },
@@ -70,3 +72,13 @@ export function isModuleKey(key: string): boolean {
 
 /** Modules whose data can be shared person-to-person. */
 export const SHAREABLE_MODULES = MODULES.filter((m) => m.scope !== "household");
+
+/**
+ * Things that can be shared that aren't features of their own. Water lives
+ * in the bladder diary's drinks log but is shared on its own, so a partner can
+ * see and log your water without seeing your bladder diary.
+ */
+export const SHARE_ONLY: Pick<ModuleDef, "key" | "name" | "description" | "icon">[] = [
+  { key: "water", name: "Water intake", description: "Water and other non-alcoholic drinks (the water ring on Today). Doesn't include the bladder diary.", icon: "💧" },
+];
+export const SHARE_NAME: Record<string, string> = { ...Object.fromEntries(MODULES.map((m) => [m.key, m.name])), ...Object.fromEntries(SHARE_ONLY.map((m) => [m.key, m.name])) };

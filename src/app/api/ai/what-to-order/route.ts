@@ -3,14 +3,14 @@ import { getSession } from "@/lib/session";
 import { AiError } from "@/lib/ai/gemini";
 import { aiHandler, runJson } from "@/lib/ai/run";
 import { orderSuggestionSchema } from "@/lib/ai/phase2-schemas";
-import { SAFETY_INSTRUCTIONS, buildAiContext } from "@/lib/ai/context";
+import { SAFETY_INSTRUCTIONS, FOOD_TRACKING, buildAiContext } from "@/lib/ai/context";
 import { personFacts } from "@/lib/ai/person-facts";
 import { addDays, localDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import { totals } from "@/modules/food/meta";
 import type { DiningDish, DiningOrder, DiningPlace, FoodEntry } from "@/lib/types";
 
-/** Photo and long AI requests can take a while; allow up to a minute on Vercel. */
-export const maxDuration = 60;
+/** Long AI jobs (documents, photos, whole-week plans) can take a while: up to 5 minutes on Vercel. */
+export const maxDuration = 300;
 
 const body = z.object({
   people: z.array(z.uuid()).min(1).max(6),
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
 
     const personBlocks = await Promise.all(
       people.map(async (p) => {
-        const [ctx, facts] = await Promise.all([buildAiContext(session, { subjectId: p.user_id, useMedicalHistory: input.useMedicalHistory }), personFacts(session, p.user_id)]);
+        const [ctx, facts] = await Promise.all([buildAiContext(session, { subjectId: p.user_id, useMedicalHistory: input.useMedicalHistory, brief: true, only: FOOD_TRACKING }), personFacts(session, p.user_id)]);
         let eaten = "";
         if (session.isModuleEnabled("food_diary") && session.accessTo("food_diary", p.user_id) !== "none") {
           const { data } = await session.supabase.from("food_entries").select("eaten_at, calories, protein_g, carbs_g, fat_g, fiber_g").eq("owner_id", p.user_id).gte("eaten_at", startOfLocalDayIso(today));
@@ -81,7 +81,7 @@ People eating:
 ${personBlocks.map((b) => b.text).join("\n\n")}`;
 
     const result = await runJson(session, {
-      feature: "what_to_order",
+      feature: "what_to_order", maxDuration,
       schema: orderSuggestionSchema,
       parts: [{ text: prompt }],
       system: SAFETY_INSTRUCTIONS,

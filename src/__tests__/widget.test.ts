@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dayScore, rings } from "@/modules/engagement/rings";
 import { bearer, looksLikeWidgetToken, parseSections, redactDose, shapeSummary, type SummaryInput } from "@/modules/widget/summary";
 
 const base = (over: Partial<SummaryInput> = {}): SummaryInput => ({
@@ -35,7 +36,8 @@ describe("shapeSummary", () => {
     expect(s.rings[0]).toEqual({ k: "water", v: 1250, t: 2000, p: 0.63 });
     expect(s.left).toBe(4);
     expect(s.closed).toBe(false);
-    expect(s.score).toBe(Math.round(((0.625 + 2 / 3 + 2 / 3 + 0) / 4) * 100));
+    // The widget uses the app's own (item-weighted) score, so the phone and the app always agree.
+    expect(s.score).toBe(dayScore(rings([{ key: "water", value: 1250, target: 2000 }, { key: "food", value: 2, target: 3 }, { key: "meds", value: 2, target: 3 }, { key: "check", value: 0, target: 1 }])));
   });
 
   it("hides medicine names unless the phone is set to show them", () => {

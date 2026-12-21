@@ -24,7 +24,7 @@ export default async function CloseDayPage() {
   const on = (m: string) => session.isModuleEnabled(m);
   const water = await waterSettings(session.supabase, me);
   const [day, act, ci] = await Promise.all([
-    loadDays(session.supabase, me, { tz, today, days: 1, enabled: { medicines: on("medicines"), food: on("food_diary"), checkin: on("checkin") }, waterTarget: water.target }),
+    loadDays(session.supabase, me, { tz, today, days: 1, enabled: { medicines: on("medicines"), food: on("food_diary"), checkin: on("checkin"), supplements: on("supplements") }, waterTarget: water.target, supplementTimes: session.profile.supplement_times }),
     activityFor(session, me, today),
     on("checkin") ? session.supabase.from("daily_checkins").select("*").eq("owner_id", me).eq("checkin_date", today).maybeSingle() : Promise.resolve({ data: null }),
   ]);
@@ -66,7 +66,19 @@ export default async function CloseDayPage() {
         </section>
       ))}
 
-      <CloseDayButton allDone={left.length === 0} streak={act.streak} />
+      <CloseDayButton
+        date={today}
+        streak={act.streak}
+        note={day.close?.note ?? null}
+        skipped={day.close?.skipped ?? []}
+        left={[
+          ...(left.some((r) => r.key === "water") ? [{ key: "water", icon: "💧", label: `${t("Water")} (${day.waterMl.toLocaleString("en-IN")} / ${water.target.toLocaleString("en-IN")} ml)` }] : []),
+          ...(on("food_diary") ? (["breakfast", "lunch", "dinner"] as const).filter((m) => !day.mealsToday.includes(m)).map((m) => ({ key: `meal:${m}`, icon: "🍽️", label: t(m === "breakfast" ? "Breakfast" : m === "lunch" ? "Lunch" : "Dinner") })) : []),
+          ...day.dueDoses.map((d) => ({ key: `dose:${d.medicineId}:${d.time}`, icon: "💊", label: `${d.time} · ${d.name}` })),
+          ...day.dueSupplements.map((x) => ({ key: `supp:${x.supplementId}`, icon: "🌿", label: x.name })),
+          ...(on("checkin") && !day.checkinToday ? [{ key: "check", icon: "🌙", label: t("Check-in") }] : []),
+        ]}
+      />
     </div>
   );
 }

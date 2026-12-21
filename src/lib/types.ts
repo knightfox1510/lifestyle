@@ -8,6 +8,8 @@ export type Profile = {
   language: "en" | "hi" | "mr";
   /** Home hero: day arc (default), quiet bars or tiles. */
   home_view?: "arc" | "bars" | "tiles";
+  /** Clock time per supplement timing (e.g. { morning: "07:30" }); defaults fill the rest. */
+  supplement_times?: Record<string, string> | null;
 };
 
 export type Household = {
@@ -18,6 +20,11 @@ export type Household = {
   has_custom_ai_key: boolean;
   /** standard = Flash, best = Pro (missing on databases not yet updated). */
   ai_model?: "standard" | "best";
+  /** Monthly AI spend cap in ₹ (estimate) and web searches a day; null = none (missing before the update). */
+  ai_monthly_budget_inr?: number | null;
+  ai_search_daily_limit?: number | null;
+  ai_budget_warned_month?: string | null;
+  shopping_day?: number;
 };
 
 export type MemberRole = "owner" | "member";
@@ -152,6 +159,7 @@ export const MEDICINE_FORMS = ["tablet", "capsule", "syrup", "injection", "drops
 export type Medicine = {
   id: string;
   owner_id: string;
+  created_by: string;
   household_id: string;
   name: string;
   strength: string | null;
@@ -169,6 +177,12 @@ export type Medicine = {
   prescribed_by: string | null;
   active: boolean;
   include_in_ai: boolean;
+  /** Active ingredients as on the strip, e.g. "Calcium carbonate 1250 mg + Vitamin D3 250 IU". */
+  ingredients?: string | null;
+  /** Vitamins/minerals in ONE unit (tablet, capsule, ml); counted per dose taken. */
+  nutrients?: Record<string, number> | null;
+  /** Every N days from start_date (weekly = 7, monthly ≈ 30); null = by days_of_week. */
+  repeat_every_days?: number | null;
 };
 
 export type MedicineDose = {
@@ -199,6 +213,10 @@ export type Supplement = {
   nutrients?: Record<string, number> | null;
   serving_label?: string | null;
   nutrients_source?: "manual" | "label" | "catalog" | null;
+  /** How often (missing on databases not yet updated = every day). */
+  days_of_week?: number[] | null;
+  repeat_every_days?: number | null;
+  schedule_start?: string | null;
 };
 
 export type SupplementLog = { supplement_id: string; owner_id: string; log_date: string; taken_at: string };
@@ -227,6 +245,7 @@ export const DRINKS = ["water", "tea", "coffee", "milk", "juice", "soda", "alcoh
 export type BladderEvent = {
   id: string;
   owner_id: string;
+  created_by?: string;
   occurred_at: string;
   kind: (typeof BLADDER_KINDS)[number];
   amount: (typeof LEAK_AMOUNTS)[number] | null;
@@ -239,6 +258,7 @@ export type BladderEvent = {
 export type FluidIntake = {
   id: string;
   owner_id: string;
+  created_by?: string;
   occurred_at: string;
   drink: (typeof DRINKS)[number];
   volume_ml: number;
@@ -323,6 +343,7 @@ export type LabFlag = "low" | "normal" | "high" | "abnormal";
 export type LabResult = {
   id: string;
   owner_id: string;
+  created_by: string;
   document_id: string | null;
   test_date: string;
   panel: string | null;
@@ -360,6 +381,7 @@ export type NutritionGoals = {
 export type FoodEntry = {
   id: string;
   owner_id: string;
+  created_by?: string;
   eaten_at: string;
   meal: Meal;
   description: string;
@@ -378,6 +400,8 @@ export type FoodEntry = {
   accuracy?: "calculated" | "label" | "estimated";
   irritants?: string[];
   group_id?: string | null;
+  /** A small copy of the photo it was logged from (food-photos bucket). */
+  photo_path?: string | null;
 };
 
 export type BodyMetric = {
@@ -483,6 +507,15 @@ export type MealPlanEntry = {
   title: string | null;
   servings: number;
   notes: string | null;
+  for_user?: string | null;
+  /** Servings per person, by user id (missing = 1). */
+  portions?: Record<string, number> | null;
+  kcal_per_serving?: number | null;
+  protein_g?: number | null;
+  carbs_g?: number | null;
+  fat_g?: number | null;
+  ingredients?: { name: string; quantity: string | null; category: GroceryCategory }[] | null;
+  logged_at?: string | null;
 };
 
 // ------------------------------------------------------------- Phase 3 ----
@@ -516,6 +549,8 @@ export type WorkoutLog = {
   duration_minutes: number | null;
   intensity: number | null;
   notes: string | null;
+  /** Set for workouts that came from Health Connect ("hc:<start ms>"). */
+  external_id?: string | null;
 };
 
 export type Dependent = {
@@ -616,6 +651,8 @@ export type NotificationPrefs = {
   maintenance: boolean;
   child: boolean;
   digest: boolean;
+  /** Weekly summary written by AI (batch mode) instead of from the numbers. */
+  digest_ai?: boolean;
   occasions: boolean;
   travel: boolean;
   water: boolean;
@@ -645,6 +682,18 @@ export type WatchItem = {
   total_seasons: number | null;
   notes: string | null;
   updated_at: string;
+  /** Looked-up details (missing on databases not yet updated). */
+  year?: number | null;
+  imdb_rating?: number | null;
+  genres?: string[];
+  overview?: string | null;
+  runtime_minutes?: number | null;
+  total_episodes?: number | null;
+  info_checked_at?: string | null;
+  /** Seasons released so far / what's announced, from "Check for new seasons". */
+  latest_season?: number | null;
+  next_season?: string | null;
+  seasons_checked_at?: string | null;
 };
 export type WatchProgress = { item_id: string; user_id: string; season: number; episode: number; rating: number | null; updated_at: string };
 
@@ -726,7 +775,7 @@ export type WearableDay = {
   id: string;
   owner_id: string;
   day: string;
-  source: "manual" | "csv" | "webhook";
+  source: "manual" | "csv" | "webhook" | "health_connect";
   steps: number | null;
   resting_hr: number | null;
   avg_hr: number | null;

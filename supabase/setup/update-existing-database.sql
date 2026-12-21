@@ -4,7 +4,7 @@
 -- Adds: Home view choice, "close your day" and partner-update settings,
 -- partner cheers, milestones, the streak calendar function, the AI model setting
 -- the "Other / misc" meal, re-joining a household with the same invite,
--- supplement nutrients, pantry running-low / staples and phone-widget tokens.
+-- supplement nutrients and pantry running-low / staples.
 -- (New projects don't need this; all-in-one.sql already includes it.)
 
 -- ---------------------------------------------------------------- profiles --
@@ -204,7 +204,640 @@ drop trigger if exists grocery_items_pantry_check on public.grocery_items;
 create trigger grocery_items_pantry_check before insert or update on public.grocery_items
   for each row execute function public.grocery_pantry_check();
 
--- ------------------------------------------------------------ phone widgets --
+-- --------------------------------------- weekly meal plan: shopping day --
+-- Weekly meal planning: the household's grocery-shopping day (0 = Sunday …
+-- 6 = Saturday). The plan week starts on it. Any member may change it.
+
+alter table public.households
+  add column if not exists shopping_day smallint not null default 0;
+do $$ begin
+  alter table public.households add constraint households_shopping_day_check check (shopping_day between 0 and 6);
+exception when duplicate_object then null;
+end $$;
+
+create or replace function public.set_shopping_day(p_household uuid, p_day smallint)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_household_member(p_household) then
+    raise exception 'not a member of this household' using errcode = '42501';
+  end if;
+  if p_day is null or p_day < 0 or p_day > 6 then
+    raise exception 'shopping day must be 0-6' using errcode = '22023';
+  end if;
+  update public.households set shopping_day = p_day where id = p_household;
+end;
+$$;
+revoke all on function public.set_shopping_day(uuid, smallint) from public;
+grant execute on function public.set_shopping_day(uuid, smallint) to authenticated;
+
+-- ------------------------------ medicines: whoever added one can delete it --
+-- A medicine added by mistake can be deleted by whoever added it (e.g. a
+-- partner managing someone's medicines with write access), not only its owner.
+drop policy if exists "medicines: creator delete" on public.medicines;
+create policy "medicines: creator delete" on public.medicines for delete to authenticated
+  using (created_by = auth.uid() and public.has_module_access(owner_id, 'medicines', 'write'));
+
+-- ------------- edit/delete imported records; medicine composition + nutrients --
+-- Timeline entries and lab results (e.g. read from papers) can be deleted by
+-- whoever added them while they have write access, not only by their owner.
+drop policy if exists "medical events: creator delete" on public.medical_events;
+create policy "medical events: creator delete" on public.medical_events for delete to authenticated
+  using (created_by = auth.uid() and public.has_module_access(owner_id, 'medical_records', 'write'));
+drop policy if exists "lab_results: creator delete" on public.lab_results;
+create policy "lab_results: creator delete" on public.lab_results for delete to authenticated
+  using (created_by = auth.uid() and public.has_module_access(owner_id, 'medical_records', 'write'));
+
+-- Medicines: active ingredients (composition) and vitamins/minerals per unit
+-- (one tablet / capsule / ml), counted in the day's nutrients when a dose is taken.
+alter table public.medicines
+  add column if not exists ingredients text,
+  add column if not exists nutrients jsonb not null default '{}'::jsonb;
+do $$ begin
+  alter table public.medicines add constraint medicines_ingredients_length check (char_length(ingredients) <= 400);
+exception when duplicate_object then null;
+end $$;
+do $$ begin
+  alter table public.medicines add constraint medicines_nutrients_object check (jsonb_typeof(nutrients) = 'object');
+exception when duplicate_object then null;
+end $$;
+
+-- ------------------------------ food entries: whoever logged one can delete it --
+-- A logged food can be deleted by whoever logged it (e.g. a partner logging a
+-- shared meal) while they have write access, not only by its owner.
+drop policy if exists "food_entries: creator delete" on public.food_entries;
+create policy "food_entries: creator delete" on public.food_entries for delete to authenticated
+  using (created_by = auth.uid() and public.has_module_access(owner_id, 'food_diary', 'write'));
+
+-- -------------------------------------------------------------- cycle tracker --
+-- Cycle tracker: one row per person per day with period flow and symptoms.
+-- Private by default (shared only through module_shares like other health data).
+
+create table if not exists public.cycle_days (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  created_by uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  household_id uuid not null references public.households (id) on delete cascade,
+  day date not null,
+  flow text check (flow in ('spotting', 'light', 'medium', 'heavy')),
+  symptoms text[] not null default '{}' check (symptoms <@ array[
+    'cramps', 'bloating', 'headache', 'back_pain', 'breast_tenderness', 'fatigue', 'mood', 'acne', 'nausea', 'cravings', 'discharge', 'pelvic_pain'
+  ]),
+  notes text check (char_length(notes) <= 500),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (owner_id, day)
+);
+create index if not exists cycle_days_owner_idx on public.cycle_days (owner_id, day desc);
+
+drop trigger if exists cycle_days_updated_at on public.cycle_days;
+create trigger cycle_days_updated_at before update on public.cycle_days
+  for each row execute function public.set_updated_at();
+
+alter table public.cycle_days enable row level security;
+drop policy if exists "cycle_days: read" on public.cycle_days;
+create policy "cycle_days: read" on public.cycle_days for select to authenticated
+  using (public.has_module_access(owner_id, 'cycle', 'read'));
+drop policy if exists "cycle_days: insert" on public.cycle_days;
+create policy "cycle_days: insert" on public.cycle_days for insert to authenticated
+  with check (public.has_module_access(owner_id, 'cycle', 'write') and public.is_household_member(household_id));
+drop policy if exists "cycle_days: update" on public.cycle_days;
+create policy "cycle_days: update" on public.cycle_days for update to authenticated
+  using (public.has_module_access(owner_id, 'cycle', 'write'))
+  with check (public.has_module_access(owner_id, 'cycle', 'write') and public.is_household_member(household_id));
+drop policy if exists "cycle_days: delete" on public.cycle_days;
+create policy "cycle_days: delete" on public.cycle_days for delete to authenticated
+  using (owner_id = auth.uid() or (created_by = auth.uid() and public.has_module_access(owner_id, 'cycle', 'write')));
+
+-- Switch it on for existing households (new ones: Settings → Household).
+insert into public.household_modules (household_id, module_key, enabled)
+select h.id, 'cycle', true from public.households h
+on conflict (household_id, module_key) do nothing;
+
+-- ---------------------- bladder diary: whoever logged an entry can delete it --
+-- Bladder diary entries and drinks can be deleted by whoever logged them
+-- (e.g. a partner logging for someone) while they have write access.
+drop policy if exists "bladder_events: creator delete" on public.bladder_events;
+create policy "bladder_events: creator delete" on public.bladder_events for delete to authenticated
+  using (created_by = auth.uid() and public.has_module_access(owner_id, 'bladder_diary', 'write'));
+drop policy if exists "fluid_intake: creator delete" on public.fluid_intake;
+create policy "fluid_intake: creator delete" on public.fluid_intake for delete to authenticated
+  using (created_by = auth.uid() and public.has_module_access(owner_id, 'bladder_diary', 'write'));
+
+-- ------------------------------ week plan: per-person portions, macros, ingredients --
+-- Week plan per person: a dish can be for one member only, each person has
+-- their own portion, dishes carry per-serving macros and an ingredient list
+-- (for the grocery list), and we remember when a planned meal was logged.
+alter table public.meal_plan
+  add column if not exists for_user uuid references auth.users (id) on delete cascade,
+  add column if not exists portions jsonb not null default '{}'::jsonb,
+  add column if not exists kcal_per_serving integer,
+  add column if not exists protein_g numeric(6, 1),
+  add column if not exists carbs_g numeric(6, 1),
+  add column if not exists fat_g numeric(6, 1),
+  add column if not exists ingredients jsonb not null default '[]'::jsonb,
+  add column if not exists logged_at timestamptz;
+do $$ begin
+  alter table public.meal_plan add constraint meal_plan_portions_object check (jsonb_typeof(portions) = 'object');
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.meal_plan add constraint meal_plan_ingredients_array check (jsonb_typeof(ingredients) = 'array');
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.meal_plan add constraint meal_plan_kcal_range check (kcal_per_serving between 0 and 5000);
+exception when duplicate_object then null; end $$;
+
+-- A dish "just for" someone must be for a member of the same household.
+create or replace function public.meal_plan_member_check()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.for_user is not null and not exists (
+    select 1 from public.household_members m where m.household_id = new.household_id and m.user_id = new.for_user
+  ) then
+    raise exception 'that person is not in this household' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists meal_plan_member_check on public.meal_plan;
+create trigger meal_plan_member_check before insert or update on public.meal_plan
+  for each row execute function public.meal_plan_member_check();
+
+-- -------------------------------------- features switched off per person --
+-- Features each person has switched off for themselves (e.g. Gaurav hides the
+-- cycle tracker). The household setting still decides what exists at all.
+alter table public.profiles
+  add column if not exists hidden_modules text[] not null default '{}';
+do $$ begin
+  alter table public.profiles add constraint profiles_hidden_modules_check check (cardinality(hidden_modules) <= 60);
+exception when duplicate_object then null; end $$;
+
+-- ------------------------------------------------- remembered food matches --
+-- Remembered food matches: when you log an ingredient with a match you've
+-- seen (or fixed), the same name uses the same food data next time, so
+-- "pink guava" is always the same 68 kcal/100 g and never re-guessed.
+create table if not exists public.food_aliases (
+  household_id uuid not null references public.households (id) on delete cascade,
+  name_key text not null check (char_length(name_key) between 1 and 80),
+  label text not null check (char_length(label) between 1 and 200),
+  ref jsonb not null check (jsonb_typeof(ref) = 'object'),
+  per100 jsonb not null check (jsonb_typeof(per100) = 'object'),
+  source text check (char_length(source) <= 40),
+  confirmed boolean not null default false,
+  uses integer not null default 1,
+  created_by uuid default auth.uid() references auth.users (id) on delete set null,
+  updated_at timestamptz not null default now(),
+  primary key (household_id, name_key)
+);
+
+alter table public.food_aliases enable row level security;
+drop policy if exists "food_aliases: members read" on public.food_aliases;
+create policy "food_aliases: members read" on public.food_aliases for select to authenticated using (public.is_household_member(household_id));
+drop policy if exists "food_aliases: members insert" on public.food_aliases;
+create policy "food_aliases: members insert" on public.food_aliases for insert to authenticated with check (public.is_household_member(household_id));
+drop policy if exists "food_aliases: members update" on public.food_aliases;
+create policy "food_aliases: members update" on public.food_aliases for update to authenticated using (public.is_household_member(household_id)) with check (public.is_household_member(household_id));
+drop policy if exists "food_aliases: members delete" on public.food_aliases;
+create policy "food_aliases: members delete" on public.food_aliases for delete to authenticated using (public.is_household_member(household_id));
+
+-- ----------------------------- how often (medicines, supplements); supplement times --
+-- How often: medicines and supplements can repeat every N days (weekly =
+-- one weekday, fortnightly = every 14 days, monthly D3 60K = every 30 days…),
+-- supplements can also be on chosen weekdays. Each person can set the clock
+-- time for supplement timings (morning, with a meal, bedtime…).
+alter table public.medicines
+  add column if not exists repeat_every_days smallint;
+do $$ begin
+  alter table public.medicines add constraint medicines_repeat_every_days_check check (repeat_every_days between 2 and 365);
+exception when duplicate_object then null; end $$;
+
+alter table public.supplements
+  add column if not exists days_of_week smallint[],
+  add column if not exists repeat_every_days smallint,
+  add column if not exists schedule_start date;
+update public.supplements set schedule_start = (created_at at time zone 'Asia/Kolkata')::date where schedule_start is null;
+alter table public.supplements alter column schedule_start set default current_date;
+do $$ begin
+  alter table public.supplements add constraint supplements_repeat_every_days_check check (repeat_every_days between 2 and 365);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.supplements add constraint supplements_days_of_week_check check (days_of_week <@ array[0, 1, 2, 3, 4, 5, 6]::smallint[] and cardinality(days_of_week) between 1 and 7);
+exception when duplicate_object then null; end $$;
+
+alter table public.profiles
+  add column if not exists supplement_times jsonb not null default '{}'::jsonb;
+do $$ begin
+  alter table public.profiles add constraint profiles_supplement_times_object check (jsonb_typeof(supplement_times) = 'object');
+exception when duplicate_object then null; end $$;
+
+-- -------------------------------------------------- Health Connect daily sync --
+-- Health Connect daily sync: a private bucket the sync script uploads the
+-- export zip to (through a signed upload URL from the app; the app deletes
+-- the file once it's read), and each person's last sync result.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('health-imports', 'health-imports', false, 52428800, array['application/zip', 'application/x-zip-compressed', 'application/octet-stream'])
+on conflict (id) do nothing;
+
+create table if not exists public.health_connect_syncs (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  last_file text check (char_length(last_file) <= 300),
+  last_file_modified timestamptz,
+  last_run_at timestamptz,
+  last_status text check (last_status in ('ok', 'error', 'skipped')),
+  last_message text check (char_length(last_message) <= 500),
+  last_day date,
+  days_imported integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table public.health_connect_syncs enable row level security;
+drop policy if exists "health_connect_syncs: read own" on public.health_connect_syncs;
+create policy "health_connect_syncs: read own" on public.health_connect_syncs for select to authenticated using (user_id = auth.uid());
+
+-- Days imported from Health Connect are marked as such.
+alter table public.wearable_daily drop constraint if exists wearable_daily_source_check;
+alter table public.wearable_daily add constraint wearable_daily_source_check check (source in ('manual', 'csv', 'webhook', 'health_connect'));
+
+-- ---- 20261126000001_coach_reports.sql ----
+-- AI coach: saved reports (insights + plan) so progress can be compared over
+-- time. A report can mention medical details, so it's visible only to the
+-- person it's about and to whoever ran it, not to everyone with Body access.
+create table if not exists public.coach_reports (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references public.households (id) on delete cascade,
+  owner_id uuid not null references auth.users (id) on delete cascade,
+  created_by uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  goal text not null check (char_length(goal) <= 40),
+  question text check (char_length(question) <= 600),
+  period_days integer not null check (period_days between 7 and 180),
+  included text[] not null default '{}',
+  facts jsonb not null default '{}'::jsonb,
+  result jsonb not null,
+  applied_at timestamptz
+);
+create index if not exists coach_reports_owner_idx on public.coach_reports (owner_id, created_at desc);
+
+alter table public.coach_reports enable row level security;
+drop policy if exists "coach_reports: read" on public.coach_reports;
+create policy "coach_reports: read" on public.coach_reports for select to authenticated
+  using (owner_id = auth.uid() or created_by = auth.uid());
+drop policy if exists "coach_reports: insert" on public.coach_reports;
+create policy "coach_reports: insert" on public.coach_reports for insert to authenticated
+  with check (created_by = auth.uid() and public.is_household_member(household_id) and public.has_module_access(owner_id, 'body_recomp', 'read'));
+drop policy if exists "coach_reports: update" on public.coach_reports;
+create policy "coach_reports: update" on public.coach_reports for update to authenticated
+  using (owner_id = auth.uid() or created_by = auth.uid())
+  with check (public.is_household_member(household_id));
+drop policy if exists "coach_reports: delete" on public.coach_reports;
+create policy "coach_reports: delete" on public.coach_reports for delete to authenticated
+  using (owner_id = auth.uid() or created_by = auth.uid());
+
+-- ---- 20261127000001_water_sharing.sql ----
+-- Water has its own share ("Water intake"), separate from the bladder diary:
+-- someone can see (and, with "can edit", log) your water and other
+-- non-alcoholic drinks without seeing your bladder diary. Alcohol stays
+-- with the bladder diary share.
+drop policy if exists "fluid_intake: read" on public.fluid_intake;
+create policy "fluid_intake: read" on public.fluid_intake for select to authenticated
+  using (
+    public.has_module_access(owner_id, 'bladder_diary', 'read')
+    or (drink <> 'alcohol' and public.has_module_access(owner_id, 'water', 'read'))
+  );
+
+drop policy if exists "fluid_intake: insert" on public.fluid_intake;
+create policy "fluid_intake: insert" on public.fluid_intake for insert to authenticated
+  with check (
+    public.is_household_member(household_id)
+    and (
+      public.has_module_access(owner_id, 'bladder_diary', 'write')
+      or (drink = 'water' and public.has_module_access(owner_id, 'water', 'write'))
+    )
+  );
+
+drop policy if exists "fluid_intake: update" on public.fluid_intake;
+create policy "fluid_intake: update" on public.fluid_intake for update to authenticated
+  using (
+    public.has_module_access(owner_id, 'bladder_diary', 'write')
+    or (drink = 'water' and public.has_module_access(owner_id, 'water', 'write'))
+  )
+  with check (
+    public.is_household_member(household_id)
+    and (
+      public.has_module_access(owner_id, 'bladder_diary', 'write')
+      or (drink = 'water' and public.has_module_access(owner_id, 'water', 'write'))
+    )
+  );
+
+drop policy if exists "fluid_intake: creator delete" on public.fluid_intake;
+create policy "fluid_intake: creator delete" on public.fluid_intake for delete to authenticated
+  using (
+    created_by = auth.uid()
+    and (
+      public.has_module_access(owner_id, 'bladder_diary', 'write')
+      or (drink = 'water' and public.has_module_access(owner_id, 'water', 'write'))
+    )
+  );
+
+-- ---- 20261128000001_meal_templates.sql ----
+-- Saved meals ("our usual breakfast"): a household's list of foods with their
+-- numbers, added to anyone's diary in one tap with a portion per person.
+create table if not exists public.meal_templates (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references public.households (id) on delete cascade,
+  created_by uuid default auth.uid() references auth.users (id) on delete set null,
+  name text not null check (char_length(name) between 1 and 80),
+  meal text check (meal in ('breakfast', 'lunch', 'dinner', 'snack', 'other')),
+  items jsonb not null check (jsonb_typeof(items) = 'array' and jsonb_array_length(items) between 1 and 30),
+  uses integer not null default 0,
+  last_used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists meal_templates_household_idx on public.meal_templates (household_id, last_used_at desc nulls last);
+
+alter table public.meal_templates enable row level security;
+drop policy if exists "meal_templates: members read" on public.meal_templates;
+create policy "meal_templates: members read" on public.meal_templates for select to authenticated using (public.is_household_member(household_id));
+drop policy if exists "meal_templates: members insert" on public.meal_templates;
+create policy "meal_templates: members insert" on public.meal_templates for insert to authenticated with check (public.is_household_member(household_id));
+drop policy if exists "meal_templates: members update" on public.meal_templates;
+create policy "meal_templates: members update" on public.meal_templates for update to authenticated using (public.is_household_member(household_id)) with check (public.is_household_member(household_id));
+drop policy if exists "meal_templates: members delete" on public.meal_templates;
+create policy "meal_templates: members delete" on public.meal_templates for delete to authenticated using (public.is_household_member(household_id));
+
+-- ---- 20261129000001_food_photos.sql ----
+-- Meal photos: a small copy of the photo a meal was logged from, shown next
+-- to the entry and on Today. Paths are "<uploader id>/<uuid>.jpg"; members of
+-- the uploader's household can view them (the entry itself stays private).
+alter table public.food_entries add column if not exists photo_path text check (char_length(photo_path) <= 200);
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('food-photos', 'food-photos', false, 2097152, array['image/jpeg', 'image/webp', 'image/png'])
+on conflict (id) do nothing;
+
+drop policy if exists "food photos: household read" on storage.objects;
+create policy "food photos: household read" on storage.objects for select to authenticated using (
+  bucket_id = 'food-photos'
+  and ((storage.foldername(name))[1] = auth.uid()::text or public.shares_household(((storage.foldername(name))[1])::uuid))
+);
+drop policy if exists "food photos: upload your own" on storage.objects;
+create policy "food photos: upload your own" on storage.objects for insert to authenticated with check (
+  bucket_id = 'food-photos' and (storage.foldername(name))[1] = auth.uid()::text
+);
+drop policy if exists "food photos: delete your own" on storage.objects;
+create policy "food photos: delete your own" on storage.objects for delete to authenticated using (
+  bucket_id = 'food-photos' and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+-- ---- 20261130000001_pill_look_welcome.sql ----
+-- How each medicine / supplement looks (shape and colour), so they're easy to
+-- tell apart in the schedule; and when someone finished the welcome steps.
+alter table public.medicines add column if not exists pill_shape text check (pill_shape in ('round', 'oval', 'capsule', 'softgel', 'liquid', 'sachet', 'injection', 'drops', 'inhaler'));
+alter table public.medicines add column if not exists pill_color text check (pill_color in ('white', 'yellow', 'orange', 'pink', 'red', 'purple', 'blue', 'green', 'brown', 'grey'));
+alter table public.supplements add column if not exists pill_shape text check (pill_shape in ('round', 'oval', 'capsule', 'softgel', 'liquid', 'sachet', 'injection', 'drops', 'inhaler'));
+alter table public.supplements add column if not exists pill_color text check (pill_color in ('white', 'yellow', 'orange', 'pink', 'red', 'purple', 'blue', 'green', 'brown', 'grey'));
+
+alter table public.profiles add column if not exists welcome_done_at timestamptz;
+
+-- ---- 20261201000001_day_closes.sql ----
+-- Closing a day: when it was closed, what was skipped on purpose (so it isn't
+-- counted as missed), and a one-line note for the day ("travelled"). The
+-- note is personal like a check-in, so it's shared through the check-in share.
+create table if not exists public.day_closes (
+  owner_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  household_id uuid not null references public.households (id) on delete cascade,
+  day date not null,
+  closed_at timestamptz,
+  note text check (char_length(note) <= 280),
+  skipped text[] not null default '{}' check (cardinality(skipped) <= 60),
+  updated_at timestamptz not null default now(),
+  primary key (owner_id, day)
+);
+
+alter table public.day_closes enable row level security;
+drop policy if exists "day_closes: read" on public.day_closes;
+create policy "day_closes: read" on public.day_closes for select to authenticated
+  using (owner_id = auth.uid() or public.has_module_access(owner_id, 'checkin', 'read'));
+drop policy if exists "day_closes: write own" on public.day_closes;
+create policy "day_closes: write own" on public.day_closes for insert to authenticated
+  with check (owner_id = auth.uid() and public.is_household_member(household_id));
+drop policy if exists "day_closes: update own" on public.day_closes;
+create policy "day_closes: update own" on public.day_closes for update to authenticated
+  using (owner_id = auth.uid()) with check (owner_id = auth.uid() and public.is_household_member(household_id));
+drop policy if exists "day_closes: delete own" on public.day_closes;
+create policy "day_closes: delete own" on public.day_closes for delete to authenticated using (owner_id = auth.uid());
+
+-- ---- 20261202000001_app_errors_refills_labs.sql ----
+-- Problems the app ran into (server and browser), so they can be spotted
+-- and fixed without waiting for a report. Only the error message, the page
+-- path (no query string or form data), time and browser: no health data.
+create table if not exists public.app_errors (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  user_id uuid references auth.users (id) on delete set null,
+  source text not null check (source in ('server', 'client')),
+  path text check (char_length(path) <= 300),
+  message text not null check (char_length(message) <= 500),
+  digest text check (char_length(digest) <= 100),
+  stack text check (char_length(stack) <= 2000),
+  user_agent text check (char_length(user_agent) <= 300)
+);
+create index if not exists app_errors_created_idx on public.app_errors (created_at desc);
+alter table public.app_errors enable row level security;
+-- Written by the server only (service role); you can read your own.
+drop policy if exists "app_errors: read own" on public.app_errors;
+create policy "app_errors: read own" on public.app_errors for select to authenticated using (user_id = auth.uid());
+
+-- ---- 20261203000001_goals_private_log_watch_info.sql ----
+-- Weekly fitness goals ("gym 4 times a week, walk 3 times"), a private log
+-- (alcohol, intimacy, solo sex, smoking…) and looked-up details for the
+-- watchlist (year, IMDb rating, genres, where to stream).
+
+-- ------------------------------------------------------- fitness goals --
+create table if not exists public.fitness_goals (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  household_id uuid not null references public.households (id) on delete cascade,
+  -- A workout type, or 'any' for "any workout N times a week".
+  kind text not null check (kind in ('any', 'gym', 'yoga', 'pilates', 'swim', 'run', 'walk', 'cycle', 'dance', 'sport', 'class', 'physio', 'other')),
+  times_per_week smallint not null check (times_per_week between 1 and 14),
+  -- Only sessions at least this long count (null: any length).
+  min_minutes smallint check (min_minutes between 1 and 600),
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (owner_id, kind)
+);
+
+alter table public.fitness_goals enable row level security;
+drop policy if exists "fitness_goals: read" on public.fitness_goals;
+create policy "fitness_goals: read" on public.fitness_goals for select to authenticated
+  using (public.has_module_access(owner_id, 'fitness', 'read'));
+drop policy if exists "fitness_goals: insert" on public.fitness_goals;
+create policy "fitness_goals: insert" on public.fitness_goals for insert to authenticated
+  with check (public.has_module_access(owner_id, 'fitness', 'write') and public.is_household_member(household_id));
+drop policy if exists "fitness_goals: update" on public.fitness_goals;
+create policy "fitness_goals: update" on public.fitness_goals for update to authenticated
+  using (public.has_module_access(owner_id, 'fitness', 'write'))
+  with check (public.has_module_access(owner_id, 'fitness', 'write') and public.is_household_member(household_id));
+drop policy if exists "fitness_goals: owner delete" on public.fitness_goals;
+create policy "fitness_goals: owner delete" on public.fitness_goals for delete to authenticated
+  using (owner_id = auth.uid());
+
+-- --------------------------------------------------------- private log --
+-- Only the owner writes; a partner sees it only if it's shared with them
+-- (Settings → Sharing). Never sent to AI unless the owner turns that on.
+create table if not exists public.private_logs (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  household_id uuid not null references public.households (id) on delete cascade,
+  kind text not null check (kind in ('alcohol', 'intimacy', 'solo', 'smoking', 'cannabis', 'other')),
+  -- What exactly: 'beer', 'wine', 'spirits' / 'cuddle', 'kiss', 'sex' / free text for 'other'.
+  detail text check (char_length(detail) <= 40),
+  -- Standard drinks, cigarettes… (null when a count doesn't apply).
+  amount numeric(5, 1) check (amount > 0 and amount <= 100),
+  occurred_on date not null,
+  notes text check (char_length(notes) <= 500),
+  created_at timestamptz not null default now()
+);
+create index if not exists private_logs_owner_idx on public.private_logs (owner_id, occurred_on desc);
+
+alter table public.private_logs enable row level security;
+drop policy if exists "private_logs: read" on public.private_logs;
+create policy "private_logs: read" on public.private_logs for select to authenticated
+  using (public.has_module_access(owner_id, 'private_log', 'read'));
+drop policy if exists "private_logs: insert" on public.private_logs;
+create policy "private_logs: insert" on public.private_logs for insert to authenticated
+  with check (owner_id = auth.uid() and public.is_household_member(household_id));
+drop policy if exists "private_logs: update" on public.private_logs;
+create policy "private_logs: update" on public.private_logs for update to authenticated
+  using (owner_id = auth.uid()) with check (owner_id = auth.uid() and public.is_household_member(household_id));
+drop policy if exists "private_logs: delete" on public.private_logs;
+create policy "private_logs: delete" on public.private_logs for delete to authenticated
+  using (owner_id = auth.uid());
+
+-- Whether the AI coach may count drinks (only drinks; the rest never goes to AI).
+alter table public.profiles add column if not exists ai_include_alcohol boolean not null default false;
+
+-- Switch it on for existing households; each person can hide it in Settings → My features.
+insert into public.household_modules (household_id, module_key, enabled)
+select h.id, 'private_log', true from public.households h
+on conflict (household_id, module_key) do nothing;
+
+-- ---------------------------------------------------- watchlist details --
+alter table public.watchlist_items add column if not exists year smallint check (year between 1880 and 2100);
+alter table public.watchlist_items add column if not exists imdb_rating numeric(3, 1) check (imdb_rating between 0 and 10);
+alter table public.watchlist_items add column if not exists genres text[] not null default '{}' check (cardinality(genres) <= 8);
+alter table public.watchlist_items add column if not exists overview text check (char_length(overview) <= 600);
+alter table public.watchlist_items add column if not exists runtime_minutes smallint check (runtime_minutes between 1 and 1000);
+alter table public.watchlist_items add column if not exists total_episodes smallint check (total_episodes between 1 and 5000);
+alter table public.watchlist_items add column if not exists info_checked_at timestamptz;
+
+-- ---- 20261204000001_workout_sync_seasons.sql ----
+-- Workouts from Health Connect (so band/phone sessions count toward weekly
+-- goals) and new-season checks for the watchlist.
+
+-- "hc:<start ms>" for a session imported from Health Connect; null for ones logged in Hearth.
+alter table public.workout_logs add column if not exists external_id text check (char_length(external_id) <= 80);
+do $$ begin
+  alter table public.workout_logs add constraint workout_logs_owner_external_key unique (owner_id, external_id);
+exception when duplicate_object or duplicate_table then null;
+end $$;
+
+alter table public.watchlist_items add column if not exists latest_season smallint check (latest_season between 1 and 100);
+alter table public.watchlist_items add column if not exists next_season text check (char_length(next_season) <= 80);
+alter table public.watchlist_items add column if not exists seasons_checked_at timestamptz;
+
+-- ---- 20261205000001_ai_cost.sql ----
+-- AI spend: log everything Google bills (hidden thinking, cached input, web
+-- searches, model, retries), and keep answers to repeated requests (the same
+-- meal typed again) so they don't cost another AI call.
+
+alter table public.ai_usage add column if not exists thinking_tokens integer;
+alter table public.ai_usage add column if not exists cached_tokens integer;
+alter table public.ai_usage add column if not exists search_queries smallint;
+alter table public.ai_usage add column if not exists model text check (char_length(model) <= 80);
+alter table public.ai_usage add column if not exists attempts smallint not null default 1;
+-- Answered from the cache: free, and not counted toward the daily limit.
+alter table public.ai_usage add column if not exists from_cache boolean not null default false;
+
+create table if not exists public.ai_cache (
+  household_id uuid not null references public.households (id) on delete cascade,
+  -- SHA-256 of the feature and the request (never a photo).
+  key text not null check (char_length(key) = 64),
+  feature text not null check (char_length(feature) <= 60),
+  result jsonb not null,
+  created_at timestamptz not null default now(),
+  primary key (household_id, key)
+);
+create index if not exists ai_cache_created_idx on public.ai_cache (created_at);
+
+alter table public.ai_cache enable row level security;
+drop policy if exists "ai_cache: members read" on public.ai_cache;
+create policy "ai_cache: members read" on public.ai_cache for select to authenticated using (public.is_household_member(household_id));
+drop policy if exists "ai_cache: members insert" on public.ai_cache;
+create policy "ai_cache: members insert" on public.ai_cache for insert to authenticated with check (public.is_household_member(household_id));
+drop policy if exists "ai_cache: members update" on public.ai_cache;
+create policy "ai_cache: members update" on public.ai_cache for update to authenticated using (public.is_household_member(household_id)) with check (public.is_household_member(household_id));
+drop policy if exists "ai_cache: members delete" on public.ai_cache;
+create policy "ai_cache: members delete" on public.ai_cache for delete to authenticated using (public.is_household_member(household_id));
+
+-- ---- 20261206000001_ai_budget_batch.sql ----
+-- More AI savings: a monthly budget and a daily web-search limit per
+-- household, Google's half-price batch mode for work nobody is waiting on,
+-- a weekly summary that's built without AI unless chosen, and imported
+-- workouts that stay deleted.
+
+-- Household AI limits (null = no cap). The warned month stops the 80% warning repeating.
+alter table public.households add column if not exists ai_monthly_budget_inr integer check (ai_monthly_budget_inr between 10 and 1000000);
+alter table public.households add column if not exists ai_search_daily_limit smallint check (ai_search_daily_limit between 0 and 500);
+alter table public.households add column if not exists ai_budget_warned_month text check (ai_budget_warned_month ~ '^\d{4}-\d{2}$');
+
+-- Sent in batch mode (half price).
+alter table public.ai_usage add column if not exists batch boolean not null default false;
+
+-- Weekly summary written by AI instead of from the week's numbers.
+alter table public.notification_prefs add column if not exists digest_ai boolean not null default false;
+
+-- Batch jobs waiting at Google: submitted on one reminder run, collected on a later one.
+create table if not exists public.ai_batches (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references public.households (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  feature text not null check (char_length(feature) <= 60),
+  job_name text not null check (char_length(job_name) <= 200),
+  model text check (char_length(model) <= 80),
+  status text not null default 'pending' check (status in ('pending', 'done', 'failed')),
+  payload jsonb not null default '{}',
+  created_at timestamptz not null default now(),
+  finished_at timestamptz
+);
+create index if not exists ai_batches_pending_idx on public.ai_batches (user_id) where status = 'pending';
+alter table public.ai_batches enable row level security;
+-- Written by the server (service role); you can see your own.
+drop policy if exists "ai_batches: read own" on public.ai_batches;
+create policy "ai_batches: read own" on public.ai_batches for select to authenticated using (user_id = auth.uid());
+
+-- Health Connect workouts the person deleted, so a re-sync doesn't bring them back.
+create table if not exists public.workout_dismissed (
+  owner_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  external_id text not null check (char_length(external_id) <= 80),
+  created_at timestamptz not null default now(),
+  primary key (owner_id, external_id)
+);
+alter table public.workout_dismissed enable row level security;
+drop policy if exists "workout_dismissed: own" on public.workout_dismissed;
+create policy "workout_dismissed: own" on public.workout_dismissed for all to authenticated
+  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+
+-- ============================================================
+-- 20261115000001_widgets.sql
+-- ============================================================
+
 -- Phone widgets (iPhone WidgetKit, Android Glance). A widget can't use the
 -- browser's sign-in cookie, so each device gets its own revocable token.
 -- Only a SHA-256 hash is stored, exactly like ingest_tokens.

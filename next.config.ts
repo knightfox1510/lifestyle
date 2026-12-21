@@ -11,6 +11,12 @@ const nextConfig: NextConfig = {
   // Every screen here is per-user and session-bound, so we use classic dynamic
   // rendering instead of Cache Components / partial prerendering.
   turbopack: {
+    // sql.js (reads Health Connect exports in the browser) mentions Node's fs/path/crypto in code that only runs under Node.
+    resolveAlias: {
+      fs: { browser: "./src/lib/shims/empty.ts" },
+      path: { browser: "./src/lib/shims/empty.ts" },
+      crypto: { browser: "./src/lib/shims/empty.ts" },
+    },
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

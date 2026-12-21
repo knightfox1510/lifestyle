@@ -11,10 +11,21 @@ describe("rings", () => {
   it("computes completion and the closed day", () => {
     const rs = rings([{ key: "water", value: 1000, target: 2000 }, { key: "meds", value: 2, target: 2 }, { key: "food", value: 1, target: 0 }]);
     expect(rs.map((r) => r.key)).toEqual(["water", "meds"]); // no target → no ring
-    expect(dayScore(rs)).toBe(75);
+    // water 2 of 4 half-litres + 2 of 2 doses = 4 of 6 things
+    expect(dayScore(rs)).toBe(67);
     expect(dayClosed(rs)).toBe(false);
     expect(dayClosed(rings([{ key: "water", value: 2500, target: 2000 }]))).toBe(true);
     expect(dayClosed([])).toBe(false);
+  });
+  it("doesn't jump ahead when one small ring is done early", () => {
+    // Morning: the one daily tablet, breakfast and a glass of water.
+    const morning = rings([
+      { key: "water", value: 200, target: 2000 },
+      { key: "food", value: 1, target: 3 },
+      { key: "meds", value: 1, target: 1 },
+      { key: "check", value: 0, target: 1 },
+    ]);
+    expect(dayScore(morning)).toBe(27); // 0.4 + 1 + 1 of 9 things (was 36% as an average of rings)
   });
   it("paces water across the day", () => {
     expect(waterPace("07:00", "08:00", "20:00", 2400)).toBe(0);
@@ -66,5 +77,49 @@ describe("milestones", () => {
   it("needs enough bladder logging for a leak-free week", () => {
     expect(newMilestones({ ...s, bladderLoggedDays7: 2 }, new Set()).map((m) => m.key)).not.toContain("leak_free_week");
     expect(newMilestones({ ...s, bladderLoggedDays7: null, leaks7: null }, new Set()).map((m) => m.key)).not.toContain("leak_free_week");
+  });
+});
+
+describe("supplements in next up", () => {
+  const base = { dueDoses: [], water: null, mealsLogged: null, checkinDone: null };
+  const supps = [
+    { supplementId: "d3", name: "Vitamin D3", dose: "1 tab", time: "08:00" },
+    { supplementId: "mg", name: "Magnesium", dose: null, time: "22:00" },
+    { supplementId: "whey", name: "Whey", dose: "1 scoop", time: null },
+  ];
+  it("shows supplements once their time comes, never the any-time ones", () => {
+    expect(nextUp({ ...base, now: "07:30", dueSupplements: supps }).map((x) => x.kind === "supplement" && x.supplementId)).toEqual(["d3"]);
+    expect(nextUp({ ...base, now: "06:30", dueSupplements: supps })).toEqual([]);
+    const late = nextUp({ ...base, now: "11:00", dueSupplements: supps })[0];
+    expect(late).toMatchObject({ kind: "supplement", supplementId: "d3", overdue: true });
+    expect(nextUp({ ...base, now: "21:30", dueSupplements: supps }).map((x) => x.kind === "supplement" && x.supplementId)).toEqual(["d3", "mg"]);
+  });
+});
+
+describe("missed on an earlier day", () => {
+  it("lists everything not done, with no time windows", async () => {
+    const { missedOn } = await import("@/modules/engagement/rings");
+    const items = missedOn({
+      dueDoses: [{ medicineId: "b", name: "Night", strength: null, time: "21:00" }, { medicineId: "a", name: "Thyronorm", strength: null, time: "07:00" }],
+      dueSupplements: [{ supplementId: "s", name: "Omega 3", dose: null, time: null }],
+      water: { ml: 1200, target: 2500, start: "08:00", end: "19:30" },
+      mealsLogged: ["lunch"],
+      checkinDone: false,
+    });
+    expect(items.map((i) => i.kind)).toEqual(["dose", "dose", "supplement", "water", "meal", "meal", "check"]);
+    expect(items[0]).toMatchObject({ name: "Thyronorm", overdue: true });
+    expect(items[3]).toMatchObject({ behind: 1300 });
+    expect(items.filter((i) => i.kind === "meal").map((i) => (i as { meal: string }).meal)).toEqual(["breakfast", "dinner"]);
+  });
+});
+
+describe("tab of a path (for sliding page transitions)", () => {
+  it("maps pages to their bottom tab", async () => {
+    const { tabIndexOf } = await import("@/components/page-transition");
+    expect(tabIndexOf("/")).toBe(0);
+    expect(tabIndexOf("/medicines/manage")).toBe(1);
+    expect(tabIndexOf("/food/plan")).toBe(2);
+    expect(tabIndexOf("/settings/sharing")).toBe(3);
+    expect(tabIndexOf("/assistant")).toBe(-1);
   });
 });

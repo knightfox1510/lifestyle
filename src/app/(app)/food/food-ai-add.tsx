@@ -1,26 +1,33 @@
 "use client";
 
+import { useToast } from "@/components/toaster";
+
+import { PhotoButtons } from "@/components/photo-buttons";
 import { useState, useTransition } from "react";
 import { Button, Card, Input, Notice, Select, Textarea } from "@/components/ui";
 import { VoiceButton } from "@/components/voice-input";
 import { AccuracyBadge, FoodSearch, PeoplePortions, type FoodHit, type PersonPortion } from "@/components/nutrition-ui";
 import { compressImage } from "@/lib/compress-image";
+import { createClient } from "@/lib/supabase/client";
 import type { Meal } from "@/lib/types";
 import { MEAL_DEFAULT_TIME, MEAL_META, MEAL_ORDER, eatenAtFor, mealForHour, type LogDay } from "@/modules/food/meta";
-import { computeItem, type CalcItem } from "@/modules/nutrition/compute";
+import { computeItem, disagreement, type CalcItem } from "@/modules/nutrition/compute";
 import { IRRITANT_META, type Irritant } from "@/modules/nutrition/irritants";
-import { logFoodForPeople } from "./actions";
+import { logFoodForPeople, rememberFoods, repeatFood, undoFoodEntries } from "./actions";
+import { knownFoods } from "@/modules/food/known";
+import type { RecentFood } from "./quick-search";
+import { MeasureInput } from "./measure-input";
 import { PantryUsePrompt } from "@/components/pantry-use-prompt";
 import { useT } from "@/lib/i18n/client";
 
-type Item = CalcItem & { keep: boolean; open: boolean };
+type Item = CalcItem & { keep: boolean; open: boolean; fixing?: number | null };
 
 /**
  * Describe, say or photograph a meal → AI breaks it into your saved recipes or
  * ingredients with grams → nutrition is calculated from food data (macros +
  * micronutrients). Grams and matches are editable; log for one or both of you.
  */
-export function FoodAiAdd({ ownerId, people, day, meal: preset }: { ownerId: string; people: PersonPortion[]; day?: LogDay; meal?: Meal }) {
+export function FoodAiAdd({ ownerId, people, day, meal: preset, recent = [] }: { ownerId: string; people: PersonPortion[]; day?: LogDay; meal?: Meal; recent?: RecentFood[] }) {
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
@@ -29,9 +36,27 @@ export function FoodAiAdd({ ownerId, people, day, meal: preset }: { ownerId: str
   const [note, setNote] = useState<string | null>(null);
   const [who, setWho] = useState<Record<string, number>>({ [ownerId]: 1 });
   const [msg, setMsg] = useState<{ tone: "danger" | "accent"; text: string } | null>(null);
+  const { toast } = useToast();
   const [saving, start] = useTransition();
   const [usedNames, setUsedNames] = useState<string[] | null>(null);
   const t = useT();
+  // Everything typed was logged before: add it again with the same numbers, no AI needed.
+  const known = !photo && text.trim() ? knownFoods(text, recent) : null;
+
+  function addKnown() {
+    if (!known) return;
+    start(async () => {
+      const ids: string[] = [];
+      for (const f of known) {
+        const r = await repeatFood(f.id, ownerId, meal, day ? eatenAtFor(day, meal) : undefined);
+        if (r.error) return toast(r.error, { tone: "error" });
+        if (r.id) ids.push(r.id);
+      }
+      const kcal = known.reduce((a, f) => a + (f.calories ?? 0), 0);
+      toast(`${known.map((f) => f.description).join(", ")} added`, { kind: "food", detail: kcal ? `${kcal} kcal` : null, undo: ids.length ? () => undoFoodEntries(ids) : undefined });
+      setText("");
+    });
+  }
 
   async function estimate() {
     setLoading(true);
@@ -78,10 +103,35 @@ export function FoodAiAdd({ ownerId, people, day, meal: preset }: { ownerId: str
             source: photo ? ("photo" as const) : i.recipe && i.recipe.kind !== "dish" ? ("recipe" as const) : ("ai_estimate" as const),
           };
         });
-      const res = await logFoodForPeople(chosen, meal, payload, eatenAtFor(day, meal));
+      // Keep a small copy of the photo to show next to the entry (logging still works if this fails).
+      let photoPath: string | null = null;
+      if (photo) {
+        try {
+          const db = createClient();
+          const { data: u } = await db.auth.getUser();
+          if (u.user) {
+            const small = await compressImage(photo, 720, 0.78);
+            const path = `${u.user.id}/${crypto.randomUUID()}.jpg`;
+            const { error } = await db.storage.from("food-photos").upload(path, small, { contentType: "image/jpeg" });
+            if (!error) photoPath = path;
+          }
+        } catch {
+          /* no photo kept */
+        }
+      }
+      const res = await logFoodForPeople(chosen, meal, payload, eatenAtFor(day, meal), photoPath);
       if (res.error) setMsg({ tone: "danger", text: res.error });
       else {
         setMsg({ tone: "accent", text: res.message ?? "Added." });
+        toast(res.message ?? "Added.", { kind: "food" });
+        // Remember each ingredient's food so the same name gets the same numbers next time.
+        void rememberFoods(
+          items
+            .filter((i) => i.keep && !i.useEstimate && !i.recipe)
+            .flatMap((i) => i.components)
+            .filter((c) => c.per100 && c.matchName && c.ref && typeof c.per100.calories === "number")
+            .map((c) => ({ name: c.name, label: c.matchName!, ref: c.ref as Record<string, unknown>, per100: c.per100 as Record<string, number>, source: c.source ?? null, fixed: Boolean(c.fixed) })),
+        );
         // Home-cooked meals: offer to update the pantry for the ingredients used.
         const names = items.filter((i) => i.keep).flatMap((i) => (i.components.length ? i.components.flatMap((c) => [c.name, c.matchName ?? ""]) : [i.description]));
         if (names.length) setUsedNames(names);
@@ -104,18 +154,27 @@ export function FoodAiAdd({ ownerId, people, day, meal: preset }: { ownerId: str
         />
         <div className="flex flex-col gap-2">
           <VoiceButton onText={(t) => setText((prev) => (prev ? `${prev} ${t}` : t))} />
-          <label className="flex size-10 cursor-pointer items-center justify-center rounded-xl border border-border text-lg hover:bg-surface-2" title="Add a photo">
-            📷
-            <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-          </label>
         </div>
+      </div>
+      <div className="-mt-1 flex flex-wrap items-center gap-2">
+        <PhotoButtons compact onFiles={(f) => setPhoto(f[0])} cameraLabel={t("Take a photo of the meal")} uploadLabel={t("Upload a photo")} />
+        <span className="text-xs text-fg-muted">{t("or add a photo of the meal")}</span>
       </div>
       {photo ? (
         <p className="text-xs text-fg-muted">
           Photo: {photo.name} <button className="underline" onClick={() => setPhoto(null)}>remove</button>
         </p>
       ) : null}
-      <Button onClick={estimate} disabled={loading || (!text.trim() && !photo)}>
+      {known ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-accent-soft/50 px-3 py-2 text-sm">
+          <span className="min-w-0 flex-1">
+            {t("Logged before")}: {known.map((f) => `${f.description}${f.quantity ? ` (${f.quantity})` : ""}`).join(", ")}
+            <span className="text-fg-muted"> · {known.reduce((a, f) => a + (f.calories ?? 0), 0)} kcal</span>
+          </span>
+          <Button size="sm" disabled={saving} onClick={addKnown}>{t("Add again")}</Button>
+        </div>
+      ) : null}
+      <Button onClick={estimate} disabled={loading || (!text.trim() && !photo)} variant={known ? "secondary" : undefined}>
         {loading ? t("Working it out…") : `✨ ${t("Calculate")}`}
       </Button>
       <p className="text-xs text-fg-muted">{t("Uses your saved recipes and foods first, then ingredients by weight. You can fix any grams before logging.")}</p>
@@ -149,6 +208,28 @@ export function FoodAiAdd({ ownerId, people, day, meal: preset }: { ownerId: str
                     {c.nutrients.calcium_mg != null ? ` · calcium ${Math.round(c.nutrients.calcium_mg)} mg` : ""}
                     {c.grams ? ` · ${Math.round(c.grams)} g` : ""}
                   </p>
+                  {(() => {
+                    const d = disagreement(it);
+                    if (it.useEstimate) {
+                      return (
+                        <p className="mt-1 text-xs text-fg-muted">
+                          {t("Using the AI's estimate.")}{" "}
+                          <button type="button" className="text-accent underline" onClick={() => update(i, { useEstimate: false })}>{t("Use calculated instead")}</button>
+                        </p>
+                      );
+                    }
+                    if (!d) return null;
+                    return (
+                      <div className="mt-1.5 rounded-lg bg-warn-soft p-2 text-xs">
+                        <p className="font-medium">⚠ {t("Check this one: food data says {a} kcal, the AI expected about {b}.", { a: d.calculated, b: d.ai })}</p>
+                        <p className="mt-0.5 text-fg-muted">{t("Usually a wrong food match or wrong grams. Open the ingredients to fix it, or pick:")}</p>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          <button type="button" className="rounded-full border border-border bg-surface px-2.5 py-1" onClick={() => update(i, { open: true })}>{t("Fix ingredients")}</button>
+                          <button type="button" className="rounded-full border border-border bg-surface px-2.5 py-1" onClick={() => update(i, { useEstimate: true })}>{t("Use AI estimate ({n} kcal)", { n: d.ai })}</button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                   {it.irritants.length ? (
                     <p className="text-xs text-fg-muted">Bladder irritants: {it.irritants.map((x) => `${IRRITANT_META[x as Irritant]?.icon ?? ""} ${IRRITANT_META[x as Irritant]?.label ?? x}`).join(", ")}</p>
                   ) : null}
@@ -175,10 +256,31 @@ export function FoodAiAdd({ ownerId, people, day, meal: preset }: { ownerId: str
                         <div className="mt-1 space-y-1">
                           {it.components.map((comp, k) => (
                             <div key={k} className="flex flex-wrap items-center gap-1.5 text-xs">
-                              <Input type="number" min={0} value={comp.grams} onChange={(e) => updateComp(i, k, { grams: Math.max(0, Number(e.target.value) || 0) })} className="!h-7 w-20" aria-label={`${comp.name} grams`} />
-                              g <span className="font-medium">{comp.name}</span>
-                              <span className={comp.per100 ? "text-fg-muted" : "text-danger"}>→ {comp.matchName ? `${comp.matchName} (${comp.source})` : "not matched"}</span>
+                              <MeasureInput
+                                grams={comp.grams}
+                                onGrams={(g) => updateComp(i, k, { grams: g })}
+                                stapleKey={(comp.ref as { kind?: string; key?: string } | null)?.kind === "staple" ? (comp.ref as { key: string }).key : null}
+                                label={comp.name}
+                              />
+                              <span className="font-medium">{comp.name}</span>
+                              <span className={comp.per100 ? "text-fg-muted" : "text-danger"}>
+                                → {comp.matchName ? `${comp.matchName} (${comp.source})` : "not matched"}
+                                {comp.per100?.calories != null ? ` · ${Math.round(comp.per100.calories)} kcal/100 g` : ""}
+                              </span>
+                              <button type="button" className="text-accent underline" onClick={() => update(i, { fixing: it.fixing === k ? null : k })}>{it.fixing === k ? t("Cancel") : t("Change")}</button>
                               <button type="button" className="text-fg-muted hover:text-danger" aria-label="Remove ingredient" onClick={() => update(i, { components: it.components.filter((_, x) => x !== k) })}>✕</button>
+                              {it.fixing === k ? (
+                                <div className="basis-full">
+                                  <FoodSearch
+                                    autoFocus
+                                    placeholder={t("Search the right food for {name}…", { name: comp.name })}
+                                    onPick={(f: FoodHit) => {
+                                      updateComp(i, k, { per100: f.per100 ?? null, matchName: f.name, source: f.source, ref: f.ref, fixed: true });
+                                      setItems((cur) => cur!.map((x, j) => (j === i ? { ...x, fixing: null, useEstimate: false } : x)));
+                                    }}
+                                  />
+                                </div>
+                              ) : null}
                             </div>
                           ))}
                           <FoodSearch

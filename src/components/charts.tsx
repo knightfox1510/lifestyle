@@ -1,4 +1,8 @@
+"use client";
+
+import { useState } from "react";
 import type { ReactNode } from "react";
+import { cx } from "@/components/ui";
 
 /**
  * Small HTML/CSS column chart: crisp text at any width, a hover tooltip per
@@ -13,6 +17,13 @@ function niceMax(v: number) {
   const n = v / pow;
   const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
   return step * pow;
+}
+
+/** A stable id for SVG gradients (server components can't use useId). */
+function gid(seed: string) {
+  let h = 7;
+  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) % 1_000_003;
+  return `g${h}`;
 }
 
 function fmt(n: number) {
@@ -30,6 +41,9 @@ export function ColumnChart({
   height = 160,
   labelEvery,
   markers,
+  compare,
+  compareLabel,
+  best,
 }: {
   title: string;
   subtitle?: ReactNode;
@@ -42,15 +56,45 @@ export function ColumnChart({
   labelEvery?: number;
   /** Dashed rules on given columns, e.g. "Surgery" on that day. */
   markers?: { key: string; label: string }[];
+  /** The previous period's value for each column (e.g. same weekday last week): a dashed line, and "vs last week" above the chart. */
+  compare?: (number | null)[];
+  compareLabel?: string;
+  /** Mark the best column with a star: the highest value (steps, sleep). */
+  best?: "max";
 }) {
-  const max = niceMax(Math.max(...data.map((d) => d.value), ...(line ?? []).map((v) => v ?? 0)));
+  // Phones have no hover: tap a column to pin its tooltip, tap again to hide it.
+  const [pin, setPin] = useState<number | null>(null);
+  const max = niceMax(Math.max(...data.map((d) => d.value), ...(line ?? []).map((v) => v ?? 0), ...(compare ?? []).map((v) => v ?? 0)));
   const ticks = [0, max / 2, max];
-  const every = labelEvery ?? Math.max(1, Math.ceil(data.length / 10));
+  // About 5 date labels whatever the width, so they never get cut off.
+  const every = labelEvery ?? Math.max(1, Math.ceil(data.length / 5));
   const n = data.length;
-  const points = line
-    ?.map((v, i) => (v === null ? null : `${((i + 0.5) / n) * 100},${100 - (v / max) * 100}`))
-    .filter(Boolean)
-    .join(" ");
+  // Markers on the same column are one pin with all their labels (duplicates dropped).
+  const markerGroups: { key: string; index: number; labels: string[] }[] = [];
+  for (const m of markers ?? []) {
+    const index = data.findIndex((d) => d.key === m.key);
+    if (index < 0) continue;
+    const g = markerGroups.find((x) => x.index === index);
+    if (g) {
+      if (!g.labels.includes(m.label)) g.labels.push(m.label);
+    } else markerGroups.push({ key: m.key, index, labels: [m.label] });
+  }
+  markerGroups.sort((a, b) => a.index - b.index);
+  const toPoints = (vals?: (number | null)[]) =>
+    vals
+      ?.map((v, i) => (v === null ? null : `${((i + 0.5) / n) * 100},${100 - (v / max) * 100}`))
+      .filter(Boolean)
+      .join(" ");
+  const points = toPoints(line);
+  const comparePoints = toPoints(compare);
+  const avg = (vals: (number | null)[]) => {
+    const v = vals.filter((x): x is number => x != null);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  };
+  const nowAvg = avg(data.map((d) => d.value));
+  const thenAvg = compare ? avg(compare) : null;
+  const change = nowAvg != null && thenAvg ? Math.round(((nowAvg - thenAvg) / thenAvg) * 100) : null;
+  const bestIndex = best === "max" && data.some((d) => d.value > 0) ? data.reduce((bi, d, i) => (d.value > data[bi].value ? i : bi), 0) : -1;
 
   return (
     <figure className="space-y-2">
@@ -58,10 +102,17 @@ export function ColumnChart({
         <p className="text-sm font-semibold">{title}</p>
         {subtitle ? <p className="text-xs text-fg-muted">{subtitle}</p> : null}
       </figcaption>
-      {line && barLabel && lineLabel ? (
-        <div className="flex gap-4 text-xs text-fg-muted" aria-hidden>
-          <span className="flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-sm bg-series-1" />{barLabel}</span>
-          <span className="flex items-center gap-1.5"><span className="inline-block h-0.5 w-4 rounded bg-series-2" />{lineLabel}</span>
+      {(line && barLabel && lineLabel) || compare || bestIndex >= 0 ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
+          {barLabel ? <span className="flex items-center gap-1.5" aria-hidden><span className="inline-block size-2.5 rounded-sm bg-series-1" />{barLabel}</span> : null}
+          {line && lineLabel ? <span className="flex items-center gap-1.5" aria-hidden><span className="inline-block h-0.5 w-4 rounded bg-series-2" />{lineLabel}</span> : null}
+          {compare ? <span className="flex items-center gap-1.5" aria-hidden><span className="inline-block w-4 border-t-2 border-dashed border-fg-muted/70" />{compareLabel ?? "Last week"}</span> : null}
+          {bestIndex >= 0 ? <span className="flex items-center gap-1" aria-hidden><span className="text-sun">★</span> best {data[bestIndex].label}</span> : null}
+          {change != null && thenAvg != null && nowAvg != null ? (
+            <span className="ml-auto rounded-full bg-surface-2 px-2 py-0.5 tabular-nums text-fg">
+              avg {fmt(nowAvg >= 100 ? Math.round(nowAvg) : Math.round(nowAvg * 10) / 10)}{unit} vs {fmt(thenAvg >= 100 ? Math.round(thenAvg) : Math.round(thenAvg * 10) / 10)}{unit} <span className={change === 0 ? "text-fg-muted" : "font-semibold"}>({change > 0 ? "+" : ""}{change}%)</span>
+            </span>
+          ) : null}
         </div>
       ) : null}
       <div className="flex gap-2">
@@ -78,44 +129,65 @@ export function ColumnChart({
               <div key={t} className="absolute inset-x-0 h-px bg-grid" style={{ top: `${100 - (t / max) * 100}%` }} />
             ))}
             <div className="absolute inset-0 flex items-end">
-              {data.map((d) => (
-                <div key={d.key} className="group relative flex h-full flex-1 items-end justify-center px-px" tabIndex={0} aria-label={d.tooltip ?? `${d.label}: ${d.value}${unit}`}>
+              {data.map((d, i) => (
+                <div key={d.key} className="group relative flex h-full flex-1 cursor-pointer items-end justify-center px-px" tabIndex={0} aria-label={d.tooltip ?? `${d.label}: ${d.value}${unit}`} aria-pressed={pin === i} role="button" onClick={() => setPin(pin === i ? null : i)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPin(pin === i ? null : i); } }}>
+                  {i === bestIndex ? <span aria-hidden className="pointer-events-none absolute z-[1] text-[12px] leading-none text-sun drop-shadow-sm" style={{ bottom: `calc(${(d.value / max) * 100}% + 3px)` }}>★</span> : null}
                   <div
-                    className="w-full max-w-6 rounded-t bg-series-1 transition-opacity group-hover:opacity-80"
-                    style={{ height: `${(d.value / max) * 100}%`, minHeight: d.value > 0 ? 2 : 0 }}
+                    className={cx("w-full max-w-6 origin-bottom rounded-t transition-opacity group-hover:opacity-80", pin !== null && pin !== i && "opacity-50")}
+                    style={{ height: `${(d.value / max) * 100}%`, minHeight: d.value > 0 ? 2 : 0, background: "linear-gradient(to top, color-mix(in oklab, var(--series-1) 55%, transparent), var(--series-1))", animation: `bar-grow .55s ${Math.min(0.4, data.indexOf(d) * 0.015).toFixed(3)}s cubic-bezier(.3,.8,.3,1) both` }}
                   />
-                  <div className="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-lg bg-fg px-2 py-1 text-xs text-bg shadow group-hover:block group-focus:block">
+                  <div className={cx("pointer-events-none absolute bottom-full z-10 mb-1 whitespace-nowrap rounded-lg bg-fg px-2 py-1 text-xs text-bg shadow group-hover:block group-focus:block", pin === i ? "block [animation:toast-in_.15s_ease-out]" : "hidden", i < n / 4 ? "left-0" : i > (n * 3) / 4 ? "right-0" : "")}>
                     {d.tooltip ?? `${d.label}: ${fmt(d.value)}${unit}`}
                   </div>
                 </div>
               ))}
             </div>
-            {points ? (
+            {points || comparePoints ? (
               <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-                <polyline points={points} fill="none" stroke="var(--series-2)" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+                {comparePoints ? <polyline points={comparePoints} fill="none" stroke="var(--fg-muted)" strokeOpacity={0.7} strokeWidth={1.75} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" /> : null}
+                {points ? <polyline points={points} fill="none" stroke="var(--series-2)" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" /> : null}
               </svg>
             ) : null}
-            {markers?.map((m, j) => {
-              const i = data.findIndex((d) => d.key === m.key);
-              if (i < 0) return null;
-              return (
-                <div key={`${m.key}-${j}`} className="pointer-events-none absolute inset-y-0 border-l border-dashed border-fg/60" style={{ left: `${((i + 0.5) / n) * 100}%` }}>
-                  <span className="absolute -top-1 left-1 max-w-28 truncate rounded bg-bg/85 px-1 text-[10px] font-medium leading-4 text-fg" style={{ top: j * 16 }}>
-                    {m.label}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-1 flex text-[11px] text-fg-muted">
-            {data.map((d, i) => (
-              <span key={d.key} className="flex-1 truncate text-center">
-                {i % every === 0 ? d.label : ""}
-              </span>
+            {markerGroups.map((g, gi) => (
+              <div key={g.key} className="pointer-events-none absolute inset-y-0 border-l border-dashed border-fg/60" style={{ left: `${((g.index + 0.5) / n) * 100}%` }}>
+                <span
+                  className={cx("absolute -top-2 flex size-4 items-center justify-center rounded-full bg-fg text-[10px] font-semibold leading-none text-bg", g.index > n / 2 ? "right-0.5" : "left-0.5")}
+                  aria-hidden
+                >
+                  {gi + 1}
+                </span>
+              </div>
             ))}
+          </div>
+          <div className="relative mt-1 h-4 text-[11px] text-fg-muted">
+            {data.map((d, i) =>
+              i % every === 0 || i === n - 1 ? (
+                i !== n - 1 && n - 1 - i < every / 2 ? null : (
+                  <span
+                    key={d.key}
+                    className={cx("absolute whitespace-nowrap", i === 0 ? "left-0" : i === n - 1 ? "right-0" : "-translate-x-1/2")}
+                    style={i === 0 || i === n - 1 ? undefined : { left: `${((i + 0.5) / n) * 100}%` }}
+                  >
+                    {d.label}
+                  </span>
+                )
+              ) : null,
+            )}
           </div>
         </div>
       </div>
+      {markerGroups.length ? (
+        <ol className="space-y-0.5 text-xs text-fg-muted">
+          {markerGroups.map((g, gi) => (
+            <li key={g.key} className="flex gap-1.5">
+              <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-fg text-[10px] font-semibold text-bg">{gi + 1}</span>
+              <span>
+                <span className="font-medium text-fg">{data[g.index].label}</span>: {g.labels.join(", ")}
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
       <details className="text-xs">
         <summary className="cursor-pointer text-fg-muted">Show as table</summary>
         <table className="mt-2 w-full">
@@ -159,13 +231,6 @@ export function BarList({ title, items, unit = "" }: { title: string; items: { l
   );
 }
 
-export function rollingAverage(values: number[], window = 7): (number | null)[] {
-  return values.map((_, i) => {
-    if (i < window - 1) return null;
-    const slice = values.slice(i - window + 1, i + 1);
-    return Math.round((slice.reduce((a, b) => a + b, 0) / window) * 10) / 10;
-  });
-}
 
 /**
  * Line over time for a single measure (weight, a lab marker…). Points are
@@ -191,6 +256,7 @@ export function LineChart({
   targetLabel?: string;
   height?: number;
 }) {
+  const [pin, setPin] = useState<number | null>(null);
   if (points.length === 0) return null;
   const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
   const values = [...sorted.map((p) => p.value), ...(target != null ? [target] : []), ...(band?.low != null ? [band.low] : []), ...(band?.high != null ? [band.high] : [])];
@@ -205,6 +271,7 @@ export function LineChart({
   const y = (v: number) => 100 - ((v - min) / (max - min)) * 100;
   const ticks = [min + pad, (min + max) / 2, max - pad];
   const fmtV = (n: number) => (Math.abs(n) >= 100 ? Math.round(n).toString() : (Math.round(n * 10) / 10).toString());
+  const area = gid(`${title}-${sorted.length}-area`);
 
   return (
     <figure className="space-y-2">
@@ -236,7 +303,22 @@ export function LineChart({
           ) : null}
           {target != null ? <div className="absolute inset-x-0 h-0.5 bg-series-2" style={{ top: `${y(target)}%` }} /> : null}
           <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+            <defs>
+              <linearGradient id={area} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--series-1)" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="var(--series-1)" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            {sorted.length > 1 ? (
+              <polygon
+                points={`${x(sorted[0].date)},100 ${sorted.map((p) => `${x(p.date)},${y(p.value)}`).join(" ")} ${x(sorted[sorted.length - 1].date)},100`}
+                fill={`url(#${area})`}
+                style={{ animation: "fade-in .8s ease-out both" }}
+              />
+            ) : null}
             <polyline
+              pathLength={1}
+              style={{ strokeDasharray: 1, strokeDashoffset: 0, animation: "line-draw 1s cubic-bezier(.3,.8,.3,1) both" }}
               points={sorted.map((p) => `${x(p.date)},${y(p.value)}`).join(" ")}
               fill="none"
               stroke="var(--series-1)"
@@ -251,11 +333,15 @@ export function LineChart({
               key={`${p.date}-${i}`}
               tabIndex={0}
               aria-label={p.tooltip ?? `${p.label}: ${p.value}${unit}`}
-              className="group absolute size-4 -translate-x-1/2 -translate-y-1/2"
+              className="group absolute size-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer"
               style={{ left: `${x(p.date)}%`, top: `${y(p.value)}%` }}
+              role="button"
+              aria-pressed={pin === i}
+              onClick={() => setPin(pin === i ? null : i)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPin(pin === i ? null : i); } }}
             >
-              <span className="absolute inset-1 rounded-full bg-series-1 ring-2 ring-surface" />
-              <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-fg px-2 py-1 text-xs text-bg shadow group-hover:block group-focus:block">
+              <span className={cx("absolute rounded-full bg-series-1 ring-2 ring-surface transition-transform", pin === i ? "inset-1 scale-125" : "inset-[7px]")} />
+              <span className={cx("pointer-events-none absolute bottom-full z-10 mb-1 whitespace-nowrap rounded-lg bg-fg px-2 py-1 text-xs text-bg shadow group-hover:block group-focus:block", pin === i ? "block" : "hidden", x(p.date) < 20 ? "left-0" : x(p.date) > 80 ? "right-0" : "left-1/2 -translate-x-1/2")}>
                 {p.tooltip ?? `${p.label}: ${p.value}${unit}`}
               </span>
             </div>

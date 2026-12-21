@@ -1,18 +1,22 @@
 import type { Ring } from "@/modules/engagement/rings";
 import type { ArcEvent, DayStatus } from "@/lib/today";
+import Link from "next/link";
 import { cx } from "@/components/ui";
 import type { T } from "@/lib/i18n/core";
 
 export const RING_META: Record<Ring["key"], { label: string; color: string; bg: string }> = {
   water: { label: "Water", color: "var(--cat-water)", bg: "color-mix(in oklab, var(--cat-water) 12%, var(--surface))" },
   food: { label: "Meals", color: "var(--cat-food)", bg: "color-mix(in oklab, var(--cat-food) 12%, var(--surface))" },
-  meds: { label: "Medicines", color: "var(--cat-meds)", bg: "color-mix(in oklab, var(--cat-meds) 12%, var(--surface))" },
+  meds: { label: "Meds & supplements", color: "var(--cat-meds)", bg: "color-mix(in oklab, var(--cat-meds) 12%, var(--surface))" },
   check: { label: "Check-in", color: "var(--cat-check)", bg: "color-mix(in oklab, var(--cat-check) 14%, var(--surface))" },
 };
 
-export function ringValue(r: Ring, t: T) {
-  if (r.key === "water") return `${(r.value / 1000).toFixed(r.value % 1000 ? 2 : 1).replace(/0$/, "")} / ${(r.target / 1000).toFixed(1).replace(/\.0$/, "")} L`;
-  if (r.key === "check") return r.pct >= 1 ? t("Done") : t("Tonight");
+/** Litres without trailing zeros: 0, 0.25, 1.5, 2. */
+const litres = (ml: number) => String(Math.round(ml / 10) / 100);
+
+export function ringValue(r: Ring, t: T, past = false) {
+  if (r.key === "water") return `${litres(r.value)} / ${litres(r.target)} L`;
+  if (r.key === "check") return r.pct >= 1 ? t("Done") : past ? t("Not done") : t("Tonight");
   return `${r.value} / ${r.target}`;
 }
 
@@ -22,7 +26,7 @@ const toMin = (hhmm: string) => {
 };
 
 /** Signature view: the day drawn as the sun's path from 6 am to 10 pm; each log is a bead where it happened. */
-export function DayArc({ events, now, score, rings, t }: { events: ArcEvent[]; now: string; score: number; rings: Ring[]; t: T }) {
+export function DayArc({ events, now, score, rings, t, past = false }: { events: ArcEvent[]; now: string; score: number; rings: Ring[]; t: T; past?: boolean }) {
   const cx0 = 170, cy0 = 162, r = 142;
   const START = 6 * 60, END = 22 * 60;
   const pos = (min: number) => {
@@ -50,24 +54,29 @@ export function DayArc({ events, now, score, rings, t }: { events: ArcEvent[]; n
     <div>
       <svg viewBox="0 0 340 176" className="w-full" role="img" aria-label={t("Your day: {n} logs so far, {score}% of today's goals", { n: events.length, score })}>
         <path d={`M ${cx0 - r} ${cy0} A ${r} ${r} 0 0 1 ${cx0 + r} ${cy0}`} fill="none" stroke="var(--arc-track)" strokeWidth="14" strokeLinecap="round" />
-        {elapsed ? <path d={`M ${sx} ${sy} A ${r} ${r} 0 0 1 ${nx} ${ny}`} fill="none" stroke="var(--sun)" strokeOpacity=".25" strokeWidth="14" strokeLinecap="round" /> : null}
+        {elapsed ? <path d={`M ${sx} ${sy} A ${r} ${r} 0 0 1 ${nx} ${ny}`} pathLength={1} fill="none" stroke="var(--sun)" strokeOpacity=".25" strokeWidth="14" strokeLinecap="round" style={{ strokeDasharray: 1, animation: "line-draw 1.1s cubic-bezier(.3,.8,.3,1) both" }} /> : null}
         {label(START, t("6 am"))}
         {label(12 * 60, t("noon"))}
         {label(18 * 60, t("6 pm"))}
         {label(END, t("10 pm"))}
-        {placed.map((b) => (
-          <circle key={b.key} cx={b.x} cy={b.y} r="5.5" fill={RING_META[b.kind].color} stroke="var(--bg)" strokeWidth="2" />
+        {placed.map((b, i) => (
+          <circle key={b.key} cx={b.x} cy={b.y} r="5.5" fill={RING_META[b.kind].color} stroke="var(--bg)" strokeWidth="2" style={{ transformOrigin: `${b.x}px ${b.y}px`, transformBox: "view-box", animation: `pop .4s ${(0.5 + i * 0.05).toFixed(2)}s ease-out both` }} />
         ))}
-        {nowMin >= START && nowMin <= END ? <circle cx={nx} cy={ny} r="10" fill="var(--sun)" stroke="var(--bg)" strokeWidth="3" /> : null}
+        {nowMin >= START && nowMin <= END && !past ? (
+          <>
+            <circle cx={nx} cy={ny} r="10" fill="var(--sun)" opacity=".35" className="motion-reduce:hidden" style={{ transformOrigin: `${nx}px ${ny}px`, transformBox: "view-box", animation: "sun-pulse 2.6s ease-out infinite" }} />
+            <circle cx={nx} cy={ny} r="10" fill="var(--sun)" stroke="var(--bg)" strokeWidth="3" />
+          </>
+        ) : null}
         <text x={cx0} y={cy0 - 40} textAnchor="middle" fontSize="38" fontWeight="650" fill="var(--fg)" style={{ fontVariantNumeric: "tabular-nums", letterSpacing: "-0.03em" }}>{score}%</text>
-        <text x={cx0} y={cy0 - 18} textAnchor="middle" fontSize="12" fill="var(--fg-muted)">{t("of today's goals")}</text>
+        <text x={cx0} y={cy0 - 18} textAnchor="middle" fontSize="12" fill="var(--fg-muted)">{past ? t("of the day's goals") : t("of today's goals")}</text>
       </svg>
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
         {rings.map((ring) => (
           <div key={ring.key} className="flex items-center gap-2 text-[13px]">
             <span className="size-2.5 shrink-0 rounded-full" style={{ background: RING_META[ring.key].color }} />
             <span className="text-fg-muted">{t(RING_META[ring.key].label)}</span>
-            <span className="ml-auto font-medium tabular">{ring.pct >= 1 ? "✓" : ringValue(ring, t)}</span>
+            <span className="ml-auto whitespace-nowrap font-medium tabular">{ring.pct >= 1 ? "✓" : ringValue(ring, t, past)}</span>
           </div>
         ))}
       </div>
@@ -76,7 +85,7 @@ export function DayArc({ events, now, score, rings, t }: { events: ArcEvent[]; n
 }
 
 /** Quiet view: one segmented bar per goal, numbers first. */
-export function DayBars({ rings, t }: { rings: Ring[]; t: T }) {
+export function DayBars({ rings, t, past = false }: { rings: Ring[]; t: T; past?: boolean }) {
   return (
     <div className="space-y-4">
       {rings.map((ring) => {
@@ -85,11 +94,11 @@ export function DayBars({ rings, t }: { rings: Ring[]; t: T }) {
           <div key={ring.key}>
             <div className="mb-1.5 flex justify-between text-[14px]">
               <span>{t(RING_META[ring.key].label)}</span>
-              <span className="font-mono text-[13px] text-fg-muted">{ringValue(ring, t)}</span>
+              <span className="font-mono text-[13px] text-fg-muted">{ringValue(ring, t, past)}</span>
             </div>
             <div className="grid h-1.5 gap-[3px]" style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>
               {Array.from({ length: n }, (_, i) => (
-                <i key={i} className="rounded-[2px] transition-colors duration-300" style={{ background: i < on ? "var(--fg)" : "var(--border)" }} />
+                <i key={i} className="rounded-[2px] transition-colors duration-300" style={{ background: i < on ? "var(--fg)" : "var(--border)", animation: i < on ? `fade-in .3s ${(i * 0.04).toFixed(2)}s ease-out both` : undefined }} />
               ))}
             </div>
           </div>
@@ -100,16 +109,16 @@ export function DayBars({ rings, t }: { rings: Ring[]; t: T }) {
 }
 
 /** Friendly view: a tinted tile per goal with a big number. */
-export function DayTiles({ rings, t }: { rings: Ring[]; t: T }) {
+export function DayTiles({ rings, t, past = false }: { rings: Ring[]; t: T; past?: boolean }) {
   return (
     <div className="grid grid-cols-2 gap-2.5">
       {rings.map((ring) => (
         <div key={ring.key} className="flex min-h-[112px] flex-col justify-between rounded-[22px] p-4" style={{ background: RING_META[ring.key].bg }}>
           <span className="text-[13px] font-medium">{t(RING_META[ring.key].label)}</span>
           <div>
-            <p className="text-[24px] font-semibold leading-none tracking-[-0.03em] tabular">{ringValue(ring, t)}</p>
+            <p className="text-[24px] font-semibold leading-none tracking-[-0.03em] tabular">{ringValue(ring, t, past)}</p>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: `color-mix(in oklab, ${RING_META[ring.key].color} 20%, transparent)` }}>
-              <i className="block h-full rounded-full transition-[width] duration-500" style={{ width: `${ring.pct * 100}%`, background: RING_META[ring.key].color }} />
+              <i className="block h-full origin-left rounded-full transition-[width] duration-500" style={{ width: `${ring.pct * 100}%`, background: RING_META[ring.key].color, animation: "grow-x .7s cubic-bezier(.3,.8,.3,1) both" }} />
             </div>
           </div>
         </div>
@@ -119,20 +128,24 @@ export function DayTiles({ rings, t }: { rings: Ring[]; t: T }) {
 }
 
 /** Mon–Sun: filled = day closed, half = something logged, empty = nothing. */
-export function WeekStrip({ week, today, t, locale }: { week: DayStatus[]; today: string; t: T; locale: string }) {
+/** The 7 days up to the one shown; tap a day to see it (today is the plain Today page). */
+export function WeekStrip({ week, today, selected = today, t, locale }: { week: DayStatus[]; today: string; selected?: string; t: T; locale: string }) {
   return (
     <div className="grid grid-cols-7 gap-1.5 text-center" aria-label={t("This week")}>
       {week.map((d) => (
-        <div key={d.date} className="space-y-1">
-          <span className={cx("text-[11px]", d.date === today ? "font-semibold text-fg" : "text-fg-muted")}>
+        <Link key={d.date} href={d.date === today ? "/" : `/?date=${d.date}`} scroll={false} className="pressable space-y-1 rounded-xl" aria-current={d.date === selected ? "date" : undefined}>
+          <span className={cx("block text-[11px]", d.date === selected ? "font-semibold text-fg" : "text-fg-muted")}>
             {new Date(`${d.date}T12:00:00Z`).toLocaleDateString(locale, { weekday: "narrow", timeZone: "UTC" })}
           </span>
-          <div
-            className={cx("mx-auto h-7 rounded-[9px]", d.date === today && "ring-2 ring-accent/30 ring-offset-2 ring-offset-surface")}
-            title={d.closed ? t("Day closed") : d.any ? t("Something logged") : t("Nothing logged")}
-            style={{ background: d.closed ? "var(--accent)" : d.any ? "linear-gradient(to top, var(--accent) 45%, var(--surface-2) 45%)" : "var(--surface-2)" }}
-          />
-        </div>
+          <span
+            className={cx("relative mx-auto grid h-7 place-items-center rounded-[9px] text-[11px] font-bold text-accent-fg", d.date === selected && "ring-2 ring-accent/30 ring-offset-2 ring-offset-surface")}
+            title={d.closed ? t("Day closed") : d.closedAt ? t("Closed, with some things not done") : d.any ? t("Something logged") : t("Nothing logged")}
+            style={{ background: d.closed ? "var(--accent)" : d.any || d.closedAt ? "linear-gradient(to top, var(--accent) 45%, var(--surface-2) 45%)" : "var(--surface-2)" }}
+          >
+            {d.closedAt && !d.closed ? <span aria-hidden className="absolute inset-x-0 top-0 text-center text-[10px] font-bold leading-[14px] text-accent">✓</span> : null}
+            {d.note ? <span aria-hidden className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-sun ring-2 ring-surface" title={d.note} /> : null}
+          </span>
+        </Link>
       ))}
     </div>
   );

@@ -5,7 +5,11 @@ import { ColumnChart } from "@/components/charts";
 import type { FitnessClass, WorkoutLog } from "@/lib/types";
 import { KIND_META, classesOn } from "@/modules/fitness/meta";
 import { ClassButtons, WorkoutForm } from "./client";
-import { deleteWorkout } from "./actions";
+import { deleteWorkout, updateWorkout } from "./actions";
+import { EditRecord } from "@/components/edit-record";
+import { WORKOUT_KINDS } from "@/lib/types";
+import { goalProgress, type FitnessGoal } from "@/modules/fitness/goals";
+import { GoalsCard } from "./goals-card";
 
 export const metadata = { title: "Fitness" };
 
@@ -16,10 +20,13 @@ export default async function FitnessPage() {
   const canWrite = session.accessTo("fitness", ownerId) === "write";
   const monday = addDays(today, -((dayOfWeek(today) + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-  const [{ data: c }, { data: l }] = await Promise.all([
+  const [{ data: c }, { data: l }, { data: g }] = await Promise.all([
     session.supabase.from("fitness_classes").select("*").eq("owner_id", ownerId),
-    session.supabase.from("workout_logs").select("*").eq("owner_id", ownerId).gte("performed_on", addDays(monday, -49)).order("performed_on", { ascending: false }),
+    // 12 weeks: the chart shows 8, goal streaks look further back.
+    session.supabase.from("workout_logs").select("*").eq("owner_id", ownerId).gte("performed_on", addDays(monday, -84)).order("performed_on", { ascending: false }),
+    session.supabase.from("fitness_goals").select("*").eq("owner_id", ownerId).eq("active", true).order("created_at"),
   ]);
+  const goals = ((g ?? []) as FitnessGoal[]).map((x) => ({ id: x.id, kind: x.kind, times_per_week: x.times_per_week, min_minutes: x.min_minutes, progress: goalProgress(x, (l ?? []) as WorkoutLog[], today) }));
   const classes = (c ?? []) as FitnessClass[];
   const logs = (l ?? []) as WorkoutLog[];
   const done = logs.filter((x) => x.status === "done");
@@ -42,6 +49,8 @@ export default async function FitnessPage() {
           <p className="text-2xl font-semibold">{logs.filter((x) => x.status === "skipped" && x.performed_on >= monday).length}</p>
         </Card>
       </div>
+
+      <GoalsCard ownerId={ownerId} today={today} goals={goals} canWrite={canWrite} isSelf={ownerId === session.userId} />
 
       {canWrite ? <WorkoutForm ownerId={ownerId} today={today} /> : null}
 
@@ -75,11 +84,26 @@ export default async function FitnessPage() {
                   );
                 })}
                 {extra.map((x) => (
-                  <li key={x.id} className="flex items-center justify-between gap-2 text-sm">
+                  <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span>
                       {KIND_META[x.kind].icon} {x.title}
+                      {x.external_id?.startsWith("hc:") ? <span className="text-xs text-fg-muted" title="From Health Connect"> · ⌚</span> : null}
                       <span className="text-xs text-fg-muted">{x.duration_minutes ? ` · ${x.duration_minutes} min` : ""}{x.intensity ? ` · effort ${x.intensity}/5` : ""}</span>
                     </span>
+                    {canWrite ? (
+                      <EditRecord
+                        fields={[
+                          { name: "performed_on", label: "Date", type: "date" },
+                          { name: "kind", label: "Type", type: "select", options: WORKOUT_KINDS.map((k) => ({ value: k, label: `${KIND_META[k].icon} ${KIND_META[k].label}` })) },
+                          { name: "title", label: "What", type: "text", maxLength: 100 },
+                          { name: "duration_minutes", label: "Minutes", type: "number", min: 1, max: 600, step: 1 },
+                          { name: "intensity", label: "Effort (1–5)", type: "number", min: 1, max: 5, step: 1 },
+                          { name: "notes", label: "Notes", type: "textarea", maxLength: 500 },
+                        ]}
+                        values={{ performed_on: x.performed_on, kind: x.kind, title: x.title, duration_minutes: x.duration_minutes, intensity: x.intensity, notes: x.notes }}
+                        onSave={updateWorkout.bind(null, x.id, ownerId)}
+                      />
+                    ) : null}
                     {ownerId === session.userId ? (
                       <form action={deleteWorkout.bind(null, x.id)}>
                         <button className="text-xs text-fg-muted hover:text-danger" aria-label="Delete workout">✕</button>

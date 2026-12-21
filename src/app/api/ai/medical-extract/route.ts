@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createPartFromBase64 } from "@google/genai";
 import { getSession } from "@/lib/session";
-import { AiError, assertQuota, generate, recordUsage } from "@/lib/ai/gemini";
-import { medicalExtractionSchema, toGeminiSchema } from "@/lib/ai/schemas";
+import { AiError, assertQuota, deadlineFor, generate, recordUsage } from "@/lib/ai/gemini";
+import { clampToSchema, medicalExtractionSchema, toGeminiSchema } from "@/lib/ai/schemas";
 import type { MedicalDocument } from "@/lib/types";
 
-/** Photo and long AI requests can take a while; allow up to a minute on Vercel. */
-export const maxDuration = 60;
+/** Long AI jobs (documents, photos, whole-week plans) can take a while: up to 5 minutes on Vercel. */
+export const maxDuration = 300;
 
 const bodySchema = z.object({ documentId: z.uuid() });
 
@@ -33,8 +33,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "You can only analyse documents you can edit" }, { status: 403 });
   }
 
+  const deadline = deadlineFor(maxDuration);
   try {
-    await assertQuota(session);
+    await assertQuota(session, "medical_extract");
     const file = await session.supabase.storage.from("medical-documents").download(document.storage_path);
     if (file.error || !file.data) throw new AiError("Couldn't read the uploaded file", 404);
     const base64 = Buffer.from(await file.data.arrayBuffer()).toString("base64");
@@ -46,10 +47,10 @@ export async function POST(request: Request) {
         responseJsonSchema: toGeminiSchema(medicalExtractionSchema),
         temperature: 0,
       },
-    });
-    await recordUsage(session, "medical_extract", false, res.usageMetadata);
+    }, { deadline, quick: true, feature: "medical_extract" });
+    await recordUsage(session, "medical_extract", false, res);
 
-    const extraction = medicalExtractionSchema.safeParse(JSON.parse(res.text ?? "{}"));
+    const extraction = medicalExtractionSchema.safeParse(clampToSchema(JSON.parse(res.text ?? "{}"), medicalExtractionSchema));
     if (!extraction.success) throw new AiError("The AI response couldn't be read. Try again.", 502);
 
     const { summary, document_date, provider, events, lab_results } = extraction.data;
