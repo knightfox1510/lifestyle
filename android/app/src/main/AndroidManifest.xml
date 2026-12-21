@@ -85,5 +85,25 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/meetings_widget_info" />
         </receiver>
+        <receiver android:name=".widget.GoalsWidgetReceiver" android:exported="true" android:label="@string/widget_goals">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/goals_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.PlanWidgetReceiver" android:exported="true" android:label="@string/widget_plan">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/plan_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.ChoresWidgetReceiver" android:exported="true" android:label="@string/widget_chores">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/chores_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.JarsWidgetReceiver" android:exported="true" android:label="@string/widget_jars">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jars_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.ReadingWidgetReceiver" android:exported="true" android:label="@string/widget_reading">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/reading_widget_info" />
+        </receiver>
     </application>
 </manifest>

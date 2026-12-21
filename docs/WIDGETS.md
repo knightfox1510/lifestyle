@@ -26,8 +26,11 @@ All calls send `Authorization: Bearer hw_…`. Responses are `Cache-Control: pri
 | `POST /api/widget/water` `{ml, requestId?}` | Log water (50–1500 ml). `requestId` (a UUID you make per tap) makes a retry harmless. |
 | `POST /api/widget/dose` `{medicineId, time:"HH:MM", status?:"taken"\|"skipped"}` | Take or skip one of today's scheduled doses. Repeating it is harmless. |
 | `POST /api/widget/grocery` `{add, id?}` or `{toggle, checked}` | Add an item, or tick/untick one. |
+| `POST /api/widget/step` `{id, done}` | Tick or untick a goal's step (yours, or a shared goal's). Ticking the last step finishes the goal; unticking one reopens it. |
+| `POST /api/widget/task` `{id, done}` | Tick or untick one of your own planned tasks. |
+| `POST /api/widget/chore` `{id, requestId?}` | Mark a household chore done today: logs the points, schedules the next time and hands on the turn. Repeating it the same day is harmless. |
 
-Every POST replies `{ok: true, summary}` with the fresh summary for the blocks it touches (water and dose: `rings,next,arc`; grocery: `groceries`), so a widget redraws from the reply without a second call.
+Every POST replies `{ok: true, summary}` with the fresh summary for the blocks it touches (water and dose: `rings,next,arc`; grocery: `groceries`; step: `goals,plan`; task: `plan`; chore: `chores`), so a widget redraws from the reply without a second call.
 
 ### Summary (v1)
 
@@ -63,8 +66,15 @@ The default call returns `rings,next,arc,groceries`. These cost extra queries an
 | `cooking` | `{plan: [{meal, title}], expiring: [{name, days}]}` |
 | `fitness` | `{classes: [{id, name, time, status: done\|skipped\|null}]}` today's classes |
 | `upcoming` | `[{kind, label, days}]` maintenance, documents, subscriptions, occasions, soonest first (max 8) |
+| `goals` | `{pct, active, done, next: [{id, title, goal, area, days}]}` overall climb and the first open step of up to 4 active goals (`days` to its date, negative when late, `null` if undated) |
+| `plan` | `{tasks: [{id, title, start, min, done, goal}], done, total, focusMin}` today's planned tasks in clock order, and minutes focused today |
+| `chores` | `{due: [{id, name, emoji, points, days, turn: you\|them\|none}], weekYou, weekThem}` chores due today or late (max 6), and this week's points for you and everyone else |
+| `jars` | `[{id, name, emoji, pct, saved, target, currency, shared}]` up to 4 live jars, fullest first. View only: there is no call that moves money |
+| `reading` | `[{id, title, kind, pct, page, total}]` books and courses in progress (`pct` is `null` when the length is unknown) |
 
-`private` mode only hides medicine names; weight, food and steps are shown as they are. Child, lab, bladder and other medical data are never in the widget API.
+The planner sections follow their modules: `goals` and `plan` need Goals & planner, `chores` needs Chores, `jars` needs Savings jars, `reading` needs Library.
+
+`private` mode only hides medicine names; weight, food, steps, goals, jars and books are shown as they are. Child, lab, bladder and other medical data are never in the widget API.
 
 ### Work calendar (`?sections=calendar`)
 

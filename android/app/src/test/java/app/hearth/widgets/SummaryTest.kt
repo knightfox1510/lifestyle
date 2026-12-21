@@ -178,4 +178,41 @@ class SummaryTest {
         assertEquals(good.calendar, SummaryJson.merge(good, failed).calendar)
         assertNull(SummaryJson.merge(null, s).calendar)
     }
+
+    private fun planner() = SummaryJson.parse(org.json.JSONObject(SAMPLE).apply {
+        put("goals", org.json.JSONObject("""{"pct":40,"active":2,"done":1,"next":[{"id":"s1","title":"Draft outline","goal":"Write a book","area":"work","days":2},{"id":"s2","title":"Book flights","goal":"Trip","area":"joy","days":null}]}"""))
+        put("plan", org.json.JSONObject("""{"done":1,"total":2,"focusMin":25,"tasks":[{"id":"t1","title":"Email","start":"09:30","min":30,"done":false,"goal":null},{"id":"t2","title":"Gym","start":null,"min":45,"done":true,"goal":"Fit"}]}"""))
+        put("chores", org.json.JSONObject("""{"weekYou":5,"weekThem":9,"due":[{"id":"c1","name":"Bins","emoji":"🗑️","points":3,"days":-1,"turn":"you"}]}"""))
+        put("jars", org.json.JSONArray("""[{"id":"j1","name":"Trip","emoji":null,"pct":25,"saved":250.0,"target":1000.0,"currency":"INR","shared":true}]"""))
+        put("reading", org.json.JSONArray("""[{"id":"b1","title":"Dune","kind":"book","pct":null,"page":40,"total":null}]"""))
+    })
+
+    @Test fun plannerBlocksParseAndRoundTrip() {
+        val p = planner()
+        assertEquals(2, p.goals?.next?.size)
+        assertNull(p.goals?.next?.get(1)?.days)
+        assertEquals("Gym", p.plan?.tasks?.get(1)?.title)
+        assertEquals("you", p.chores?.due?.first()?.turn)
+        assertTrue(p.jars!!.first().shared)
+        assertNull(p.reading!!.first().pct)
+        assertEquals(p, SummaryJson.parse(SummaryJson.toJson(p)))
+    }
+
+    @Test fun tickingAStepTaskOrChoreShowsAtOnce() {
+        val p = planner()
+        assertEquals(listOf("s2"), Optimistic.stepDone(p, "s1").goals!!.next.map { it.id })
+        val t = Optimistic.taskDone(p, "t1", true).plan!!
+        assertEquals(2, t.done)
+        assertEquals(0, Optimistic.taskDone(p, "t2", false).plan!!.done)
+        val c = Optimistic.choreDone(p, "c1").chores!!
+        assertTrue(c.due.isEmpty())
+        assertEquals(8, c.weekYou)
+        assertEquals(p, Optimistic.stepDone(p, "nope"))
+    }
+
+    @Test fun aReplyWithoutPlannerBlocksKeepsWhatWeHad() {
+        val m = SummaryJson.merge(planner(), s)
+        assertEquals(planner().goals, m.goals)
+        assertEquals(planner().jars, m.jars)
+    }
 }

@@ -1,8 +1,10 @@
 import "server-only";
 
 import { addDays, localDate, startOfLocalDayIso } from "@/lib/dates";
-import type { FitnessClass, Occasion } from "@/lib/types";
-import { buildCooking, buildFitness, buildFood, buildUpcoming, type ExtraSection, type Extras } from "@/modules/widget/extras";
+import type { Chore, ChoreLog, FitnessClass, FocusSession, Goal, GoalMilestone, Jar, LibraryItem, Occasion, Task } from "@/lib/types";
+import { weekTally } from "@/modules/chores/logic";
+import { minutesOn } from "@/modules/goals/plan";
+import { buildChores, buildCooking, buildFitness, buildFood, buildGoals, buildJars, buildPlan, buildReading, buildUpcoming, type ExtraSection, type Extras } from "@/modules/widget/extras";
 import type { WidgetCtx } from "./auth";
 
 /**
@@ -33,6 +35,7 @@ export async function loadExtras(ctx: WidgetCtx, want: Set<ExtraSection>, today:
   ]);
 
   const out: Extras = {};
+  if (on("goals") || on("plan") || on("chores") || on("jars") || on("reading")) await loadPlanner(ctx, want, today, out);
   if (on("food")) {
     const todays = ((food.data ?? []) as { eaten_at: string; calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null }[]).filter((e) => localDate(e.eaten_at, tz) === today);
     out.food = buildFood(todays, goals.data as { calories: number | null; protein_g: number | null } | null);
@@ -69,4 +72,50 @@ export async function loadExtras(ctx: WidgetCtx, want: Set<ExtraSection>, today:
     );
   }
   return out;
+}
+
+/** Goals, plan, chores, jars and books. Each query is scoped by hand: your own, or the household's shared ones. */
+async function loadPlanner(ctx: WidgetCtx, want: Set<ExtraSection>, today: string, out: Extras) {
+  const { db, userId, householdId, tz } = ctx;
+  const none = Promise.resolve({ data: null as unknown });
+  const [goals, tasks, focus, chores, log, members, jars, books] = await Promise.all([
+    want.has("goals") || want.has("plan")
+      ? db.from("goals").select("*").eq("household_id", householdId).or(`scope.eq.household,owner_id.eq.${userId}`).order("created_at")
+      : none,
+    want.has("plan") ? db.from("tasks").select("*").eq("owner_id", userId).eq("planned_date", today) : none,
+    want.has("plan") ? db.from("focus_sessions").select("*").eq("owner_id", userId).gte("started_at", startOfLocalDayIso(addDays(today, -1))) : none,
+    want.has("chores") ? db.from("chores").select("*").eq("household_id", householdId).is("archived_at", null) : none,
+    want.has("chores") ? db.from("chore_log").select("done_by, done_on, points").eq("household_id", householdId).gte("done_on", addDays(today, -7)) : none,
+    want.has("chores") ? db.from("household_members").select("user_id").eq("household_id", householdId) : none,
+    want.has("jars")
+      ? db.from("jars").select("*").eq("household_id", householdId).is("archived_at", null).or(`scope.eq.household,owner_id.eq.${userId}`)
+      : none,
+    want.has("reading") ? db.from("library_items").select("*").eq("owner_id", userId).eq("status", "reading").order("created_at", { ascending: false }).limit(4) : none,
+  ]);
+
+  const goalRows = (goals.data ?? []) as Goal[];
+  if (want.has("goals") && goalRows.length) {
+    const { data } = await db.from("goal_milestones").select("*").in("goal_id", goalRows.map((g) => g.id)).order("position");
+    out.goals = buildGoals(goalRows, (data ?? []) as GoalMilestone[], today);
+  } else if (want.has("goals")) {
+    out.goals = buildGoals([], [], today);
+  }
+  if (want.has("plan")) {
+    const titles = new Map(goalRows.map((g) => [g.id, g.title]));
+    out.plan = buildPlan((tasks.data ?? []) as Task[], titles, minutesOn((focus.data ?? []) as FocusSession[], today, tz));
+  }
+  if (want.has("chores")) {
+    const ids = ((members.data ?? []) as { user_id: string }[]).map((m) => m.user_id);
+    out.chores = buildChores((chores.data ?? []) as Chore[], weekTally((log.data ?? []) as ChoreLog[], ids, today), userId, today);
+  }
+  if (want.has("jars")) {
+    const jarRows = (jars.data ?? []) as Jar[];
+    let entries: { jar_id: string; amount: number }[] = [];
+    if (jarRows.length) {
+      const { data } = await db.from("jar_entries").select("jar_id, amount").in("jar_id", jarRows.map((j) => j.id));
+      entries = (data ?? []) as typeof entries;
+    }
+    out.jars = buildJars(jarRows, entries);
+  }
+  if (want.has("reading")) out.reading = buildReading((books.data ?? []) as LibraryItem[]);
 }

@@ -56,4 +56,23 @@ object Optimistic {
     /** Workout Done / Skipped; the same status again clears it, like the app's buttons. */
     fun classStatus(s: Summary, classId: String, status: String?): Summary =
         s.copy(fitness = s.fitness?.map { if (it.id == classId) it.copy(status = status) else it })
+
+    /** Tick a goal step: it leaves the "next" list and the overall climb nudges up. The server's reply brings the true next step. */
+    fun stepDone(s: Summary, id: String): Summary {
+        val g = s.goals ?: return s
+        if (g.next.none { it.id == id }) return s
+        return s.copy(goals = g.copy(next = g.next.filterNot { it.id == id }))
+    }
+
+    fun taskDone(s: Summary, id: String, done: Boolean): Summary {
+        val p = s.plan ?: return s
+        val tasks = p.tasks.map { if (it.id == id) it.copy(done = done) else it }
+        return s.copy(plan = p.copy(tasks = tasks, done = tasks.count { it.done }))
+    }
+
+    fun choreDone(s: Summary, id: String): Summary {
+        val c = s.chores ?: return s
+        val chore = c.due.firstOrNull { it.id == id } ?: return s
+        return s.copy(chores = c.copy(due = c.due.filterNot { it.id == id }, weekYou = c.weekYou + chore.points))
+    }
 }
