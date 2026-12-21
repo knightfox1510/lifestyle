@@ -6,6 +6,7 @@ import { getT } from "@/lib/i18n/server";
 import { Badge, Card, buttonClass } from "@/components/ui";
 import { EditRecord } from "@/components/edit-record";
 import { JarSvg } from "@/components/jars/jar";
+import { JarCelebrate } from "@/components/jars/jar-celebrate";
 import { balance, formatMoney, jarPct } from "@/modules/jars/logic";
 import type { Jar, JarEntry } from "@/lib/types";
 import { deleteEntry, deleteJar, setJarArchived, updateJar } from "../actions";
@@ -33,6 +34,7 @@ export default async function JarPage({ params }: PageProps<"/jars/[id]">) {
   return (
     <div className="space-y-5">
       <Link href="/jars" className="-ml-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[13px] text-fg-muted hover:bg-surface-2"><ChevronLeft className="size-4" aria-hidden />{t("All jars")}</Link>
+      <JarCelebrate id={jar.id} name={jar.name} full={pct >= 100} />
       <Card className="flex items-center gap-4">
         <JarSvg uid={jar.id} pct={pct} label={t("{name} is {pct}% full", { name: jar.name, pct })} />
         <div className="min-w-0 space-y-1">
