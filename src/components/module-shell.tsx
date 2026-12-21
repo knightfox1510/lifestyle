@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
+import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { getSession, logPartnerView } from "@/lib/session";
 import { MODULE_BY_KEY } from "@/modules/registry";
 import { EmptyState, PageHeader } from "@/components/ui";
@@ -38,6 +38,8 @@ export async function ModuleShell({
   const name = t(def.name);
   if (subtitle) subtitle = t(subtitle);
 
+  // A hero shows only on a feature's main screen; its other screens fall back to the plain title.
+  if (isValidElement(hero)) hero = cloneElement(hero as ReactElement<{ fallback?: ReactNode }>, { fallback: <PageHeader title={name} subtitle={subtitle} /> });
   const header = <>{tabs ? <SubNav items={tabs.map((x) => ({ ...x, label: t(x.label) }))} /> : null}</>;
   const areaItems = area ? AREAS[area].filter((i) => session.isShown(i.module)).map((i) => ({ href: i.href, label: t(i.label) })) : [];
   const areaNav = areaItems.length > 1 ? <AreaNav items={areaItems} /> : null;
