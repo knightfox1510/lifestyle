@@ -28,6 +28,7 @@ export type ModuleDef = {
 
 export const MODULES: ModuleDef[] = [
   { key: "goals", name: "Goals & planner", description: "Goals for the year by life area, with milestones, a roadmap and a climb to the summit. Shared goals for you both.", group: "Planner", scope: "mixed", status: "available", phase: 6, href: "/plan", icon: "🏔️" },
+  { key: "journal", name: "Journal & year in pixels", description: "A few words and a mood each day, and your year as a grid of coloured pixels. Private to you unless you share it.", group: "Planner", scope: "personal", status: "available", phase: 6, sensitive: true, href: "/journal", icon: "📓" },
   {
     key: "medical_records",
     name: "Medical records",

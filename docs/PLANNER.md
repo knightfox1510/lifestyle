@@ -1,6 +1,6 @@
-# Planner (goals, tasks, focus) — Phases 1 and 2
+# Planner (goals, tasks, focus, review, journal) — Phases 1 to 3
 
-Hearth is growing from a tracker of your day into a planner for your year. Phase 1 added **goals** and put them on **Today**. Phase 2 adds **tasks**, **time-blocking around your meetings** and a **focus timer**.
+Hearth is growing from a tracker of your day into a planner for your year. Phase 1 added **goals** and put them on **Today**. Phase 2 added **tasks**, **time-blocking around your meetings** and a **focus timer**. Phase 3 adds a **weekly review** and a **journal with a year in pixels**.
 
 ## What's in it
 
@@ -32,9 +32,20 @@ The Plan screen now has three tabs: **Goals**, **Tasks**, **Focus**. It all belo
 
 Tables `tasks` and `focus_sessions` (`supabase/migrations/20261222000001_tasks_focus.sql`). Deleting a goal or task keeps the rows and just unlinks them. Focus sessions can only be started and ended by their owner, even when Goals is shared with write access. Pure logic (placement, focus minutes, week of embers, climb stops, time left) is in `src/modules/goals/plan.ts` and unit-tested.
 
+## Phase 3: weekly review and journal
+
+- **Weekly review** (`/plan/review`, the fourth Plan tab): a Monday-to-Sunday recap that reveals itself card by card. A headline (quiet, steady or big week), steps ticked, tasks done, focus minutes, any goals finished, the week's embers with the best day, the goals that moved, how the week felt (average mood, days written) and the steps due next week. Step back through earlier weeks with the arrows. At the bottom you can leave one win and what comes next; it is saved for that week.
+  - A week is "what you did in your own time zone": a session at 1:30 am Monday in Kolkata counts for Monday even though it is still Sunday in UTC.
+  - It is worked out from your goals, tasks, focus sessions, journal and check-ins on the fly. Nothing is stored except the reflection.
+- **Journal** (`journal` module, `/journal`, on by default, in the Planner group next to Plan): one entry per day with a mood (rough to great) and a few words, with a rotating prompt to start from. Past days can be filled in or corrected; future days can't.
+- **Year in pixels** (on the Journal screen): the year as twelve columns of days, each coloured by mood (warm for rough, green for great, a ring if you wrote something). Tap a day to open its entry. If you haven't set a mood in the journal for a day, the mood from your daily check-in is used. Shows days logged, average mood and your longest run.
+- **Privacy:** the journal is marked sensitive, so it is private unless you share it (Settings → Sharing). Even with a write share, only you can write, edit or delete your journal entries and reflections: a partner can at most read. The data export includes tasks, focus sessions, journal entries and reflections.
+
+Tables `journal_entries` and `weekly_reflections` (`supabase/migrations/20261223000001_journal_review.sql`). Pure logic (weeks, the review numbers, the pixel grid, the mood merge) is in `src/modules/goals/review.ts` and unit-tested.
+
 ## Not yet (later phases)
 
-The weekly review reveal, journal and year in pixels, money jars, library. See the design canvas for the look.
+Money jars, library and chores. See the design canvas for the look.
 
 ## Database update
 
