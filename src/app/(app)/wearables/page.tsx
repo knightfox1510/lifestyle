@@ -52,7 +52,7 @@ export default async function WearablesPage() {
         <EmptyState title="No wearable data yet">Import your Zepp export below or set up an automatic sync.</EmptyState>
       ) : (
         <Section title="Last 30 days">
-          <Card>
+          <Card tone="blue">
             <ColumnChart title="Steps" data={days30.map((d) => ({ key: d, label: shortDate(d), value: byDay.get(d)?.steps ?? 0, tooltip: `${shortDate(d)}: ${byDay.get(d)?.steps?.toLocaleString("en-IN") ?? "no data"} steps${byDay.get(addDays(d, -30))?.steps ? ` (30 days before: ${byDay.get(addDays(d, -30))!.steps!.toLocaleString("en-IN")})` : ""}` }))} compare={prev30("steps")} compareLabel="Previous 30 days" best="max" markers={notes} height={120} />
           </Card>
           <Card>

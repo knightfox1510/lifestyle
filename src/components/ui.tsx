@@ -6,9 +6,14 @@ export function cx(...parts: (string | false | null | undefined)[]) {
 }
 
 /** Surfaces: a quiet tonal card. `interactive` adds hover/press feedback for tappable cards. */
-export function Card({ className, interactive, ...props }: ComponentProps<"section"> & { interactive?: boolean }) {
+/** Soft colour washes for a screen's main card, from the mockup's palette. Text keeps the normal ink. */
+export type Tone = "blue" | "orange" | "green" | "yellow" | "lilac";
+export const toneWash = (tone: Tone) => `color-mix(in oklab, var(--${tone}) ${tone === "yellow" || tone === "lilac" ? 26 : 16}%, var(--surface))`;
+
+export function Card({ className, interactive, tone, style, ...props }: ComponentProps<"section"> & { interactive?: boolean; /** Tint the card with a block colour. */ tone?: Tone }) {
   return (
     <section
+      style={tone ? { background: toneWash(tone), ...style } : style}
       className={cx(
         "rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] sm:p-5",
         interactive && "pressable card-lift cursor-pointer hover:bg-surface-2/60",

@@ -54,7 +54,7 @@ export default async function ChildPage({ searchParams }: PageProps<"/child">) {
         </div>
       ) : null}
 
-      <Card className="flex flex-wrap items-center justify-between gap-3">
+      <Card tone="yellow" className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-lg font-semibold">{dep.kind === "pet" ? "🐾" : "👶"} {dep.name}</p>
           <p className="text-sm text-fg-muted">{ageLabel(dep.date_of_birth, today)}</p>

@@ -156,11 +156,11 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
         )}
       </div>
 
-      <Card className="space-y-4">
+      <Card tone="orange" className="space-y-4">
         <div className="flex items-center gap-4">
           <KcalRing value={tot.calories} goal={goals?.calories ?? null} size={104} stroke={10} label={t("{n} kcal eaten", { n: tot.calories })}>
             <span>
-              <span className="block text-[22px] font-semibold leading-none tabular-nums">{tot.calories.toLocaleString("en-IN")}</span>
+              <span className="font-display block text-[24px] leading-none tabular-nums">{tot.calories.toLocaleString("en-IN")}</span>
               <span className="text-[11px] text-fg-muted">kcal</span>
             </span>
           </KcalRing>

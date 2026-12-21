@@ -29,7 +29,7 @@ export default async function HabitsPage() {
   return (
     <div className="space-y-4">
       {active.length ? (
-        <Card className="overflow-x-auto">
+        <Card tone="yellow" className="overflow-x-auto">
           <HabitGrid
             habits={active}
             done={logs.map((x) => `${x.habit_id}|${x.log_date}`)}

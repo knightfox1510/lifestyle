@@ -33,7 +33,7 @@ export default async function JarsPage() {
           const pace = jarPace({ entries, target: jar.target, targetDate: jar.target_date, today });
           const money = (n: number) => formatMoney(n, jar.currency, locale);
           return (
-            <Card key={jar.id} className="space-y-3">
+            <Card tone="yellow" key={jar.id} className="space-y-3">
               <div className="flex items-center gap-4">
                 <JarSvg uid={jar.id} pct={pct} label={t("{name} is {pct}% full", { name: jar.name, pct })} />
                 <div className="min-w-0 flex-1 space-y-0.5">

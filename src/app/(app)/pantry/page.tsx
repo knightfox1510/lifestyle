@@ -42,7 +42,7 @@ export default async function PantryPage() {
   return (
     <div className="space-y-4">
       {soon.length ? (
-        <Card className="flex flex-wrap items-center justify-between gap-2 border-danger/40">
+        <Card tone="green" className="flex flex-wrap items-center justify-between gap-2 border-danger/40">
           <p className="text-sm">
             ⏳ <strong>{soon.length}</strong> item{soon.length === 1 ? "" : "s"} expiring within 3 days: {soon.slice(0, 5).map((i) => i.name).join(", ")}
             {soon.length > 5 ? "…" : ""}

@@ -42,7 +42,7 @@ export default async function LibraryPage() {
   return (
     <div className="space-y-5">
       {shelf.length ? (
-        <Card className="space-y-3">
+        <Card tone="lilac" className="space-y-3">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Finished in {year}", { year })}</h2>
             <p className="text-[13px] text-fg-muted tabular">{shelf.length === 1 ? t("1 finished") : t("{n} finished", { n: shelf.length })}{avg !== null ? ` · ${t("average {n} stars", { n: avg })}` : ""}</p>

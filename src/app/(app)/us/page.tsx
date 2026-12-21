@@ -25,7 +25,7 @@ export default async function UsPage({ searchParams }: { searchParams: Promise<R
       </div>
 
       {r.highlights.length ? (
-        <Card className="space-y-1.5 bg-accent-soft/40">
+        <Card tone="orange" className="space-y-1.5 bg-accent-soft/40">
           {r.highlights.map((h) => <p key={h} className="text-[15px]">{h}</p>)}
         </Card>
       ) : (

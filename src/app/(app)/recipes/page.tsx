@@ -35,7 +35,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/recipes"
         <div className="grid gap-3 sm:grid-cols-2">
           {recipes.map((r) => (
             <Link key={r.id} href={`/recipes/${r.id}`}>
-              <Card className="h-full space-y-1.5 hover:bg-surface-2">
+              <Card tone="orange" className="h-full space-y-1.5 hover:bg-surface-2">
                 <p className="font-medium">{r.favorite ? "★ " : ""}{r.title}</p>
                 {r.description ? <p className="line-clamp-2 text-sm text-fg-muted">{r.description}</p> : null}
                 <div className="flex flex-wrap gap-1">

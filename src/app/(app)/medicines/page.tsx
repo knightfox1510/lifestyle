@@ -110,7 +110,7 @@ export default async function MedicinesTodayPage({ searchParams }: PageProps<"/m
         </Notice>
       ) : null}
 
-      <Card>
+      <Card tone="green">
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="font-semibold">{isToday ? t("Today's doses") : t("Doses on {date}", { date: shortDate(date) })}</h2>
           <span className="text-sm text-fg-muted">

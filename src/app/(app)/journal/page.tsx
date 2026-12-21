@@ -41,7 +41,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
 
   return (
     <div className="space-y-5">
-      <Card className="space-y-4">
+      <Card tone="lilac" className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <Link href={`/journal?date=${addDays(date, -1)}`} scroll={false} aria-label={t("Previous day")} className="pressable grid size-9 place-items-center rounded-full text-fg-muted hover:bg-surface-2"><ChevronLeft className="size-4" aria-hidden /></Link>
           <div className="text-center">
