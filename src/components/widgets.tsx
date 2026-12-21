@@ -31,12 +31,13 @@ import { addDays, lastNDays, localDate, localTime, startOfLocalDayIso, todayIn }
 import { streak } from "@/lib/streak";
 import { slotsForDay, doseLabel } from "@/modules/medicines/logic";
 import { dailyStats } from "@/modules/bladder/analysis";
-import type { ChildLog, Dependent, FitnessClass, Occasion, Task, Trip, WatchItem, WatchProgress, WearableDay, WorkoutLog } from "@/lib/types";
+import type { Chore, ChildLog, Dependent, FitnessClass, Occasion, LibraryItem, Task, Trip, WatchItem, WatchProgress, WearableDay, WorkoutLog } from "@/lib/types";
 import { occasionInfo } from "@/modules/occasions/logic";
 import { loadGoals } from "@/lib/goals";
 import { NextSteps } from "@/components/goals/next-tick";
 import { AREA_BY_KEY, dueLabel, nextMilestones, overallProgress } from "@/modules/goals/logic";
 import { clockLabel, todaysTasks } from "@/modules/goals/plan";
+import { finishEta, readPct } from "@/modules/library/logic";
 import type { BodyGoals, BodyMetric, FoodEntry, LabResult, MealPlanEntry, NutritionGoals, PantryItem, Recipe } from "@/lib/types";
 import type { BladderEvent, DailyCheckin, FluidIntake, GroceryItem, Habit, HabitLog, Medicine, MedicineDose, PelvicFloorSession, Supplement } from "@/lib/types";
 
@@ -684,6 +685,57 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
             </>
           )}
           <Link href="/plan/focus" className="text-sm font-medium text-accent hover:underline">{t("Start a focus session")}</Link>
+        </WidgetFrame>
+      );
+    }
+
+    case "chores.due": {
+      const today = todayIn(session.profile.timezone);
+      const { data } = await session.supabase.from("chores").select("*").is("archived_at", null).lte("next_due_on", today).order("next_due_on");
+      const due = (data ?? []) as Chore[];
+      const nameOf = (uid: string | null) => session.members.find((m) => m.user_id === uid)?.display_name ?? "";
+      return (
+        <WidgetFrame size={size} title="Chores" href="/chores">
+          {due.length === 0 ? (
+            <p className="text-sm text-fg-muted">{t("Nothing due. The house is in order.")}</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {due.slice(0, 4).map((c) => (
+                <li key={c.id} className="flex items-baseline justify-between gap-2 text-sm">
+                  <span className="min-w-0 truncate">{c.emoji ? `${c.emoji} ` : ""}{c.name}</span>
+                  <span className={`shrink-0 text-xs ${c.next_due_on < today ? "text-danger" : "text-fg-muted"}`}>
+                    {c.assign === "alternate" && c.assigned_to ? (c.assigned_to === session.userId ? t("Your turn") : t("{name}'s turn", { name: nameOf(c.assigned_to) })) : c.next_due_on < today ? t("Overdue") : t("Today")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {due.length > 4 ? <p className="text-xs text-fg-muted">{t("+{n} more", { n: due.length - 4 })}</p> : null}
+        </WidgetFrame>
+      );
+    }
+
+    case "library.now": {
+      const today = todayIn(session.profile.timezone);
+      const { data } = await session.supabase.from("library_items").select("*").eq("owner_id", session.subject.user_id).eq("status", "reading").order("created_at", { ascending: false }).limit(2);
+      const reading = (data ?? []) as LibraryItem[];
+      return (
+        <WidgetFrame size={size} title="Reading" href="/library">
+          {reading.length === 0 ? (
+            <Link href="/library" className="text-sm text-fg-muted hover:underline">{t("Pick your next book")}</Link>
+          ) : (
+            reading.map((b) => {
+              const pct = readPct(b);
+              const eta = finishEta(b, today);
+              return (
+                <div key={b.id} className="space-y-1">
+                  <div className="flex items-baseline justify-between gap-2 text-sm"><span className="min-w-0 truncate">{b.title}</span>{pct !== null ? <span className="text-xs tabular text-fg-muted">{pct}%</span> : null}</div>
+                  {pct !== null ? <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden><div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} /></div> : null}
+                  {eta ? <p className="text-xs text-fg-muted">{t("done around {date}", { date: new Intl.DateTimeFormat(`${session.profile.language ?? "en"}-IN`, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${eta}T12:00:00Z`)) })}</p> : null}
+                </div>
+              );
+            })
+          )}
         </WidgetFrame>
       );
     }

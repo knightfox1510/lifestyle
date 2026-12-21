@@ -10,6 +10,8 @@ export const AREAS: Record<AreaKey, AreaItem[]> = {
   planner: [
     { href: "/plan", label: "Plan", module: "goals" },
     { href: "/journal", label: "Journal", module: "journal" },
+    { href: "/jars", label: "Jars", module: "jars" },
+    { href: "/library", label: "Library", module: "library" },
   ],
   food: [
     { href: "/food", label: "Diary", module: "food_diary" },
@@ -47,8 +49,8 @@ export function activeAreaHref(path: string, items: { href: string }[]) {
 
 /** Path prefixes for the phone tab bar, so "Health" / "Food" stay highlighted inside their features. */
 export const TAB_MATCH = {
-  plan: ["/plan", "/journal"],
+  plan: ["/plan", "/journal", "/jars", "/library"],
   health: ["/health", "/medical", "/medicines", "/supplements", "/bladder", "/pelvic-floor", "/cycle", "/private", "/checkin", "/habits", "/body", "/fitness", "/wearables"],
   food: ["/food", "/groceries", "/pantry", "/recipes", "/dining"],
-  family: ["/me", "/us", "/child", "/maintenance", "/occasions", "/watchlist", "/travel", "/documents", "/subscriptions", "/settings", "/digest", "/customize", "/notifications"],
+  family: ["/me", "/us", "/child", "/chores", "/maintenance", "/occasions", "/watchlist", "/travel", "/documents", "/subscriptions", "/settings", "/digest", "/customize", "/notifications"],
 } as const;
