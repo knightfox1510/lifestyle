@@ -19,7 +19,9 @@ import { MealAdd } from "./meal-add";
 import { AgainChips } from "./quick-search";
 import { FoodAddPanel } from "./food-add-panel";
 import { SaveMealButton } from "./copy-picker";
+import { FuelRing } from "@/components/fuel-ring";
 import { KcalRing } from "@/components/kcal-ring";
+import { proteinTarget } from "@/modules/body/recomp";
 import { mealBudgets } from "@/modules/food/meal-budget";
 import { foodEmoji } from "@/modules/food/emoji";
 import { RestaurantPicker } from "./restaurant-picker";
@@ -134,9 +136,27 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
     return true;
   }).slice(0, 8);
 
+  // Recomp targets: with no protein goal set, use 1.6 g per kg of your latest weight. A training day gets a note.
+  const bodyOn = session.isModuleEnabled("body_recomp") && session.accessTo("body_recomp", ownerId) !== "none";
+  const fitOn = session.isModuleEnabled("fitness") && session.accessTo("fitness", ownerId) !== "none";
+  const [{ data: lastW }, { count: liftsToday }, { count: workoutsToday }] = await Promise.all([
+    bodyOn && !goals?.protein_g ? session.supabase.from("body_metrics").select("weight_kg").eq("owner_id", ownerId).not("weight_kg", "is", null).order("measured_at", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
+    fitOn ? session.supabase.from("strength_sets").select("id", { count: "exact", head: true }).eq("owner_id", ownerId).eq("performed_on", date) : Promise.resolve({ count: 0 }),
+    fitOn ? session.supabase.from("workout_logs").select("id", { count: "exact", head: true }).eq("owner_id", ownerId).eq("performed_on", date).eq("status", "done") : Promise.resolve({ count: 0 }),
+  ]);
+  const proteinGoal = goals?.protein_g ?? (lastW?.weight_kg ? proteinTarget(Number(lastW.weight_kg)) : null);
+  const trainingDay = (liftsToday ?? 0) + (workoutsToday ?? 0) > 0;
+  const fuel = [
+    { key: "kcal", label: t("Calories"), value: tot.calories, goal: goals?.calories ?? null, color: "var(--orange)" },
+    { key: "protein", label: t("Protein"), value: tot.protein_g, goal: proteinGoal, color: "var(--green)" },
+    { key: "carbs", label: t("Carbs"), value: tot.carbs_g, goal: goals?.carbs_g ?? null, color: "var(--blue)" },
+    { key: "fat", label: t("Fat"), value: tot.fat_g, goal: goals?.fat_g ?? null, color: "var(--yellow)" },
+  ];
+  const proteinLeft = proteinGoal ? Math.round(proteinGoal - tot.protein_g) : null;
+
   const bars: { label: string; value: number; goal: number | null; unit: string }[] = [
     { label: "Calories", value: tot.calories, goal: goals?.calories ?? null, unit: "kcal" },
-    { label: "Protein", value: tot.protein_g, goal: goals?.protein_g ?? null, unit: "g" },
+    { label: "Protein", value: tot.protein_g, goal: proteinGoal, unit: "g" },
     { label: "Carbs", value: tot.carbs_g, goal: goals?.carbs_g ?? null, unit: "g" },
     { label: "Fat", value: tot.fat_g, goal: goals?.fat_g ?? null, unit: "g" },
     { label: "Fibre", value: tot.fiber_g, goal: goals?.fiber_g ?? null, unit: "g" },
@@ -157,13 +177,21 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
       </div>
 
       <Card tone="orange" className="space-y-4">
+        {proteinLeft !== null && tot.calories > 0 ? (
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <p className="font-display text-[26px] leading-[1.02]">
+              {proteinLeft <= 0 ? <>{t("Protein hit")}<span className="text-orange">.</span> <span className="text-fg-muted">{t("{n} of {goal} g", { n: Math.round(tot.protein_g), goal: proteinGoal! })}</span></> : <>{t("{n} g protein to go", { n: proteinLeft })}<span className="text-orange">.</span></>}
+            </p>
+            {trainingDay ? <span className="rounded-full bg-fg px-2.5 py-1 text-[11px] font-semibold text-bg">{t("Training day")}</span> : null}
+          </div>
+        ) : null}
         <div className="flex items-center gap-4">
-          <KcalRing value={tot.calories} goal={goals?.calories ?? null} size={104} stroke={10} label={t("{n} kcal eaten", { n: tot.calories })}>
+          <FuelRing parts={fuel} size={150} label={fuel.map((f) => `${f.label} ${Math.round(f.value)}${f.goal ? ` / ${f.goal}` : ""}`).join(", ")}>
             <span>
-              <span className="font-display block text-[24px] leading-none tabular-nums">{tot.calories.toLocaleString("en-IN")}</span>
-              <span className="text-[11px] text-fg-muted">kcal</span>
+              <span className="font-display block text-[22px] leading-none tabular-nums">{tot.calories.toLocaleString("en-IN")}</span>
+              <span className="text-[10px] text-fg-muted">kcal</span>
             </span>
-          </KcalRing>
+          </FuelRing>
           <div className="min-w-0 flex-1 space-y-2">
             <p className="text-sm">
               {goals?.calories ? (
