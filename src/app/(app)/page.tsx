@@ -26,6 +26,11 @@ import { DayArc, DayBars, DayTiles, WeekStrip } from "@/components/today/day-vie
 import { NextUp } from "@/components/today/next-up";
 import { PartnerCard } from "@/components/today/partner-card";
 import { Celebrate } from "@/components/today/celebrate";
+import { YearCard } from "@/components/today/year-card";
+import { loadGoals } from "@/lib/goals";
+import { AREA_BY_KEY, dueLabel, nextMilestones, overallProgress } from "@/modules/goals/logic";
+import { minutesOn } from "@/modules/goals/plan";
+import type { FocusSession, Task } from "@/lib/types";
 
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const session = await getSession();
@@ -85,6 +90,19 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const dayPhotos = [...new Map(((photoRows ?? []) as { photo_path: string; eaten_at: string; description: string }[]).filter((p) => localDate(p.eaten_at, tz) === viewDate).map((p) => [p.photo_path, p])).values()].slice(0, 8);
   const photoLinks = dayPhotos.length ? ((await session.supabase.storage.from("food-photos").createSignedUrls(dayPhotos.map((p) => p.photo_path), 3600)).data ?? []) : [];
   const plates = dayPhotos.map((p) => ({ ...p, url: photoLinks.find((l) => l.path === p.photo_path)?.signedUrl ?? null })).filter((p) => p.url);
+
+  // The year card: only on your own, current day, and only if Goals is on.
+  const showYear = isSelf && !past && can("goals");
+  const [yearGoals, yearTasks, yearFocus] = showYear
+    ? await Promise.all([
+        loadGoals(session),
+        session.supabase.from("tasks").select("id, done_at").eq("owner_id", session.userId).eq("planned_date", today),
+        session.supabase.from("focus_sessions").select("*").eq("owner_id", session.userId).gte("started_at", startOfLocalDayIso(addDays(today, -1))),
+      ])
+    : [[], { data: [] }, { data: [] }];
+  const yearOverall = overallProgress(yearGoals);
+  const yearNext = nextMilestones(yearGoals, today, 1)[0];
+  const yearTaskRows = (yearTasks.data ?? []) as Pick<Task, "id" | "done_at">[];
 
   const rs = day.today.rings;
   const score = dayScore(rs);
@@ -169,6 +187,18 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             <Link href="/welcome" className={buttonClass("primary", "sm")}>{t("Start")}</Link>
           </div>
         </section>
+      ) : null}
+
+      {showYear ? (
+        <YearCard
+          pct={yearOverall.pct}
+          active={yearOverall.active}
+          step={yearNext ? { id: yearNext.milestone.id, title: yearNext.milestone.title, goalId: yearNext.goal.id, goalTitle: yearNext.goal.title, color: AREA_BY_KEY[yearNext.goal.area].color, due: dueLabel(yearNext.inDays, yearNext.milestone.due_date, locale), overdue: yearNext.inDays !== null && yearNext.inDays < 0 } : null}
+          writable={yearNext ? (yearGoals.find((g) => g.goal.id === yearNext.goal.id)?.canWrite ?? true) : true}
+          tasks={{ done: yearTaskRows.filter((r) => r.done_at).length, total: yearTaskRows.length }}
+          focusMin={minutesOn((yearFocus.data ?? []) as FocusSession[], today, tz)}
+          t={t}
+        />
       ) : null}
 
       {isSelf && !past ? <Celebrate milestones={fresh.map((m) => ({ key: m.key, title: m.title, detail: m.detail }))} closedToday={day.today.closed} date={today} /> : null}

@@ -3,6 +3,14 @@
  * Add new phrases here; a unit test checks every t("…") literal has both.
  */
 export const PHRASES: Record<string, { hi: string; mr: string }> = {
+  "Your year": { hi: "आपका साल", mr: "तुमचे वर्ष" },
+  "Open your plan": { hi: "अपनी योजना खोलें", mr: "तुमची योजना उघडा" },
+  "1 active goal": { hi: "1 सक्रिय लक्ष्य", mr: "1 सक्रिय ध्येय" },
+  "{n} active goals": { hi: "{n} सक्रिय लक्ष्य", mr: "{n} सक्रिय ध्येये" },
+  "Plan your day": { hi: "अपना दिन बनाएँ", mr: "तुमचा दिवस आखा" },
+  "{done} of {total} tasks today": { hi: "आज {total} में से {done} काम", mr: "आज {total} पैकी {done} कामे" },
+  "{n} min focused": { hi: "{n} मिनट फ़ोकस", mr: "{n} मिनिटे एकाग्रता" },
+  "Start focus": { hi: "फ़ोकस शुरू करें", mr: "एकाग्रता सुरू करा" },
   "Home": { hi: "होम", mr: "होम" },
   "Ask AI": { hi: "AI से पूछें", mr: "AI ला विचारा" },
   "Settings": { hi: "सेटिंग्स", mr: "सेटिंग्ज" },
