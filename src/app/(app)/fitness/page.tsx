@@ -10,6 +10,12 @@ import { EditRecord } from "@/components/edit-record";
 import { WORKOUT_KINDS } from "@/lib/types";
 import { goalProgress, type FitnessGoal } from "@/modules/fitness/goals";
 import { GoalsCard } from "./goals-card";
+import { getT } from "@/lib/i18n/server";
+import { StatChips } from "@/components/blocks";
+import { SessionGrid, TrainingWeek } from "@/components/fitness/training-week";
+import { sessionGrid, weekSessions } from "@/modules/fitness/week";
+import { loadMeetings } from "@/lib/calendar/feed";
+import { busyBlocks } from "@/modules/calendar/day";
 
 export const metadata = { title: "Fitness" };
 
@@ -32,23 +38,54 @@ export default async function FitnessPage() {
   const done = logs.filter((x) => x.status === "done");
   const thisWeek = done.filter((x) => x.performed_on >= monday);
   const weeks = Array.from({ length: 8 }, (_, i) => addDays(monday, -7 * (7 - i)));
+  const t = await getT(session);
+  const isSelf = ownerId === session.userId;
+
+  // Lift days (Body → Strength) and, for you, meeting load from your Outlook calendar.
+  const [{ data: liftRows }, firstCal] = await Promise.all([
+    session.supabase.from("strength_sets").select("performed_on").eq("owner_id", ownerId).gte("performed_on", weeks[0]),
+    isSelf ? loadMeetings(session.supabase, session.userId, session.profile.timezone, week[0]).catch(() => ({ connected: false as const })) : Promise.resolve({ connected: false as const }),
+  ]);
+  const liftDays = new Set(((liftRows ?? []) as { performed_on: string }[]).map((r) => r.performed_on));
+  const meetingMin = firstCal.connected
+    ? await Promise.all(week.map(async (d, k) => {
+        const r = k === 0 ? firstCal : await loadMeetings(session.supabase, session.userId, session.profile.timezone, d).catch(() => ({ connected: false as const }));
+        return r.connected ? busyBlocks(r.meetings, d).reduce((a, b) => a + b.end - b.start, 0) : 0;
+      }))
+    : null;
+  const sessions = weekSessions({ week, today, classes, logs, liftDays });
+  const doneThisWeek = sessions.flat().filter((x) => x.state === "done").length;
+  const plannedThisWeek = sessions.flat().filter((x) => x.state !== "skipped").length;
+  const anyGoal = goals.find((x) => x.kind === "any")?.times_per_week ?? goals.reduce((a, x) => a + x.times_per_week, 0);
+  const target = Math.max(plannedThisWeek, anyGoal);
+  const grid = sessionGrid({ weeks, logs, liftDays });
+  const lang = `${session.profile.language ?? "en"}-IN`;
+  const dayLetter = (d: string) => new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+  const weekLabel = (w: string) => new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${w}T12:00:00Z`));
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-3">
-        <Card tone="orange" className="!p-3.5">
-          <p className="text-xs text-fg-muted">Sessions this week</p>
-          <p className="text-2xl font-display">{thisWeek.length}</p>
-        </Card>
-        <Card className="!p-3.5">
-          <p className="text-xs text-fg-muted">Minutes this week</p>
-          <p className="text-2xl font-display">{thisWeek.reduce((a, x) => a + (x.duration_minutes ?? 0), 0)}</p>
-        </Card>
-        <Card className="!p-3.5">
-          <p className="text-xs text-fg-muted">Skipped this week</p>
-          <p className="text-2xl font-display">{logs.filter((x) => x.status === "skipped" && x.performed_on >= monday).length}</p>
-        </Card>
-      </div>
+      <StatChips
+        items={[
+          { tone: "orange", value: target ? `${doneThisWeek}/${target}` : String(doneThisWeek), label: t("sessions") },
+          { tone: "blue", value: String(thisWeek.reduce((a, x) => a + (x.duration_minutes ?? 0), 0)), label: t("minutes") },
+          { tone: "green", value: String([...liftDays].filter((d) => d >= monday).length), label: t("lifting days") },
+          { tone: "lilac", value: String(logs.filter((x) => x.status === "skipped" && x.performed_on >= monday).length), label: t("skipped") },
+        ]}
+      />
+
+      <Card className="space-y-2.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-[13px] font-semibold">{t("Your training week")}</h2>
+          <span className="text-[11px] text-fg-muted">{meetingMin ? t("blue bar: meetings from Outlook") : t("dashed: planned")}</span>
+        </div>
+        <TrainingWeek week={week} today={today} sessions={sessions} meetingMin={meetingMin} dayLabel={dayLetter} t={t} />
+      </Card>
+
+      <Card className="space-y-2.5">
+        <h2 className="text-[13px] font-semibold">{t("Sessions by type, last 8 weeks")}</h2>
+        <SessionGrid grid={grid} weeks={weeks} weekLabel={weekLabel} t={t} />
+      </Card>
 
       <GoalsCard ownerId={ownerId} today={today} goals={goals} canWrite={canWrite} isSelf={ownerId === session.userId} />
 
