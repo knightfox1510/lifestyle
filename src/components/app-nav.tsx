@@ -83,7 +83,7 @@ export function AppNav({
         transitionTypes={here >= 0 && index !== here ? [index > here ? "tab-forward" : "tab-back"] : undefined}
         onClick={() => setClicked({ href: item.href, from: path })}
         aria-current={on ? "page" : undefined}
-        className={cx("pressable relative flex h-full flex-col items-center justify-center gap-1 text-[11px] font-medium", on ? "text-fg" : "text-fg-muted")}
+        className={cx("pressable relative flex h-full flex-col items-center justify-center gap-1 text-[11px] font-medium", on ? "font-semibold text-yellow-ink" : "text-fg-muted")}
       >
         <Icon className="size-[22px]" strokeWidth={on ? 2.1 : 1.75} aria-hidden />
         <span className="max-w-full truncate px-1">{item.label}</span>
@@ -118,7 +118,7 @@ export function AppNav({
                   aria-current={on ? "page" : undefined}
                   className={cx(
                     "pressable relative flex items-center gap-3 rounded-xl px-3 py-2 text-[14px]",
-                    on ? "bg-surface-2 font-medium text-fg" : "text-fg-muted hover:bg-surface-2/60 hover:text-fg",
+                    on ? "bg-yellow font-semibold text-yellow-ink" : "text-fg-muted hover:bg-surface-2/60 hover:text-fg",
                   )}
                 >
                   <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden />
@@ -133,13 +133,13 @@ export function AppNav({
 
       <nav
         aria-label="Main"
-        className="print:!hidden fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-30 isolate grid h-16 rounded-[22px] bg-bg/80 shadow-[0_0_0_1px_var(--border),0_12px_32px_-12px_rgb(0_0_0/0.25)] backdrop-blur-xl md:hidden"
+        className="print:!hidden fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-30 isolate grid h-16 rounded-[22px] bg-surface/90 shadow-[0_0_0_1px_var(--border),0_12px_32px_-12px_rgb(0_0_0/0.25)] backdrop-blur-xl md:hidden"
         style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
       >
         {current >= 0 ? (
           // The highlight glides to the tapped tab (the ＋ sits in the middle column).
           <span aria-hidden className="pointer-events-none absolute inset-y-1.5 px-1.5 transition-[left] duration-300 ease-[cubic-bezier(.3,1.3,.5,1)]" style={{ width: `${100 / cols}%`, left: `${((current < 2 ? current : current + 1) * 100) / cols}%` }}>
-            <span className="block h-full rounded-2xl bg-surface-2" />
+            <span className="block h-full rounded-2xl bg-yellow" />
           </span>
         ) : null}
         {left.map(tab)}

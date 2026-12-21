@@ -15,16 +15,12 @@ import { useT } from "@/lib/i18n/client";
 export function NextUp({ items, ownerId, date, past = false }: { items: NextUpItem[]; ownerId: string; date: string; /** An earlier day: everything missed, logged for that date. */ past?: boolean }) {
   const t = useT();
   if (!items.length) return null;
-  return (
-    <section className="space-y-2">
-      <h2 className="flex items-center gap-2 px-1 text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{past ? t("Missed that day") : t("Next up")}<span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold tracking-normal text-accent tabular-nums">{items.length}</span></h2>
-      <ul className="divide-y divide-border rounded-[20px] bg-surface px-4 shadow-[0_0_0_1px_var(--border)]">
-        {items.map((i, k) => (
-          <li key={k} className="relative flex items-center gap-3 py-3.5 [animation:rise-in_.4s_cubic-bezier(.2,.8,.2,1)_both]" style={{ animationDelay: `${k * 60}ms` }}>
-            {"overdue" in i && i.overdue ? <span aria-hidden className="absolute -left-4 top-3 bottom-3 w-[3px] rounded-full bg-danger" /> : null}
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-fg-muted">
+  const icon = (i: NextUpItem) => (
+            <span className={cx("grid shrink-0 place-items-center", i === items[0] && !past ? "size-12 rounded-full bg-white/20 text-white" : "size-9 rounded-xl bg-surface-2 text-fg-muted")}>
               {(i.kind === "dose" || i.kind === "supplement") && (i.pillShape || i.pillColor) ? <PillIcon shape={i.pillShape} color={i.pillColor} size={28} /> : i.kind === "dose" ? <ModuleIcon moduleKey="medicines" className="size-[18px]" /> : i.kind === "supplement" ? <ModuleIcon moduleKey="supplements" className="size-[18px]" /> : i.kind === "water" ? <Droplet className="size-[18px]" aria-hidden /> : i.kind === "meal" ? <Utensils className="size-[18px]" aria-hidden /> : <Smile className="size-[18px]" aria-hidden />}
             </span>
+  );
+  const text = (i: NextUpItem) => (
             <div className="min-w-0 flex-1">
               {i.kind === "dose" ? (
                 <>
@@ -53,6 +49,9 @@ export function NextUp({ items, ownerId, date, past = false }: { items: NextUpIt
                 </>
               )}
             </div>
+  );
+  const action = (i: NextUpItem) => (
+    <>
             {i.kind === "dose" ? (
               <DoseButtons medicineId={i.medicineId} ownerId={ownerId} date={date} time={i.time} doseId={null} />
             ) : i.kind === "supplement" ? (
@@ -64,9 +63,40 @@ export function NextUp({ items, ownerId, date, past = false }: { items: NextUpIt
             ) : (
               <Link href={past ? `/checkin?date=${date}` : "/close"} className={buttonClass("soft", "sm")}>{t("Check in")}</Link>
             )}
-          </li>
-        ))}
-      </ul>
+    </>
+  );
+  const [first, ...rest] = items;
+  const when = "time" in first && first.time ? (first.overdue ? t("Due at {time}", { time: first.time }) : t("At {time}", { time: first.time })) : t("Now");
+  return (
+    <section className="space-y-2.5">
+      {!past ? (
+        <div className="relative overflow-hidden rounded-[22px] bg-green p-4 text-green-ink [animation:rise-in_.45s_cubic-bezier(.2,.8,.2,1)_both]">
+          <span aria-hidden className="pointer-events-none absolute -right-10 -top-12 size-40 rounded-full bg-white/10 [animation:glow_4s_ease-in-out_infinite]" />
+          <div className="relative flex items-center gap-3">
+            {icon(first)}
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] opacity-85">{t("Next up")} · {when}{items.length > 1 ? ` · ${t("{n} more", { n: items.length - 1 })}` : ""}</p>
+              <div className="flex [&_p]:!text-green-ink [&_p:first-child]:font-display [&_p:first-child]:!whitespace-normal [&_p:first-child]:text-[22px] [&_p:first-child]:leading-[1.1] [&_p:first-child]:tracking-[-0.02em] [&_p:last-child]:opacity-85 [&_span]:!text-green-ink/80">{text(first)}</div>
+            </div>
+            <div className="relative shrink-0 [&_button]:!bg-yellow [&_button]:!text-yellow-ink [&_a]:!bg-yellow [&_a]:!text-yellow-ink">{action(first)}</div>
+          </div>
+        </div>
+      ) : null}
+      {(past ? items : rest).length ? (
+        <>
+          <h2 className="px-1 text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{past ? t("Missed that day") : t("After that")}</h2>
+          <ul className="divide-y divide-border rounded-[22px] bg-surface px-4 shadow-[0_0_0_1px_var(--border)]">
+            {(past ? items : rest).map((i, k) => (
+              <li key={k} className="relative flex items-center gap-3 py-3.5 [animation:rise-in_.4s_cubic-bezier(.2,.8,.2,1)_both]" style={{ animationDelay: `${(k + 1) * 60}ms` }}>
+                {"overdue" in i && i.overdue ? <span aria-hidden className="absolute -left-4 top-3 bottom-3 w-[3px] rounded-full bg-danger" /> : null}
+                {icon(i)}
+                {text(i)}
+                {action(i)}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </section>
   );
 }

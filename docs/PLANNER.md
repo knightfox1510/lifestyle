@@ -100,3 +100,9 @@ A jar that is full shows a one-time confetti burst and a short "full" note the f
 Today opens with `TodayHero` (`src/components/today/hero.tsx`): a sky tint that follows the hour (morning, afternoon, evening, night), the greeting and "things left", the day's score as a filling ring, and a streak flame that flickers while the streak is alive. Next up shows a count and rises in; overdue items get a red edge; Close your day has a swaying moon.
 
 Hub tiles (Health, Me and the other landing screens, `HubGrid`) rise in a wave, carry a faint wash of their feature colour, lift on hover, tilt their icon and show a pulsing dot when a status needs attention.
+
+## Warm blocks theme (the agreed mockup)
+
+The whole app now uses the mockup's look: cream paper and ink (`--bg #f3eee3`, `--fg #14120f`; dusk browns in dark mode), Bricolage Grotesque for page titles and big numbers (`h1`, `.font-display`, titles end in an orange full stop), and bold colour blocks (`bg-blue`, `bg-yellow`, `bg-lilac`, `bg-orange`, `bg-green`, each with an `-ink` text colour). The bottom bar's active tab is a yellow pill.
+
+Today follows the mockup screen: a sky header with hills and the sun (the moon after dark) and the date set big ("Mon. 21"), meetings and free time on the right; "The day, 8 to 20" strip with meetings, focus sessions, logs and a now bar; Next up as a green block with the action in yellow; then colour blocks for water (with a one-tap glass), meals, meds, check-in, focus and free time. "Simple bars" in Settings still swaps the blocks for bars.

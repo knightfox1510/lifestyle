@@ -23,11 +23,16 @@ import { MEAL_META } from "@/modules/food/meta";
 import { jointWeek, partnerHint } from "@/modules/engagement/us";
 import { activityFor, checkMilestones, recentCheers } from "@/lib/engagement";
 import { dayScore, missedOn, nextUp } from "@/modules/engagement/rings";
-import { DayArc, DayBars, DayTiles, WeekStrip } from "@/components/today/day-views";
+import { DayBars, WeekStrip } from "@/components/today/day-views";
 import { NextUp } from "@/components/today/next-up";
 import { PartnerCard } from "@/components/today/partner-card";
 import { Celebrate } from "@/components/today/celebrate";
-import { TodayHero } from "@/components/today/hero";
+import { TodaySky } from "@/components/today/sky";
+import { DayStrip } from "@/components/today/day-strip";
+import { DayBlocks, blocksFor } from "@/components/today/blocks";
+import { SipButton } from "@/components/today/sip-button";
+import { loadMeetings } from "@/lib/calendar/feed";
+import { busyBlocks, freeBlocks } from "@/modules/calendar/day";
 import { YearCard } from "@/components/today/year-card";
 import { loadGoals } from "@/lib/goals";
 import { AREA_BY_KEY, dueLabel, nextMilestones, overallProgress } from "@/modules/goals/logic";
@@ -102,6 +107,20 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         session.supabase.from("focus_sessions").select("*").eq("owner_id", session.userId).gte("started_at", startOfLocalDayIso(addDays(today, -1))),
       ])
     : [[], { data: [] }, { data: [] }];
+  // Your meetings (Outlook calendar), only on your own current day.
+  const cal = isSelf && !past ? await loadMeetings(session.supabase, session.userId, tz, today).catch(() => ({ connected: false as const })) : { connected: false as const };
+  const meetings = cal.connected ? cal.meetings.filter((m) => !m.allDay) : [];
+  const hhmmToMin = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
+  const busy = busyBlocks(meetings, viewDate);
+  const busyMin = busy.reduce((a, b) => a + b.end - b.start, 0);
+  const nowMin = hhmmToMin(now);
+  const free = cal.connected ? freeBlocks(busy, Math.max(8 * 60, nowMin)) : [];
+  const freeMin = free.reduce((a, b) => a + b.end - b.start, 0);
+  const bestFree = [...free].sort((a, b) => b.end - b.start - (a.end - a.start))[0];
+  const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`);
+  const clockOf = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const focusRows = (yearFocus.data ?? []) as FocusSession[];
+  const focusToday = focusRows.filter((f) => f.ended_at && localDate(f.started_at, tz) === today);
   const yearOverall = overallProgress(yearGoals);
   const yearNext = nextMilestones(yearGoals, today, 1)[0];
   const yearTaskRows = (yearTasks.data ?? []) as Pick<Task, "id" | "done_at">[];
@@ -147,16 +166,26 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <PullToRefresh>
     <div className="space-y-5">
-      <TodayHero
+      <TodaySky
         hour={hour}
-        title={past ? (isSelf ? t("Your day") : t("{person}'s day", { person: subject.display_name })) : isSelf ? `${greeting}, ${session.me.display_name}.` : t("{person}'s day", { person: subject.display_name })}
+        kicker={past ? (isSelf ? t("Your day") : t("{person}'s day", { person: subject.display_name })) : isSelf ? `${greeting}, ${session.me.display_name}` : t("{person}'s day", { person: subject.display_name })}
+        weekday={new Date(`${viewDate}T12:00:00Z`).toLocaleDateString(locale, { weekday: "short", timeZone: "UTC" }).replace(/\.$/, "")}
+        day={String(Number(viewDate.slice(8, 10)))}
         status={rs.length === 0 ? "" : left === 0 ? t("Day closed.") : past ? (left === 1 ? t("1 goal missed.") : t("{n} goals missed.", { n: left })) : left === 1 ? t("1 thing left.") : t("{n} things left.", { n: left })}
-        score={rs.length ? score : null}
+        side={cal.connected ? (
+          <>
+            <b className="tabular-nums">{hm(busyMin)}</b> {t("in meetings")}
+            <br />
+            <span className="tabular-nums">{hm(freeMin)}</span> {t("free")}
+          </>
+        ) : null}
         streak={me.streak}
         streakLabel={t("Day streak (one rest day a week is fine)")}
+        score={rs.length ? score : null}
+        scoreLabel={past ? t("of the day's goals") : t("of today's goals")}
         nav={
-          <div className="-ml-3 flex items-center gap-0.5 text-[13px] text-fg-muted">
-            <Link href={`/?date=${addDays(viewDate, -1)}`} scroll={false} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface-2" aria-label={t("Previous day")}>
+          <div className="-ml-3 flex items-center gap-0.5 text-[13px] font-medium text-fg/70">
+            <Link href={`/?date=${addDays(viewDate, -1)}`} scroll={false} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface/50" aria-label={t("Previous day")}>
               <ChevronLeft className="size-4" aria-hidden />
             </Link>
             <DateJump
@@ -166,7 +195,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
               label={past && viewDate === addDays(today, -1) ? t("Yesterday") : new Date(`${viewDate}T12:00:00Z`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}
             />
             {past ? (
-              <Link href={addDays(viewDate, 1) === today ? "/" : `/?date=${addDays(viewDate, 1)}`} scroll={false} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface-2" aria-label={t("Next day")}>
+              <Link href={addDays(viewDate, 1) === today ? "/" : `/?date=${addDays(viewDate, 1)}`} scroll={false} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface/50" aria-label={t("Next day")}>
                 <ChevronRight className="size-4" aria-hidden />
               </Link>
             ) : null}
@@ -174,6 +203,16 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </div>
         }
       />
+      {isSelf ? (
+        <DayStrip
+          meetings={meetings.map((m) => ({ start: m.startDate < viewDate ? 0 : hhmmToMin(m.start), end: m.endDate > viewDate ? 1440 : hhmmToMin(m.end), title: m.title }))}
+          focus={focusToday.map((f) => { const st = hhmmToMin(localTime(f.started_at, tz)); return { start: st, end: st + Math.max(5, Math.round((Date.parse(f.ended_at!) - Date.parse(f.started_at)) / 60000)) }; })}
+          events={day.events}
+          now={past ? null : nowMin}
+          past={past}
+          t={t}
+        />
+      ) : null}
 
       {isSelf && !past && (session.profile as { welcome_done_at?: string | null }).welcome_done_at === null ? (
         <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-accent-soft p-4 [animation:toast-in_.3s_ease-out]">
@@ -203,15 +242,25 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
       {isSelf && !past ? <Celebrate milestones={fresh.map((m) => ({ key: m.key, title: m.title, detail: m.detail }))} closedToday={day.today.closed} date={today} /> : null}
 
-      <section className="space-y-5 rounded-[24px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] sm:p-5">
+      <section className="space-y-4">
         {rs.length === 0 ? (
           <p className="text-sm text-fg-muted">{t("Turn on medicines, food or check-ins to see your daily goals here.")}</p>
         ) : view === "bars" ? (
           <DayBars rings={rs} t={t} past={past} />
-        ) : view === "tiles" ? (
-          <DayTiles rings={rs} t={t} past={past} />
         ) : (
-          <DayArc events={day.events} now={now} score={score} rings={rs} t={t} past={past} />
+          <DayBlocks
+            items={blocksFor({
+              rings: rs,
+              past,
+              t,
+              nextDose: [...day.dueDoses.map((d) => d.time), ...day.dueSupplements.map((x) => x.time ?? "")].filter((x) => x && x >= now).sort()[0] ?? null,
+              nextMeal: (["breakfast", "lunch", "dinner"] as const).filter((m) => !day.mealsToday.includes(m)).map((m) => t(m === "breakfast" ? "Breakfast" : m === "lunch" ? "Lunch" : "Dinner").toLowerCase())[0] ?? null,
+              focus: showYear ? { minutes: minutesOn(focusRows, today, tz), goal: yearNext?.goal.title ?? null } : null,
+              free: cal.connected ? { minutes: freeMin, best: bestFree ? clockOf(bestFree.start) : null } : null,
+              waterAction: waterAcc === "write" ? <SipButton date={past ? viewDate : undefined} ownerId={isSelf ? undefined : subject.user_id} /> : undefined,
+              dateQuery: past ? `?date=${viewDate}` : "",
+            })}
+          />
         )}
         {!isSelf && waterAcc === "write" ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2/60 px-3 py-2">
@@ -236,7 +285,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             </div>
           </Link>
         ) : null}
-        <WeekStrip week={day.week} today={today} selected={viewDate} t={t} locale={locale} />
+        <div className="rounded-[22px] bg-surface p-3.5 shadow-[0_0_0_1px_var(--border)]"><WeekStrip week={day.week} today={today} selected={viewDate} t={t} locale={locale} /></div>
       </section>
 
       {closedToday ? (
