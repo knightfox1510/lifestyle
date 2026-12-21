@@ -9,6 +9,12 @@ import { totals } from "@/modules/food/meta";
 import { BodyBasicsForm, BodyGoalsForm, WeightForm } from "./forms";
 import { deleteBodyMetric, updateBodyMetric } from "./actions";
 import { EditRecord, type EditField } from "@/components/edit-record";
+import Link from "next/link";
+import { getT } from "@/lib/i18n/server";
+import { Block, StatChips } from "@/components/blocks";
+import { BodyMap } from "@/components/body/body-map";
+import { composition, proteinTarget, readiness, recompVerdict, weeklyRate } from "@/modules/body/recomp";
+import { setsByMuscle, type StrengthSet } from "@/modules/body/muscles";
 
 const BODY_FIELDS: EditField[] = [
   { name: "when", label: "Date & time", type: "datetime-local" },
@@ -40,6 +46,13 @@ export default async function BodyPage() {
   const from = startOfLocalDayIso(addDays(today, -180));
 
   const medicalOn = session.isModuleEnabled("medical_records") && session.accessTo("medical_records", ownerId) !== "none";
+  const fitnessOn = session.isModuleEnabled("fitness") && session.accessTo("fitness", ownerId) !== "none";
+  const wearOn = session.isModuleEnabled("wearables") && session.accessTo("wearables", ownerId) !== "none";
+  const t = await getT(session);
+  const [{ data: liftRows }, { data: wearRows }] = await Promise.all([
+    fitnessOn ? session.supabase.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps").eq("owner_id", ownerId).gte("performed_on", addDays(today, -27)).limit(2000) : Promise.resolve({ data: [] }),
+    wearOn ? session.supabase.from("wearable_daily").select("day, hrv_ms, resting_hr, sleep_minutes").eq("owner_id", ownerId).gte("day", addDays(today, -70)).order("day") : Promise.resolve({ data: [] }),
+  ]);
   const [{ data: m }, { data: g }, food, ng, mp] = await Promise.all([
     session.supabase.from("body_metrics").select("*").eq("owner_id", ownerId).gte("measured_at", from).order("measured_at"),
     session.supabase.from("body_goals").select("*").eq("owner_id", ownerId).maybeSingle(),
@@ -97,9 +110,54 @@ export default async function BodyPage() {
   const maintenance = latest !== null && height && age ? maintenanceCalories({ weightKg: latest, heightCm: height, age, sex, activity }) : null;
   const protein = latest !== null ? proteinRange(latest) : null;
 
+  // Recomposition: weight and body-fat trend over 4 weeks, lean mass, protein and readiness.
+  const last28 = daily.filter((d) => d.date >= addDays(today, -28));
+  const wRate = weeklyRate(last28);
+  const fats = metrics.filter((x) => x.body_fat_pct !== null && localDate(x.measured_at, tz) >= addDays(today, -28)).map((x) => ({ date: localDate(x.measured_at, tz), value: Number(x.body_fat_pct) }));
+  const fatRate = weeklyRate(fats);
+  const lastFat = [...metrics].reverse().find((x) => x.body_fat_pct !== null);
+  const comp = latest !== null && lastFat ? composition(latest, Number(lastFat.body_fat_pct)) : null;
+  const verdict = recompVerdict({ weightRate: wRate, weightKg: latest, fatRate });
+  const pTarget = latest !== null ? proteinTarget(latest) : null;
+  const proteinDays = pTarget && foodVisible ? lastNDays(today, 7).filter((d) => totals(entries.filter((e) => localDate(e.eaten_at, tz) === d)).protein_g >= pTarget).length : null;
+  const ready = readiness((wearRows ?? []) as { day: string; hrv_ms: number | null; resting_hr: number | null; sleep_minutes: number | null }[], today);
+  const lifts = ((liftRows ?? []) as StrengthSet[]);
+  const VERDICT = {
+    on_track: { tone: "green" as const, title: t("Recomp is on track"), body: t("Fat is coming off at a pace that keeps muscle.") },
+    too_fast: { tone: "orange" as const, title: t("Losing a bit fast"), body: t("Over 1% of your weight a week risks muscle. Eat a little more, keep protein high and keep lifting.") },
+    stalled: { tone: "yellow" as const, title: t("Weight has levelled off"), body: t("Flat for weeks: trim about 200 kcal a day or add a walk, and keep lifting.") },
+    gaining: { tone: "orange" as const, title: t("Weight is creeping up"), body: t("Check portions and weekends; protein and lifting stay the same.") },
+    early: { tone: "lilac" as const, title: t("Weigh in a few times"), body: t("Three weigh-ins over a week or more and Hearth shows your trend.") },
+  }[verdict];
+  const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
+
   return (
     <div className="space-y-4">
+      <Block tone={VERDICT.tone}>
+        <p className="text-[12px] font-semibold uppercase tracking-[0.06em] opacity-80">{t("Fat loss and recomposition")}</p>
+        <p className="font-display mt-1 text-[28px] leading-[1.02]">{VERDICT.title}<span className="text-orange">.</span></p>
+        <p className="mt-1.5 max-w-prose text-[13px] opacity-90">{VERDICT.body}</p>
+      </Block>
+      <StatChips
+        items={[
+          { tone: "blue", value: wRate !== null ? signed(wRate) : "–", label: t("kg a week") },
+          { tone: "green", value: comp ? `${comp.leanKg}` : "–", label: t("lean kg") },
+          { tone: "yellow", value: proteinDays !== null ? `${proteinDays}/7` : "–", label: pTarget ? t("days {g} g protein", { g: pTarget }) : t("protein days") },
+          ...(ready ? [{ tone: "lilac" as const, value: String(ready.score), label: t("readiness") }] : []),
+        ]}
+      />
+
       {canWrite ? <WeightForm ownerId={ownerId} last={latest} /> : null}
+
+      {fitnessOn ? (
+        <Card className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-[13px] font-semibold">{t("Sets by muscle")}</h2>
+            <Link href="/body/strength" className="text-[13px] font-medium text-accent">{lifts.length ? t("Strength →") : t("Log a lift →")}</Link>
+          </div>
+          <BodyMap sets={setsByMuscle(lifts, addDays(today, -27))} />
+        </Card>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Card tone="green" className="!p-3.5">

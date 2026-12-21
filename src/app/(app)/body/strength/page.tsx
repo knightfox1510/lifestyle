@@ -1,0 +1,128 @@
+import Link from "next/link";
+import { getSession } from "@/lib/session";
+import { getT } from "@/lib/i18n/server";
+import { addDays, dayOfWeek, todayIn } from "@/lib/dates";
+import { Card, EmptyState } from "@/components/ui";
+import { StatChips } from "@/components/blocks";
+import { BodyMap } from "@/components/body/body-map";
+import { SetForm } from "@/components/body/set-form";
+import { Spark } from "@/components/body/spark";
+import { MUSCLES, MUSCLE_LABEL, setsByMuscle, topLifts, weeklyBand, weeklyVolume, type StrengthSet } from "@/modules/body/muscles";
+import { deleteSet } from "../strength-actions";
+
+export const metadata = { title: "Strength" };
+
+export default async function StrengthPage() {
+  const session = await getSession();
+  const t = await getT(session);
+  const ownerId = session.subject.user_id;
+  const today = todayIn(session.profile.timezone);
+  const fitnessOn = session.isModuleEnabled("fitness");
+  const access = fitnessOn ? session.accessTo("fitness", ownerId) : "none";
+  if (access === "none") {
+    return <EmptyState title={t("Strength lives in Fitness")}>{t("Turn on Fitness (or ask your partner to share it) to log sets and see the body map.")}</EmptyState>;
+  }
+  const weekOf = (d: string) => addDays(d, -((dayOfWeek(d) + 6) % 7));
+  const from = addDays(today, -27);
+  const { data } = await session.supabase.from("strength_sets").select("id, performed_on, exercise, muscle, weight_kg, reps, created_at").eq("owner_id", ownerId).gte("performed_on", addDays(today, -84)).order("performed_on", { ascending: false }).order("created_at", { ascending: false }).limit(2000);
+  const rows = ((data ?? []) as (StrengthSet & { id: string })[]).map((s) => ({ ...s, weight_kg: s.weight_kg === null ? null : Number(s.weight_kg) }));
+  const last4 = rows.filter((s) => s.performed_on >= from);
+  const byMuscle = setsByMuscle(rows, from);
+  const lifts = topLifts(rows, weekOf);
+  const weeks = Array.from({ length: 8 }, (_, i) => addDays(weekOf(today), -7 * (7 - i)));
+  const volume = weeklyVolume(rows, weeks, weekOf);
+  const peak = Math.max(1, ...volume);
+  const days = new Set(last4.map((s) => s.performed_on)).size;
+  const under = MUSCLES.filter((m) => ["none", "low"].includes(weeklyBand(byMuscle[m] / 4)));
+  const recentNames = [...new Set(rows.map((s) => s.exercise))].slice(0, 8);
+  const kg = (n: number) => `${Math.round(n).toLocaleString("en-IN")} kg`;
+  const lastDay = rows[0]?.performed_on;
+  const lastSession = lastDay ? rows.filter((s) => s.performed_on === lastDay) : [];
+
+  return (
+    <div className="space-y-4">
+      <StatChips
+        items={[
+          { tone: "blue", value: String(last4.length), label: t("sets, 4 weeks") },
+          { tone: "green", value: String(days), label: t("lifting days") },
+          { tone: "lilac", value: volume.at(-1) ? `${Math.round(volume.at(-1)! / 100) / 10}t` : "0", label: t("this week") },
+        ]}
+      />
+
+      {access === "write" ? (
+        <Card tone="orange">
+          <h2 className="mb-2.5 text-[13px] font-semibold">{t("Log sets")}</h2>
+          <SetForm ownerId={ownerId} today={today} recent={recentNames} />
+        </Card>
+      ) : null}
+
+      <Card className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-[13px] font-semibold">{t("Sets by muscle")}</h2>
+          <span className="text-[12px] text-fg-muted">{t("Last 4 weeks")}</span>
+        </div>
+        <BodyMap
+          sets={byMuscle}
+          footer={under.length && rows.length ? <p className="rounded-xl bg-surface-2 px-3 py-2 text-[13px]">{t("Light on: {list}. For fat loss without losing muscle, aim for about 10 hard sets a week for each big muscle.", { list: under.slice(0, 5).map((m) => t(MUSCLE_LABEL[m]).toLowerCase()).join(", ") })}</p> : null}
+        />
+      </Card>
+
+      {lifts.length ? (
+        <Card className="space-y-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-[13px] font-semibold">{t("Top lifts · estimated 1RM")}</h2>
+            <span className="text-[12px] text-fg-muted">{t("by week")}</span>
+          </div>
+          <ul className="divide-y divide-border">
+            {lifts.map((l) => (
+              <li key={l.name} className="flex items-center gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-medium">{l.name}</p>
+                  <p className="text-[12px] text-fg-muted tabular">{t("Last top set {w} × {r}", { w: l.last.weight_kg ?? 0, r: l.last.reps })}</p>
+                </div>
+                <Spark values={l.trend} color="var(--green)" />
+                <p className="font-display w-16 text-right text-[22px] tabular-nums">{Math.round(l.latest)}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      <Card className="space-y-3">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-[13px] font-semibold">{t("Weekly volume")}</h2>
+          <span className="text-[12px] text-fg-muted tabular">{t("this week {kg}", { kg: kg(volume.at(-1) ?? 0) })}</span>
+        </div>
+        <ol className="flex h-24 items-end gap-2" aria-label={t("Kilos moved each week, last 8 weeks")}>
+          {volume.map((v, i) => (
+            <li key={weeks[i]} className="flex h-full flex-1 flex-col justify-end" title={kg(v)}>
+              <span className="block origin-bottom rounded-t-[8px] [animation:bar-grow_.7s_cubic-bezier(.3,.8,.3,1)_both]" style={{ height: `${Math.max(4, (v / peak) * 88)}px`, background: i === volume.length - 1 ? "var(--blue)" : "color-mix(in oklab, var(--blue) 45%, var(--surface-2))", animationDelay: `${i * 40}ms` }} />
+            </li>
+          ))}
+        </ol>
+      </Card>
+
+      {lastSession.length ? (
+        <Card className="space-y-1">
+          <h2 className="text-[13px] font-semibold">{t("Last session · {date}", { date: new Date(`${lastDay}T12:00:00Z`).toLocaleDateString(`${session.profile.language ?? "en"}-IN`, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) })}</h2>
+          <ul className="divide-y divide-border">
+            {lastSession.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-[14px]">
+                <span className="min-w-0 truncate">{s.exercise} <span className="text-fg-muted">· {t(MUSCLE_LABEL[s.muscle])}</span></span>
+                <span className="flex shrink-0 items-center gap-3 tabular">
+                  {s.weight_kg ? `${s.weight_kg} kg × ${s.reps}` : `× ${s.reps}`}
+                  {session.userId === ownerId ? (
+                    <form action={deleteSet.bind(null, s.id)}><button className="text-[12px] text-fg-muted hover:text-danger" aria-label={t("Delete set")}>✕</button></form>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : !rows.length ? (
+        <EmptyState title={t("Log your first lift")}>{t("Sets you log colour in the body map, so you can see what's getting work and what isn't.")}</EmptyState>
+      ) : null}
+      <p className="text-[12px] text-fg-muted"><Link href="/fitness" className="underline">{t("Workouts and classes are in Fitness.")}</Link></p>
+    </div>
+  );
+}

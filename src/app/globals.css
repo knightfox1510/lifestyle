@@ -301,3 +301,8 @@ input[type="checkbox"]:checked { animation: pop .28s ease-out; }
 
 /* Text inside the dark ink card: muted text and borders lighten so they read on ink. */
 .ink-card { --fg: var(--cream); --fg-muted: color-mix(in oklab, var(--cream) 62%, transparent); --border: color-mix(in oklab, var(--cream) 14%, transparent); --surface: #24211d; --surface-2: #2a2823; }
+
+/* Body map: the figure's resting colour, and a slow sway so it reads as 3D. */
+:root { --bm-base: #e3d9c6; }
+@media (prefers-color-scheme: dark) { :root { --bm-base: #4a443b; } }
+@keyframes bm-sway { 0%, 100% { transform: rotateY(-10deg); } 50% { transform: rotateY(10deg); } }
