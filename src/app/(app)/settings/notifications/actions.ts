@@ -68,6 +68,7 @@ const prefsSchema = z.object({
   occasions: z.boolean(),
   travel: z.boolean(),
   water: z.boolean(),
+  planner: z.boolean(),
   close_day: z.boolean(),
   close_day_time: z.string().regex(/^\d{2}:\d{2}$/),
   partner_updates: z.boolean(),
@@ -81,7 +82,7 @@ const prefsSchema = z.object({
 });
 
 export async function saveNotificationPrefs(_: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const flags = ["medicines", "fitness", "expiries", "renewals", "maintenance", "child", "digest", "digest_ai", "occasions", "travel", "water", "close_day", "partner_updates"];
+  const flags = ["medicines", "fitness", "expiries", "renewals", "maintenance", "child", "digest", "digest_ai", "occasions", "travel", "water", "planner", "close_day", "partner_updates"];
   const parsed = prefsSchema.safeParse({
     ...Object.fromEntries(form),
     ...Object.fromEntries(flags.map((f) => [f, form.get(f) === "on"])),

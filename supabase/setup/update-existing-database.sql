@@ -1549,3 +1549,10 @@ insert into public.household_modules (household_id, module_key, enabled)
 select h.id, k, true
 from public.households h, unnest(array['jars', 'library', 'chores']) as k
 on conflict (household_id, module_key) do nothing;
+
+-- ============================================================
+-- 20261225000001_planner_reminders.sql
+-- ============================================================
+-- Reminders for the planner: steps due, chores due, an evening journal prompt.
+alter table public.notification_prefs
+  add column if not exists planner boolean not null default true;

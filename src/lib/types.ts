@@ -660,6 +660,7 @@ export type NotificationPrefs = {
   water_interval_min: number;
   water_start: string;
   water_end: string;
+  planner: boolean;
   close_day: boolean;
   close_day_time: string;
   partner_updates: boolean;
