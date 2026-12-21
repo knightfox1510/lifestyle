@@ -68,6 +68,7 @@ object HearthWidgets {
         CookingWidget().updateAll(ctx)
         FitnessWidget().updateAll(ctx)
         ComingUpWidget().updateAll(ctx)
+        MeetingsWidget().updateAll(ctx)
     }
 }
 

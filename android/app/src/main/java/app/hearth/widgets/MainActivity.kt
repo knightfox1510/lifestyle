@@ -59,6 +59,7 @@ import app.hearth.widgets.widget.BodyWidgetReceiver
 import app.hearth.widgets.widget.CookingWidgetReceiver
 import app.hearth.widgets.widget.FitnessWidgetReceiver
 import app.hearth.widgets.widget.ComingUpWidgetReceiver
+import app.hearth.widgets.widget.MeetingsWidgetReceiver
 import app.hearth.widgets.widget.WaterWidgetReceiver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -164,6 +165,7 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
                     PinButton("Cooking and pantry (4×2)", CookingWidgetReceiver::class.java)
                     PinButton("Workouts Done / Skip (4×2)", FitnessWidgetReceiver::class.java)
                     PinButton("Coming up (4×2)", ComingUpWidgetReceiver::class.java)
+                    PinButton("Meetings (4×2)", MeetingsWidgetReceiver::class.java)
                 }
             }
             Card(modifier = Modifier.fillMaxWidth()) {

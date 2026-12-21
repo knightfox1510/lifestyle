@@ -12,6 +12,9 @@ import { BladderQuickButtons, GroceryQuickAdd, QuickWeighIn } from "@/components
 import { QuickLogBox } from "@/components/quick-log-box";
 import { WaterButtons } from "@/components/water-buttons";
 import { waterTarget, waterToday } from "@/lib/water";
+import { loadMeetings } from "@/lib/calendar/feed";
+import { dayLoad, insights } from "@/modules/calendar/day";
+import { loadDays, waterSettings } from "@/lib/today";
 import { ClassButtons } from "@/app/(app)/fitness/client";
 import { KIND_META as WORKOUT_META, classesOn } from "@/modules/fitness/meta";
 import { LOG_META } from "@/modules/child/vaccines";
@@ -557,6 +560,58 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
             {lastMed ? <li className="text-danger">Last medicine {localTime(lastMed.started_at, tz)} · {lastMed.detail}</li> : null}
           </ul>
           <Link href={`/child?c=${dep.id}`} className="text-sm font-medium text-accent hover:underline">+ Log</Link>
+        </WidgetFrame>
+      );
+    }
+
+    case "core.meetings": {
+      if (!isSelf) return null;
+      const tz = session.profile.timezone;
+      const today = todayIn(tz);
+      const r = await loadMeetings(session.supabase, session.userId, tz, today);
+      if (!r.connected) return null;
+      const nowT = localTime(new Date(), tz);
+      const on = (k: string) => session.isModuleEnabled(k);
+      const [water, day, classes] = await Promise.all([
+        waterSettings(session.supabase, session.userId),
+        loadDays(session.supabase, session.userId, { tz, today, days: 1, enabled: { medicines: on("medicines"), food: on("food_diary"), checkin: on("checkin") }, waterTarget: 2000 }),
+        on("fitness") ? session.supabase.from("fitness_classes").select("*").eq("owner_id", session.userId) : null,
+      ]);
+      const load = dayLoad(r.meetings, today, nowT);
+      const tips = insights(r.meetings, {
+        date: today,
+        nowTime: nowT,
+        dueDoses: day.dueDoses,
+        mealsLogged: day.mealsToday,
+        waterBehind: day.waterMl < water.target * 0.4 && nowT >= "14:00",
+        workouts: classesOn((classes?.data ?? []) as FitnessClass[], today).map((c) => ({ name: c.name, time: c.start_time.slice(0, 5) })),
+      });
+      const fmt = (hhmm: string) => { const h = Number(hhmm.slice(0, 2)); return `${h % 12 || 12}:${hhmm.slice(3, 5)} ${h < 12 ? "am" : "pm"}`; };
+      return (
+        <WidgetFrame size={size} title="Meetings today" href="/settings/calendar">
+          {r.error && !r.meetings.length ? <p className="text-sm text-danger">{r.error}</p> : null}
+          {!r.meetings.length && !r.error ? <p className="text-sm text-fg-muted">No meetings today.</p> : null}
+          {r.meetings.length ? (
+            <>
+              <p className="text-sm text-fg-muted">
+                {load.busyMin ? `${Math.floor(load.busyMin / 60)}h ${load.busyMin % 60}m in meetings` : `${r.meetings.length} all-day`}
+                {load.minutesToNext !== null && load.minutesToNext <= 60 ? ` · next in ${load.minutesToNext} min` : ""}
+              </p>
+              <ul className="space-y-1.5 text-sm">
+                {r.meetings.slice(0, 6).map((m, i) => (
+                  <li key={i} className="flex justify-between gap-2">
+                    <span className={cx("truncate", m.endDate === today && m.end <= nowT && !m.allDay && "text-fg-muted line-through")}>{m.title}{m.online ? " · online" : m.location ? ` · ${m.location}` : ""}</span>
+                    <span className="shrink-0 text-xs text-fg-muted">{m.allDay ? "all day" : fmt(m.start)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {tips.length ? (
+            <ul className="space-y-1 rounded-xl bg-surface-2 p-3 text-[13px]">
+              {tips.map((x, i) => <li key={i}>{x.text}</li>)}
+            </ul>
+          ) : null}
         </WidgetFrame>
       );
     }

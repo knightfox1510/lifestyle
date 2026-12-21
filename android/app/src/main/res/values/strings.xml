@@ -22,4 +22,6 @@
     <string name="widget_fitness_desc">Today\'s classes with Done and Skip buttons.</string>
     <string name="widget_comingup">Hearth · Coming up</string>
     <string name="widget_comingup_desc">Renewals, maintenance, documents and birthdays due soon.</string>
+    <string name="widget_meetings">Hearth · Meetings</string>
+    <string name="widget_meetings_desc">Today\'s work meetings and what they mean for doses, lunch and water.</string>
 </resources>

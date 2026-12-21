@@ -66,6 +66,14 @@ The default call returns `rings,next,arc,groceries`. These cost extra queries an
 
 `private` mode only hides medicine names; weight, food and steps are shown as they are. Child, lab, bladder and other medical data are never in the widget API.
 
+### Work calendar (`?sections=calendar`)
+
+Only present when the person has connected an Outlook/Google ICS link in Settings → Work calendar. Shape: `{error, count, busyMin, level: free|light|busy|packed, inProgress, minutesToNext, events: [{title, start, end, allDay, online, tentative}], free: [{start, end}], tips: [string]}`.
+
+- `events` hold meetings that haven't ended yet (all-day last, max 8). In `private` mode every title is `"Meeting"`; `full` shows real titles.
+- `tips` are plain sentences about doses inside meetings, lunch gaps, long back-to-back runs with low water, workout clashes and heavy days. They never contain a meeting title or medicine name.
+- The calendar fetch is capped at 3 s so a slow Outlook never slows the rest of the widget. On failure `error` is true and the app keeps its last good list. Ask for `fitness` too if you want workout clashes in `tips`.
+
 `POST /api/widget/fitness` takes `{classId, status: "done"|"skipped"|null}` (null clears) and replies with a summary that includes `fitness`.
 
 ### Errors
@@ -88,3 +96,7 @@ The default call returns `rings,next,arc,groceries`. These cost extra queries an
 ## Android app
 
 `android/` is the Android widget app (Kotlin, Jetpack Glance, Android 12+). See `android/README.md` to build and install it.
+
+## Work calendar setup
+
+Settings → Work calendar takes an Outlook "published calendar" ICS link. The server stores it AES-GCM encrypted (needs `APP_ENCRYPTION_KEY`), allows only Outlook and Google calendar hosts, caps size and time, and never stores meetings (they live in memory for 5 minutes). If the organisation disables publishing, the next step is a Microsoft Graph sign-in, which needs tenant admin consent for `Calendars.Read`.

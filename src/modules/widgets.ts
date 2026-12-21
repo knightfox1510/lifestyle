@@ -30,6 +30,7 @@ export const WIDGETS: WidgetDef[] = [
   { key: "medical_records.labs", name: "Blood work flags", description: "Latest lab values outside the reference range.", module: "medical_records", defaultSize: "md" },
   { key: "fitness.today", name: "Today's workout", description: "Scheduled classes with Done / Skipped.", module: "fitness", defaultSize: "md" },
   { key: "child.today", name: "Child today", description: "Feeds, sleep, nappies and the last medicine dose.", module: "child", defaultSize: "md" },
+  { key: "core.meetings", name: "Meetings today", description: "Your work calendar, with notes on doses, lunch, water and workouts around it. Needs a connected calendar.", module: null, defaultSize: "md" },
   { key: "core.coming_up", name: "Coming up", description: "Maintenance, document expiries and subscription renewals.", module: null, defaultSize: "md" },
   { key: "wearables.today", name: "Steps & sleep", description: "Latest steps, sleep and resting heart rate from your band.", module: "wearables", defaultSize: "sm" },
   { key: "watchlist.watching", name: "Watching now", description: "Your episode vs your partner's.", module: "watchlist", defaultSize: "md" },
@@ -43,6 +44,7 @@ export const WIDGETS: WidgetDef[] = [
 export const WIDGET_BY_KEY = Object.fromEntries(WIDGETS.map((w) => [w.key, w])) as Record<string, WidgetDef>;
 export const DEFAULT_WIDGETS = [
   "core.getting_started",
+  "core.meetings",
   "food_diary.today",
   "fitness.today",
   "bladder_diary.quick",

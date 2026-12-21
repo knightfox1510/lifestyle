@@ -17,6 +17,7 @@ Home-screen widgets for Hearth (Kotlin, Jetpack Glance). Built for a Samsung Gal
 | Cooking | 4×2 | Today's meal plan and pantry items to use soon. |
 | Workouts | 4×2 | Today's classes with Done and Skip buttons. |
 | Coming up | 4×2 | Renewals, maintenance, documents, birthdays. |
+| Meetings | 4×2 | Today's work meetings and notes about doses, lunch and water around them. Needs the work calendar connected in Hearth. |
 
 The app asks the server only for the extra data of widgets you have actually placed.
 

@@ -81,5 +81,9 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/comingup_widget_info" />
         </receiver>
+        <receiver android:name=".widget.MeetingsWidgetReceiver" android:exported="true" android:label="@string/widget_meetings">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/meetings_widget_info" />
+        </receiver>
     </application>
 </manifest>

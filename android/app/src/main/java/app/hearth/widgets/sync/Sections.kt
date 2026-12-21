@@ -8,6 +8,7 @@ import app.hearth.widgets.widget.CaloriesWidgetReceiver
 import app.hearth.widgets.widget.ComingUpWidgetReceiver
 import app.hearth.widgets.widget.CookingWidgetReceiver
 import app.hearth.widgets.widget.FitnessWidgetReceiver
+import app.hearth.widgets.widget.MeetingsWidgetReceiver
 
 /** Asks the server only for data the placed widgets actually draw, which keeps every refresh quick. */
 object Sections {
@@ -20,6 +21,7 @@ object Sections {
         if (has(CookingWidgetReceiver::class.java)) wanted += "cooking"
         if (has(FitnessWidgetReceiver::class.java)) wanted += "fitness"
         if (has(ComingUpWidgetReceiver::class.java)) wanted += "upcoming"
+        if (has(MeetingsWidgetReceiver::class.java)) { wanted += "calendar"; if ("fitness" !in wanted) wanted += "fitness" }
         return wanted.joinToString(",")
     }
 }

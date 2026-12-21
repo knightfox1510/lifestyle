@@ -164,4 +164,18 @@ class SummaryTest {
     @Test fun dayWords() {
         assertEquals("today", inDays(0)); assertEquals("tomorrow", inDays(1)); assertEquals("in 5 days", inDays(5)); assertEquals("3 days ago", inDays(-3))
     }
+
+    @Test fun calendarBlockParsesRoundTripsAndSurvivesAFailedRefresh() {
+        val good = SummaryJson.parse(org.json.JSONObject(SAMPLE).apply {
+            put("calendar", org.json.JSONObject("""{"error":false,"count":2,"busyMin":150,"level":"busy","inProgress":false,"minutesToNext":25,
+              "events":[{"title":"Meeting","start":"10:00","end":"11:00","allDay":false,"online":true,"tentative":false}],
+              "free":[{"start":"11:00","end":"13:00"}],"tips":["Take your 1 pm dose before 12:30 pm."]}"""))
+        })
+        assertEquals(25, good.calendar?.minutesToNext)
+        assertEquals("Meeting", good.calendar?.events?.first()?.title)
+        assertEquals(good, SummaryJson.parse(SummaryJson.toJson(good)))
+        val failed = good.copy(calendar = good.calendar!!.copy(error = true, events = emptyList(), count = 0))
+        assertEquals(good.calendar, SummaryJson.merge(good, failed).calendar)
+        assertNull(SummaryJson.merge(null, s).calendar)
+    }
 }

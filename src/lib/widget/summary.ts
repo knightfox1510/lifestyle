@@ -5,6 +5,7 @@ import { loadDays, waterSettings } from "@/lib/today";
 import { streakWithRest } from "@/lib/streak";
 import { extraSections, shapeSummary, type WidgetSection, type WidgetSummary } from "@/modules/widget/summary";
 import { loadExtras } from "./extras";
+import { loadMeetings, type MeetingsResult } from "@/lib/calendar/feed";
 import type { WidgetCtx } from "./auth";
 
 /** Modules the person's household has switched on. Also proves the person is still a member. */
@@ -29,7 +30,8 @@ export async function loadWidgetSummary(ctx: WidgetCtx, sections: Set<WidgetSect
   const wantGroceries = sections.has("groceries");
 
   const extraWanted = extraSections(sections);
-  const [enabled, water, day, activity, grocery, extras] = await Promise.all([
+  const wantCalendar = sections.has("calendar");
+  const [enabled, water, day, activity, grocery, extras, cal] = await Promise.all([
     enabledModules(ctx),
     waterSettings(ctx.db, ctx.userId),
     // Only today is needed. All goals are loaded, then filtered by what the household has on.
@@ -39,6 +41,14 @@ export async function loadWidgetSummary(ctx: WidgetCtx, sections: Set<WidgetSect
       ? ctx.db.from("grocery_items").select("id, name, quantity").eq("household_id", ctx.householdId).eq("checked", false).is("deleted_at", null).order("created_at").limit(40)
       : Promise.resolve({ data: null }),
     extraWanted.size ? loadExtras(ctx, extraWanted, today) : Promise.resolve(undefined),
+    // A slow calendar server must never hold up the rest of the widget: give it 3 s,
+    // then answer without it (the fetch keeps going and warms the cache for next time).
+    wantCalendar
+      ? Promise.race([
+          loadMeetings(ctx.db, ctx.userId, ctx.tz, today),
+          new Promise<MeetingsResult>((r) => setTimeout(() => r({ connected: true, meetings: [], error: "slow" }), 3000)),
+        ]).catch((): MeetingsResult => ({ connected: false }))
+      : Promise.resolve(null),
   ]);
   if (!enabled) return null;
 
@@ -55,6 +65,7 @@ export async function loadWidgetSummary(ctx: WidgetCtx, sections: Set<WidgetSect
     streak: dates ? streakWithRest(dates, today) : null,
     groceries: (grocery.data ?? undefined) as { id: string; name: string; quantity: string | null }[] | undefined,
     extras,
+    calendar: cal && cal.connected ? { meetings: cal.meetings, error: Boolean(cal.error) } : null,
     enabledModules: enabled,
     atToday: (t) => zonedIso(today, t, ctx.tz),
   });

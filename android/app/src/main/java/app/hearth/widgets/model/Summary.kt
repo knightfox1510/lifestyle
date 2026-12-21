@@ -22,6 +22,12 @@ data class PlanMeal(val meal: String, val title: String)
 data class Expiring(val name: String, val days: Int)
 data class Cooking(val plan: List<PlanMeal>, val expiring: List<Expiring>)
 data class ClassItem(val id: String, val name: String, val time: String, val status: String?)
+data class Meeting(val title: String, val start: String, val end: String, val allDay: Boolean, val online: Boolean, val tentative: Boolean)
+data class Slot(val start: String, val end: String)
+data class Calendar(
+    val error: Boolean, val count: Int, val busyMin: Int, val level: String, val inProgress: Boolean,
+    val minutesToNext: Int?, val events: List<Meeting>, val free: List<Slot>, val tips: List<String>,
+)
 data class Upcoming(val kind: String, val label: String, val days: Int)
 data class Grocery(val id: String, val name: String, val qty: String?)
 
@@ -51,6 +57,7 @@ data class Summary(
     val cooking: Cooking? = null,
     val fitness: List<ClassItem>? = null,
     val upcoming: List<Upcoming>? = null,
+    val calendar: Calendar? = null,
 ) {
     fun ring(k: String) = rings.firstOrNull { it.k == k }
 }
@@ -106,6 +113,15 @@ object SummaryJson {
             },
             fitness = o.optJSONObject("fitness")?.optJSONArray("classes")?.mapObjects { ClassItem(it.getString("id"), it.getString("name"), it.getString("time"), it.str("status")) },
             upcoming = o.optJSONArray("upcoming")?.mapObjects { Upcoming(it.getString("kind"), it.getString("label"), it.getInt("days")) },
+            calendar = o.optJSONObject("calendar")?.let { c ->
+                Calendar(
+                    error = c.optBoolean("error"), count = c.optInt("count"), busyMin = c.optInt("busyMin"), level = c.optString("level", "free"),
+                    inProgress = c.optBoolean("inProgress"), minutesToNext = c.intOrNull("minutesToNext"),
+                    events = c.optJSONArray("events").mapObjects { Meeting(it.getString("title"), it.getString("start"), it.getString("end"), it.optBoolean("allDay"), it.optBoolean("online"), it.optBoolean("tentative")) },
+                    free = c.optJSONArray("free").mapObjects { Slot(it.getString("start"), it.getString("end")) },
+                    tips = c.optJSONArray("tips").let { a -> if (a == null) emptyList() else List(a.length()) { i -> a.getString(i) } },
+                )
+            },
         )
     }
 
@@ -137,6 +153,13 @@ object SummaryJson {
                 .put("expiring", JSONArray(c.expiring.map { JSONObject().put("name", it.name).put("days", it.days) })))
         }
         s.fitness?.let { list -> put("fitness", JSONObject().put("classes", JSONArray(list.map { JSONObject().put("id", it.id).put("name", it.name).put("time", it.time).put("status", it.status ?: JSONObject.NULL) }))) }
+        s.calendar?.let { c ->
+            put("calendar", JSONObject().put("error", c.error).put("count", c.count).put("busyMin", c.busyMin).put("level", c.level).put("inProgress", c.inProgress)
+                .put("minutesToNext", c.minutesToNext ?: JSONObject.NULL)
+                .put("events", JSONArray(c.events.map { JSONObject().put("title", it.title).put("start", it.start).put("end", it.end).put("allDay", it.allDay).put("online", it.online).put("tentative", it.tentative) }))
+                .put("free", JSONArray(c.free.map { JSONObject().put("start", it.start).put("end", it.end) }))
+                .put("tips", JSONArray(c.tips)))
+        }
         s.upcoming?.let { list -> put("upcoming", JSONArray(list.map { JSONObject().put("kind", it.kind).put("label", it.label).put("days", it.days) })) }
         s.groceries?.let { items ->
             put("groceries", JSONObject().put("open", s.groceryOpen ?: items.size).put("items", JSONArray(items.map { JSONObject().put("id", it.id).put("name", it.name).put("qty", it.qty ?: JSONObject.NULL) })))
@@ -154,5 +177,7 @@ object SummaryJson {
         cooking = incoming.cooking ?: old?.cooking,
         fitness = incoming.fitness ?: old?.fitness,
         upcoming = incoming.upcoming ?: old?.upcoming,
+        // A failed calendar fetch keeps yesterday's good list rather than blanking the widget.
+        calendar = if (incoming.calendar?.error == true && old?.calendar != null) old.calendar else incoming.calendar ?: old?.calendar,
     )
 }

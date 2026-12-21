@@ -4,6 +4,8 @@
  * The contract is documented in docs/WIDGETS.md; bump `v` when it changes shape.
  */
 import { EXTRA_SECTIONS, pruneExtras, type ExtraSection, type Extras } from "@/modules/widget/extras";
+import { buildCalendarBlock, type CalendarBlock } from "@/modules/calendar/block";
+import type { Meeting } from "@/modules/calendar/ics";
 import { dayClosed, dayScore, nextUp, rings, waterPace, type Ring, type RingInput, type RingKey } from "@/modules/engagement/rings";
 
 export type WidgetPrivacy = "private" | "full";
@@ -33,6 +35,8 @@ export type WidgetSummary = Extras & {
   next: WidgetNext[];
   arc: { t: string; k: "water" | "food" | "meds" | "check" }[];
   groceries?: { open: number; items: { id: string; name: string; qty: string | null }[] };
+  /** Present only when asked for and a work calendar is connected. */
+  calendar?: CalendarBlock;
 };
 
 export type SummaryInput = {
@@ -54,6 +58,8 @@ export type SummaryInput = {
   };
   streak: number | null;
   groceries?: { id: string; name: string; quantity: string | null }[];
+  /** Work meetings for today; null/absent when no calendar is connected or it wasn't asked for. */
+  calendar?: { meetings: Meeting[]; error: boolean } | null;
   /** Optional blocks (food, weight, steps, cooking, fitness, upcoming), already loaded. */
   extras?: Extras;
   /** Modules the household has on, used to drop extras from switched-off ones. */
@@ -119,14 +125,31 @@ export function shapeSummary(i: SummaryInput): WidgetSummary {
     ...(i.enabled.groceries && i.groceries
       ? { groceries: { open: i.groceries.length, items: i.groceries.slice(0, 10).map((g) => ({ id: g.id, name: g.name, qty: g.quantity })) } }
       : {}),
+    ...(i.calendar
+      ? {
+          calendar: buildCalendarBlock(
+            i.calendar.meetings,
+            i.calendar.error,
+            {
+              date: i.date,
+              nowTime: i.now,
+              dueDoses: i.enabled.medicines ? i.day.dueDoses : [],
+              mealsLogged: i.day.mealsToday,
+              waterBehind: behind >= 500,
+              workouts: (i.extras?.fitness?.classes ?? []).filter((c) => c.status === null).map((c) => ({ name: c.name, time: c.time.slice(0, 5) })),
+            },
+            i.privacy,
+          ),
+        }
+      : {}),
     ...(i.extras ? pruneExtras(i.extras, i.enabledModules ?? new Set()) : {}),
   };
 }
 
 /** Which blocks the caller wants. Skipping one skips its queries, which is what keeps a refresh quick. */
 export const WIDGET_SECTIONS = ["rings", "next", "arc", "groceries"] as const;
-export type WidgetSection = (typeof WIDGET_SECTIONS)[number] | ExtraSection;
-const ALL_SECTIONS: readonly string[] = [...WIDGET_SECTIONS, ...EXTRA_SECTIONS];
+export type WidgetSection = (typeof WIDGET_SECTIONS)[number] | ExtraSection | "calendar";
+const ALL_SECTIONS: readonly string[] = [...WIDGET_SECTIONS, ...EXTRA_SECTIONS, "calendar"];
 
 /** No list = the four base blocks (the quick default). Extras (food, weight, …) only come when named. */
 export function parseSections(raw: string | null): Set<WidgetSection> {

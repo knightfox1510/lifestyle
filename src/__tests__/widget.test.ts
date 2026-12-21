@@ -165,3 +165,25 @@ describe("extra blocks", () => {
     expect([...parseSections("rings,food,upcoming")].sort()).toEqual(["food", "rings", "upcoming"]);
   });
 });
+
+describe("calendar block in the summary", () => {
+  const meeting = { start: "15:30", end: "17:00", startDate: "2026-12-18", endDate: "2026-12-18", allDay: false, title: "Salary review", location: null, online: true, tentative: false };
+  it("is absent unless a calendar was loaded", () => {
+    expect(shapeSummary(base()).calendar).toBeUndefined();
+    expect(shapeSummary(base({ calendar: null })).calendar).toBeUndefined();
+  });
+  it("ties meetings to the day: doses, and hides titles on a private phone", () => {
+    const day = { ...base().day, dueDoses: [{ medicineId: "m1", name: "Metformin", strength: "500 mg", time: "16:00" }] };
+    const s = shapeSummary(base({ day, calendar: { meetings: [meeting], error: false } }));
+    expect(s.calendar?.tips.some((t) => t.includes("before 3:30 pm"))).toBe(true);
+    const wire = JSON.stringify(s);
+    expect(wire).not.toContain("Salary");
+    expect(wire).not.toContain("Metformin");
+    expect(JSON.stringify(shapeSummary(base({ privacy: "full", day, calendar: { meetings: [meeting], error: false } })).calendar)).toContain("Salary review");
+  });
+  it("is only requested by name", () => {
+    expect(parseSections(null).has("calendar" as never)).toBe(false);
+    expect(parseSections("rings,calendar").has("calendar" as never)).toBe(true);
+  });
+});
+

@@ -267,3 +267,31 @@ class ComingUpWidget : HearthWidget() {
     }
 }
 class ComingUpWidgetReceiver : HearthReceiver() { override val glanceAppWidget = ComingUpWidget() }
+
+// ----------------------------------------------------------------- Meetings --
+class MeetingsWidget : HearthWidget() {
+    @Composable
+    override fun Body(ctx: Context, s: Summary) {
+        val c = s.calendar
+        Column(modifier = GlanceModifier.fillMaxSize().padding(14.dp).clickable(openHearth(ctx))) {
+            if (c == null) { Empty("Connect your work calendar in Hearth → Settings"); return@Column }
+            val sub = when {
+                c.count == 0 -> "No meetings today"
+                c.busyMin == 0 -> "${c.count} all-day"
+                else -> hoursMinutes(c.busyMin) + " in meetings" + (c.minutesToNext?.takeIf { it in 0..60 }?.let { " · next in $it min" } ?: "")
+            }
+            Title("Meetings", sub + if (c.error) " · may be out of date" else "")
+            Spacer(GlanceModifier.height(4.dp))
+            val tall = LocalSize.current.height >= 160.dp
+            c.events.take(if (tall) 4 else 2).forEach { m ->
+                Line(m.title + if (m.online) " · online" else "", if (m.allDay) "all day" else time12(m.start))
+            }
+            val tip = c.tips.firstOrNull()
+            if (tip != null && tall) {
+                Spacer(GlanceModifier.height(6.dp))
+                Text(tip, style = TextStyle(color = Pal.accent, fontSize = 11.sp), maxLines = 3)
+            }
+        }
+    }
+}
+class MeetingsWidgetReceiver : HearthReceiver() { override val glanceAppWidget = MeetingsWidget() }
