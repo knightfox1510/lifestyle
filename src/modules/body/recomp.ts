@@ -65,3 +65,12 @@ export function readiness(days: { day: string; hrv_ms: number | null; resting_hr
     sleep: last.sleep_minutes,
   };
 }
+
+/** Your normal range from earlier days: mean ± one standard deviation (null with fewer than 7 values). */
+export function normalBand(values: (number | null)[]): { mean: number; low: number; high: number } | null {
+  const v = values.filter((x): x is number => x !== null);
+  if (v.length < 7) return null;
+  const mean = v.reduce((a, b) => a + b, 0) / v.length;
+  const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length);
+  return { mean: Math.round(mean * 10) / 10, low: Math.round((mean - sd) * 10) / 10, high: Math.round((mean + sd) * 10) / 10 };
+}

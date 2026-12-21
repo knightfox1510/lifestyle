@@ -27,3 +27,8 @@
 4. Sleep, HRV and resting heart rate cards with your baseline band (Health Connect already brings these in).
 5. Progress photos and a monthly "how your body changed" recap (weight, waist, lean mass, lifts).
 6. The AI coach reads lifts, protein and readiness, not only weight and food.
+
+## Round three
+
+- **Recovery** (Wearables, with a sky top): a readiness block ("Your body is ready." / "A steady day." / "Your body needs rest.") and cards for sleep, HRV and resting heart rate, each with last night's number, whether it's above, below or in your normal range, and a 30-day line over your normal band (mean ± one standard deviation of the 60 days before). Shown only when last night's data has synced.
+- **The AI coach knows the recomp picture**: with Workouts, Weight and Food shared to it, it now reads your weight trend and recomp verdict, body fat and lean mass, protein days against target, hard sets a week per muscle (and which are light), estimated 1RM trends, and today's readiness (`src/modules/body/coach-text.ts`).
