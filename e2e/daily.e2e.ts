@@ -68,3 +68,13 @@ test("offline: a tap is kept, then synced when back online", async ({ page, cont
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expectToast(page, /Synced 1 offline entry/);
 });
+
+test("focus timer: start a climb and stop it", async ({ page }) => {
+  await page.goto("/plan/focus");
+  await expect(page.getByTestId("focus-clock")).toHaveText("25:00");
+  await page.getByRole("radio", { name: "15" }).click();
+  await page.getByRole("button", { name: "Start climbing" }).click();
+  await expect(page.getByTestId("focus-clock")).toHaveText(/^14:5\d$/);
+  await page.getByRole("button", { name: "Stop here" }).click();
+  await expect(page.getByRole("button", { name: "Start climbing" })).toBeVisible();
+});

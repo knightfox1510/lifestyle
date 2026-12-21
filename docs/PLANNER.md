@@ -1,4 +1,4 @@
-# Planner (goals) — Phase 1
+# Planner (goals) — Phases 1 and 2
 
 Hearth is growing from a tracker of your day into a planner for your year. Phase 1 adds **goals** and puts them on **Today**.
 
@@ -17,9 +17,13 @@ Hearth is growing from a tracker of your day into a planner for your year. Phase
 - Pure logic (progress, pace, roadmap geometry, next steps, the trail) is in `src/modules/goals/logic.ts` and unit-tested.
 - Ticking is optimistic (the climber moves at once, the save follows) and gives a light haptic on phones that support it.
 
+## Phase 2: focus timer
+
+`/plan/focus` (linked from Plan): pick 15, 25, 45 or 60 minutes and optionally a goal, then climb. The climber walks the trail as time passes and a fire burns by the clock. The countdown works from an end time, so a sleeping tab catches up. Finished sessions are kept on this device only (`localStorage`, newest 50) and shown as "Focused today". Logic is in `src/modules/goals/focus.ts` (unit-tested). Syncing sessions to the database is a later step.
+
 ## Not yet (later phases)
 
-Tasks and time-blocking into meeting gaps, the focus timer (summit climb and hearth fire), the weekly review reveal, journal and year in pixels, money jars, library. See the design canvas for the look.
+Tasks and time-blocking into meeting gaps, the weekly review reveal, journal and year in pixels, money jars, library. See the design canvas for the look.
 
 ## Database update
 
