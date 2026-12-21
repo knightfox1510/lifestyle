@@ -8,7 +8,7 @@ import { searchPages, type PageEntry } from "@/modules/search";
 
 type Hit = { group: string; title: string; hint: string | null; href: string };
 
-const SUGGESTIONS = ["week plan", "BMI", "medicines", "blood test", "leaks", "groceries", "sharing", "reminders"];
+const SUGGESTIONS = ["my goals", "tasks", "week plan", "BMI", "medicines", "blood test", "leaks", "groceries", "sharing", "reminders"];
 
 /** Search screens and your own things (medicines, recipes, lab tests…) from one box. */
 export function SearchBox({ pages, initial }: { pages: PageEntry[]; initial: string }) {
