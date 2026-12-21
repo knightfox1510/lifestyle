@@ -98,3 +98,5 @@ A jar that is full shows a one-time confetti burst and a short "full" note the f
 ## Today hero
 
 Today opens with `TodayHero` (`src/components/today/hero.tsx`): a sky tint that follows the hour (morning, afternoon, evening, night), the greeting and "things left", the day's score as a filling ring, and a streak flame that flickers while the streak is alive. Next up shows a count and rises in; overdue items get a red edge; Close your day has a swaying moon.
+
+Hub tiles (Health, Me and the other landing screens, `HubGrid`) rise in a wave, carry a faint wash of their feature colour, lift on hover, tilt their icon and show a pulsing dot when a status needs attention.
