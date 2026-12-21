@@ -38,3 +38,9 @@
 - **Training week** (Fitness, with a sky top "Train for the year."): one column per day, Monday to Sunday. Each has your Outlook meeting load as a small bar (orange on 5-hour days) and your sessions as chips in their colour: green strength, blue cardio, lilac pilates and mobility, orange sport. Solid means done, dashed means still planned, struck through means skipped or missed. Days you logged lifts count as a strength session. Today is highlighted in yellow.
 - **Sessions by type, last 8 weeks**: a grid with a row per type and a cell per week that deepens with each session.
 - The chips on top now show sessions done against this week's plan (or your weekly goal), minutes, lifting days and skips. Logic in `src/modules/fitness/week.ts`.
+
+## Round five
+
+- **Progress photos** (Body → Photos): take or pick a photo (front, side or back, with the date and weight). It's shrunk on the phone and stored in the private `body-photos` bucket at `<your id>/<uuid>.jpg`. Only the person who took it can ever see it: the table (`progress_photos`) and the bucket allow the owner only, so a partner can't see them even with Body shared for writing, and they're never sent to the AI coach. Photos are grouped by month, and each pose gets a before/after slider (first vs latest).
+- **Monthly recap** (Body → Monthly, with month arrows): a sky card with the month's verdict ("Fat down, muscle kept.", "Weight came down.", "A month of holding steady.", "Weight went up."), chips for the change in weight, lean mass, waist and lifting days, a sentence with the first and last numbers, lifts early vs late in the month (estimated 1RM), and the month's first and last front photo on the slider. Logic in `src/modules/body/monthly.ts`.
+- Run the updated `update-existing-database.sql` for the new table and bucket (migration `20261229000001`).
