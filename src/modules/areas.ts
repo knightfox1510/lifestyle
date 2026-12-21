@@ -3,10 +3,14 @@
  * an area, so moving between them (plan → groceries → pantry; medicines ↔
  * supplements; bladder ↔ pelvic floor ↔ cycle) is one tap.
  */
-export type AreaKey = "food" | "meds" | "pelvic" | "body";
+export type AreaKey = "food" | "meds" | "pelvic" | "body" | "planner";
 export type AreaItem = { href: string; label: string; module: string };
 
 export const AREAS: Record<AreaKey, AreaItem[]> = {
+  planner: [
+    { href: "/plan", label: "Plan", module: "goals" },
+    { href: "/journal", label: "Journal", module: "journal" },
+  ],
   food: [
     { href: "/food", label: "Diary", module: "food_diary" },
     { href: "/food/plan", label: "Week plan", module: "food_diary" },
@@ -43,7 +47,7 @@ export function activeAreaHref(path: string, items: { href: string }[]) {
 
 /** Path prefixes for the phone tab bar, so "Health" / "Food" stay highlighted inside their features. */
 export const TAB_MATCH = {
-  plan: ["/plan"],
+  plan: ["/plan", "/journal"],
   health: ["/health", "/medical", "/medicines", "/supplements", "/bladder", "/pelvic-floor", "/cycle", "/private", "/checkin", "/habits", "/body", "/fitness", "/wearables"],
   food: ["/food", "/groceries", "/pantry", "/recipes", "/dining"],
   family: ["/me", "/us", "/child", "/maintenance", "/occasions", "/watchlist", "/travel", "/documents", "/subscriptions", "/settings", "/digest", "/customize", "/notifications"],

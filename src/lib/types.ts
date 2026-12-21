@@ -851,3 +851,20 @@ export type FocusSession = {
   ended_at: string | null;
   completed: boolean;
 };
+
+export type JournalEntry = {
+  id: string;
+  owner_id: string;
+  entry_date: string;
+  body: string;
+  mood: number | null;
+  created_at: string;
+  updated_at: string;
+};
+export type WeeklyReflection = {
+  id: string;
+  owner_id: string;
+  week_start: string;
+  win: string | null;
+  next_focus: string | null;
+};

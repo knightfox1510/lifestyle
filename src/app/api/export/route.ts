@@ -8,7 +8,7 @@ const PERSONAL: [string, "owner_id" | "user_id"][] = [
   ["bladder_events", "owner_id"], ["fluid_intake", "owner_id"], ["pelvic_floor_sessions", "owner_id"], ["daily_checkins", "owner_id"],
   ["habits", "owner_id"], ["habit_logs", "owner_id"], ["nutrition_goals", "owner_id"], ["food_entries", "owner_id"],
   ["body_metrics", "owner_id"], ["body_goals", "owner_id"], ["fitness_classes", "owner_id"], ["workout_logs", "owner_id"],
-  ["documents", "owner_id"], ["gift_ideas", "owner_id"], ["wearable_daily", "owner_id"], ["goals", "owner_id"],
+  ["documents", "owner_id"], ["gift_ideas", "owner_id"], ["wearable_daily", "owner_id"], ["goals", "owner_id"], ["tasks", "owner_id"], ["focus_sessions", "owner_id"], ["journal_entries", "owner_id"], ["weekly_reflections", "owner_id"],
   ["notification_prefs", "user_id"], ["digests", "user_id"], ["user_widgets", "user_id"], ["module_shares", "owner_id"], ["ai_usage", "user_id"],
 ];
 // Household-shared tables (exported for the active household).
