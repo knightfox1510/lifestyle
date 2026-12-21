@@ -59,7 +59,7 @@ Get the Gemini key at [aistudio.google.com](https://aistudio.google.com) → **G
 ## 3. Vercel (hosting)
 
 1. [vercel.com](https://vercel.com) → **Add New… → Project** → import `knightfox1510/lifestyle`. The framework preset is detected as **Next.js**; keep the default build settings.
-2. Choose the branch you deploy from: either merge `claude/blissful-hawking-v4uppl` into `main`, or set the Production Branch to it under Settings → Git.
+2. Set the Production Branch to `main` under Settings → Git. Every push to `main` then deploys to production, and every pull request gets its own preview. Work happens on short-lived branches and lands on `main` through a squash-merged pull request.
 3. **Environment variables** (Settings → Environment Variables), for **Production** and **Preview**:
 
    | Name | Value |
@@ -76,6 +76,8 @@ Get the Gemini key at [aistudio.google.com](https://aistudio.google.com) → **G
    | `VAPID_PRIVATE_KEY` | generated above |
    | `VAPID_SUBJECT` | `mailto:you@yourdomain.com` |
    | `NEXT_PUBLIC_SITE_URL` | `https://YOUR-APP.vercel.app` (no trailing slash) |
+
+   `APP_ENCRYPTION_KEY` also encrypts each person's Outlook calendar link (Settings → Work calendar), so the calendar can't be connected without it.
 
    `NEXT_PUBLIC_*` values are baked in at build time, so **redeploy** after changing them.
 4. **Deploy.** Open the URL, sign in, create your household, then invite your partner from Settings → Household.
