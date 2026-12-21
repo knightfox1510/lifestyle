@@ -1,8 +1,10 @@
 import "server-only";
+import { recompCoachText } from "@/modules/body/coach-text";
+import type { StrengthSet } from "@/modules/body/muscles";
 
 import type { AppSession } from "@/lib/session";
 import type { BladderEvent, Medicine, MedicineDose, Supplement } from "@/lib/types";
-import { addDays, lastNDays, localDate, localTime, startOfLocalDayIso, todayIn } from "@/lib/dates";
+import { addDays, dayOfWeek, lastNDays, localDate, localTime, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import { buildMedicalContext } from "@/lib/ai/context";
 import { COACH_SOURCES, coachFacts, factLines, type CoachFacts, type CoachSource } from "@/modules/coach/facts";
 import { coachCheckin, type CheckinPlan } from "@/modules/coach/checkin";
@@ -39,7 +41,7 @@ export async function loadCoachData(session: AppSession, ownerId: string, wanted
   const db = session.supabase;
   const q = <T,>(on: boolean, p: () => PromiseLike<{ data: T | null }>) => (on ? p() : Promise.resolve({ data: null as T | null }));
 
-  const [profile, ngoals, food, metrics, bgoals, wear, workouts, checkins, meds, doses, sups, cycle, bladder, drinks] = await Promise.all([
+  const [profile, ngoals, food, metrics, bgoals, wear, workouts, lifts, wear70, checkins, meds, doses, sups, cycle, bladder, drinks] = await Promise.all([
     q(session.isModuleEnabled("medical_records") && session.accessTo("medical_records", ownerId) !== "none", () => db.from("medical_profiles").select("height_cm, sex, date_of_birth").eq("owner_id", ownerId).maybeSingle()),
     q(allowed.has("food"), () => db.from("nutrition_goals").select("calories, protein_g, carbs_g, fat_g, fiber_g, goal, diet_type, activity_level").eq("owner_id", ownerId).maybeSingle()),
     q(inc.has("food"), () => db.from("food_entries").select("eaten_at, description, calories, protein_g, carbs_g, fat_g, fiber_g").eq("owner_id", ownerId).gte("eaten_at", fromIso).limit(5000)),
@@ -47,6 +49,8 @@ export async function loadCoachData(session: AppSession, ownerId: string, wanted
     q(inc.has("body"), () => db.from("body_goals").select("target_weight_kg, target_date, target_body_fat_pct").eq("owner_id", ownerId).maybeSingle()),
     q(inc.has("wearables"), () => db.from("wearable_daily").select("day, steps, sleep_minutes, deep_sleep_minutes, resting_hr, hrv_ms, active_minutes, calories_burned").eq("owner_id", ownerId).gte("day", from)),
     q(inc.has("fitness"), () => db.from("workout_logs").select("performed_on, kind, title, status, duration_minutes").eq("owner_id", ownerId).gte("performed_on", from)),
+    q(inc.has("fitness"), () => db.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps").eq("owner_id", ownerId).gte("performed_on", addDays(today, -83)).limit(3000)),
+    q(inc.has("wearables"), () => db.from("wearable_daily").select("day, hrv_ms, resting_hr, sleep_minutes").eq("owner_id", ownerId).gte("day", addDays(today, -70))),
     q(inc.has("checkin"), () => db.from("daily_checkins").select("checkin_date, sleep_hours, sleep_quality, mood, energy, stress").eq("owner_id", ownerId).gte("checkin_date", from)),
     q(inc.has("medicines"), () => db.from("medicines").select("*").eq("owner_id", ownerId).eq("active", true).eq("include_in_ai", true)),
     q(inc.has("medicines"), () => db.from("medicine_doses").select("*").eq("owner_id", ownerId).gte("scheduled_date", addDays(today, -14))),
@@ -118,6 +122,32 @@ export async function loadCoachData(session: AppSession, ownerId: string, wanted
     const total = rows.reduce((a, r) => a + drinksOf(r), 0);
     const days = new Set(rows.map((r) => r.occurred_on)).size;
     sections.push(`Alcohol: ${((total / periodDays) * 7).toFixed(1)} standard drinks a week on average (1 standard drink ≈ 10 g alcohol ≈ 70 kcal from the alcohol alone), drinking on ${days} of ${periodDays} days. Factor in the calories, appetite the next day, sleep quality and recovery; be matter-of-fact, not preachy.`);
+  }
+  // Strength, protein and readiness for the recomposition goal.
+  {
+    const ms = (metrics.data ?? []) as { measured_at: string; weight_kg: number | null; body_fat_pct: number | null }[];
+    const pts = (k: "weight_kg" | "body_fat_pct") => [...new Map(ms.filter((x) => x[k] != null).map((x) => [localDate(x.measured_at, tz), Number(x[k])])).entries()].map(([date, value]) => ({ date, value }));
+    let proteinByDay: Map<string, number> | null = null;
+    if (inc.has("food")) {
+      proteinByDay = new Map();
+      for (const e of (food.data ?? []) as { eaten_at: string; protein_g: number | null }[]) {
+        const d = localDate(e.eaten_at, tz);
+        proteinByDay.set(d, (proteinByDay.get(d) ?? 0) + Number(e.protein_g ?? 0));
+      }
+    }
+    const text = recompCoachText({
+      today,
+      weekOf: (d) => addDays(d, -((dayOfWeek(d) + 6) % 7)),
+      sets: ((lifts.data ?? []) as StrengthSet[]).map((s) => ({ ...s, weight_kg: s.weight_kg === null ? null : Number(s.weight_kg) })),
+      weights: inc.has("body") ? pts("weight_kg") : [],
+      bodyFat: inc.has("body") ? pts("body_fat_pct") : [],
+      proteinByDay,
+      proteinGoal: ng?.protein_g ?? null,
+      wearable: inc.has("wearables") ? ((wear70.data ?? []) as { day: string; hrv_ms: number | null; resting_hr: number | null; sleep_minutes: number | null }[]).sort((a, b) => a.day.localeCompare(b.day)) : null,
+      from28: addDays(today, -27),
+      last7: lastNDays(addDays(today, -1), 7),
+    });
+    if (text) sections.push(text);
   }
   let usedMedical = false;
   if (inc.has("medical")) {

@@ -9,6 +9,10 @@ import type { WearableDay } from "@/lib/types";
 import { CsvImport, ManualDayForm, TokenCreator } from "./client";
 import { HealthConnectSync, type SyncStatus } from "./health-connect";
 import { revokeIngestToken } from "./actions";
+import { getT } from "@/lib/i18n/server";
+import { Block } from "@/components/blocks";
+import { BandChart } from "@/components/body/band-chart";
+import { normalBand, readiness } from "@/modules/body/recomp";
 
 export const metadata = { title: "Wearable data" };
 
@@ -40,8 +44,54 @@ export default async function WearablesPage() {
     return vals.filter((v) => v != null).length >= 5 ? vals : undefined;
   };
 
+  // Recovery: last night against your normal (the 60 days before), and readiness.
+  const t = await getT(session);
+  const last = rows.at(-1);
+  const fresh = last && last.day >= addDays(today, -1) ? last : null;
+  const ready = fresh ? readiness(rows, today) : null;
+  const before = rows.filter((r) => r.day < (fresh?.day ?? today)).slice(-60);
+  const bands = { hrv: normalBand(before.map((r) => r.hrv_ms)), rhr: normalBand(before.map((r) => r.resting_hr)), sleep: normalBand(before.map((r) => r.sleep_minutes)) };
+  const series = (k: "hrv_ms" | "resting_hr" | "sleep_minutes") => days30.map((d) => byDay.get(d)?.[k] ?? null);
+  const hm = (m: number) => `${Math.floor(m / 60)}h ${m % 60}m`;
+  const tag = (v: number | null | undefined, b: { low: number; high: number } | null, higherIsBetter: boolean) =>
+    v == null || !b ? null : v > b.high ? (higherIsBetter ? t("above your normal") : t("higher than normal")) : v < b.low ? (higherIsBetter ? t("below your normal") : t("lower than normal")) : t("in your normal range");
+  const tone = ready ? (ready.score >= 70 ? "green" : ready.score >= 50 ? "yellow" : "orange") : "lilac";
+  const headline = ready ? (ready.score >= 70 ? t("Your body is ready") : ready.score >= 50 ? t("A steady day") : t("Your body needs rest")) : null;
+  const recovery = fresh ? (
+    <div className="space-y-2.5">
+      {ready ? (
+        <Block tone={tone}>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.06em] opacity-80">{t("Readiness")} · {shortDate(fresh.day)}</p>
+          <div className="mt-1 flex items-end justify-between gap-3">
+            <p className="font-display text-[28px] leading-[1.02]">{headline}<span className="text-orange">.</span></p>
+            <p className="font-display text-[44px] leading-none tabular-nums">{ready.score}</p>
+          </div>
+          <p className="mt-1.5 text-[13px] opacity-90">{ready.score >= 70 ? t("A good day for a hard session.") : ready.score >= 50 ? t("Train as planned, nothing heroic.") : t("Keep it light: a walk, mobility or rest.")}</p>
+        </Block>
+      ) : null}
+      <div className="grid gap-2.5 sm:grid-cols-3">
+        {[
+          { k: "sleep_minutes" as const, title: t("Sleep"), value: fresh.sleep_minutes != null ? hm(fresh.sleep_minutes) : "–", band: bands.sleep, color: "var(--blue)", note: tag(fresh.sleep_minutes, bands.sleep, true), unit: "" },
+          { k: "hrv_ms" as const, title: t("HRV"), value: fresh.hrv_ms != null ? String(fresh.hrv_ms) : "–", band: bands.hrv, color: "var(--green)", note: tag(fresh.hrv_ms, bands.hrv, true), unit: "ms" },
+          { k: "resting_hr" as const, title: t("Resting HR"), value: fresh.resting_hr != null ? String(fresh.resting_hr) : "–", band: bands.rhr, color: "var(--orange)", note: tag(fresh.resting_hr, bands.rhr, false), unit: "bpm" },
+        ].map((c) => (
+          <Card key={c.k} className="space-y-1.5 !p-3.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-[12px] font-semibold">{c.title}</p>
+              {c.band ? <p className="text-[11px] text-fg-muted tabular-nums">{t("normal {low}–{high}", { low: c.k === "sleep_minutes" ? hm(Math.round(c.band.low)) : Math.round(c.band.low), high: c.k === "sleep_minutes" ? hm(Math.round(c.band.high)) : Math.round(c.band.high) })}</p> : null}
+            </div>
+            <p className="font-display text-[28px] leading-none tabular-nums">{c.value}{c.unit && c.value !== "–" ? <span className="ml-1 font-sans text-[12px] font-medium text-fg-muted">{c.unit}</span> : null}</p>
+            {c.note ? <p className="text-[12px] text-fg-muted">{c.note}</p> : null}
+            <BandChart values={series(c.k)} band={c.band} color={c.color} label={t("{title}, last 30 days, with your normal range", { title: c.title })} />
+          </Card>
+        ))}
+      </div>
+    </div>
+  ) : null;
+
   return (
     <div className="space-y-4">
+      {recovery}
       <div className="grid grid-cols-3 gap-2.5">
         <StatTile label="Steps" hint="7-day average" value={avg("steps")?.toLocaleString("en-IN") ?? "–"} icon={<Footprints />} tint="var(--cat-food)" />
         <StatTile label="Sleep" hint="7-day average" value={sleepAvg ? `${Math.floor(sleepAvg / 60)}h ${sleepAvg % 60}m` : "–"} icon={<Moon />} tint="var(--cat-water)" />
