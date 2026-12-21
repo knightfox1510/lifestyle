@@ -30,7 +30,7 @@ export default async function DocumentsPage() {
             const left = daysUntil(d.expires_on, today);
             return (
               <li key={d.id}>
-                <Card className="!p-4">
+                <Card tone="lilac" className="!p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="font-medium">{d.title}</p>

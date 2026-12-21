@@ -26,7 +26,7 @@ export default async function SubscriptionsPage() {
     <div className="space-y-4">
       {active.length ? (
         <div className="grid grid-cols-2 gap-3">
-          <Card className="!p-3.5">
+          <Card tone="green" className="!p-3.5">
             <p className="text-xs text-fg-muted">Active</p>
             <p className="text-2xl font-display">{active.length}</p>
           </Card>

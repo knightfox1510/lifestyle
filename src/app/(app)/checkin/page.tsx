@@ -35,7 +35,7 @@ export default async function CheckinPage({ searchParams }: PageProps<"/checkin"
 
   return (
     <div className="space-y-4">
-      <Card>
+      <Card tone="yellow">
         <div className="mb-3 flex items-center justify-between gap-2">
           <Link href={`/checkin?date=${addDays(date, -1)}`} className={buttonClass("ghost", "sm")}>← {shortDate(addDays(date, -1))}</Link>
           <DateJump date={date} today={today} basePath="/checkin" label={date === today ? "Today" : shortDate(date)} />

@@ -49,7 +49,7 @@ export default async function ChoresPage() {
 
   return (
     <div className="space-y-5">
-      <Card className="space-y-3">
+      <Card tone="blue" className="space-y-3">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("This week")}</h2>
           <p className="text-[13px] text-fg-muted">

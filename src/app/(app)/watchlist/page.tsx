@@ -54,7 +54,7 @@ export default async function WatchlistPage({ searchParams }: PageProps<"/watchl
         ))}
       </div>
       {fresh.length ? (
-        <Card className="space-y-1 !border-accent/40 !p-4">
+        <Card tone="lilac" className="space-y-1 !border-accent/40 !p-4">
           <p className="text-sm font-semibold">🆕 New seasons out</p>
           {fresh.map((x) => (
             <div key={x.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">

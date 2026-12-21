@@ -102,7 +102,7 @@ export default async function BodyPage() {
       {canWrite ? <WeightForm ownerId={ownerId} last={latest} /> : null}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="!p-3.5">
+        <Card tone="green" className="!p-3.5">
           <p className="text-xs text-fg-muted">Current</p>
           <p className="text-2xl font-display tabular-nums">{latest ?? "–"}<span className="text-sm font-normal text-fg-muted"> kg</span></p>
         </Card>

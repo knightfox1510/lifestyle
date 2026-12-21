@@ -44,7 +44,7 @@ export default async function DiningPage() {
             const list = dishes.filter((x) => x.place_id === pl.id);
             return (
               <li key={pl.id}>
-                <Card className="space-y-3">
+                <Card tone="lilac" className="space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex min-w-0 items-start gap-3">
                       <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-surface-2 text-[22px]" aria-hidden>{foodEmoji(`${pl.cuisine ?? ""} ${pl.name}`)}</span>

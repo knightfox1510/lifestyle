@@ -41,7 +41,7 @@ export default async function MaintenancePage() {
   return (
     <div className="space-y-4">
       {templates.length ? (
-        <Card>
+        <Card tone="blue">
           <p className="mb-2 text-sm font-medium">Quick add common tasks</p>
           <div className="flex flex-wrap gap-1.5">
             {templates.map(([title, cat, days]) => (

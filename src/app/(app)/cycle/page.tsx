@@ -38,7 +38,7 @@ export default async function CyclePage({ searchParams }: PageProps<"/cycle">) {
       : Promise.resolve({ data: [] }),
   ]);
   if (error) {
-    return <Card><p className="text-sm">The cycle tracker needs the latest database update: run <code>supabase/setup/update-existing-database.sql</code> in the Supabase SQL Editor.</p></Card>;
+    return <Card tone="orange"><p className="text-sm">The cycle tracker needs the latest database update: run <code>supabase/setup/update-existing-database.sql</code> in the Supabase SQL Editor.</p></Card>;
   }
   const days = (data ?? []) as (CycleDay & { notes: string | null })[];
   const byDay = new Map(days.map((d) => [d.day, d]));

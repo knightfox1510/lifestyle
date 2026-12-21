@@ -36,7 +36,7 @@ export default async function FitnessPage() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-3 gap-3">
-        <Card className="!p-3.5">
+        <Card tone="orange" className="!p-3.5">
           <p className="text-xs text-fg-muted">Sessions this week</p>
           <p className="text-2xl font-display">{thisWeek.length}</p>
         </Card>

@@ -66,7 +66,7 @@ export default async function BladderDiaryPage({ searchParams }: PageProps<"/bla
           ["Bathroom", stats.voids, ""],
           ["Fluids", stats.fluidMl, " ml"],
         ].map(([label, value, unit]) => (
-          <Card key={label as string} className="!p-3.5">
+          <Card tone="blue" key={label as string} className="!p-3.5">
             <p className="text-xs text-fg-muted">{label}</p>
             <p className="text-2xl font-display tabular-nums">
               {(value as number).toLocaleString("en-IN")}

@@ -26,7 +26,7 @@ export default async function TravelPage() {
     const left = daysUntil(t.start_date, today);
     return (
       <Link href={`/travel/${t.id}`}>
-        <Card className="h-full space-y-1 hover:bg-surface-2">
+        <Card tone="blue" className="h-full space-y-1 hover:bg-surface-2">
           <div className="flex items-start justify-between gap-2">
             <p className="font-medium">{t.title}</p>
             <Badge tone={t.status === "booked" ? "accent" : "neutral"}>{t.status}</Badge>

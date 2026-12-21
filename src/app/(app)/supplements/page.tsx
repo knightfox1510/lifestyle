@@ -55,7 +55,7 @@ export default async function SupplementsPage() {
       {activeAll.length === 0 ? (
         <EmptyState title="Your stack is empty">Add supplements like Whey, Creatine, Magnesium Glycinate, D3+K2 or Melatonin.</EmptyState>
       ) : (
-        <Card>
+        <Card tone="green">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="font-semibold">Today</h2>
             <span className="text-sm text-fg-muted">

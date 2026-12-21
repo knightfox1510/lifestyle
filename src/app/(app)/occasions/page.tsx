@@ -33,7 +33,7 @@ export default async function OccasionsPage() {
         <ul className="space-y-2">
           {occasions.map(({ x, info }) => (
             <li key={x.id}>
-              <Card className="!p-4">
+              <Card tone="orange" className="!p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-medium">{ICON[x.kind]} {x.title}{info.label ? <span className="font-normal text-fg-muted"> · {info.label}</span> : null}</p>
