@@ -16,7 +16,8 @@ export function MoveGrid({ days, startDow, today, monthLabels, label }: { days: 
   return (
     // dir="rtl" on the scroller opens it at the latest weeks; the grid itself reads left to right.
     <div dir="rtl" className="overflow-x-auto pb-1 [scrollbar-width:thin]">
-      <svg dir="ltr" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={monthLabels.join(" ")} className="block">
+      <div dir="ltr" className="inline-block">
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={monthLabels.join(" ")} className="block">
         {starts.map((s) => <text key={s.m} x={s.x} y="9" fontSize="9" fill="var(--fg-muted)">{s.m}</text>)}
         {cells.map((d, i) => {
           if (!d) return null;
@@ -28,6 +29,7 @@ export function MoveGrid({ days, startDow, today, monthLabels, label }: { days: 
           );
         })}
       </svg>
+      </div>
     </div>
   );
 }
