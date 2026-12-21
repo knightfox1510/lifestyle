@@ -32,6 +32,7 @@ export const WIDGETS: WidgetDef[] = [
   { key: "child.today", name: "Child today", description: "Feeds, sleep, nappies and the last medicine dose.", module: "child", defaultSize: "md" },
   { key: "core.meetings", name: "Meetings today", description: "Your work calendar, with notes on doses, lunch, water and workouts around it. Needs a connected calendar.", module: null, defaultSize: "md" },
   { key: "goals.next", name: "Goals: next steps", description: "The next step of each goal, one tap to tick, with how far up the mountain you are.", module: "goals", defaultSize: "md" },
+  { key: "goals.plan", name: "Today's plan", description: "The tasks you've planned for today, in time order, with a shortcut to start a focus session.", module: "goals", defaultSize: "md" },
   { key: "core.coming_up", name: "Coming up", description: "Maintenance, document expiries and subscription renewals.", module: null, defaultSize: "md" },
   { key: "wearables.today", name: "Steps & sleep", description: "Latest steps, sleep and resting heart rate from your band.", module: "wearables", defaultSize: "sm" },
   { key: "watchlist.watching", name: "Watching now", description: "Your episode vs your partner's.", module: "watchlist", defaultSize: "md" },

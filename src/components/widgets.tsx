@@ -31,11 +31,12 @@ import { addDays, lastNDays, localDate, localTime, startOfLocalDayIso, todayIn }
 import { streak } from "@/lib/streak";
 import { slotsForDay, doseLabel } from "@/modules/medicines/logic";
 import { dailyStats } from "@/modules/bladder/analysis";
-import type { ChildLog, Dependent, FitnessClass, Occasion, Trip, WatchItem, WatchProgress, WearableDay, WorkoutLog } from "@/lib/types";
+import type { ChildLog, Dependent, FitnessClass, Occasion, Task, Trip, WatchItem, WatchProgress, WearableDay, WorkoutLog } from "@/lib/types";
 import { occasionInfo } from "@/modules/occasions/logic";
 import { loadGoals } from "@/lib/goals";
 import { NextSteps } from "@/components/goals/next-tick";
 import { AREA_BY_KEY, dueLabel, nextMilestones, overallProgress } from "@/modules/goals/logic";
+import { clockLabel, todaysTasks } from "@/modules/goals/plan";
 import type { BodyGoals, BodyMetric, FoodEntry, LabResult, MealPlanEntry, NutritionGoals, PantryItem, Recipe } from "@/lib/types";
 import type { BladderEvent, DailyCheckin, FluidIntake, GroceryItem, Habit, HabitLog, Medicine, MedicineDose, PelvicFloorSession, Supplement } from "@/lib/types";
 
@@ -652,6 +653,37 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
               )}
             </>
           )}
+        </WidgetFrame>
+      );
+    }
+
+    case "goals.plan": {
+      const tz = session.profile.timezone;
+      const today = todayIn(tz);
+      const { data } = await session.supabase.from("tasks").select("*").eq("owner_id", session.subject.user_id).eq("planned_date", today).order("planned_start", { nullsFirst: false });
+      const rows = (data ?? []) as Task[];
+      const open = rows.filter((x) => !x.done_at);
+      const { timed, untimed } = todaysTasks(open, today);
+      const list = [...timed, ...untimed].slice(0, 4);
+      return (
+        <WidgetFrame size={size} title="Today's plan" href="/plan/tasks">
+          {rows.length === 0 ? (
+            <Link href="/plan/tasks" className="text-sm text-fg-muted hover:underline">{t("Nothing planned. Add a task and let Hearth fit it in.")}</Link>
+          ) : (
+            <>
+              <p className="text-xs text-fg-muted">{t("{done} of {total} done", { done: rows.length - open.length, total: rows.length })}</p>
+              <ul className="space-y-1.5">
+                {list.map((x) => (
+                  <li key={x.id} className="flex items-baseline gap-2 text-sm">
+                    <span className="w-14 shrink-0 text-xs tabular text-fg-muted">{x.planned_start ? clockLabel(x.planned_start) : ""}</span>
+                    <span className="min-w-0 truncate">{x.title}</span>
+                  </li>
+                ))}
+              </ul>
+              {open.length > list.length ? <p className="text-xs text-fg-muted">{t("+{n} more", { n: open.length - list.length })}</p> : null}
+            </>
+          )}
+          <Link href="/plan/focus" className="text-sm font-medium text-accent hover:underline">{t("Start a focus session")}</Link>
         </WidgetFrame>
       );
     }

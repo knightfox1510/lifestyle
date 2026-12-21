@@ -824,3 +824,30 @@ export type GoalMilestone = {
   position: number;
   created_at: string;
 };
+
+export type Task = {
+  id: string;
+  owner_id: string;
+  household_id: string;
+  goal_id: string | null;
+  title: string;
+  due_date: string | null;
+  est_minutes: number;
+  planned_date: string | null;
+  planned_start: string | null;
+  done_at: string | null;
+  created_at: string;
+};
+export type FocusTheme = "climb" | "fire";
+export type FocusSession = {
+  id: string;
+  owner_id: string;
+  household_id: string;
+  goal_id: string | null;
+  task_id: string | null;
+  theme: FocusTheme;
+  planned_minutes: number;
+  started_at: string;
+  ended_at: string | null;
+  completed: boolean;
+};
