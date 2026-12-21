@@ -38,15 +38,15 @@ export default async function FitnessPage() {
       <div className="grid grid-cols-3 gap-3">
         <Card className="!p-3.5">
           <p className="text-xs text-fg-muted">Sessions this week</p>
-          <p className="text-2xl font-semibold">{thisWeek.length}</p>
+          <p className="text-2xl font-display">{thisWeek.length}</p>
         </Card>
         <Card className="!p-3.5">
           <p className="text-xs text-fg-muted">Minutes this week</p>
-          <p className="text-2xl font-semibold">{thisWeek.reduce((a, x) => a + (x.duration_minutes ?? 0), 0)}</p>
+          <p className="text-2xl font-display">{thisWeek.reduce((a, x) => a + (x.duration_minutes ?? 0), 0)}</p>
         </Card>
         <Card className="!p-3.5">
           <p className="text-xs text-fg-muted">Skipped this week</p>
-          <p className="text-2xl font-semibold">{logs.filter((x) => x.status === "skipped" && x.performed_on >= monday).length}</p>
+          <p className="text-2xl font-display">{logs.filter((x) => x.status === "skipped" && x.performed_on >= monday).length}</p>
         </Card>
       </div>
 

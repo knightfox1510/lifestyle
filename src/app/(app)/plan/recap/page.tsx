@@ -79,7 +79,7 @@ export default async function RecapPage({ searchParams }: PageProps<"/plan/recap
           <Card className="overflow-hidden !p-0" style={{ ...rise(i++), background: "linear-gradient(180deg, var(--accent-soft), var(--surface))" }}>
             <div className="px-4 pt-4 text-center sm:px-5">
               <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Your {year} in review", { year })}</p>
-              <h2 className="mt-1 text-[28px] font-semibold leading-tight tracking-[-0.03em]">{t("{n}% of the way up", { n: pct })}</h2>
+              <h2 className="mt-1 text-[28px] font-display leading-tight tracking-[-0.03em]">{t("{n}% of the way up", { n: pct })}</h2>
             </div>
             <GoalMountain pct={pct} label={t("{n}% of the way up across your goals", { n: pct })} />
           </Card>
@@ -87,7 +87,7 @@ export default async function RecapPage({ searchParams }: PageProps<"/plan/recap
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {tiles.map((x) => (
               <Card key={x.label} className="text-center" style={rise(i++)}>
-                <p className="text-[28px] font-semibold leading-none tracking-[-0.03em] tabular">{x.n}</p>
+                <p className="text-[28px] font-display leading-none tracking-[-0.03em] tabular">{x.n}</p>
                 <p className="mt-1.5 text-[12px] text-fg-muted">{x.label}</p>
               </Card>
             ))}

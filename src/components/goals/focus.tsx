@@ -134,7 +134,7 @@ export function FocusTimer({
         <div className="px-4 pb-5 pt-3 text-center sm:px-5">
           {active ? (
             <>
-              <p className="text-[56px] font-semibold leading-none tracking-[-0.04em] tabular" aria-live="off">{clockMMSS(left)}</p>
+              <p className="text-[56px] font-display leading-none tracking-[-0.04em] tabular" aria-live="off">{clockMMSS(left)}</p>
               <p className="mt-2 text-[13px] text-fg-muted">
                 {shownGoal ? shownGoal.title : t("Open focus")} · {active.planned_minutes} {t("min")}
               </p>
@@ -144,7 +144,7 @@ export function FocusTimer({
             </>
           ) : (
             <>
-              <p className="text-[34px] font-semibold leading-none tracking-[-0.04em] tabular">{minutes}:00</p>
+              <p className="text-[34px] font-display leading-none tracking-[-0.04em] tabular">{minutes}:00</p>
               <p className="mt-2 text-[13px] text-fg-muted">{todayMinutes ? t("{n} min focused today", { n: todayMinutes }) : t("Nothing focused yet today")}</p>
             </>
           )}

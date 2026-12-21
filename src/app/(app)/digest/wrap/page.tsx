@@ -53,7 +53,7 @@ export default async function WeeklyWrapPage() {
     <div className="space-y-4">
       <header>
         <p className="text-[13px] text-fg-muted">{range}</p>
-        <h1 className="text-[28px] font-semibold tracking-[-0.035em]">{t("Your week")}</h1>
+        <h1 className="text-[28px] font-display tracking-[-0.035em]">{t("Your week")}</h1>
       </header>
       <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
         {cards.map((c, i) => (
@@ -64,7 +64,7 @@ export default async function WeeklyWrapPage() {
           >
             <span className="text-[12px] font-medium uppercase tracking-[0.1em] opacity-80">{i + 1} / {cards.length}</span>
             <div>
-              <p className="text-[52px] font-semibold leading-none tracking-[-0.04em] tabular">{c.big}</p>
+              <p className="text-[52px] font-display leading-none tracking-[-0.04em] tabular">{c.big}</p>
               <p className="mt-2 text-[17px] font-medium">{c.label}</p>
               {c.note ? <p className="mt-1 text-[14px] opacity-85">{c.note}</p> : null}
             </div>

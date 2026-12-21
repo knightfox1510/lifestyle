@@ -43,7 +43,7 @@ export default async function GoalPage({ params }: PageProps<"/plan/[id]">) {
       <Link href="/plan" className="-ml-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[13px] text-fg-muted hover:bg-surface-2"><ChevronLeft className="size-4" aria-hidden />{t("All goals")}</Link>
       <header className="space-y-2">
         <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em]" style={{ color: area.color }}><span aria-hidden>{area.emoji}</span> {t(area.label)}</p>
-        <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em]">{goal.title}</h1>
+        <h1 className="text-[28px] font-display leading-tight tracking-[-0.03em]">{goal.title}</h1>
         {goal.why ? <p className="max-w-prose text-[15px] text-fg-muted">{goal.why}</p> : null}
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-fg-muted">
           {goal.scope === "household" ? <Badge tone="accent">{t("Shared")}{owner && !isOwner ? ` · ${owner.display_name}` : ""}</Badge> : null}

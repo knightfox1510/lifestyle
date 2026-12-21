@@ -283,7 +283,7 @@ function Stat({ label, value, sub, tone }: { label: string; value: string | numb
   return (
     <Card className="!p-3.5">
       <p className="text-xs text-fg-muted">{label}</p>
-      <p className="text-2xl font-semibold tabular-nums">
+      <p className="text-2xl font-display tabular-nums">
         {tone === "good" ? <span aria-label="improving">↓ </span> : tone === "bad" ? <span aria-label="worsening">↑ </span> : null}
         {value}
       </p>

@@ -38,12 +38,12 @@ export default async function JarPage({ params }: PageProps<"/jars/[id]">) {
       <Card className="flex items-center gap-4">
         <JarSvg uid={jar.id} pct={pct} label={t("{name} is {pct}% full", { name: jar.name, pct })} />
         <div className="min-w-0 space-y-1">
-          <h1 className="truncate text-[24px] font-semibold tracking-[-0.02em]">{jar.emoji ? `${jar.emoji} ` : ""}{jar.name}</h1>
+          <h1 className="truncate text-[24px] font-display tracking-[-0.02em]">{jar.emoji ? `${jar.emoji} ` : ""}{jar.name}</h1>
           <div className="flex flex-wrap items-center gap-2">
             {jar.scope === "household" ? <Badge tone="accent">{t("Shared")}</Badge> : null}
             {jar.archived_at ? <Badge>{t("Put away")}</Badge> : null}
           </div>
-          <p className="text-[26px] font-semibold tabular">{money(saved)}</p>
+          <p className="text-[26px] font-display tabular">{money(saved)}</p>
           <p className="text-[13px] text-fg-muted tabular">{t("of {target} · {pct}%", { target: money(jar.target), pct })}{jar.target_date ? ` · ${fmt(jar.target_date)}` : ""}</p>
         </div>
       </Card>

@@ -29,7 +29,7 @@ export function CloseDayButton({ date, left, streak, note: note0, skipped: skipp
     return (
       <div className="space-y-1 rounded-[24px] bg-fg p-6 text-center text-bg [animation:pop_.45s_ease-out]">
         <Confetti seed="close" />
-        <p className="text-[40px] font-semibold leading-none tracking-[-0.03em] tabular">🔥 {streak}</p>
+        <p className="text-[40px] font-display leading-none tracking-[-0.03em] tabular">🔥 {streak}</p>
         <p className="text-[17px] font-medium">{done === "all" ? t("Day closed. Nicely done.") : t("Day closed. Tomorrow is a fresh start.")}</p>
       </div>
     );

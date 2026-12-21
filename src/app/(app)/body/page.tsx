@@ -104,19 +104,19 @@ export default async function BodyPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Card className="!p-3.5">
           <p className="text-xs text-fg-muted">Current</p>
-          <p className="text-2xl font-semibold tabular-nums">{latest ?? "–"}<span className="text-sm font-normal text-fg-muted"> kg</span></p>
+          <p className="text-2xl font-display tabular-nums">{latest ?? "–"}<span className="text-sm font-normal text-fg-muted"> kg</span></p>
         </Card>
         <Card className="!p-3.5">
           <p className="text-xs text-fg-muted">7 days</p>
-          <p className="text-2xl font-semibold tabular-nums">{fmtDelta(delta(weekAgo))}</p>
+          <p className="text-2xl font-display tabular-nums">{fmtDelta(delta(weekAgo))}</p>
         </Card>
         <Card className="!p-3.5">
           <p className="text-xs text-fg-muted">30 days</p>
-          <p className="text-2xl font-semibold tabular-nums">{fmtDelta(delta(monthAgo))}</p>
+          <p className="text-2xl font-display tabular-nums">{fmtDelta(delta(monthAgo))}</p>
         </Card>
         <Card className="!p-3.5">
           <p className="text-xs text-fg-muted">To target</p>
-          <p className="text-2xl font-semibold tabular-nums">{latest !== null && target !== null ? `${Math.round(Math.abs(latest - target) * 10) / 10} kg` : "–"}</p>
+          <p className="text-2xl font-display tabular-nums">{latest !== null && target !== null ? `${Math.round(Math.abs(latest - target) * 10) / 10} kg` : "–"}</p>
           {target !== null ? <p className="text-xs text-fg-muted">target {target} kg{goals?.target_date ? ` by ${shortDate(goals.target_date)}` : ""}</p> : null}
         </Card>
       </div>
@@ -139,22 +139,22 @@ export default async function BodyPage() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div>
               <p className="text-xs text-fg-muted">BMI</p>
-              <p className={cx("text-2xl font-semibold tabular-nums", band === "obese" && "text-danger", band === "over" && "text-sun")}>{bmiNow ?? "–"}</p>
+              <p className={cx("text-2xl font-display tabular-nums", band === "obese" && "text-danger", band === "over" && "text-sun")}>{bmiNow ?? "–"}</p>
               {band ? <p className="text-xs text-fg-muted">{BMI_LABEL[band]}</p> : <p className="text-xs text-fg-muted">log a weight</p>}
             </div>
             <div>
               <p className="text-xs text-fg-muted">Healthy weight for {height} cm</p>
-              <p className="text-2xl font-semibold tabular-nums">{range ? `${Math.round(range.low)}–${Math.round(range.high)}` : "–"}<span className="text-sm font-normal text-fg-muted"> kg</span></p>
+              <p className="text-2xl font-display tabular-nums">{range ? `${Math.round(range.low)}–${Math.round(range.high)}` : "–"}<span className="text-sm font-normal text-fg-muted"> kg</span></p>
               <p className="text-xs text-fg-muted">BMI 18.5–22.9</p>
             </div>
             <div>
               <p className="text-xs text-fg-muted">Waist ÷ height</p>
-              <p className={cx("text-2xl font-semibold tabular-nums", whtr?.band === "high" && "text-danger", whtr?.band === "raised" && "text-sun")}>{whtr ? whtr.value.toFixed(2) : "–"}</p>
+              <p className={cx("text-2xl font-display tabular-nums", whtr?.band === "high" && "text-danger", whtr?.band === "raised" && "text-sun")}>{whtr ? whtr.value.toFixed(2) : "–"}</p>
               <p className="text-xs text-fg-muted">{whtr ? (whtr.band === "ok" ? "under 0.5 · good" : whtr.band === "raised" ? "aim for under 0.5" : "high · aim for under 0.5") : "log a waist measurement"}{waistHigh ? " · waist above the Indian cut-off" : ""}</p>
             </div>
             <div>
               <p className="text-xs text-fg-muted">Calories to maintain</p>
-              <p className="text-2xl font-semibold tabular-nums">{maintenance ? `~${maintenance.toLocaleString("en-IN")}` : "–"}</p>
+              <p className="text-2xl font-display tabular-nums">{maintenance ? `~${maintenance.toLocaleString("en-IN")}` : "–"}</p>
               <p className="text-xs text-fg-muted">{bmrNow ? `at rest ${bmrNow.toLocaleString("en-IN")} · ${activity.replace("_", " ")}` : "needs age and sex"}</p>
             </div>
           </div>

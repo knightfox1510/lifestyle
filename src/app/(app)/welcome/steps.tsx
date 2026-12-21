@@ -30,7 +30,7 @@ export function WelcomeSteps({ steps }: { steps: { title: string; intro: string;
       </div>
       <section key={i} className="space-y-3 [animation:toast-in_.25s_ease-out]">
         <p className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">Step {i + 1} of {steps.length}</p>
-        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.03em]">{steps[i].title}</h1>
+        <h1 className="text-[26px] font-display leading-tight tracking-[-0.03em]">{steps[i].title}</h1>
         <p className="text-sm text-fg-muted">{steps[i].intro}</p>
         <div>{steps[i].body}</div>
       </section>

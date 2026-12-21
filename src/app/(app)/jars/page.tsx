@@ -41,7 +41,7 @@ export default async function JarsPage() {
                     <span className="truncate">{jar.emoji ? `${jar.emoji} ` : ""}{jar.name}</span>
                     {jar.scope === "household" ? <Badge tone="accent">{t("Shared")}</Badge> : null}
                   </p>
-                  <p className="text-[26px] font-semibold leading-tight tracking-[-0.02em] tabular">{money(saved)}</p>
+                  <p className="text-[26px] font-display leading-tight tracking-[-0.02em] tabular">{money(saved)}</p>
                   <p className="text-[13px] text-fg-muted tabular">{t("of {target} · {pct}%", { target: money(jar.target), pct })}</p>
                   <p className="pt-1 text-[13px] font-medium">
                     {pace.state === "funded" ? (
