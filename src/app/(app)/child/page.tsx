@@ -82,16 +82,16 @@ export default async function ChildPage({ searchParams }: PageProps<"/child">) {
       <div className="grid grid-cols-3 gap-3">
         <Card className="!p-3.5">
           <p className="text-xs text-fg-muted">Feeds today</p>
-          <p className="text-2xl font-semibold">{feeds.length}</p>
+          <p className="text-2xl font-display">{feeds.length}</p>
           {feeds.some((f) => f.amount_ml) ? <p className="text-xs text-fg-muted">{feeds.reduce((a, f) => a + (f.amount_ml ?? 0), 0)} ml</p> : null}
         </Card>
         <Card className="!p-3.5">
           <p className="text-xs text-fg-muted">Sleep today</p>
-          <p className="text-2xl font-semibold">{durationLabel(sleepMs)}</p>
+          <p className="text-2xl font-display">{durationLabel(sleepMs)}</p>
         </Card>
         <Card className="!p-3.5">
           <p className="text-xs text-fg-muted">Nappies</p>
-          <p className="text-2xl font-semibold">{todayLogs.filter((x) => x.kind === "diaper").length}</p>
+          <p className="text-2xl font-display">{todayLogs.filter((x) => x.kind === "diaper").length}</p>
         </Card>
       </div>
 

@@ -76,7 +76,7 @@ export default async function CyclePage({ searchParams }: PageProps<"/cycle">) {
   return (
     <div className="space-y-4">
       <Card className="space-y-2">
-        <p className="text-2xl font-semibold tracking-tight">{headline}</p>
+        <p className="text-2xl font-display tracking-tight">{headline}</p>
         {status.nextStart && !status.inPeriod ? (
           <p className="text-sm text-fg-muted">
             {status.late > 0 ? `Expected ${shortDate(status.nextStart)}.` : `Next period expected around ${shortDate(status.nextStart)}${status.daysUntilNext !== null ? ` (in ${status.daysUntilNext} day${status.daysUntilNext === 1 ? "" : "s"})` : ""}.`}

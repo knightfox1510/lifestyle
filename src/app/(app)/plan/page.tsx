@@ -45,7 +45,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
         <div className="flex items-end justify-between gap-3 px-4 pb-4 sm:px-5">
           <div>
             <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Across your goals")}</p>
-            <p className="text-[34px] font-semibold leading-none tracking-[-0.04em] tabular">{overall.pct}%</p>
+            <p className="text-[34px] font-display leading-none tracking-[-0.04em] tabular">{overall.pct}%</p>
           </div>
           <p className="text-right text-[13px] text-fg-muted">
             {all.length === 0 ? t("No goals yet") : t("{active} active · {done} done", { active: overall.active, done: overall.done })}
@@ -88,9 +88,9 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
                   const pc = pace(goal, pr, today);
                   return (
                     <li key={goal.id}>
-                      <Link href={`/plan/${goal.id}`} className="pressable block rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] hover:bg-surface-2/50">
+                      <Link href={`/plan/${goal.id}`} className="pressable card-lift block rounded-[22px] p-4 shadow-[0_0_0_1px_var(--border)]" style={{ background: `color-mix(in oklab, ${a.color} 13%, var(--surface))` }}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="font-medium">{goal.title}</p>
+                          <p className="font-display text-[18px] leading-tight tracking-[-0.02em]">{goal.title}</p>
                           <span className="flex items-center gap-1.5">
                             {goal.scope === "household" ? <Badge tone="accent">{t("Shared")}</Badge> : null}
                             {goal.status === "done" ? <Badge tone="accent">{t("Done")}</Badge> : null}
@@ -99,7 +99,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
                             <span className="text-[13px] tabular text-fg-muted">{pr.done}/{pr.total}</span>
                           </span>
                         </div>
-                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden><div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${pr.pct}%`, background: a.color }} /></div>
+                        <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-surface/70" aria-hidden><div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${pr.pct}%`, background: a.color }} /></div>
                         {goal.due_date ? <p className="mt-1.5 text-[12px] text-fg-muted">{t("Finish line {date}", { date: new Date(`${goal.due_date}T12:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) })}</p> : null}
                       </Link>
                     </li>

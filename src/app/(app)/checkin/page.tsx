@@ -52,7 +52,7 @@ export default async function CheckinPage({ searchParams }: PageProps<"/checkin"
         {SCALES.map((s) => (
           <Card key={s.field} className="!p-3.5">
             <p className="text-xs text-fg-muted">{s.label} · 30-day avg</p>
-            <p className="text-2xl font-semibold tabular-nums">{avg(s.field)}</p>
+            <p className="text-2xl font-display tabular-nums">{avg(s.field)}</p>
           </Card>
         ))}
       </div>

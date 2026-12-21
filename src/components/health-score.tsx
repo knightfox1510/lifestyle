@@ -38,7 +38,7 @@ export function HealthScoreCard({ statuses, t }: { statuses: DayStatus[]; t: T }
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Health score · this week")}</p>
-          <p className="mt-1 text-[40px] font-semibold leading-none tracking-[-0.03em] tabular-nums">{Math.round(now)}</p>
+          <p className="mt-1 text-[40px] font-display leading-none tracking-[-0.03em] tabular-nums">{Math.round(now)}</p>
         </div>
         {delta != null ? (
           <span className={`mb-1 rounded-full px-2.5 py-1 text-[13px] font-medium tabular-nums ${delta >= 0 ? "bg-accent-soft text-fg" : "bg-danger-soft text-danger"}`}>

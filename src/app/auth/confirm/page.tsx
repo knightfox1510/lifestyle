@@ -21,7 +21,7 @@ export default async function ConfirmPage({ searchParams }: PageProps<"/auth/con
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-6 text-center">
       <LogoMark className="mx-auto size-16" />
       <div className="space-y-1.5">
-        <h1 className="text-[26px] font-semibold tracking-[-0.03em]">{t("One tap to sign in")}</h1>
+        <h1 className="text-[26px] font-display tracking-[-0.03em]">{t("One tap to sign in")}</h1>
         <p className="text-sm text-fg-muted">{t("This keeps your link safe from email scanners.")}</p>
       </div>
       {tokenHash ? (

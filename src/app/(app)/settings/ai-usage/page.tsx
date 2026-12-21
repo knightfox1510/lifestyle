@@ -52,9 +52,9 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
         ) : (
           <>
             <div className="grid grid-cols-3 gap-3">
-              <Card className="!p-3.5"><p className="text-xs text-fg-muted">Estimated cost</p><p className="text-2xl font-semibold tabular-nums">{money(report.totalUsd)}</p></Card>
-              <Card className="!p-3.5"><p className="text-xs text-fg-muted">AI requests</p><p className="text-2xl font-semibold tabular-nums">{report.requests}</p></Card>
-              <Card className="!p-3.5"><p className="text-xs text-fg-muted">Reused (free)</p><p className="text-2xl font-semibold tabular-nums">{report.cached}</p></Card>
+              <Card className="!p-3.5"><p className="text-xs text-fg-muted">Estimated cost</p><p className="text-2xl font-display tabular-nums">{money(report.totalUsd)}</p></Card>
+              <Card className="!p-3.5"><p className="text-xs text-fg-muted">AI requests</p><p className="text-2xl font-display tabular-nums">{report.requests}</p></Card>
+              <Card className="!p-3.5"><p className="text-xs text-fg-muted">Reused (free)</p><p className="text-2xl font-display tabular-nums">{report.cached}</p></Card>
             </div>
             <Card className="overflow-x-auto !p-0">
               <table className="w-full min-w-[560px] text-sm">

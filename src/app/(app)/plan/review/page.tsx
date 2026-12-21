@@ -69,7 +69,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/plan/revi
 
       <Card className="text-center" style={{ ...rise(i++), background: "linear-gradient(180deg, var(--accent-soft), var(--surface))" }}>
         <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Weekly review")}</p>
-        <h2 className="mt-1 text-[28px] font-semibold leading-tight tracking-[-0.03em]">{headline}</h2>
+        <h2 className="mt-1 text-[28px] font-display leading-tight tracking-[-0.03em]">{headline}</h2>
         <p className="mx-auto mt-2 max-w-sm text-[14px] text-fg-muted">{lede}</p>
       </Card>
 
@@ -80,7 +80,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/plan/revi
           { n: r.focus.minutes, label: t("Focus minutes") },
         ].map((x) => (
           <Card key={x.label} className="text-center !p-3" style={rise(i++)}>
-            <p className="text-[30px] font-semibold leading-none tracking-[-0.04em] tabular">{x.n}</p>
+            <p className="text-[30px] font-display leading-none tracking-[-0.04em] tabular">{x.n}</p>
             <p className="mt-1.5 text-[12px] text-fg-muted">{x.label}</p>
           </Card>
         ))}

@@ -5,47 +5,71 @@ import { cx } from "@/components/ui";
 
 export type HubItem = { href: string; iconKey: string; name: string; status?: string | null; alert?: boolean; /** A number worth a bubble on the icon (doses left, items expiring). */ count?: number };
 
-/** Each feature's colour, for its icon badge. */
-const TINT: Record<string, string> = {
-  goals: "var(--accent)",
-  medicines: "var(--cat-meds)", supplements: "var(--cat-meds)", checkin: "var(--cat-check)", habits: "var(--cat-check)",
-  bladder_diary: "var(--cat-water)", pelvic_floor: "var(--cat-water)", cycle: "var(--danger)", private_log: "var(--cat-meds)",
-  body_recomp: "var(--accent)", fitness: "var(--sun)", wearables: "var(--danger)", medical_records: "var(--accent)",
-  food_diary: "var(--cat-food)", groceries: "var(--cat-food)", pantry: "var(--cat-food)", recipes: "var(--cat-food)", dining: "var(--cat-food)",
-  child: "var(--sun)", maintenance: "var(--fg-muted)", documents: "var(--cat-water)", subscriptions: "var(--accent)", occasions: "var(--danger)", travel: "var(--cat-water)", watchlist: "var(--cat-meds)",
+/** Each feature's colour block (the mockup's palette): a fill and the ink that reads on it. */
+const BLOCK: Record<string, "blue" | "orange" | "green" | "yellow" | "lilac"> = {
+  goals: "green",
+  medicines: "green", supplements: "green", checkin: "yellow", habits: "yellow",
+  bladder_diary: "blue", pelvic_floor: "lilac", cycle: "orange", private_log: "lilac",
+  body_recomp: "green", fitness: "orange", wearables: "blue", medical_records: "lilac",
+  food_diary: "orange", groceries: "yellow", pantry: "green", recipes: "orange", dining: "lilac",
+  child: "yellow", maintenance: "blue", documents: "lilac", subscriptions: "green", occasions: "orange", travel: "blue", watchlist: "lilac",
+  jars: "yellow", library: "lilac", chores: "blue", journal: "lilac",
 };
+const TONE_CLASS = {
+  blue: "bg-blue text-blue-ink",
+  orange: "bg-orange text-orange-ink",
+  green: "bg-green text-green-ink",
+  yellow: "bg-yellow text-yellow-ink",
+  lilac: "bg-lilac text-lilac-ink",
+} as const;
+const ORDER = ["blue", "orange", "green", "yellow", "lilac"] as const;
 
-/** Big tappable tiles with a live one-line status (used by the Health and Me hubs). */
+/** Each tile's colour: the feature's own, unless the tile beside or above already has it (2 columns). */
+export function tonesFor(keys: string[]): (typeof ORDER)[number][] {
+  const out: (typeof ORDER)[number][] = [];
+  keys.forEach((key, k) => {
+    const taken = new Set([k % 2 ? out[k - 1] : undefined, out[k - 2]]);
+    const want = BLOCK[key] ?? ORDER[k % ORDER.length];
+    out.push(taken.has(want) ? ORDER.find((o) => !taken.has(o) && o !== want) ?? want : want);
+  });
+  return out;
+}
+
+/** Big tappable colour blocks with a live one-line status (used by the Health, Food, Home and Me hubs). */
 export function HubGrid({ title, items }: { title?: string; items: HubItem[] }) {
   if (!items.length) return null;
   return (
     <section className="space-y-2.5">
-      {title ? <h2 className="px-1 text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{title}</h2> : null}
+      {title ? <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-fg-muted">{title}</h2> : null}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        {items.map((i, k) => (
-          <Link
-            key={i.href}
-            href={i.href}
-            className="pressable card-lift group relative flex min-h-[112px] flex-col justify-between overflow-hidden rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] [animation:rise-in_.45s_cubic-bezier(.2,.8,.2,1)_both]"
-            style={{ animationDelay: `${Math.min(k, 8) * 45}ms`, backgroundImage: `radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, ${TINT[i.iconKey] ?? "var(--fg-muted)"} 9%, transparent), transparent 60%)` }}
-          >
-            <div className="flex items-start justify-between">
-              <span className="relative grid size-10 place-items-center rounded-2xl transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-110" style={{ background: `color-mix(in oklab, ${TINT[i.iconKey] ?? "var(--fg-muted)"} 16%, var(--surface))`, color: `color-mix(in oklab, ${TINT[i.iconKey] ?? "var(--fg)"} 78%, var(--fg))` }}>
-                <ModuleIcon moduleKey={i.iconKey} />
-                {i.count ? (
-                  <span className={cx("absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-semibold tabular-nums ring-2 ring-surface [animation:pop_.4s_ease-out]", i.alert ? "bg-danger text-white" : "bg-fg text-bg")}>
-                    {i.count > 99 ? "99+" : i.count}
-                  </span>
-                ) : null}
-              </span>
-              <ChevronRight className="size-4 text-fg-muted opacity-0 transition group-hover:opacity-100" aria-hidden />
-            </div>
-            <div>
-              <p className="text-[15px] font-medium leading-tight">{i.name}</p>
-              {i.status ? <p className={cx("mt-0.5 line-clamp-2 text-[13px]", i.alert ? "font-medium text-danger" : "text-fg-muted")}>{i.alert ? <span aria-hidden className="mr-1.5 inline-block size-1.5 rounded-full bg-danger align-middle [animation:glow_1.8s_ease-in-out_infinite]" /> : null}{i.status}</p> : null}
-            </div>
-          </Link>
-        ))}
+        {tonesFor(items.map((i) => i.iconKey)).map((tone, k) => {
+          const i = items[k];
+          return (
+            <Link
+              key={i.href}
+              href={i.href}
+              className={cx("pressable card-lift group relative flex min-h-[118px] flex-col justify-between overflow-hidden rounded-[22px] p-4 [animation:rise-in_.45s_cubic-bezier(.2,.8,.2,1)_both]", TONE_CLASS[tone])}
+              style={{ animationDelay: `${Math.min(k, 8) * 45}ms` }}
+            >
+              <span aria-hidden className="pointer-events-none absolute -right-6 -top-8 size-24 rounded-full bg-white/15 transition-transform duration-300 group-hover:scale-125" />
+              <div className="relative flex items-start justify-between">
+                <span className="relative grid size-10 place-items-center rounded-2xl bg-white/25 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-110">
+                  <ModuleIcon moduleKey={i.iconKey} />
+                  {i.count ? (
+                    <span className={cx("absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-semibold tabular-nums ring-2 ring-white/70 [animation:pop_.4s_ease-out]", i.alert ? "bg-danger text-white" : "bg-ink text-cream")}>
+                      {i.count > 99 ? "99+" : i.count}
+                    </span>
+                  ) : null}
+                </span>
+                <ChevronRight className="size-4 opacity-0 transition group-hover:opacity-80" aria-hidden />
+              </div>
+              <div className="relative">
+                <p className="font-display text-[19px] leading-[1.05] tracking-[-0.02em]">{i.name}</p>
+                {i.status ? <p className={cx("mt-1 line-clamp-2 text-[12.5px] leading-snug opacity-90", i.alert && "font-semibold")}>{i.alert ? <span aria-hidden className="mr-1.5 inline-block size-1.5 rounded-full bg-current align-middle [animation:glow_1.8s_ease-in-out_infinite]" /> : null}{i.status}</p> : null}
+              </div>
+            </Link>
+          );
+        })}
       </div>
     </section>
   );

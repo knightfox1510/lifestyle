@@ -37,7 +37,7 @@ export default async function NutritionReportPage({ searchParams }: PageProps<"/
               return (
                 <Card key={k} className="!p-3.5">
                   <p className="text-xs text-fg-muted">{NUTRIENT_META[k].label} / day</p>
-                  <p className="text-2xl font-semibold tabular-nums">{formatNutrient(k, r.avg[k])}</p>
+                  <p className="text-2xl font-display tabular-nums">{formatNutrient(k, r.avg[k])}</p>
                   {goal ? <p className="text-xs text-fg-muted">goal {goal} {NUTRIENT_META[k].unit}</p> : null}
                 </Card>
               );

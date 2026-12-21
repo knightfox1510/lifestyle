@@ -61,7 +61,7 @@ export function GoalSteps({ goal, steps, canWrite, dueText }: { goal: Pick<Goal,
         <div className="flex items-end justify-between gap-3 px-4 pb-4 sm:px-5">
           <div>
             <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-fg-muted">{allDone ? t("Summit reached") : t("The climb")}</p>
-            <p className="text-[34px] font-semibold leading-none tracking-[-0.04em] tabular">{progress.done}/{progress.total || 0}</p>
+            <p className="text-[34px] font-display leading-none tracking-[-0.04em] tabular">{progress.done}/{progress.total || 0}</p>
           </div>
           <p className="max-w-[16rem] text-right text-[13px] text-fg-muted">
             {allDone ? t("Every step is done. Flag planted.") : progress.total ? t("{n} steps to go", { n: progress.total - progress.done }) : t("Add the first step to start the climb.")}

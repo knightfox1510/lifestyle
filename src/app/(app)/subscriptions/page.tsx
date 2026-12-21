@@ -28,11 +28,11 @@ export default async function SubscriptionsPage() {
         <div className="grid grid-cols-2 gap-3">
           <Card className="!p-3.5">
             <p className="text-xs text-fg-muted">Active</p>
-            <p className="text-2xl font-semibold">{active.length}</p>
+            <p className="text-2xl font-display">{active.length}</p>
           </Card>
           <Card className="!p-3.5">
             <p className="text-xs text-fg-muted">Per month (approx.)</p>
-            <p className="text-2xl font-semibold tabular-nums">
+            <p className="text-2xl font-display tabular-nums">
               {[...byCurrency.entries()].map(([cur, v]) => `${cur === "INR" ? "₹" : `${cur} `}${Math.round(v).toLocaleString("en-IN")}`).join(" + ") || "–"}
             </p>
           </Card>

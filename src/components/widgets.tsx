@@ -317,7 +317,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const todayCount = days.filter((d) => d === today).length;
       return (
         <WidgetFrame size={size} title="Pelvic floor" href="/pelvic-floor">
-          <p className="text-2xl font-semibold">
+          <p className="text-2xl font-display">
             {todayCount}
             <span className="text-sm font-normal text-fg-muted"> / 3 today</span>
           </p>
@@ -369,7 +369,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const pct = Math.min(100, (ml / target) * 100);
       return (
         <WidgetFrame size={size} title={isSelf ? "Water" : acc === "none" ? "Your water" : `${t("Water")}: ${subject.display_name}`} href="/settings/notifications">
-          <p className="text-2xl font-semibold tabular-nums">
+          <p className="text-2xl font-display tabular-nums">
             {ml.toLocaleString("en-IN")}
             <span className="text-sm font-normal text-fg-muted"> / {target.toLocaleString("en-IN")} ml</span>
           </p>
@@ -395,7 +395,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const pct = goals?.calories ? Math.min(100, (tot.calories / goals.calories) * 100) : 0;
       return (
         <WidgetFrame size={size} title="Calories today" href="/food">
-          <p className="text-2xl font-semibold tabular-nums">
+          <p className="text-2xl font-display tabular-nums">
             {tot.calories.toLocaleString("en-IN")}
             <span className="text-sm font-normal text-fg-muted">{goals?.calories ? ` / ${goals.calories.toLocaleString("en-IN")} kcal` : " kcal"}</span>
           </p>
@@ -423,7 +423,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const goals = g as BodyGoals | null;
       return (
         <WidgetFrame size={size} title="Weight" href="/body">
-          <p className="text-2xl font-semibold tabular-nums">{last ?? "–"}<span className="text-sm font-normal text-fg-muted"> kg</span></p>
+          <p className="text-2xl font-display tabular-nums">{last ?? "–"}<span className="text-sm font-normal text-fg-muted"> kg</span></p>
           {goals?.target_weight_kg && last !== null ? (
             <p className="text-xs text-fg-muted">{Math.round(Math.abs(Number(last) - Number(goals.target_weight_kg)) * 10) / 10} kg to {goals.target_weight_kg} kg</p>
           ) : null}

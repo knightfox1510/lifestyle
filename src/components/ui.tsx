@@ -182,7 +182,7 @@ export function StatTile({ label, value, icon, tint = "var(--accent)", hint }: {
         {icon ? <span className="grid size-7 place-items-center rounded-lg [&_svg]:size-4" style={{ background: `color-mix(in oklab, ${tint} 16%, var(--surface))`, color: `color-mix(in oklab, ${tint} 78%, var(--fg))` }} aria-hidden>{icon}</span> : null}
         <p className="min-w-0 text-xs leading-tight text-fg-muted">{label}</p>
       </div>
-      <p className="mt-1.5 text-2xl font-semibold tabular-nums tracking-tight">{typeof value === "number" && Number.isInteger(value) && value >= 0 && value < 1e6 ? <CountUp n={value} /> : value}</p>
+      <p className="mt-1.5 text-2xl font-display tabular-nums tracking-tight">{typeof value === "number" && Number.isInteger(value) && value >= 0 && value < 1e6 ? <CountUp n={value} /> : value}</p>
       {hint ? <p className="text-[11px] text-fg-muted">{hint}</p> : null}
     </div>
   );

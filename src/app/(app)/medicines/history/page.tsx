@@ -37,7 +37,7 @@ export default async function MedicineHistoryPage() {
           return (
             <Card key={label as string} className="!p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted">{label as string}</p>
-              <p className="mt-1 text-3xl font-semibold">{v.pct === null ? "–" : `${v.pct}%`}</p>
+              <p className="mt-1 text-3xl font-display">{v.pct === null ? "–" : `${v.pct}%`}</p>
               <p className="text-xs text-fg-muted">
                 {v.taken} of {v.scheduled} scheduled doses taken
               </p>

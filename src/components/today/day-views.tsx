@@ -117,7 +117,7 @@ export function DayTiles({ rings, t, past = false }: { rings: Ring[]; t: T; past
           {ring.pct >= 1 ? <span aria-hidden className="absolute right-3 top-3 grid size-6 place-items-center rounded-full text-[12px] font-bold text-white [animation:pop_.5s_.6s_ease-out_both]" style={{ background: RING_META[ring.key].color }}>✓</span> : null}
           <span className="text-[13px] font-medium">{t(RING_META[ring.key].label)}</span>
           <div>
-            <p className="text-[24px] font-semibold leading-none tracking-[-0.03em] tabular">{ringValue(ring, t, past)}</p>
+            <p className="text-[24px] font-display leading-none tracking-[-0.03em] tabular">{ringValue(ring, t, past)}</p>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: `color-mix(in oklab, ${RING_META[ring.key].color} 20%, transparent)` }}>
               <i className="block h-full origin-left rounded-full transition-[width] duration-500" style={{ width: `${ring.pct * 100}%`, background: RING_META[ring.key].color, animation: "grow-x .7s cubic-bezier(.3,.8,.3,1) both" }} />
             </div>

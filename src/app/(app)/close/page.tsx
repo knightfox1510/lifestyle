@@ -34,7 +34,7 @@ export default async function CloseDayPage() {
   return (
     <div className="mx-auto max-w-lg space-y-4">
       <header>
-        <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.035em]">{t("Close your day")}</h1>
+        <h1 className="text-[28px] font-display leading-tight tracking-[-0.035em]">{t("Close your day")}</h1>
         <p className="mt-1 text-sm text-fg-muted">{left.length ? t("{n} left. Each takes a tap.", { n: left.length }) : t("Everything's done. Just close it.")}</p>
       </header>
 

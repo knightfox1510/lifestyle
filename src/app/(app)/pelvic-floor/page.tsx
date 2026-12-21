@@ -37,15 +37,15 @@ export default async function PelvicFloorPage() {
       <div className="grid grid-cols-3 gap-3">
         <Card className="!p-3.5">
           <p className="text-xs text-fg-muted">Today</p>
-          <p className="text-2xl font-semibold">{byDay.get(today) ?? 0}<span className="text-sm font-normal text-fg-muted"> / 3</span></p>
+          <p className="text-2xl font-display">{byDay.get(today) ?? 0}<span className="text-sm font-normal text-fg-muted"> / 3</span></p>
         </Card>
         <Card className="!p-3.5">
           <p className="text-xs text-fg-muted">This week</p>
-          <p className="text-2xl font-semibold">{thisWeek}</p>
+          <p className="text-2xl font-display">{thisWeek}</p>
         </Card>
         <Card className="!p-3.5">
           <p className="text-xs text-fg-muted">Streak</p>
-          <p className="text-2xl font-semibold">{streak(new Set(byDay.keys()), today)}<span className="text-sm font-normal text-fg-muted"> days</span></p>
+          <p className="text-2xl font-display">{streak(new Set(byDay.keys()), today)}<span className="text-sm font-normal text-fg-muted"> days</span></p>
         </Card>
       </div>
 
