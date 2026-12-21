@@ -56,8 +56,10 @@ export default async function JarPage({ params }: PageProps<"/jars/[id]">) {
               { name: "emoji", label: t("Emoji"), type: "text", maxLength: 8 },
               { name: "target", label: t("Target amount"), type: "number", min: 1, step: "any" },
               { name: "target_date", label: t("Fill it by"), type: "date" },
+              { name: "remind_day", label: t("Remind me on day of the month (1 to 28)"), type: "number", min: 1, step: 1 },
+              { name: "remind_amount", label: t("Suggested top-up"), type: "number", min: 1, step: "any" },
             ]}
-            values={{ name: jar.name, emoji: jar.emoji, target: jar.target, target_date: jar.target_date }}
+            values={{ name: jar.name, emoji: jar.emoji, target: jar.target, target_date: jar.target_date, remind_day: jar.remind_day, remind_amount: jar.remind_amount }}
             onSave={updateJar.bind(null, jar.id)}
           />
           <form action={setJarArchived.bind(null, jar.id, !jar.archived_at)}>

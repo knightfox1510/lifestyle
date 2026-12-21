@@ -886,6 +886,8 @@ export type Jar = {
   target_date: string | null;
   currency: string;
   goal_id: string | null;
+  remind_day: number | null;
+  remind_amount: number | null;
   archived_at: string | null;
   created_at: string;
 };

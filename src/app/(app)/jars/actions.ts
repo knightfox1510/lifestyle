@@ -18,6 +18,8 @@ const jarSchema = z.object({
   target_date: day,
   scope: z.enum(["personal", "household"]).catch("personal"),
   goal_id: z.preprocess(blank, z.string().uuid().nullable()),
+  remind_day: z.preprocess(blank, z.coerce.number().int("Pick a day from 1 to 28").min(1, "Pick a day from 1 to 28").max(28, "Pick a day from 1 to 28").nullable()),
+  remind_amount: z.preprocess(blank, z.coerce.number().finite().min(0.01, "Enter an amount above zero").max(100000000, "That's too large").nullable()),
 });
 
 export async function addJar(_: ActionResult | null, form: FormData): Promise<ActionResult> {

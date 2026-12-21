@@ -138,7 +138,7 @@ export function PrefsForm({ prefs, waterGoal }: { prefs: NotificationPrefs | nul
         </Field>
       </div>
       <fieldset className="space-y-3 rounded-2xl bg-surface-2/60 p-4">
-        <Checkbox name="planner" defaultChecked={p.planner} label="Plan and chores" hint="Steps due or late, a day still to plan and chores due (morning), and a journal prompt in the evening." />
+        <Checkbox name="planner" defaultChecked={p.planner} label="Plan and chores" hint="Steps due or late, a day still to plan chores due and jar top-ups (morning), and a journal prompt in the evening." />
         <Checkbox name="close_day" defaultChecked={p.close_day} label="Close your day" hint="One evening nudge, only if something is left: missed doses, water, meals or the check-in." />
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="At">
