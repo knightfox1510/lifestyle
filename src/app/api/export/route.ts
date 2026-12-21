@@ -8,7 +8,7 @@ const PERSONAL: [string, "owner_id" | "user_id"][] = [
   ["bladder_events", "owner_id"], ["fluid_intake", "owner_id"], ["pelvic_floor_sessions", "owner_id"], ["daily_checkins", "owner_id"],
   ["habits", "owner_id"], ["habit_logs", "owner_id"], ["nutrition_goals", "owner_id"], ["food_entries", "owner_id"],
   ["body_metrics", "owner_id"], ["body_goals", "owner_id"], ["fitness_classes", "owner_id"], ["workout_logs", "owner_id"],
-  ["documents", "owner_id"], ["gift_ideas", "owner_id"], ["wearable_daily", "owner_id"],
+  ["documents", "owner_id"], ["gift_ideas", "owner_id"], ["wearable_daily", "owner_id"], ["goals", "owner_id"],
   ["notification_prefs", "user_id"], ["digests", "user_id"], ["user_widgets", "user_id"], ["module_shares", "owner_id"], ["ai_usage", "user_id"],
 ];
 // Household-shared tables (exported for the active household).
@@ -35,6 +35,10 @@ export async function GET() {
       household[table] = data ?? [];
     }),
   ]);
+
+  // Steps belong to a goal rather than a person, so they're fetched by their goals.
+  const goalIds = ((personal.goals ?? []) as { id: string }[]).map((g) => g.id);
+  personal.goal_milestones = goalIds.length ? ((await db.from("goal_milestones").select("*").in("goal_id", goalIds).limit(50000)).data ?? []) : [];
 
   // Uploaded medical files: time-limited links (24 h) instead of embedding the files.
   const docs = (personal.medical_documents ?? []) as { id: string; title: string; storage_path: string }[];

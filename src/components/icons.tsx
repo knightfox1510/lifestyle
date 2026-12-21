@@ -1,11 +1,12 @@
 import {
   Activity, Baby, Flower2, BedDouble, CalendarCheck, ChefHat, ClipboardList, Droplet, Dumbbell, FileBadge, Gift, HeartPulse, House,
-  ListChecks, LockKeyhole, Pill, Plane, Refrigerator, Repeat, Salad, Scale, Settings, ShoppingCart, Smile, Sparkles, Stethoscope, Tv,
+  ListChecks, LockKeyhole, Mountain, Pill, Plane, Refrigerator, Repeat, Salad, Scale, Settings, ShoppingCart, Smile, Sparkles, Stethoscope, Tv,
   UserRound, Utensils, UtensilsCrossed, Watch, Waves, Wrench, type LucideIcon,
 } from "lucide-react";
 
 /** One consistent line-icon per feature (replaces emoji in navigation and hubs). */
 export const MODULE_ICONS: Record<string, LucideIcon> = {
+  goals: Mountain,
   medical_records: Stethoscope,
   medicines: Pill,
   supplements: ClipboardList,

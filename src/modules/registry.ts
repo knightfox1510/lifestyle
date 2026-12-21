@@ -15,7 +15,7 @@ export type ModuleDef = {
   key: string;
   name: string;
   description: string;
-  group: "Health" | "Food" | "Family & home" | "Leisure" | "Admin";
+  group: "Planner" | "Health" | "Food" | "Family & home" | "Leisure" | "Admin";
   scope: ModuleScope;
   status: ModuleStatus;
   phase: number;
@@ -27,6 +27,7 @@ export type ModuleDef = {
 };
 
 export const MODULES: ModuleDef[] = [
+  { key: "goals", name: "Goals & planner", description: "Goals for the year by life area, with milestones, a roadmap and a climb to the summit. Shared goals for you both.", group: "Planner", scope: "mixed", status: "available", phase: 6, href: "/plan", icon: "🏔️" },
   {
     key: "medical_records",
     name: "Medical records",

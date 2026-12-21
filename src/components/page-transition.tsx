@@ -4,13 +4,14 @@ import { ViewTransition, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { TAB_MATCH } from "@/modules/areas";
 
-/** Which bottom tab a path belongs to (0 Today, 1 Health, 2 Food, 3 Family). */
+/** Which bottom tab a path belongs to (0 Today, 1 Health, 2 Food, 3 Family, 4 Plan). Only used to tell tabs apart. */
 export function tabIndexOf(path: string) {
   if (path === "/" || path.startsWith("/?")) return 0;
   const hit = (list: readonly string[]) => list.some((p) => path === p || path.startsWith(`${p}/`));
   if (hit(TAB_MATCH.health)) return 1;
   if (hit(TAB_MATCH.food)) return 2;
   if (hit(TAB_MATCH.family)) return 3;
+  if (hit(TAB_MATCH.plan)) return 4;
   return -1;
 }
 

@@ -799,3 +799,28 @@ export type CustomFood = {
   irritants: string[];
   notes: string | null;
 };
+
+export type GoalArea = "work" | "health" | "money" | "family" | "learning" | "joy";
+export type Goal = {
+  id: string;
+  owner_id: string;
+  household_id: string;
+  scope: "personal" | "household";
+  area: GoalArea;
+  title: string;
+  why: string | null;
+  start_date: string;
+  due_date: string | null;
+  status: "active" | "done" | "paused";
+  completed_at: string | null;
+  created_at: string;
+};
+export type GoalMilestone = {
+  id: string;
+  goal_id: string;
+  title: string;
+  due_date: string | null;
+  done_at: string | null;
+  position: number;
+  created_at: string;
+};

@@ -8,7 +8,7 @@ import { MyFeatureToggle } from "./toggle";
 
 export const metadata = { title: "My features" };
 
-const GROUPS = ["Health", "Food", "Family & home", "Leisure", "Admin"] as const;
+const GROUPS = ["Planner", "Health", "Food", "Family & home", "Leisure", "Admin"] as const;
 
 /** Each person picks which household features they use; the rest leave their menus and Today. */
 export default async function MyFeaturesPage() {

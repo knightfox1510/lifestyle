@@ -33,6 +33,9 @@ import { slotsForDay, doseLabel } from "@/modules/medicines/logic";
 import { dailyStats } from "@/modules/bladder/analysis";
 import type { ChildLog, Dependent, FitnessClass, Occasion, Trip, WatchItem, WatchProgress, WearableDay, WorkoutLog } from "@/lib/types";
 import { occasionInfo } from "@/modules/occasions/logic";
+import { loadGoals } from "@/lib/goals";
+import { NextSteps } from "@/components/goals/next-tick";
+import { AREA_BY_KEY, dueLabel, nextMilestones, overallProgress } from "@/modules/goals/logic";
 import type { BodyGoals, BodyMetric, FoodEntry, LabResult, MealPlanEntry, NutritionGoals, PantryItem, Recipe } from "@/lib/types";
 import type { BladderEvent, DailyCheckin, FluidIntake, GroceryItem, Habit, HabitLog, Medicine, MedicineDose, PelvicFloorSession, Supplement } from "@/lib/types";
 
@@ -618,6 +621,37 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
               {tips.map((x, i) => <li key={i}>{x.text}</li>)}
             </ul>
           ) : null}
+        </WidgetFrame>
+      );
+    }
+
+    case "goals.next": {
+      const today = todayIn(session.profile.timezone);
+      const all = await loadGoals(session);
+      const overall = overallProgress(all);
+      const next = nextMilestones(all, today, 3);
+      const locale = `${session.profile.language ?? "en"}-IN`;
+      const writable = new Map(all.map((g) => [g.goal.id, g.canWrite]));
+      return (
+        <WidgetFrame size={size} title="Goals" href="/plan">
+          {all.length === 0 ? (
+            <Link href="/plan" className="text-sm text-fg-muted hover:underline">{t("Set your first goal for the year")}</Link>
+          ) : (
+            <>
+              <div className="flex items-center gap-3">
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden><div className="h-full rounded-full bg-accent transition-[width] duration-700" style={{ width: `${overall.pct}%` }} /></div>
+                <span className="text-xs tabular text-fg-muted">{t("{n}% up", { n: overall.pct })}</span>
+              </div>
+              {next.length ? (
+                <NextSteps
+                  canWrite={next.every((n) => writable.get(n.goal.id) ?? true)}
+                  steps={next.map((n) => ({ id: n.milestone.id, title: n.milestone.title, goalId: n.goal.id, goalTitle: n.goal.title, color: AREA_BY_KEY[n.goal.area].color, due: dueLabel(n.inDays, n.milestone.due_date, locale), overdue: n.inDays !== null && n.inDays < 0 }))}
+                />
+              ) : (
+                <p className="text-sm text-fg-muted">{t("No open steps. Add one to a goal, or pick a new goal.")}</p>
+              )}
+            </>
+          )}
         </WidgetFrame>
       );
     }
