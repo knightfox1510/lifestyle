@@ -33,6 +33,7 @@ import { DayBlocks, blocksFor } from "@/components/today/blocks";
 import { SipButton } from "@/components/today/sip-button";
 import { loadMeetings } from "@/lib/calendar/feed";
 import { busyBlocks, freeBlocks } from "@/modules/calendar/day";
+import { readiness } from "@/modules/body/recomp";
 import { YearCard } from "@/components/today/year-card";
 import { loadGoals } from "@/lib/goals";
 import { AREA_BY_KEY, dueLabel, nextMilestones, overallProgress } from "@/modules/goals/logic";
@@ -107,6 +108,11 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         session.supabase.from("focus_sessions").select("*").eq("owner_id", session.userId).gte("started_at", startOfLocalDayIso(addDays(today, -1))),
       ])
     : [[], { data: [] }, { data: [] }];
+  // Readiness from wearable data (HRV and resting heart rate against your normal, and sleep).
+  const { data: wearRows } = can("wearables") && !past ? await session.supabase.from("wearable_daily").select("day, hrv_ms, resting_hr, sleep_minutes").eq("owner_id", subject.user_id).gte("day", addDays(today, -70)).order("day") : { data: [] };
+  const wear = (wearRows ?? []) as { day: string; hrv_ms: number | null; resting_hr: number | null; sleep_minutes: number | null }[];
+  // Only fresh data counts: last night's (today) or the night before's row.
+  const ready = wear.at(-1) && wear.at(-1)!.day >= addDays(today, -1) ? readiness(wear, today) : null;
   // Your meetings (Outlook calendar), only on your own current day.
   const cal = isSelf && !past ? await loadMeetings(session.supabase, session.userId, tz, today).catch(() => ({ connected: false as const })) : { connected: false as const };
   const meetings = cal.connected ? cal.meetings.filter((m) => !m.allDay) : [];
@@ -259,6 +265,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
               free: cal.connected ? { minutes: freeMin, best: bestFree ? clockOf(bestFree.start) : null } : null,
               waterAction: waterAcc === "write" ? <SipButton date={past ? viewDate : undefined} ownerId={isSelf ? undefined : subject.user_id} /> : undefined,
               dateQuery: past ? `?date=${viewDate}` : "",
+              readiness: ready?.score ?? null,
             })}
           />
         )}

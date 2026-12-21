@@ -26,7 +26,7 @@ const art = {
   ),
 };
 
-export type BlockItem = { key: string; tone: "blue" | "orange" | "green" | "yellow" | "lilac" | "plain"; label: string; value: string; sub: string; href: string; art: keyof typeof art; done?: boolean; action?: ReactNode };
+export type BlockItem = { key: string; tone: "blue" | "orange" | "green" | "yellow" | "lilac" | "plain"; label: string; value: string; sub: string; href: string; art: keyof typeof art | ReactNode; done?: boolean; action?: ReactNode };
 
 const TONE: Record<BlockItem["tone"], string> = {
   blue: "bg-blue text-blue-ink",
@@ -48,12 +48,23 @@ export function DayBlocks({ items }: { items: BlockItem[] }) {
           <p className="pointer-events-none relative text-[12px] font-semibold opacity-85">{b.label}</p>
           <p className="font-display pointer-events-none relative mt-2 text-[32px] leading-none tabular-nums">{b.value}</p>
           <p className="pointer-events-none relative mt-1 truncate pr-12 text-[12px] opacity-90">{b.sub}</p>
-          <span className="pointer-events-none absolute right-3 top-3 origin-top-right scale-[.8]">{art[b.art]}</span>
+          <span className="pointer-events-none absolute right-3 top-3 origin-top-right scale-[.8]">{typeof b.art === "string" && b.art in art ? art[b.art as keyof typeof art] : b.art}</span>
           {b.done ? <span aria-hidden className="pointer-events-none absolute bottom-3 right-3.5 grid size-7 place-items-center rounded-full bg-white/90 text-[13px] font-bold text-ink [animation:pop_.5s_.5s_ease-out_both]">✓</span> : null}
           {b.action ? <span className="absolute bottom-3 right-3">{b.action}</span> : null}
         </div>
       ))}
     </div>
+  );
+}
+
+/** A small ring that fills to the readiness score. */
+function ReadyRing({ score, color }: { score: number; color: string }) {
+  const r = 17, c = 2 * Math.PI * r;
+  return (
+    <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden className="-rotate-90">
+      <circle cx="22" cy="22" r={r} fill="none" stroke="var(--arc-track)" strokeWidth="6" />
+      <circle cx="22" cy="22" r={r} fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - score / 100)} style={{ ["--ring-from" as string]: c, ["--ring-to" as string]: c * (1 - score / 100), animation: "ring-fill 1s cubic-bezier(.3,.8,.3,1) .3s both" }} />
+    </svg>
   );
 }
 
@@ -69,11 +80,19 @@ export function blocksFor(opts: {
   nextMeal: string | null;
   focus: { minutes: number; goal: string | null } | null;
   free: { minutes: number; best: string | null } | null;
+  /** Readiness from wearable data (0–100), shown first. */
+  readiness?: number | null;
   waterAction?: ReactNode;
   dateQuery: string;
 }): BlockItem[] {
   const { t } = opts;
   const out: BlockItem[] = [];
+  if (opts.readiness != null) {
+    const s = opts.readiness;
+    const call = s >= 70 ? t("Train hard today") : s >= 50 ? t("A normal day") : t("Go easy today");
+    const color = s >= 70 ? "var(--green)" : s >= 50 ? "var(--yellow)" : "var(--orange)";
+    out.push({ key: "readiness", tone: "plain", label: t("Readiness"), value: String(s), sub: call, href: "/wearables", art: <ReadyRing score={s} color={color} /> });
+  }
   for (const r of opts.rings) {
     const done = r.pct >= 1;
     if (r.key === "water") {

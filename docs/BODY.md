@@ -15,10 +15,14 @@
   - **Weekly volume** (kilos moved) for 8 weeks, and the last session with delete.
 - Strength sets are part of Fitness: shared exactly like workouts (`strength_sets`, migration `20261228000001`). Run the updated `update-existing-database.sql`.
 
+## Round two
+
+- **Body map, rebuilt in real 3D** (`src/components/body/body-3d.tsx`, three.js loaded only when the map is on screen): a cel-shaded figurine with ink outlines on a plinth. Drag to spin it any way (it tilts a little too), it turns slowly on its own until touched, and tapping a muscle picks it (it glows). Muscles are coloured by hard sets a week. Beside it the muscles are ranked with bars, and underneath are push vs pull and upper vs lower balance. Without WebGL (or while it loads) a hand-drawn front/back figure (`anatomy.ts`) stands in and flips instead.
+- **Readiness on Today**: the first colour block when your wearable synced last night: the score in a ring with "Train hard today", "A normal day" or "Go easy today".
+- **Fuel ring on Food**: four rings (calories, protein, carbs, fat) filling towards your goals, with a headline: "Protein hit." or "N g protein to go." With no protein goal set it uses 1.6 g per kg of your latest weight. A "Training day" tag shows when you logged a workout or lifts that day.
+
 ## Next, from the two reels (in Hearth's format)
 
-1. Readiness on Today (a block next to water), with a one-line "train hard / go easy" call.
-2. Fueling: a daily calorie ring with protein, carbs and fat bars against targets, set from the recomp goal (deficit on rest days, more carbs on training days).
 3. A training week: planned sessions (lift, run, pilates and mobility) on the calendar next to meetings, with a progress grid of sessions done by type.
 4. Sleep, HRV and resting heart rate cards with your baseline band (Health Connect already brings these in).
 5. Progress photos and a monthly "how your body changed" recap (weight, waist, lean mass, lifts).
