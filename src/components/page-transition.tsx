@@ -30,7 +30,7 @@ export function PageTransition({ children }: { children: ReactNode }) {
       exit={{ "tab-forward": "tab-forward", "tab-back": "tab-back", default: "none" }}
       default="none"
     >
-      <div>{children}</div>
+      <div className="page-rise">{children}</div>
     </ViewTransition>
   );
 }

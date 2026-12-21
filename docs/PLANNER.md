@@ -88,3 +88,7 @@ Existing databases: run `supabase/setup/update-existing-database.sql` in the Sup
 ## Jar deposit reminders
 
 A jar can carry a reminder day (1 to 28) and an optional suggested top-up amount, set from Edit jar. At the daily hour, under the "Plan and chores" notification setting, Hearth sends "Time to top up" on that day and one gentle follow-up three days later, and only while nothing has been put in that month since the reminder day. Shared jars remind both of you. The timing lives in `src/modules/jars/remind.ts`. Run the updated `update-existing-database.sql` for the new `jars.remind_day` and `jars.remind_amount` columns.
+
+## Motion polish (all screens)
+
+Shared in `globals.css` and `ui.tsx`, so every screen gets them without changes: screen blocks rise in one after another (`.page-rise`), progress bars grow from the left, whole-number stat tiles count up (`CountUp`), tappable cards lift on hover, ticked checkboxes pop, empty-state art drifts and page headers carry a soft accent glow. All of it is switched off by the reduced-motion setting.

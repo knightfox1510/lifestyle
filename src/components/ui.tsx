@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
 export function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
@@ -11,7 +11,7 @@ export function Card({ className, interactive, ...props }: ComponentProps<"secti
     <section
       className={cx(
         "rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] sm:p-5",
-        interactive && "pressable cursor-pointer hover:bg-surface-2/60",
+        interactive && "pressable card-lift cursor-pointer hover:bg-surface-2/60",
         className,
       )}
       {...props}
@@ -34,7 +34,7 @@ export function Spinner({ className }: { className?: string }) {
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="header-glow mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em]">{title}</h1>
         {subtitle ? <p className="mt-1.5 max-w-prose text-sm text-fg-muted">{subtitle}</p> : null}
@@ -135,7 +135,7 @@ export function Notice({ children, tone = "neutral" }: { children: ReactNode; to
 /** A soft illustration for empty screens: layered rings around a sparkle, in the theme's colours. */
 function EmptyArt() {
   return (
-    <svg width="96" height="72" viewBox="0 0 96 72" fill="none" aria-hidden className="mb-1">
+    <svg width="96" height="72" viewBox="0 0 96 72" fill="none" aria-hidden className="drift mb-1">
       <ellipse cx="48" cy="62" rx="30" ry="5" fill="var(--fg)" opacity=".06" />
       <circle cx="48" cy="34" r="26" fill="var(--accent-soft)" style={{ animation: "pop .5s ease-out both" }} />
       <circle cx="48" cy="34" r="17" fill="var(--surface)" stroke="var(--accent)" strokeOpacity=".35" strokeWidth="1.5" strokeDasharray="3 4" />
@@ -181,8 +181,18 @@ export function StatTile({ label, value, icon, tint = "var(--accent)", hint }: {
         {icon ? <span className="grid size-7 place-items-center rounded-lg [&_svg]:size-4" style={{ background: `color-mix(in oklab, ${tint} 16%, var(--surface))`, color: `color-mix(in oklab, ${tint} 78%, var(--fg))` }} aria-hidden>{icon}</span> : null}
         <p className="min-w-0 text-xs leading-tight text-fg-muted">{label}</p>
       </div>
-      <p className="mt-1.5 text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
+      <p className="mt-1.5 text-2xl font-semibold tabular-nums tracking-tight">{typeof value === "number" && Number.isInteger(value) && value >= 0 && value < 1e6 ? <CountUp n={value} /> : value}</p>
       {hint ? <p className="text-[11px] text-fg-muted">{hint}</p> : null}
     </div>
+  );
+}
+
+/** A whole number that counts up when it appears. The real number is in text for screen readers. */
+export function CountUp({ n }: { n: number }) {
+  return (
+    <>
+      <span className="sr-only">{n}</span>
+      <span aria-hidden className="count" style={{ "--n": n } as CSSProperties} />
+    </>
   );
 }
