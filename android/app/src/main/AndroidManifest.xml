@@ -14,13 +14,43 @@
         android:usesCleartextTraffic="false"
         android:theme="@style/Theme.Hearth">
 
+        <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
+
+        <!-- The app: Hearth full-screen (Trusted Web Activity). -->
         <activity
-            android:name=".MainActivity"
+            android:name=".HearthActivity"
             android:exported="true"
-            android:launchMode="singleTop">
+            android:label="@string/app_name"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.Hearth">
+            <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://hearth-nine-lake.vercel.app/" />
+            <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/hearth_cream" />
+            <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/hearth_cream" />
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Links to the site open in the app. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="hearth-nine-lake.vercel.app" />
+            </intent-filter>
+        </activity>
+
+        <!-- Widget settings: pairing the widgets with your account. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/widget_settings"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hearth-widget" android:host="setup" />
             </intent-filter>
             <!-- hearth-widget://pair?host=…&token=… from Settings → Phone widgets -->
             <intent-filter>

@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.hearth.widgets",
+      "sha256_cert_fingerprints": ["B9:4D:42:F3:F0:71:3E:DE:AE:3C:4C:28:45:B7:36:D2:7D:88:DE:68:B6:17:6C:10:03:C7:E0:B5:2D:21:FC:50"]
+    }
+  }
+]
