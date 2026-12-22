@@ -85,14 +85,15 @@ export function ScreenHero({ kicker, title, subtitle, scene = "hills", children,
         <circle cx="40" cy="40" r="18" fill="var(--sky-sun)" />
       </svg>
       <Scene variant={scene} />
+      {/* The title keeps clear of the sun (top right); long titles wrap instead of running under it. */}
       <div className={cx("relative", scene === "peaks" ? "pb-28" : "pb-16")}>
         {kicker ? <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-fg/70">{kicker}</p> : null}
         {inline ? (
-          <h2 className="font-display text-[32px] leading-[0.95]">{title}<span className="text-orange">.</span></h2>
+          <h2 className="pr-[72px] font-display text-[32px] leading-[0.95]">{title}<span className="text-orange">.</span></h2>
         ) : (
-          <h1 className="text-[40px] leading-[0.95] tracking-[-0.04em]">{title}<span className="text-orange">.</span></h1>
+          <h1 className="pr-[72px] text-[40px] leading-[0.95] tracking-[-0.04em]">{title}<span className="text-orange">.</span></h1>
         )}
-        {subtitle ? <p className="mt-2 max-w-[36ch] text-[13px] text-fg/75">{subtitle}</p> : null}
+        {subtitle ? <p className="mt-2 max-w-[36ch] pr-[72px] text-[13px] text-fg/75 sm:pr-0">{subtitle}</p> : null}
         {children}
       </div>
     </Tag>
