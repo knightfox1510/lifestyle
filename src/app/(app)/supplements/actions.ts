@@ -146,7 +146,7 @@ export async function saveSupplementNutrients(id: string, ownerId: string, input
       .update({ nutrients: parsed.data.nutrients, serving_label: parsed.data.serving_label, nutrients_source: parsed.data.source })
       .eq("id", id)
       .eq("owner_id", ownerId);
-    if (error) return { error: "Couldn't save. If you set up Hearth earlier, run update-existing-database.sql in Supabase first." };
+    if (error) return { error: "Couldn't save. If you set up Daybeat earlier, run update-existing-database.sql in Supabase first." };
   } catch (e) {
     return { error: errorMessage(e) };
   }

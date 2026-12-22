@@ -683,7 +683,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       return (
         <WidgetFrame tone={tone} size={size} title="Today's plan" href="/plan/tasks">
           {rows.length === 0 ? (
-            <Link href="/plan/tasks" className="text-sm text-fg-muted hover:underline">{t("Nothing planned. Add a task and let Hearth fit it in.")}</Link>
+            <Link href="/plan/tasks" className="text-sm text-fg-muted hover:underline">{t("Nothing planned. Add a task and let Daybeat fit it in.")}</Link>
           ) : (
             <>
               <p className="text-xs text-fg-muted">{t("{done} of {total} done", { done: rows.length - open.length, total: rows.length })}</p>

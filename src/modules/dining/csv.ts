@@ -109,7 +109,7 @@ const cell = (v: unknown) => {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-/** A menu as CSV (opens in Excel/Sheets, and imports back into Hearth). */
+/** A menu as CSV (opens in Excel/Sheets, and imports back into Daybeat). */
 export function menuToCsv(dishes: Partial<CsvDish>[]) {
   const head = ["Section", "Dish", "Price", "Veg", "Serves", "Calories", "Protein", "Carbs", "Fat", "Description"];
   const lines = dishes.map((d) => [d.section, d.name, d.price, d.veg == null ? "" : d.veg ? "veg" : "non-veg", d.serves ?? 1, d.calories, d.protein_g, d.carbs_g, d.fat_g, d.description].map(cell).join(","));

@@ -1,6 +1,6 @@
-<p align="center"><img src="public/icons/icon.svg" width="96" alt="Hearth logo"></p>
+<p align="center"><img src="public/icons/icon.svg" width="96" alt="Daybeat logo"></p>
 
-# Hearth: household lifestyle PWA
+# Daybeat: household lifestyle PWA
 
 An installable web app (phone and laptop) for tracking household and partner life: health, food, routines and more. Personal data is private by default, and each person chooses which features their partner can see or edit. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the full plan.
 
@@ -60,17 +60,17 @@ An installable web app (phone and laptop) for tracking household and partner lif
 - **AI reliability:** every AI feature retries automatically and falls back to a lighter model when Google is busy, and errors say what actually went wrong (free limit reached, busy, bad key). The household owner picks **Standard (Flash)** or **Best (Pro)** in Settings → Household, which also has a **Test AI** button.
 - **Sign-in:** the email has a 6-digit code as well as a link, so it works whichever browser or app opens it. The link goes to a confirm page, so email scanners can't use it up.
 - **Supplements count toward nutrition:** each supplement can hold what one dose contains. Pick a common Indian product (Shelcal, D3 60K, methylcobalamin, Orofer XT, Limcee, whey…), scan the label, or type the amounts. On days you tick it, it adds to the food diary's vitamins & minerals (shown as "food + supplements") and protein, the weekly report and AI suggestions.
-- **Pantry follows your cooking:** after "We cooked this" or logging a home-cooked meal, Hearth asks which pantry items you used (Used up / Running low / Some left). Nothing changes until you tap.
+- **Pantry follows your cooking:** after "We cooked this" or logging a home-cooked meal, Daybeat asks which pantry items you used (Used up / Running low / Some left). Nothing changes until you tap.
 - **Out of stock → grocery list:** pantry items can be marked **Running low** (stays in the pantry, goes on the list) or **Used up + rebuy**, and ★ **staples** always go back on the list. From the grocery list, "Running out of something?" marks pantry items out or low, and **Put in pantry & clear** moves bought items into the pantry.
 - **Notifications:** Web Push on Android, desktop and installed iOS apps, covering medicine doses, classes, expiring food, documents, subscriptions, maintenance and vaccinations. Per-type switches, a daily reminder hour and quiet hours. **Water reminders** (opt-in): a daily target, interval and active hours; they only fire when you're behind pace and haven't drunk in the last 45 minutes, end in the early evening by default (fewer night-time bathroom trips), and have a **+250 ml** button that logs without opening the app. A **Water** Home widget has +250 / +500 ml buttons. A scheduled job calls `/api/cron/tick`, and every notification is sent at most once.
 - **Weekly summary:** a Sunday-evening AI recap (wins, things to watch, what's coming up), also available on demand.
 - **Couples' watchlist:** shows and movies with each person's season/episode, a warning when someone is ahead on a show you watch together, ratings, and a backlog.
-- **Takeout & dining vault:** favourite places with their **menus imported from Zomato/Swiggy screenshots, a paper-menu photo or pasted text**. AI reads dishes, prices, veg/non-veg and sections and estimates per-person calories and macros; you review before saving, and re-importing updates the menu. You can search each menu, **log any dish** to the food diary with a portion (whole, half, shared), and use **"Suggest from here"** for per-person picks from one restaurant. The food diary has a "From a restaurant menu" picker, and Quick log uses saved dishes' numbers. On Android, screenshots can be shared straight into Hearth from the share sheet. (Zomato has no public menu API; Swiggy's partner program is noted in the roadmap.)
+- **Takeout & dining vault:** favourite places with their **menus imported from Zomato/Swiggy screenshots, a paper-menu photo or pasted text**. AI reads dishes, prices, veg/non-veg and sections and estimates per-person calories and macros; you review before saving, and re-importing updates the menu. You can search each menu, **log any dish** to the food diary with a portion (whole, half, shared), and use **"Suggest from here"** for per-person picks from one restaurant. The food diary has a "From a restaurant menu" picker, and Quick log uses saved dishes' numbers. On Android, screenshots can be shared straight into Daybeat from the share sheet. (Zomato has no public menu API; Swiggy's partner program is noted in the roadmap.)
 - **Travel:** trips from idea to booked, a day-by-day itinerary with links, bookings and costs vs budget. Packing lists with built-in templates (international flight, weekend, drone & camera gear, beach) and your own saved ones. An AI planner suggests an itinerary, packing list and tips.
 - **Occasions & gifts:** birthdays and anniversaries with ages and years, plus reminders. **Gift ideas are private to their author**, enforced in the database, so surprises stay surprises.
 - **Wearables:** import Zepp/Amazfit CSV exports (activity, sleep, heart rate) or any CSV with a date column, or sync automatically. A per-user token webhook (`POST /api/ingest/wearable`) works with Health Connect / Apple Health automations. Shows steps, sleep and resting HR charts and feeds AI context.
 - **Privacy & data:**
-  - Device app lock with a passkey (fingerprint, face or device PIN) or a Hearth PIN, with an auto-lock timeout.
+  - Device app lock with a passkey (fingerprint, face or device PIN) or a Daybeat PIN, with an auto-lock timeout.
   - Full JSON export.
   - Account deletion that hands household ownership to your partner.
 - **Households:** belong to several households and switch between them. Onboarding lets you pick which features to turn on, and Home shows a "Getting started" checklist.

@@ -246,7 +246,7 @@ export function MenuImport({ placeId, placeName, initialFiles, initialText, onDo
         </div>
       ) : null}
       {showText ? (
-        <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={300000} className="min-h-24" placeholder="Paste menu text (from a website, PDF or the “Copy menu to Hearth” button)… Long menus are read in parts." />
+        <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={300000} className="min-h-24" placeholder="Paste menu text (from a website, PDF or the “Copy menu to Daybeat” button)… Long menus are read in parts." />
       ) : (
         <button type="button" className="text-xs text-fg-muted underline" onClick={() => setShowText(true)}>or paste menu text instead</button>
       )}

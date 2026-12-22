@@ -53,7 +53,7 @@ export async function updateJar(id: string, input: Record<string, unknown>): Pro
 
 const entrySchema = z.object({ amount: money, direction: z.enum(["in", "out"]), note: z.preprocess(blank, z.string().trim().max(120).nullable()) });
 
-/** Put money in, or take it out (never more than is in the jar). Only what you type: Hearth never connects to a bank. */
+/** Put money in, or take it out (never more than is in the jar). Only what you type: Daybeat never connects to a bank. */
 export async function addEntry(jarId: string, input: { amount: number | string; direction: "in" | "out"; note?: string | null }): Promise<ActionResult & { balance?: number }> {
   const parsed = entrySchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };

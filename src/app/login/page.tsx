@@ -17,7 +17,7 @@ export default async function LoginPage() {
         <Link href="/" className="absolute left-4 top-4 rounded-full px-3 py-2 text-[14px] font-medium text-fg-muted hover:bg-surface-2 hover:text-fg">← {t("Back to home")}</Link>
         <div className="space-y-2 text-center">
           <LogoMark className="mx-auto size-16 drop-shadow" />
-          <h1 className="text-[28px] font-display tracking-[-0.03em]">{t("Welcome to Hearth")}</h1>
+          <h1 className="text-[28px] font-display tracking-[-0.03em]">{t("Welcome to Daybeat")}</h1>
           <p className="text-sm text-fg-muted">{t("Health, food and household life, in one place, for you and your partner.")}</p>
         </div>
         <Suspense>

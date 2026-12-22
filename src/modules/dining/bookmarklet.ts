@@ -1,21 +1,21 @@
 /**
- * "Copy menu to Hearth": a bookmark you click on a restaurant page you've
+ * "Copy menu to Daybeat": a bookmark you click on a restaurant page you've
  * opened yourself (Swiggy, Zomato, a restaurant's own site). It opens the
  * collapsed menu sections, scrolls so every dish loads, copies the page text
- * (with veg/non-veg labels) and hands it to a Hearth tab. No crawling, no
+ * (with veg/non-veg labels) and hands it to a Daybeat tab. No crawling, no
  * logins: it only reads the one page you're looking at.
  */
 
 /**
  * Runs in the restaurant's page. Plain JavaScript in a string (not compiled
- * by the app's build), with __HEARTH__ replaced by Hearth's origin.
+ * by the app's build), with __HEARTH__ replaced by Daybeat's origin.
  */
 const GRAB = String.raw`(function () {
   var H = "__HEARTH__";
   var w = window.open(H + "/dining/from-page", "_blank");
   var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   var note = document.createElement("div");
-  note.textContent = "Hearth: copying the menu…";
+  note.textContent = "Daybeat: copying the menu…";
   note.style.cssText = "position:fixed;z-index:2147483647;top:12px;right:12px;max-width:320px;background:#111;color:#fff;padding:10px 14px;border-radius:10px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 20px rgba(0,0,0,.3)";
   document.body.appendChild(note);
   (async function () {
@@ -45,7 +45,7 @@ const GRAB = String.raw`(function () {
     walk(root);
     var text = out.join("").replace(/[ \t]+\n/g, "\n").replace(/\n{2,}/g, "\n").trim().slice(0, 300000);
     var data = { type: "hearth-menu", title: document.title, url: location.href, text: text };
-    note.textContent = "Hearth: menu copied (" + Math.round(text.length / 1000) + "k characters). Switch to the Hearth tab.";
+    note.textContent = "Daybeat: menu copied (" + Math.round(text.length / 1000) + "k characters). Switch to the Daybeat tab.";
     var sent = false;
     window.addEventListener("message", function (e) {
       if (e.origin === H && e.data === "hearth-ready" && !sent && e.source) { e.source.postMessage(data, H); sent = true; }
@@ -54,16 +54,16 @@ const GRAB = String.raw`(function () {
       if (sent) return;
       var a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
-      a.download = "hearth-menu.json";
+      a.download = "daybeat-menu.json";
       a.click();
-      note.textContent = "Hearth: couldn't reach the Hearth tab, so the menu was downloaded as hearth-menu.json. Upload it on the Hearth tab.";
+      note.textContent = "Daybeat: couldn't reach the Daybeat tab, so the menu was downloaded as daybeat-menu.json. Upload it on the Daybeat tab.";
       if (!w) window.open(H + "/dining/from-page", "_blank");
     }, 15000);
     setTimeout(function () { note.remove(); }, 30000);
   })();
 })()`;
 
-/** The bookmark's address for this Hearth. */
+/** The bookmark's address for this Daybeat. */
 export function bookmarkletHref(origin: string) {
   const code = GRAB.replace(/__HEARTH__/g, origin.replace(/[^\w:/.\-]/g, ""));
   return `javascript:${encodeURIComponent(`${code};void 0`)}`;

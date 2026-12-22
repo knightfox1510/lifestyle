@@ -18,14 +18,14 @@ const body = z.object({
  * The daily Health Connect sync, called by the Google Apps Script in your
  * Drive. The script sends the export's Drive file id and a short-lived
  * Google token (not the file: exports are far bigger than Apps Script can
- * send). Hearth reads only the database out of the zip, straight from Drive,
+ * send). Daybeat reads only the database out of the zip, straight from Drive,
  * saves new days and weigh-ins, and records the result for the Wearables page.
  */
 export async function POST(request: Request) {
   const who = await ingestUser(request);
   if (!who) return NextResponse.json({ error: "Invalid token" }, { status: 401 });
   const parsed = body.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Invalid body. Copy the latest sync script from Hearth → Wearables." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Invalid body. Copy the latest sync script from Daybeat → Wearables." }, { status: 400 });
   const { admin, userId, householdId, tz } = who;
   const { fileId, accessToken, name, modified } = parsed.data;
 
@@ -58,5 +58,5 @@ export async function POST(request: Request) {
     }
   });
 
-  return NextResponse.json({ started: true, message: "Hearth is reading the export now. The result shows on the Wearables page in a few minutes." }, { status: 202 });
+  return NextResponse.json({ started: true, message: "Daybeat is reading the export now. The result shows on the Wearables page in a few minutes." }, { status: 202 });
 }

@@ -36,5 +36,5 @@ async function alertAdmins(message: string, path: string | null) {
   const ids = await adminUserIds();
   const hour = new Date().toISOString().slice(0, 13);
   const db = createAdminClient();
-  await Promise.allSettled(ids.map((id) => notifyUser(db, id, { kind: "app_error", refKey: `error:${hour}`, title: "⚠️ Hearth ran into a problem", body: `${path ?? "?"}: ${message.slice(0, 120)}`, url: "/admin#errors" })));
+  await Promise.allSettled(ids.map((id) => notifyUser(db, id, { kind: "app_error", refKey: `error:${hour}`, title: "⚠️ Daybeat ran into a problem", body: `${path ?? "?"}: ${message.slice(0, 120)}`, url: "/admin#errors" })));
 }

@@ -52,7 +52,7 @@ export async function sendTestNotification(): Promise<ActionResult> {
   const res = await notifyUser(createAdminClient(), session.userId, {
     kind: "test",
     refKey: `test:${Date.now()}`,
-    title: "Hearth notifications work 🎉",
+    title: "Daybeat notifications work 🎉",
     body: "You'll get reminders here.",
     url: "/settings/notifications",
   });

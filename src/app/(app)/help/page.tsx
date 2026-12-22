@@ -14,17 +14,17 @@ export default async function HelpPage({ searchParams }: PageProps<"/help">) {
   const t = await getT(session);
   const from = (await searchParams).from;
   const faq: [string, React.ReactNode][] = [
-    [t("How do I log quickly?"), <>{t("Tap Log (the + button), or say it: “two rotis and dal”, “walked 30 minutes”, “drank a glass of water”. Hearth sorts it into the right place.")}</>],
+    [t("How do I log quickly?"), <>{t("Tap Log (the + button), or say it: “two rotis and dal”, “walked 30 minutes”, “drank a glass of water”. Daybeat sorts it into the right place.")}</>],
     [t("Who can see my data?"), <>{t("Only you, until you share. Each feature has its own setting in")} <Link className="text-accent underline" href="/settings/sharing">{t("Settings → Sharing")}</Link>. {t("Private log, progress photos and occasions are never shared.")}</>],
-    [t("Reminders aren't arriving"), <>{t("Turn on notifications for this phone in")} <Link className="text-accent underline" href="/settings/notifications">{t("Settings → Notifications")}</Link>. {t("On Android, also allow Hearth in battery settings (Unrestricted), or the phone may hold them back.")}</>],
+    [t("Reminders aren't arriving"), <>{t("Turn on notifications for this phone in")} <Link className="text-accent underline" href="/settings/notifications">{t("Settings → Notifications")}</Link>. {t("On Android, also allow Daybeat in battery settings (Unrestricted), or the phone may hold them back.")}</>],
     [t("Too many features?"), <>{t("Hide what you don't use in")} <Link className="text-accent underline" href="/settings/features">{t("My features")}</Link>. {t("Nothing is deleted, and your partner keeps theirs.")}</>],
-    [t("How does AI work, and what does it cost?"), <>{t("AI reads only what you send it (a meal photo, a question). It's part of Hearth Plus, or free with your own Google Gemini key:")} <Link className="text-accent underline" href="/settings/plus">{t("Hearth Plus")}</Link>.</>],
-    [t("Using Hearth on more than one phone"), <>{t("Sign in with the same email on each. Everything syncs; app lock and widgets are set per phone.")}</>],
+    [t("How does AI work, and what does it cost?"), <>{t("AI reads only what you send it (a meal photo, a question). It's part of Daybeat Plus, or free with your own Google Gemini key:")} <Link className="text-accent underline" href="/settings/plus">{t("Daybeat Plus")}</Link>.</>],
+    [t("Using Daybeat on more than one phone"), <>{t("Sign in with the same email on each. Everything syncs; app lock and widgets are set per phone.")}</>],
     [t("Download or delete my data"), <>{t("Both are in")} <Link className="text-accent underline" href="/settings/privacy">{t("Privacy & data")}</Link>. {t("Spreadsheets or JSON; deletion is immediate and permanent.")}</>],
   ];
   return (
     <div className="space-y-4">
-      <ScreenHero title={t("Help")} subtitle={t("Quick answers, and a direct line to the people who make Hearth.")} />
+      <ScreenHero title={t("Help")} subtitle={t("Quick answers, and a direct line to the people who make Daybeat.")} />
       <Card className="!p-0">
         <ul className="divide-y divide-border">
           {faq.map(([q, a]) => (

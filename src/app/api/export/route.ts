@@ -70,7 +70,7 @@ export async function GET(request: Request) {
   if (asSheets) {
     // One spreadsheet (CSV) per list, in a zip: opens in Excel, Google Sheets or Numbers.
     const entries: Record<string, Uint8Array> = {
-      "README.txt": strToU8(`Hearth export for ${session.email ?? session.me.display_name}, ${date}.\nEach file is one list. "mine" is what you recorded; "household" is what your household shares.\nLinks to medical files and progress photos work for 24 hours.\n`),
+      "README.txt": strToU8(`Daybeat export for ${session.email ?? session.me.display_name}, ${date}.\nEach file is one list. "mine" is what you recorded; "household" is what your household shares.\nLinks to medical files and progress photos work for 24 hours.\n`),
     };
     for (const [t, rows] of Object.entries(personal)) if (rows.length) entries[`mine/${t}.csv`] = strToU8(toCsv(rows as Record<string, unknown>[]));
     for (const [t, rows] of Object.entries(household)) if (rows.length) entries[`household/${t}.csv`] = strToU8(toCsv(rows as Record<string, unknown>[]));
@@ -83,7 +83,7 @@ export async function GET(request: Request) {
 
   const body = {
     exported_at: new Date().toISOString(),
-    app: "Hearth",
+    app: "Daybeat",
     user: { id: session.userId, email: session.email, profile: session.profile },
     household: { id: session.household.id, name: session.household.name, members: session.members },
     personal,

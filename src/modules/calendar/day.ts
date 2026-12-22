@@ -1,5 +1,5 @@
 /**
- * Reads a day's meetings against the rest of Hearth (doses, meals, water,
+ * Reads a day's meetings against the rest of Daybeat (doses, meals, water,
  * workouts) and says what the day actually looks like. Pure: callers pass in
  * what they know. Insight text never contains a meeting title, so it is safe
  * on a lock screen even when titles are hidden.

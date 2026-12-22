@@ -34,10 +34,12 @@ export function Contact() {
 export function SiteFooterLinks() {
   return (
     <nav className="mx-auto flex max-w-3xl flex-wrap gap-x-4 gap-y-1 border-t border-border px-5 py-6 text-[13px] text-fg-muted">
+      <span>{BRAND.name} by {BRAND.company}</span>
       <Link href="/privacy" className="hover:text-fg">Privacy</Link>
       <Link href="/terms" className="hover:text-fg">Terms</Link>
       <Link href="/refunds" className="hover:text-fg">Cancellation &amp; refunds</Link>
       <Link href="/contact" className="hover:text-fg">Contact</Link>
+      <a href={`https://instagram.com/${BRAND.instagram}`} target="_blank" rel="noopener noreferrer" className="hover:text-fg">Instagram</a>
     </nav>
   );
 }

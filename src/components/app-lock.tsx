@@ -8,7 +8,7 @@ import { LogoMark } from "@/components/logo";
 
 /**
  * Device-local app lock. Uses a platform passkey (fingerprint / face / device
- * PIN via WebAuthn with user verification) or a Hearth PIN as fallback.
+ * PIN via WebAuthn with user verification) or a Daybeat PIN as fallback.
  * Settings live in localStorage on this device only; the unlock state is per
  * browser tab session.
  *
@@ -184,7 +184,7 @@ export function AppLockGate() {
   return (
     <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-bg/95 p-6 text-center backdrop-blur-xl" role="dialog" aria-modal="true" aria-label="App locked">
       <LogoMark className="size-14" />
-      <p className="text-lg font-semibold">{sensitive ? "This screen is locked" : "Hearth is locked"}</p>
+      <p className="text-lg font-semibold">{sensitive ? "This screen is locked" : "Daybeat is locked"}</p>
       {sensitive ? <p className="-mt-2 text-sm text-fg-muted">Private screens ask first on this device.</p> : null}
       {config.method === "pin" ? (
         <form onSubmit={(e) => { e.preventDefault(); void unlock(); }} className="flex gap-2">
@@ -226,8 +226,8 @@ export function AppLockSettings() {
       const cred = (await navigator.credentials.create({
         publicKey: {
           challenge: rand(32),
-          rp: { name: "Hearth", id: location.hostname },
-          user: { id: rand(16), name: "hearth-app-lock", displayName: "Hearth app lock" },
+          rp: { name: "Daybeat", id: location.hostname },
+          user: { id: rand(16), name: "hearth-app-lock", displayName: "Daybeat app lock" },
           pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
           authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
           timeout: 60000,
@@ -256,7 +256,7 @@ export function AppLockSettings() {
     return (
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm">
-          ✓ On for {config.scope === "sensitive" ? LOCKABLE.filter((l) => (config.sections ?? DEFAULT_SECTIONS).includes(l.key)).map((l) => l.label).join(", ") : "the whole app"} ({config.method === "passkey" ? "fingerprint / face / device PIN" : "Hearth PIN"}), asks again after {config.timeoutMin} min away. To change it, turn it off and set it up again.
+          ✓ On for {config.scope === "sensitive" ? LOCKABLE.filter((l) => (config.sections ?? DEFAULT_SECTIONS).includes(l.key)).map((l) => l.label).join(", ") : "the whole app"} ({config.method === "passkey" ? "fingerprint / face / device PIN" : "Daybeat PIN"}), asks again after {config.timeoutMin} min away. To change it, turn it off and set it up again.
         </span>
         <Button size="sm" variant="ghost" onClick={async () => {
           try {

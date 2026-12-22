@@ -57,7 +57,7 @@ object Store {
     fun needsRepair(ctx: Context) = plain(ctx).getBoolean("repair", false)
     fun setNeedsRepair(ctx: Context, v: Boolean) = plain(ctx).edit { putBoolean("repair", v) }
 
-    /** Site address for "open Hearth" taps; not secret, so widgets need no keystore. */
+    /** Site address for "open Daybeat" taps; not secret, so widgets need no keystore. */
     fun host(ctx: Context): String? = plain(ctx).getString("host_public", null)
     fun savePublicHost(ctx: Context, host: String) = plain(ctx).edit { putString("host_public", host) }
 

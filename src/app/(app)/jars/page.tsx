@@ -26,7 +26,7 @@ export default async function JarsPage() {
   return (
     <div className="space-y-5">
       {live.length === 0 ? (
-        <EmptyState title={t("Fill your first jar")}>{t("Pick something to save for, set a target, and put money in as you set it aside. Hearth works out when it will fill.")}</EmptyState>
+        <EmptyState title={t("Fill your first jar")}>{t("Pick something to save for, set a target, and put money in as you set it aside. Daybeat works out when it will fill.")}</EmptyState>
       ) : (
         <>
           {live.slice(0, 1).map(({ jar, entries, canWrite }) => {
@@ -50,7 +50,7 @@ export default async function JarsPage() {
                         {pace.state === "funded"
                           ? t("Funded 🎉")
                           : pace.state === "no-data"
-                            ? pace.needPerMonth ? t("Put in about {amount} a month to finish by {date}", { amount: money(pace.needPerMonth), date: fmtDate(jar.target_date!) }) : t("Put something in and Hearth works out when it fills.")
+                            ? pace.needPerMonth ? t("Put in about {amount} a month to finish by {date}", { amount: money(pace.needPerMonth), date: fmtDate(jar.target_date!) }) : t("Put something in and Daybeat works out when it fills.")
                             : `${t("At this pace: {date}", { date: fmtDate(pace.eta) })}${pace.state === "behind" && pace.needPerMonth ? ` · ${t("needs about {amount} a month", { amount: money(pace.needPerMonth) })}` : ""}`}
                       </p>
                     </div>
@@ -98,7 +98,7 @@ export default async function JarsPage() {
           </ul>
         </Card>
       ) : null}
-      <p className="text-[12px] text-fg-muted">{t("Amounts are entered by you. Hearth never connects to a bank.")}</p>
+      <p className="text-[12px] text-fg-muted">{t("Amounts are entered by you. Daybeat never connects to a bank.")}</p>
     </div>
   );
 }

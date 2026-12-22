@@ -394,7 +394,7 @@ async function remindUser(
       for (const t of (data ?? []) as { id: string; title: string; next_due_on: string; remind_days_before: number }[]) {
         const left = daysUntil(t.next_due_on, today)!;
         if (left === t.remind_days_before || left === 0 || left === -1) {
-          await send("maintenance", `maint:${t.id}:${t.next_due_on}:${left}`, `🛠️ ${left < 0 ? tr("{title} is overdue", { title: t.title }) : left === 0 ? tr("{title} is due today", { title: t.title }) : tr("{title} is due in {n} days", { title: t.title, n: left })}`, tr("Mark it done in Hearth when it's finished."), "/maintenance");
+          await send("maintenance", `maint:${t.id}:${t.next_due_on}:${left}`, `🛠️ ${left < 0 ? tr("{title} is overdue", { title: t.title }) : left === 0 ? tr("{title} is due today", { title: t.title }) : tr("{title} is due in {n} days", { title: t.title, n: left })}`, tr("Mark it done in Daybeat when it's finished."), "/maintenance");
         }
       }
     }
@@ -416,7 +416,7 @@ async function remindUser(
       if (!next) continue;
       const left = daysUntil(next, today)!;
       if (left === o.remind_days_before || left === 1 || left === 0) {
-        await send("occasion", `occ:${o.id}:${next}:${left}`, left === 0 ? `🎉 ${tr("{title} is today", { title: o.title })}` : `🎁 ${tr("{title} in {n} day(s)", { title: o.title, n: left })}`, left === 0 ? tr("Don't forget to celebrate!") : tr("Check your gift ideas in Hearth."), "/occasions");
+        await send("occasion", `occ:${o.id}:${next}:${left}`, left === 0 ? `🎉 ${tr("{title} is today", { title: o.title })}` : `🎁 ${tr("{title} in {n} day(s)", { title: o.title, n: left })}`, left === 0 ? tr("Don't forget to celebrate!") : tr("Check your gift ideas in Daybeat."), "/occasions");
       }
     }
   }

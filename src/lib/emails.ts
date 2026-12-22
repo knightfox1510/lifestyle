@@ -74,15 +74,15 @@ async function compose(db: ReturnType<typeof createAdminClient>, p: Person, kind
   const first = p.name.split(" ")[0];
   if (kind === "welcome") {
     return { subject: `Welcome to ${BRAND.name}, ${first}`, body: layout({ userId: p.id, heading: `Welcome, ${first}!`, paras: [
-      "Three things that make Hearth click in the first week:",
+      "Three things that make Daybeat click in the first week:",
       "1. Put it on your phone's home screen (or install the Android app), so it opens like an app.",
       "2. Turn on reminders for medicines, water and an evening check-in: Settings → Notifications.",
       "3. Log by talking: tap Log and say “two rotis and dal” or “walked 30 minutes”.",
       "Anything confusing? Family → You → Help & feedback reaches us directly.",
-    ], button: { label: "Open Hearth", href: BRAND.site } }) };
+    ], button: { label: "Open Daybeat", href: BRAND.site } }) };
   }
   if (kind === "nudge") {
-    return { subject: "Your Hearth is waiting", body: layout({ userId: p.id, heading: `Pick up where you left off, ${first}`, paras: [
+    return { subject: "Your Daybeat is waiting", body: layout({ userId: p.id, heading: `Pick up where you left off, ${first}`, paras: [
       "It's been a few days. No streak guilt: one rest day a week never breaks it, and today is a fine day to start again.",
       "A ten-second start: log a glass of water, or close the day with how you feel.",
     ], button: { label: "Open Today", href: BRAND.site } }) };
@@ -93,7 +93,7 @@ async function compose(db: ReturnType<typeof createAdminClient>, p: Person, kind
     db.from("food_entries").select("id", { count: "exact", head: true }).eq("owner_id", p.id).gte("eaten_at", `${start}T00:00:00Z`).lt("eaten_at", `${today}T00:00:00Z`),
   ]);
   const monthName = new Date(`${start}T12:00:00Z`).toLocaleDateString("en-IN", { month: "long", timeZone: "UTC" });
-  return { subject: `Your ${monthName} in Hearth`, body: layout({ userId: p.id, heading: `${monthName}, in short`, paras: [
+  return { subject: `Your ${monthName} in Daybeat`, body: layout({ userId: p.id, heading: `${monthName}, in short`, paras: [
     closed ? `You closed ${closed} ${closed === 1 ? "day" : "days"}${meals ? ` and logged ${meals} ${meals === 1 ? "meal" : "meals"}` : ""}.` : meals ? `You logged ${meals} ${meals === 1 ? "meal" : "meals"}.` : "A quiet month. That's fine.",
     "Your month-in-review card is in the app, with the highlights.",
   ], button: { label: "See your month", href: `${BRAND.site}/digest/wrap` } }) };

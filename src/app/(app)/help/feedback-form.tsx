@@ -34,7 +34,7 @@ export function FeedbackForm({ from }: { from?: string }) {
         ))}
       </div>
       <Field label={t("Message")}>
-        <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} maxLength={2000} required placeholder={t("What would make Hearth better for you? If something broke, what were you doing?")} />
+        <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} maxLength={2000} required placeholder={t("What would make Daybeat better for you? If something broke, what were you doing?")} />
       </Field>
       <p className="text-[12px] text-fg-muted">{t("Sent with the app version and phone type, to help find problems. Never your entries.")}</p>
       <Button type="submit" pending={pending} disabled={message.trim().length < 3}>{t("Send")}</Button>

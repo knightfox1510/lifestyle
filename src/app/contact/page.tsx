@@ -13,7 +13,8 @@ export default function ContactPage() {
         {BRAND.contact ? <li><b>Email:</b> <a className="text-accent underline" href={`mailto:${BRAND.contact}`}>{BRAND.contact}</a></li> : null}
         {BRAND.phone ? <li><b>Phone:</b> <a className="text-accent underline" href={`tel:${BRAND.phone.replace(/\s/g, "")}`}>{BRAND.phone}</a> (Mon–Fri, 10:00–18:00 IST)</li> : null}
         <li><b>In the app:</b> Family → You → Help &amp; feedback.</li>
-        {BRAND.legalName ? <li><b>Operated by:</b> {BRAND.legalName}</li> : null}
+        <li><b>Instagram:</b> <a className="text-accent underline" href={`https://instagram.com/${BRAND.instagram}`} target="_blank" rel="noopener noreferrer">@{BRAND.instagram}</a></li>
+        <li><b>Operated by:</b> {BRAND.legalName ?? BRAND.company}{BRAND.legalName && BRAND.legalName !== BRAND.company ? ` (${BRAND.company})` : ""}</li>
         {BRAND.address ? <li><b>Address:</b> {BRAND.address}</li> : null}
       </ul>
 

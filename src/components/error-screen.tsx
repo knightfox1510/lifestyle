@@ -37,7 +37,7 @@ export function ErrorScreen({ error, retry }: { error: unknown; retry: () => voi
     <div className="mx-auto flex max-w-sm flex-col items-center gap-3 px-4 py-16 text-center" role="alert">
       <p className="text-[22px] font-semibold tracking-[-0.03em]">Something went wrong</p>
       <p className="text-sm text-fg-muted">
-        {isStaleDeployError(error) ? "Hearth was just updated. Reloading usually fixes this." : "This screen hit a problem. Try again, or reload the app."}
+        {isStaleDeployError(error) ? "Daybeat was just updated. Reloading usually fixes this." : "This screen hit a problem. Try again, or reload the app."}
       </p>
       <div className="mt-2 flex flex-wrap justify-center gap-2">
         <button className="pressable h-11 rounded-full bg-fg px-5 text-[15px] font-medium text-bg" onClick={() => retry()}>Try again</button>
@@ -62,7 +62,7 @@ export function GlobalErrorScreen({ error, retry }: { error: unknown; retry: () 
         <main role="alert" style={{ maxWidth: 360, margin: "0 auto", padding: "80px 16px", textAlign: "center" }}>
           <p style={{ fontSize: 22, fontWeight: 600, margin: 0 }}>Something went wrong</p>
           <p style={{ color: "#6e6d68", fontSize: 14 }}>
-            {isStaleDeployError(error) ? "Hearth was just updated. Reloading usually fixes this." : "The app hit a problem. Try again, or reload."}
+            {isStaleDeployError(error) ? "Daybeat was just updated. Reloading usually fixes this." : "The app hit a problem. Try again, or reload."}
           </p>
           <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 16 }}>
             <button style={{ ...btn, background: "#0d0d0c", color: "#fbfbfa" }} onClick={() => retry()}>Try again</button>

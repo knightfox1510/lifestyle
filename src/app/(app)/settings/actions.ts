@@ -155,7 +155,7 @@ export async function saveAiModel(_: ActionResult | null, form: FormData): Promi
   const session = await getSession();
   if (session.me.role !== "owner") return { error: "Only the household owner can change this." };
   const { error } = await session.supabase.from("households").update({ ai_model: model.data }).eq("id", session.household.id);
-  if (error) return { error: "Couldn't save. If you set up Hearth before November 2026, run update-existing-database.sql in Supabase first." };
+  if (error) return { error: "Couldn't save. If you set up Daybeat before November 2026, run update-existing-database.sql in Supabase first." };
   refreshAll();
   return { ok: true, message: "Saved." };
 }

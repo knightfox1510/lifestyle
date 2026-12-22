@@ -133,7 +133,7 @@ export default async function BodyPage() {
     too_fast: { tone: "orange" as const, title: t("Losing a bit fast"), body: t("Over 1% of your weight a week risks muscle. Eat a little more, keep protein high and keep lifting.") },
     stalled: { tone: "yellow" as const, title: t("Weight has levelled off"), body: t("Flat for weeks: trim about 200 kcal a day or add a walk, and keep lifting.") },
     gaining: { tone: "orange" as const, title: t("Weight is creeping up"), body: t("Check portions and weekends; protein and lifting stay the same.") },
-    early: { tone: "lilac" as const, title: t("Weigh in a few times"), body: t("Three weigh-ins over a week or more and Hearth shows your trend.") },
+    early: { tone: "lilac" as const, title: t("Weigh in a few times"), body: t("Three weigh-ins over a week or more and Daybeat shows your trend.") },
   }[verdict];
   const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
   // Your own goal: the pace you need, when you'd get there, and body fat still to go.
@@ -145,7 +145,7 @@ export default async function BodyPage() {
     on_track: { tone: "green" as const, text: t("On track for your date.") },
     behind: { tone: "orange" as const, text: t("Behind plan.") },
     wrong_way: { tone: "orange" as const, text: t("Heading the wrong way for your goal.") },
-    no_trend: { tone: "lilac" as const, text: t("A few more weigh-ins and Hearth can tell your pace.") },
+    no_trend: { tone: "lilac" as const, text: t("A few more weigh-ins and Daybeat can tell your pace.") },
     no_date: { tone: "blue" as const, text: t("Add a date to see if you're on pace.") },
   };
   const longDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -221,7 +221,7 @@ export default async function BodyPage() {
               ))}
             </ul>
           ) : (
-            <p className="text-[13px] text-fg-muted">{mv.weeks < 6 ? t("After about six weeks of weigh-ins (with sleep, steps, food or lifts logged), Hearth shows which of your habits line up with your weight moving.") : t("Nothing stands out yet: your weeks look alike. Keep logging and this fills in.")}</p>
+            <p className="text-[13px] text-fg-muted">{mv.weeks < 6 ? t("After about six weeks of weigh-ins (with sleep, steps, food or lifts logged), Daybeat shows which of your habits line up with your weight moving.") : t("Nothing stands out yet: your weeks look alike. Keep logging and this fills in.")}</p>
           )}
           <p className="text-[11px] text-fg-muted">{t("From your own weeks, not a rule: they go together, which doesn't prove one causes the other.")}</p>
         </Card>

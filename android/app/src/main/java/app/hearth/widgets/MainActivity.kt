@@ -102,7 +102,7 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
     fun pair() {
         val h = Pairing.normalizeHost(host)
         val t = token.trim()
-        if (h == null) { error = "Enter your Hearth address, like https://hearth.example.com"; return }
+        if (h == null) { error = "Enter your Daybeat address, like https://hearth.example.com"; return }
         if (!Pairing.looksLikeToken(t)) { error = "That key doesn't look right. Copy it again from Settings → Phone widgets."; return }
         busy = true; error = null
         scope.launch {
@@ -120,8 +120,8 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
                 who = s.name; paired = true; token = ""; consumeLink()
             } catch (e: ApiError) {
                 error = when {
-                    e.unauthorized -> "Hearth didn't accept that key. It may have been removed."
-                    e.status == 0 -> "Couldn't reach Hearth. Check the address and your connection."
+                    e.unauthorized -> "Daybeat didn't accept that key. It may have been removed."
+                    e.status == 0 -> "Couldn't reach Daybeat. Check the address and your connection."
                     else -> e.message ?: "Something went wrong"
                 }
             } finally { busy = false }
@@ -133,7 +133,7 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(24.dp))
-        Text("Hearth widgets", style = MaterialTheme.typography.headlineMedium)
+        Text("Daybeat widgets", style = MaterialTheme.typography.headlineMedium)
         Text(
             if (paired) "Paired${who?.let { " as $it" } ?: ""}. Your widgets update by themselves." else "Water, today's goals, doses and groceries on your home screen.",
             style = MaterialTheme.typography.bodyMedium,
@@ -142,8 +142,8 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
         if (!paired) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("In Hearth open Settings → Phone widgets → Pair this phone, then tap “Open in the widget app”. Or type them here.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(host, { host = it }, label = { Text("Hearth address") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                    Text("In Daybeat open Settings → Phone widgets → Pair this phone, then tap “Open in the widget app”. Or type them here.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(host, { host = it }, label = { Text("Daybeat address") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                     OutlinedTextField(token, { token = it }, label = { Text("Key (starts with hw_)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     Button(onClick = { pair() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(if (busy) "Checking…" else if (link != null) "Pair this phone" else "Pair") }
@@ -153,7 +153,7 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Add a widget", style = MaterialTheme.typography.titleMedium)
-                    Text("Your launcher asks where to put it. You can also touch and hold the home screen → Widgets → Hearth.", style = MaterialTheme.typography.bodySmall)
+                    Text("Your launcher asks where to put it. You can also touch and hold the home screen → Widgets → Daybeat.", style = MaterialTheme.typography.bodySmall)
                     PinButton("Today (4×2)", TodayWidgetReceiver::class.java)
                     PinButton("Water (2×2)", WaterWidgetReceiver::class.java)
                     PinButton("Groceries (2×3)", GroceryWidgetReceiver::class.java)
@@ -180,7 +180,7 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("This phone", style = MaterialTheme.typography.titleMedium)
-                    Text(if (Store.needsRepair(ctx)) "Hearth no longer accepts this key. Remove it and pair again." else "Medicine names are shown or hidden from Settings → Phone widgets in Hearth.", style = MaterialTheme.typography.bodySmall)
+                    Text(if (Store.needsRepair(ctx)) "Daybeat no longer accepts this key. Remove it and pair again." else "Medicine names are shown or hidden from Settings → Phone widgets in Daybeat.", style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(
                         onClick = {
                             scope.launch {

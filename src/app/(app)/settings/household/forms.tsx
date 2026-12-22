@@ -60,7 +60,7 @@ export function AiSettings({
       {isOwner ? (
         <>
           <form action={modelAction} className="flex flex-wrap items-end gap-2">
-            <Field label="AI model" className="min-w-60 flex-1" hint="If the chosen model is busy, Hearth retries and then falls back to a lighter one automatically.">
+            <Field label="AI model" className="min-w-60 flex-1" hint="If the chosen model is busy, Daybeat retries and then falls back to a lighter one automatically.">
               <Select name="ai_model" defaultValue={model}>
                 <option value="standard">Standard (Flash): faster, more free requests</option>
                 <option value="best">Best (Pro) for health reasoning only (coach, visit summary, medicine checks): about 4× the cost; everything else stays on Flash</option>

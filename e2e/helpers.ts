@@ -6,7 +6,7 @@ export const ready = Boolean(process.env.E2E_BASE_URL && process.env.NEXT_PUBLIC
 /**
  * Signs the test account in through the real email-link page: the admin key
  * makes a one-time magic link (no email is sent), then the page's own
- * "Sign in to Hearth" button is pressed, exactly as a person would.
+ * "Sign in to Daybeat" button is pressed, exactly as a person would.
  */
 export async function signIn(page: Page) {
   const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
@@ -16,7 +16,7 @@ export async function signIn(page: Page) {
   const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email: process.env.E2E_EMAIL! });
   if (error || !data.properties?.hashed_token) throw new Error(`Couldn't make a sign-in link: ${error?.message}`);
   await page.goto(`/auth/confirm?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=magiclink`);
-  await page.getByRole("button", { name: "Sign in to Hearth" }).click();
+  await page.getByRole("button", { name: "Sign in to Daybeat" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/auth") && !u.pathname.startsWith("/login"));
   // First run: agree to the terms, as a person would.
   if (page.url().includes("/consent")) {

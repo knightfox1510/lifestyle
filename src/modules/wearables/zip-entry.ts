@@ -101,5 +101,5 @@ export async function entryDataRange(read: ReadRange, entry: ZipEntry): Promise<
 export function inflateEntry(compressed: ReadableStream<Uint8Array>, entry: ZipEntry): ReadableStream<Uint8Array> {
   if (entry.method === 0) return compressed;
   if (entry.method === 8) return compressed.pipeThrough(new DecompressionStream("deflate-raw") as unknown as ReadableWritablePair<Uint8Array, Uint8Array>);
-  throw new Error(`The zip uses a compression method Hearth can't read (${entry.method}).`);
+  throw new Error(`The zip uses a compression method Daybeat can't read (${entry.method}).`);
 }

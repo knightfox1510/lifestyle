@@ -66,7 +66,7 @@ export function ServiceWorker() {
   if (!waiting) return null;
   return (
     <div role="status" className="fixed inset-x-3 top-[calc(env(safe-area-inset-top)+10px)] z-[60] mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-fg px-4 py-3 text-[14px] text-bg shadow-lg [animation:toast-in_.25s_ease-out]">
-      <span>{t("A new version of Hearth is ready.")}</span>
+      <span>{t("A new version of Daybeat is ready.")}</span>
       <button className="shrink-0 rounded-full bg-bg px-3 py-1.5 text-[13px] font-medium text-fg" onClick={() => waiting.postMessage("SKIP_WAITING")}>
         {t("Reload")}
       </button>

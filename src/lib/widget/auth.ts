@@ -69,7 +69,7 @@ export async function authenticateWidget(request: Request): Promise<WidgetCtx | 
     }
     const { data: profile, error: profError } = await db.from("profiles").select("display_name, timezone, active_household_id").eq("id", tok.user_id).single();
     if (profError) return json({ error: "Temporarily unavailable" }, 503, { "Retry-After": "30" });
-    if (!profile?.active_household_id) return json({ error: "Finish setting up your household in Hearth first" }, 409);
+    if (!profile?.active_household_id) return json({ error: "Finish setting up your household in Daybeat first" }, 409);
     hit = {
       ctx: {
         tokenId: tok.id,

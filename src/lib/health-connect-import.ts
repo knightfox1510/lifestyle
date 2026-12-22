@@ -32,7 +32,7 @@ export async function readHealthConnectZip(src: ZipSource, tz: string, sinceDay?
   const name = pickDbEntry(entries.map((e) => e.name));
   const entry = entries.find((e) => e.name === name);
   if (!entry) throw new Error("No .db file inside the zip. Is this a Health Connect export?");
-  if (entry.size > MAX_DB_BYTES) throw new Error(`The database in the export is ${Math.round(entry.size / 1048576)} MB unzipped, more than Hearth can read in one go (${MAX_DB_BYTES / 1048576} MB).`);
+  if (entry.size > MAX_DB_BYTES) throw new Error(`The database in the export is ${Math.round(entry.size / 1048576)} MB unzipped, more than Daybeat can read in one go (${MAX_DB_BYTES / 1048576} MB).`);
   const range = await entryDataRange(src.read, entry);
   const dir = await mkdtemp(join(tmpdir(), "hc-"));
   const file = join(dir, "export.db");
@@ -134,7 +134,7 @@ export async function saveHealthConnect(db: SupabaseClient, ownerId: string, hou
 /**
  * Workout sessions from the band or phone become workouts in Fitness, so
  * they count toward weekly goals. Each is saved once (keyed by its start
- * time), edits made in Hearth are kept, and a day where that kind of workout
+ * time), edits made in Daybeat are kept, and a day where that kind of workout
  * was already logged by hand isn't doubled.
  */
 export async function saveSessions(db: SupabaseClient, ownerId: string, householdId: string, sessions: HcSession[]) {

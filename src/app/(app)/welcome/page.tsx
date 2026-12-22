@@ -36,7 +36,7 @@ export default async function WelcomePage() {
         steps={[
           {
             title: t("What are you here for?"),
-            intro: t("Pick one or more. Hearth shows just those features; the rest are hidden for you (not deleted, and not for your partner)."),
+            intro: t("Pick one or more. Daybeat shows just those features; the rest are hidden for you (not deleted, and not for your partner)."),
             body: (
               <div className="space-y-3">
               <PackPicker auto initial={initialPacks} />
@@ -90,7 +90,7 @@ export default async function WelcomePage() {
             ),
           }] : []),
           {
-            title: t("Put Hearth on your home screen"),
+            title: t("Put Daybeat on your home screen"),
             intro: t("Installed, it opens like an app and can remind you about medicines, water and the evening check-in."),
             body: (
               <div className="space-y-3">

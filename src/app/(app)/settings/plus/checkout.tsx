@@ -40,7 +40,7 @@ export function SubscribeButton({ price, period = "month", variant = "primary" }
             const rz = new Razorpay({
               key: r.key,
               subscription_id: r.subscriptionId,
-              name: "Hearth Plus",
+              name: "Daybeat Plus",
               description: price,
               prefill: { email: r.email ?? undefined, name: r.name },
               theme: { color: "#1F7A63" },

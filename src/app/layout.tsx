@@ -16,10 +16,10 @@ import { THEME_COOKIE } from "@/lib/theme";
 export const metadata: Metadata = {
   // Absolute URLs for the social preview image etc.
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
-  title: { default: "Hearth", template: "%s · Hearth" },
+  title: { default: "Daybeat", template: "%s · Daybeat" },
   description: "Household and partner lifestyle tracker: health, food, routines and more.",
-  applicationName: "Hearth",
-  appleWebApp: { capable: true, title: "Hearth", statusBarStyle: "default" },
+  applicationName: "Daybeat",
+  appleWebApp: { capable: true, title: "Daybeat", statusBarStyle: "default" },
   icons: {
     icon: [
       { url: "/icons/icon.svg", type: "image/svg+xml" },
@@ -29,9 +29,9 @@ export const metadata: Metadata = {
     apple: "/icons/apple-touch-icon.png",
   },
   openGraph: {
-    title: "Hearth",
+    title: "Daybeat",
     description: "Health, food & home, together.",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Hearth: health, food & home, together." }],
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Daybeat: health, food & home, together." }],
   },
 };
 

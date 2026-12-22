@@ -13,7 +13,7 @@ export default function Refunds() {
 
       <h2>Cancelling</h2>
       <ul>
-        <li>Cancel any time in the app: <b>Settings → Hearth Plus → Cancel Plus</b>. No call, no email needed.</li>
+        <li>Cancel any time in the app: <b>Settings → Daybeat Plus → Cancel Plus</b>. No call, no email needed.</li>
         <li>Plus stays on until the end of the period you’ve paid for, then stops. You won’t be charged again.</li>
         <li>Everything you’ve logged stays yours and keeps working on the free plan.</li>
       </ul>
@@ -26,6 +26,8 @@ export default function Refunds() {
         <li>Refunds go back to the way you paid (UPI, card or netbanking) through Razorpay, usually within 5–7 working days of approval.</li>
       </ul>
       <p>To ask for a refund, <Contact /> with the email you sign in with and the payment date. We reply within 2 working days.</p>
+
+      <p>Payments are made to {BRAND.company}, the company behind {BRAND.name}, and show under that name on your bank or UPI statement.</p>
 
       <h2>Delivery</h2>
       <p>{BRAND.name} is an online service: nothing is shipped. Plus switches on in the app as soon as the payment is confirmed, usually within a minute.</p>

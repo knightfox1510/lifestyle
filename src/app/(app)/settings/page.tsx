@@ -29,7 +29,7 @@ export default async function SettingsPage() {
         <HubList
           title={t("Household & sharing")}
           items={[
-            { href: "/settings/plus", name: t("Hearth Plus"), hint: t("The AI features: subscribe, or bring your own key"), icon: <Sparkles />, tint: "var(--yellow)" },
+            { href: "/settings/plus", name: t("Daybeat Plus"), hint: t("The AI features: subscribe, or bring your own key"), icon: <Sparkles />, tint: "var(--yellow)" },
             { href: "/settings/household", name: t("Household"), hint: t("Members, invites, features on/off, AI key and limits."), icon: <Home />, tint: "var(--accent)" },
             { href: "/settings/sharing", name: t("Sharing"), hint: t("Choose what your partner can see or edit, and who viewed it."), icon: <Users />, tint: "var(--cat-water)" },
           ]}
@@ -41,7 +41,7 @@ export default async function SettingsPage() {
             { href: "/settings/times", name: t("Supplement times"), hint: t("What morning, with a meal, bedtime… mean for you"), icon: <Clock />, tint: "var(--cat-meds)" },
             { href: "/settings/notifications", name: t("Notifications"), hint: t("Turn on push for this device; choose reminders and quiet hours."), icon: <Bell />, tint: "var(--sun)" },
             { href: "/digest", name: t("Weekly summary"), hint: t("AI recap of your week, every Sunday evening."), icon: <Sparkles />, tint: "var(--accent)" },
-            { href: "/settings/calendar", name: t("Work calendar"), hint: t("Connect Outlook so Hearth can plan your day around meetings."), icon: <CalendarDays />, tint: "var(--cat-water)" },
+            { href: "/settings/calendar", name: t("Work calendar"), hint: t("Connect Outlook so Daybeat can plan your day around meetings."), icon: <CalendarDays />, tint: "var(--cat-water)" },
             { href: "/settings/widgets", name: t("Phone widgets"), hint: t("Pair your phone for home and lock screen widgets."), icon: <Smartphone />, tint: "var(--cat-meds)" },
             { href: "/customize", name: t("Home widgets"), hint: t("Pick and arrange the quick-log widgets on Home."), icon: <LayoutGrid />, tint: "var(--cat-food)" },
             { href: "/settings/privacy", name: t("Privacy & data"), hint: t("App lock, download your data, delete your account."), icon: <Lock />, tint: "var(--fg-muted)" },

@@ -108,12 +108,13 @@ export default function Landing() {
 
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-[13px] text-fg-muted">
-          <span>© {new Date().getFullYear()} {BRAND.name}</span>
+          <span>© {new Date().getFullYear()} {BRAND.name} by {BRAND.company}</span>
           <nav className="flex flex-wrap gap-x-4 gap-y-1">
             <Link href="/privacy" className="hover:text-fg">Privacy</Link>
             <Link href="/terms" className="hover:text-fg">Terms</Link>
             <Link href="/refunds" className="hover:text-fg">Refunds</Link>
             <Link href="/contact" className="hover:text-fg">Contact</Link>
+            <a href={`https://instagram.com/${BRAND.instagram}`} target="_blank" rel="noopener noreferrer" className="hover:text-fg">Instagram</a>
             <Link href="/download" className="hover:text-fg">Android app</Link>
             <Link href="/login" className="hover:text-fg">Sign in</Link>
           </nav>
