@@ -51,13 +51,26 @@ const MUSCLE_MID: [Muscle, Part][] = [
   ["lower_back", { kind: "ellipsoid", at: [0, 2.06, -0.12], size: [0.17, 0.2, 0.11] }],
 ];
 
+/** Anatomy models (glTF, one mesh per muscle). Names map to the muscles Hearth tracks. */
+export type Figure = "male" | "female";
+const MODEL_URL: Record<Figure, string> = { male: "/models/body-male.v1.glb", female: "/models/body-female.v1.glb" };
+const MODEL_MUSCLE: [RegExp, Muscle][] = [
+  [/^Pectoral/, "chest"], [/^Deltoid/, "shoulders"], [/^Biceps/, "biceps"], [/^Triceps/, "triceps"], [/^Forearm_Muscles/, "forearms"],
+  [/^Rectus_Abdominis/, "abs"], [/^Oblique/, "obliques"], [/^Quadriceps/, "quads"], [/^Hamstrings/, "hamstrings"], [/^Gluteus/, "glutes"],
+  [/^(Gastrocnemius|Tibialis)/, "calves"], [/^Latissimus/, "lats"], [/^Trapezius/, "traps"], [/^Spinal_Erectors/, "lower_back"],
+];
+// The models are 1.9 units tall; the scene is framed for about 3.5.
+const MODEL_SCALE = 1.8;
+// The models have no rhomboids, so the upper back is two small pads between the shoulder blades (model units).
+const UPPER_BACK: { at: V3; size: V3; rot: V3 } = { at: [0.075, 1.3, -0.152], size: [0.06, 0.075, 0.022], rot: [0.15, -0.25, 0.2] };
+
 export type Body3DColors = { skin: string; muscle: string; line: string; low: string; some: string; good: string; high: string; pick: string };
 
 /**
  * A real 3D figure (three.js, loaded on demand): drag to spin it any way, tap a muscle to pick it.
  * It turns slowly on its own until touched. Calls onReady(false) when WebGL isn't available.
  */
-export function Body3D({ perWeek, selected, onPick, turn, colors, onReady }: { perWeek: Record<Muscle, number>; selected: Muscle | null; onPick: (m: Muscle) => void; turn: number; colors: Body3DColors; onReady: (ok: boolean) => void }) {
+export function Body3D({ perWeek, selected, onPick, turn, colors, onReady, figure: kind }: { perWeek: Record<Muscle, number>; selected: Muscle | null; onPick: (m: Muscle) => void; turn: number; colors: Body3DColors; onReady: (ok: boolean) => void; figure?: Figure }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ recolor: (p: Record<Muscle, number>, c: Body3DColors, s: Muscle | null) => void; turn: () => void } | null>(null);
   const latest = useRef({ onPick, onReady });
@@ -68,6 +81,16 @@ export function Body3D({ perWeek, selected, onPick, turn, colors, onReady }: { p
     let cleanup = () => {};
     (async () => {
       const THREE = await import("three");
+      const model = kind
+        ? await (async () => {
+            try {
+              const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+              return (await new GLTFLoader().loadAsync(MODEL_URL[kind])).scene;
+            } catch {
+              return null; // Offline before it was ever cached, or a bad file: use the drawn shapes.
+            }
+          })()
+        : null;
       if (disposed || !host.current) return;
       const el = host.current;
       let renderer: THREE_NS.WebGLRenderer;
@@ -137,10 +160,48 @@ export function Body3D({ perWeek, selected, onPick, turn, colors, onReady }: { p
         }
         figure.add(mesh);
       };
-      for (const p of SKIN_MID) place(p, false, skinMat);
-      for (const m of [false, true]) for (const p of SKIN_SIDE) place(p, m, skinMat);
-      for (const [mu, p] of MUSCLE_MID) place(p, false, toon(colors.muscle), mu);
-      for (const m of [false, true]) for (const [mu, p] of MUSCLE_SIDE) place(p, m, toon(colors.muscle), mu);
+      // An outline of even thickness: the shape pushed out along its normals, drawn inside out.
+      const hull = (width: number) => {
+        const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(colors.line), side: THREE.BackSide });
+        const grow = width > 0 ? `transformed += normalize(normal) * ${width.toFixed(4)};` : `transformed *= ${(1 - width).toFixed(3)};`;
+        m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n  ${grow}`); };
+        // Shaders are cached by the hook's source, which is the same for every width: key them apart.
+        m.customProgramCacheKey = () => `hull:${width}`;
+        return m;
+      };
+      const hulls: THREE_NS.MeshBasicMaterial[] = [];
+      // width > 0: push out along normals by that much; width < 0: scale up by -width (for stretched spheres).
+      const addModelMesh = (mesh: THREE_NS.Mesh, muscle: Muscle | null, width = muscle ? 0.0035 : 0.006) => {
+        mesh.geometry.computeVertexNormals();
+        mesh.material = muscle ? toon(colors.muscle) : skinMat;
+        const ink = hull(width);
+        hulls.push(ink);
+        mesh.add(new THREE.Mesh(mesh.geometry, ink));
+        if (muscle) {
+          mesh.userData.muscle = muscle;
+          muscleMeshes.push(mesh);
+        }
+      };
+      if (model) {
+        const meshes: THREE_NS.Mesh[] = [];
+        model.traverse((o) => { if ((o as THREE_NS.Mesh).isMesh) meshes.push(o as THREE_NS.Mesh); });
+        for (const mesh of meshes) addModelMesh(mesh, MODEL_MUSCLE.find(([re]) => re.test(mesh.name))?.[1] ?? null);
+        for (const sx of [1, -1]) {
+          const pad = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16));
+          pad.position.set(UPPER_BACK.at[0] * sx, UPPER_BACK.at[1], UPPER_BACK.at[2]);
+          pad.scale.set(...UPPER_BACK.size);
+          pad.rotation.set(UPPER_BACK.rot[0], UPPER_BACK.rot[1] * sx, UPPER_BACK.rot[2] * sx);
+          addModelMesh(pad, "upper_back", -0.06);
+          model.add(pad);
+        }
+        model.scale.setScalar(MODEL_SCALE);
+        figure.add(model);
+      } else {
+        for (const p of SKIN_MID) place(p, false, skinMat);
+        for (const m of [false, true]) for (const p of SKIN_SIDE) place(p, m, skinMat);
+        for (const [mu, p] of MUSCLE_MID) place(p, false, toon(colors.muscle), mu);
+        for (const m of [false, true]) for (const [mu, p] of MUSCLE_SIDE) place(p, m, toon(colors.muscle), mu);
+      }
       // A round plinth to stand on.
       const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.8, 0.08, 48), toon(colors.muscle));
       plinth.position.y = -0.04;
@@ -162,6 +223,7 @@ export function Body3D({ perWeek, selected, onPick, turn, colors, onReady }: { p
           }
           skinMat.color.set(c.skin);
           inkMat.color.set(c.line);
+          for (const h of hulls) h.color.set(c.line);
         },
         turn() { target += Math.PI; idleAt = performance.now(); },
       };

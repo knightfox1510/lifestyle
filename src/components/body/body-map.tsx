@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Body3D, type Body3DColors } from "@/components/body/body-3d";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { Body3D, type Body3DColors, type Figure as FigureKind } from "@/components/body/body-3d";
 import { MUSCLES, MUSCLE_LABEL, weeklyBand, type Muscle } from "@/modules/body/muscles";
 import { BACK, FRONT, HEAD, outline } from "@/components/body/anatomy";
 import { useT } from "@/lib/i18n/client";
@@ -84,8 +84,27 @@ function Split({ left, right, a, b }: { left: string; right: string; a: number; 
  * muscle coloured by hard sets a week, the muscles ranked beside it, and push/pull and
  * upper/lower balance underneath. Tap a muscle (on the figure or in the list) to pick it.
  */
-export function BodyMap({ sets, weeks = 4, footer }: { sets: Record<Muscle, number>; weeks?: number; footer?: ReactNode }) {
+const FIGURE_KEY = "hearth.bodymap.figure";
+const figureListeners = new Set<() => void>();
+const subscribeFigure = (fn: () => void) => {
+  figureListeners.add(fn);
+  window.addEventListener("storage", fn);
+  return () => { figureListeners.delete(fn); window.removeEventListener("storage", fn); };
+};
+const savedFigure = (): FigureKind | null => {
+  try { const v = localStorage.getItem(FIGURE_KEY); return v === "male" || v === "female" ? v : null; } catch { return null; }
+};
+
+export function BodyMap({ sets, weeks = 4, footer, sex }: { sets: Record<Muscle, number>; weeks?: number; footer?: ReactNode; sex?: "female" | "male" | "other" | null }) {
   const t = useT();
+  // The 3D figure: from the medical profile's sex unless you've picked one on this device.
+  const figure = useSyncExternalStore(subscribeFigure, savedFigure, () => null) ?? (sex === "female" ? "female" : "male");
+  const chooseFigure = (f: FigureKind) => {
+    if (f === figure) return;
+    setThree(null);
+    try { localStorage.setItem(FIGURE_KEY, f); } catch {}
+    figureListeners.forEach((fn) => fn());
+  };
   const [angle, setAngle] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [selected, setSelected] = useState<Muscle | null>(null);
@@ -154,7 +173,7 @@ export function BodyMap({ sets, weeks = 4, footer }: { sets: Record<Muscle, numb
               </radialGradient>
             </defs>
           </svg>
-          {colors ? <div className={cx("absolute inset-0 transition-opacity duration-500", three ? "opacity-100" : "opacity-0")}><Body3D perWeek={perWeek} selected={selected} onPick={(m) => setSelected((s) => (s === m ? null : m))} turn={turns} colors={colors} onReady={setThree} /></div> : null}
+          {colors ? <div className={cx("absolute inset-0 transition-opacity duration-500", three ? "opacity-100" : "opacity-0")}><Body3D key={figure} figure={figure} perWeek={perWeek} selected={selected} onPick={(m) => setSelected((s) => (s === m ? null : m))} turn={turns} colors={colors} onReady={setThree} /></div> : null}
           <div className={cx("absolute inset-2 transition-opacity duration-500", three && "pointer-events-none opacity-0", !dragging && "[animation:bm-sway_8s_ease-in-out_infinite]")} style={{ transformStyle: "preserve-3d" }}>
             <div className="absolute inset-0" style={{ transformStyle: "preserve-3d", transform: `rotateY(${angle}deg)`, transition: dragging ? "none" : "transform .9s cubic-bezier(.3,1.25,.4,1)" } as CSSProperties}>
               <div className="absolute inset-0 [backface-visibility:hidden]">
@@ -166,6 +185,15 @@ export function BodyMap({ sets, weeks = 4, footer }: { sets: Record<Muscle, numb
             </div>
           </div>
           <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-surface/85 px-2 py-0.5 text-[11px] font-semibold shadow-[0_0_0_1px_var(--border)]">{three ? t("3D · drag to spin") : back ? t("Back") : t("Front")}</span>
+          {three !== false ? (
+            <div role="radiogroup" aria-label={t("Figure")} className="absolute bottom-2 left-1/2 flex -translate-x-1/2 rounded-full bg-surface/85 p-0.5 text-[11px] font-semibold shadow-[0_0_0_1px_var(--border)]">
+              {(["male", "female"] as const).map((f) => (
+                <button key={f} type="button" role="radio" aria-checked={figure === f} onClick={() => chooseFigure(f)} className={cx("pressable rounded-full px-2.5 py-0.5", figure === f ? "bg-ink text-cream" : "text-fg-muted")}>
+                  {f === "male" ? t("Male") : t("Female")}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <ol className="space-y-1" aria-label={t("Hard sets a week, by muscle")}>
