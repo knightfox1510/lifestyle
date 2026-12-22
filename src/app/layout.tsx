@@ -9,6 +9,7 @@ import "@fontsource/mukta/devanagari-500.css";
 import "@fontsource/mukta/devanagari-600.css";
 import { ServiceWorker } from "@/components/service-worker";
 import { isLang, LANG_COOKIE } from "@/lib/i18n/core";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -50,6 +51,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full font-sans">
         {children}
         <ServiceWorker />
+        <SpeedInsights />
       </body>
     </html>
   );
