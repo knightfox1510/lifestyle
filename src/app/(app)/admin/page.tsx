@@ -8,6 +8,8 @@ import { ScreenHero, StatChips } from "@/components/blocks";
 import { MODULE_BY_KEY } from "@/modules/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AnnounceForm } from "./announce-form";
+import { AiAccessSwitch, GrantPlus } from "./plus-controls";
+import { aiAccessMode } from "@/lib/plus";
 
 export const metadata = { title: "Admin" };
 
@@ -16,9 +18,10 @@ export default async function AdminPage() {
   const session = await getSession();
   if (!isAdmin(session.email)) notFound();
   const today = todayIn(session.profile.timezone);
-  const [s, { data: past }] = await Promise.all([
+  const [s, { data: past }, mode] = await Promise.all([
     adminStats(today),
     createAdminClient().from("announcements").select("id, title, pushed, created_at").order("created_at", { ascending: false }).limit(5),
+    aiAccessMode({ supabase: createAdminClient() }),
   ]);
   const peak = Math.max(1, ...s.signups.map((x) => x.n));
   return (
@@ -49,6 +52,12 @@ export default async function AdminPage() {
         <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-3">
           {s.modules.map(([k, n]) => <li key={k} className="flex justify-between gap-2"><span className="truncate">{MODULE_BY_KEY[k]?.name ?? k}</span><b className="tabular-nums">{n}</b></li>)}
         </ul>
+      </Card>
+      <Card className="space-y-3">
+        <h2 className="text-[13px] font-semibold">Plus and AI · {s.plusHouseholds} Plus {s.plusHouseholds === 1 ? "household" : "households"}</h2>
+        <p className="text-[13px] text-fg-muted">Who gets AI on your Gemini key. Households with their own key always can. Give your own household Plus before switching to Plus only.</p>
+        <AiAccessSwitch mode={mode} />
+        <GrantPlus households={s.householdList} />
       </Card>
       <Card className="space-y-3">
         <h2 className="text-[13px] font-semibold">Announce something</h2>

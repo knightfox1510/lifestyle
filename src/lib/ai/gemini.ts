@@ -9,6 +9,7 @@ import { aiLanguageLine } from "@/lib/i18n/server";
 import { FAILURE_MESSAGE, MODELS, classifyAiError, cleanGeminiKey, modelChain, withRetry } from "@/lib/ai/retry";
 import { profileFor, type Thinking } from "@/lib/ai/profile";
 import { budgetBlock } from "@/lib/ai/budget";
+import { canUseAppAi } from "@/lib/plus";
 
 /**
  * Models for this household: Settings → Household → AI model, unless
@@ -37,6 +38,8 @@ async function resolveApiKey(session: AppSession): Promise<string> {
       .single();
     if (data?.gemini_key_ciphertext) return cleanGeminiKey(decryptSecret(data.gemini_key_ciphertext));
   }
+  // The app's own key: for Plus households (or everyone, when AI isn't limited to Plus).
+  if (!(await canUseAppAi(session))) throw new AiError("AI is part of Hearth Plus. Subscribe in Settings → Plus, or add your own Gemini key in Settings → Household.", 402);
   const key = cleanGeminiKey(process.env.GEMINI_API_KEY);
   if (!key) throw new AiError("AI isn't set up yet. Add a Gemini key in Settings → Household.", 503);
   return key;

@@ -3,6 +3,7 @@ import Image from "next/image";
 import type { Metadata } from "next";
 import { LogoMark } from "@/components/logo";
 import { BRAND } from "@/lib/brand";
+import { PLUS_PRICE } from "@/lib/plus";
 
 export const metadata: Metadata = {
   title: `${BRAND.name}: health, food and home life for two`,
@@ -74,6 +75,16 @@ export default function Landing() {
             <p className="mt-2 text-[15px] opacity-85">{f.body}</p>
           </article>
         ))}
+      </section>
+
+      <section className="mx-auto max-w-5xl px-5 pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[26px] bg-yellow p-6 text-ink sm:p-8">
+          <div className="max-w-[52ch]">
+            <h2 className="font-display text-[30px] leading-tight">Free to use. Plus for AI<span className="text-orange">.</span></h2>
+            <p className="mt-2 text-[15px] opacity-85">Everything above is free. {BRAND.name} Plus ({PLUS_PRICE}) adds the AI: meals from a photo or a sentence, a weekly coach, meal plans and recipes, medicine checks and report reading. Or bring your own free Google Gemini key.</p>
+          </div>
+          <Link href="/login" className="pressable rounded-full bg-ink px-6 py-3.5 text-[16px] font-semibold text-cream">Start free</Link>
+        </div>
       </section>
 
       <section className="mx-auto max-w-5xl px-5 pb-10">
