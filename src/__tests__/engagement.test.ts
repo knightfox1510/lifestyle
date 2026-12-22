@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { restDay, streak, streakWithRest } from "@/lib/streak";
 import { addDays } from "@/lib/dates";
-import { dayClosed, dayScore, newMilestones, nextUp, rings, waterPace, type MilestoneStats } from "@/modules/engagement/rings";
+import { dayClosed, dayScore, newMilestones, nextUp, perfectWeek, rings, waterPace, type MilestoneStats } from "@/modules/engagement/rings";
 
 const days = (today: string, offsets: number[]) => new Set(offsets.map((o) => addDays(today, -o)));
 // 2026-11-06 is a Thursday.
@@ -129,5 +129,15 @@ describe("tab of a path (for sliding page transitions)", () => {
     expect(tabIndexOf("/food/plan")).toBe(2);
     expect(tabIndexOf("/settings/sharing")).toBe(3);
     expect(tabIndexOf("/assistant")).toBe(-1);
+  });
+});
+
+describe("a perfect week", () => {
+  const week = (closedAll: boolean) => ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08"].map((date, i) => ({ date, closed: closedAll || i !== 3 }));
+  it("is Mon–Sun all closed, shown on that Sunday or the Monday after", () => {
+    expect(perfectWeek(week(true), "2026-11-08")).toBe("2026-11-08");
+    expect(perfectWeek(week(true), "2026-11-09")).toBe("2026-11-08");
+    expect(perfectWeek(week(true), "2026-11-10")).toBeNull();
+    expect(perfectWeek(week(false), "2026-11-08")).toBeNull();
   });
 });
