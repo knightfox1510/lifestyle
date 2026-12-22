@@ -159,3 +159,36 @@ class ReadingWidget : HearthWidget() {
     }
 }
 class ReadingWidgetReceiver : HearthReceiver() { override val glanceAppWidget = ReadingWidget() }
+
+// ------------------------------------------------------------------- Recomp --
+/** Fat loss at a glance: readiness and the day's call, protein so far, the weekly weight trend and lifting days. */
+class RecompWidget : HearthWidget() {
+    @Composable
+    override fun Body(ctx: Context, s: Summary) {
+        val b = s.recomp
+        Column(modifier = GlanceModifier.fillMaxSize().padding(14.dp).clickable(openHearth(ctx, "/body"))) {
+            if (b == null) { Empty("Body tracking is off"); return@Column }
+            val call = when (b.call) { "hard" -> "Train hard today"; "normal" -> "A normal day"; "easy" -> "Go easy today"; else -> "No readiness yet" }
+            Title("Recomp", call)
+            Spacer(GlanceModifier.height(6.dp))
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    Text(b.readiness?.toString() ?: "–", style = TextStyle(color = Pal.fg, fontSize = 26.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                    Text("readiness", style = TextStyle(color = Pal.muted, fontSize = 10.sp), maxLines = 1)
+                }
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    Text(b.kgPerWeek?.let { (if (it > 0) "+" else "") + "%.1f".format(it) } ?: "–", style = TextStyle(color = Pal.fg, fontSize = 26.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                    Text("kg a week", style = TextStyle(color = Pal.muted, fontSize = 10.sp), maxLines = 1)
+                }
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    Text(b.liftDays.toString(), style = TextStyle(color = Pal.fg, fontSize = 26.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                    Text("lift days", style = TextStyle(color = Pal.muted, fontSize = 10.sp), maxLines = 1)
+                }
+            }
+            Spacer(GlanceModifier.height(6.dp))
+            Line("Protein", b.proteinGoal?.let { "${b.protein} / $it g" } ?: "${b.protein} g")
+            if (b.proteinGoal != null && b.proteinGoal > 0) Bar(ctx, (b.protein.toDouble() / b.proteinGoal).coerceAtMost(1.0), RingColor.of("meds"), 220)
+        }
+    }
+}
+class RecompWidgetReceiver : HearthReceiver() { override val glanceAppWidget = RecompWidget() }

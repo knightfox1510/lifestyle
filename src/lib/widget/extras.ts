@@ -4,7 +4,8 @@ import { addDays, localDate, startOfLocalDayIso } from "@/lib/dates";
 import type { Chore, ChoreLog, FitnessClass, FocusSession, Goal, GoalMilestone, Jar, LibraryItem, Occasion, Task } from "@/lib/types";
 import { weekTally } from "@/modules/chores/logic";
 import { minutesOn } from "@/modules/goals/plan";
-import { buildChores, buildCooking, buildFitness, buildFood, buildGoals, buildJars, buildPlan, buildReading, buildUpcoming, type ExtraSection, type Extras } from "@/modules/widget/extras";
+import { proteinTarget, readiness, weeklyRate } from "@/modules/body/recomp";
+import { buildBody, buildChores, buildCooking, buildFitness, buildFood, buildGoals, buildJars, buildPlan, buildReading, buildUpcoming, type ExtraSection, type Extras } from "@/modules/widget/extras";
 import type { WidgetCtx } from "./auth";
 
 /**
@@ -35,6 +36,7 @@ export async function loadExtras(ctx: WidgetCtx, want: Set<ExtraSection>, today:
   ]);
 
   const out: Extras = {};
+  if (on("body")) out.body = await loadBody(ctx, today);
   if (on("goals") || on("plan") || on("chores") || on("jars") || on("reading")) await loadPlanner(ctx, want, today, out);
   if (on("food")) {
     const todays = ((food.data ?? []) as { eaten_at: string; calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null }[]).filter((e) => localDate(e.eaten_at, tz) === today);
@@ -118,4 +120,29 @@ async function loadPlanner(ctx: WidgetCtx, want: Set<ExtraSection>, today: strin
     out.jars = buildJars(jarRows, entries);
   }
   if (want.has("reading")) out.reading = buildReading((books.data ?? []) as LibraryItem[]);
+}
+
+/** Readiness, today's protein against target, the 4-week weight trend and lifting days this week. All your own rows. */
+async function loadBody(ctx: WidgetCtx, today: string) {
+  const { db, userId, tz } = ctx;
+  const monday = addDays(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
+  const [{ data: wear }, { data: food }, { data: ng }, { data: weights }, { data: lifts }] = await Promise.all([
+    db.from("wearable_daily").select("day, hrv_ms, resting_hr, sleep_minutes").eq("owner_id", userId).gte("day", addDays(today, -70)).order("day"),
+    db.from("food_entries").select("eaten_at, protein_g").eq("owner_id", userId).gte("eaten_at", startOfLocalDayIso(today)),
+    db.from("nutrition_goals").select("protein_g").eq("owner_id", userId).maybeSingle(),
+    db.from("body_metrics").select("measured_at, weight_kg").eq("owner_id", userId).not("weight_kg", "is", null).gte("measured_at", startOfLocalDayIso(addDays(today, -28))).order("measured_at"),
+    db.from("strength_sets").select("performed_on").eq("owner_id", userId).gte("performed_on", monday),
+  ]);
+  const w = (wear ?? []) as { day: string; hrv_ms: number | null; resting_hr: number | null; sleep_minutes: number | null }[];
+  const fresh = w.at(-1) && w.at(-1)!.day >= addDays(today, -1);
+  const pts = [...new Map(((weights ?? []) as { measured_at: string; weight_kg: number }[]).map((r) => [localDate(r.measured_at, tz), Number(r.weight_kg)])).entries()].map(([date, value]) => ({ date, value }));
+  const latest = pts.at(-1)?.value ?? null;
+  const protein = ((food ?? []) as { eaten_at: string; protein_g: number | null }[]).filter((e) => localDate(e.eaten_at, tz) === today).reduce((a, e) => a + Number(e.protein_g ?? 0), 0);
+  return buildBody({
+    readiness: fresh ? (readiness(w, today)?.score ?? null) : null,
+    protein,
+    proteinGoal: (ng as { protein_g: number | null } | null)?.protein_g ?? (latest !== null ? proteinTarget(latest) : null),
+    kgPerWeek: weeklyRate(pts),
+    liftDays: new Set(((lifts ?? []) as { performed_on: string }[]).map((r) => r.performed_on)).size,
+  });
 }

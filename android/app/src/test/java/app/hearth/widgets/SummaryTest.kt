@@ -52,6 +52,16 @@ class SummaryTest {
         assertEquals(java.time.Instant.parse("2026-12-18T08:50:00Z").toEpochMilli(), s.generatedAt)
     }
 
+    @Test fun recompBlockParsesAndRoundTrips() {
+        val withBody = SummaryJson.parse(org.json.JSONObject(SAMPLE).apply { put("body", org.json.JSONObject("""{"readiness": 78, "call": "hard", "protein": 102, "proteinGoal": 128, "kgPerWeek": -0.4, "liftDays": 2}""")) }.toString())
+        assertEquals(78, withBody.recomp?.readiness)
+        assertEquals("hard", withBody.recomp?.call)
+        assertEquals(-0.4, withBody.recomp?.kgPerWeek ?: 0.0, 0.001)
+        assertEquals(withBody, SummaryJson.parse(SummaryJson.toJson(withBody)))
+        val none = SummaryJson.parse(org.json.JSONObject(SAMPLE).apply { put("body", org.json.JSONObject("""{"readiness": null, "call": null, "protein": 0, "proteinGoal": null, "kgPerWeek": null, "liftDays": 0}""")) }.toString())
+        assertNull(none.recomp?.readiness)
+    }
+
     @Test fun cacheRoundTripsExactly() {
         assertEquals(s, SummaryJson.parse(SummaryJson.toJson(s)))
     }

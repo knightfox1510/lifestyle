@@ -9,6 +9,7 @@ import app.hearth.widgets.widget.GoalsWidgetReceiver
 import app.hearth.widgets.widget.JarsWidgetReceiver
 import app.hearth.widgets.widget.PlanWidgetReceiver
 import app.hearth.widgets.widget.ReadingWidgetReceiver
+import app.hearth.widgets.widget.RecompWidgetReceiver
 import app.hearth.widgets.widget.CaloriesWidgetReceiver
 import app.hearth.widgets.widget.ComingUpWidgetReceiver
 import app.hearth.widgets.widget.CookingWidgetReceiver
@@ -31,6 +32,7 @@ object Sections {
         if (has(ChoresWidgetReceiver::class.java)) wanted += "chores"
         if (has(JarsWidgetReceiver::class.java)) wanted += "jars"
         if (has(ReadingWidgetReceiver::class.java)) wanted += "reading"
+        if (has(RecompWidgetReceiver::class.java)) wanted += "body"
         if (has(MeetingsWidgetReceiver::class.java)) { wanted += "calendar"; if ("fitness" !in wanted) wanted += "fitness" }
         return wanted.joinToString(",")
     }
