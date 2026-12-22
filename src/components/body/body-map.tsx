@@ -95,7 +95,7 @@ const savedFigure = (): FigureKind | null => {
   try { const v = localStorage.getItem(FIGURE_KEY); return v === "male" || v === "female" ? v : null; } catch { return null; }
 };
 
-export function BodyMap({ sets, weeks = 4, footer, sex }: { sets: Record<Muscle, number>; weeks?: number; footer?: ReactNode; sex?: "female" | "male" | "other" | null }) {
+export function BodyMap({ sets, weeks = 4, footer, sex, records = [] }: { sets: Record<Muscle, number>; weeks?: number; footer?: ReactNode; sex?: "female" | "male" | "other" | null; /** Muscles with a fresh personal best: they glow. */ records?: Muscle[] }) {
   const t = useT();
   // The 3D figure: from the medical profile's sex unless you've picked one on this device.
   const figure = useSyncExternalStore(subscribeFigure, savedFigure, () => null) ?? (sex === "female" ? "female" : "male");
@@ -173,7 +173,7 @@ export function BodyMap({ sets, weeks = 4, footer, sex }: { sets: Record<Muscle,
               </radialGradient>
             </defs>
           </svg>
-          {colors ? <div className={cx("absolute inset-0 transition-opacity duration-500", three ? "opacity-100" : "opacity-0")}><Body3D key={figure} figure={figure} perWeek={perWeek} selected={selected} onPick={(m) => setSelected((s) => (s === m ? null : m))} turn={turns} colors={colors} onReady={setThree} /></div> : null}
+          {colors ? <div className={cx("absolute inset-0 transition-opacity duration-500", three ? "opacity-100" : "opacity-0")}><Body3D key={figure} figure={figure} records={records} perWeek={perWeek} selected={selected} onPick={(m) => setSelected((s) => (s === m ? null : m))} turn={turns} colors={colors} onReady={setThree} /></div> : null}
           <div className={cx("absolute inset-2 transition-opacity duration-500", three && "pointer-events-none opacity-0", !dragging && "[animation:bm-sway_8s_ease-in-out_infinite]")} style={{ transformStyle: "preserve-3d" }}>
             <div className="absolute inset-0" style={{ transformStyle: "preserve-3d", transform: `rotateY(${angle}deg)`, transition: dragging ? "none" : "transform .9s cubic-bezier(.3,1.25,.4,1)" } as CSSProperties}>
               <div className="absolute inset-0 [backface-visibility:hidden]">
@@ -204,7 +204,7 @@ export function BodyMap({ sets, weeks = 4, footer, sex }: { sets: Record<Muscle,
               <li key={m}>
                 <button type="button" onClick={() => pick(m, true)} aria-pressed={on} className={cx("pressable w-full rounded-lg px-1.5 py-1 text-left transition-colors", on ? "bg-surface-2" : "hover:bg-surface-2/60")}>
                   <span className="flex items-baseline justify-between gap-2 text-[12px]">
-                    <span className={cx("truncate", on && "font-semibold")}>{t(MUSCLE_LABEL[m])}</span>
+                    <span className={cx("truncate", on && "font-semibold")}>{t(MUSCLE_LABEL[m])}{records.includes(m) ? <span title={t("New record")} aria-label={t("New record")}> 🏆</span> : null}</span>
                     <span className="shrink-0 tabular-nums text-fg-muted">{perWeek[m]}</span>
                   </span>
                   <span className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>

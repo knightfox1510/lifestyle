@@ -48,6 +48,9 @@ export default async function FitnessPage() {
     isSelf ? loadMeetings(session.supabase, session.userId, session.profile.timezone, week[0]).catch(() => ({ connected: false as const })) : Promise.resolve({ connected: false as const }),
   ]);
   const liftDays = new Set(((liftRows ?? []) as { performed_on: string }[]).map((r) => r.performed_on));
+  // Sets carry no duration: about 3 minutes a set (rest included), on days with no gym workout logged.
+  const gymLogged = new Set(((l ?? []) as WorkoutLog[]).filter((x) => x.kind === "gym" && x.status === "done" && x.performed_on >= monday).map((x) => x.performed_on));
+  const liftMinutes = 3 * ((liftRows ?? []) as { performed_on: string }[]).filter((r) => r.performed_on >= monday && !gymLogged.has(r.performed_on)).length;
   // Weekly goals count lifting days as gym sessions too.
   const goalLogs = withLiftDays((l ?? []) as WorkoutLog[], liftDays);
   const goals = ((g ?? []) as FitnessGoal[]).map((x) => ({ id: x.id, kind: x.kind, times_per_week: x.times_per_week, min_minutes: x.min_minutes, progress: goalProgress(x, goalLogs, today) }));
@@ -72,7 +75,7 @@ export default async function FitnessPage() {
       <StatChips
         items={[
           { tone: "orange", value: target ? `${doneThisWeek}/${target}` : String(doneThisWeek), label: t("sessions") },
-          { tone: "blue", value: String(thisWeek.reduce((a, x) => a + (x.duration_minutes ?? 0), 0)), label: t("minutes") },
+          { tone: "blue", value: String(thisWeek.reduce((a, x) => a + (x.duration_minutes ?? 0), 0) + liftMinutes), label: liftMinutes ? t("min, lifts est.") : t("minutes") },
           { tone: "green", value: String([...liftDays].filter((d) => d >= monday).length), label: t("lifting days") },
           { tone: "lilac", value: String(logs.filter((x) => x.status === "skipped" && x.performed_on >= monday).length), label: t("skipped") },
         ]}

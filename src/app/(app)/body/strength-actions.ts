@@ -3,8 +3,29 @@
 import { z } from "zod";
 import { errorMessage, refreshModule, requireWrite } from "@/lib/guards";
 import { getSession } from "@/lib/session";
-import { MUSCLES, exerciseInfo } from "@/modules/body/muscles";
+import { MUSCLES, e1rm, exerciseInfo, type Muscle } from "@/modules/body/muscles";
+import { isNewRecord } from "@/modules/body/records";
 import type { ActionResult } from "@/lib/types";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+/** A new personal best that came with the sets just logged: the app celebrates it. */
+export type LiftRecord = { exercise: string; muscle: Muscle; e1rm: number; previous: number; weight: number; reps: number };
+type LiftResult = ActionResult & { record?: LiftRecord };
+
+/** The best estimated 1RM for an exercise before now (null if never lifted with a weight). */
+async function bestBefore(db: SupabaseClient, ownerId: string, exercise: string): Promise<number | null> {
+  const { data } = await db.from("strength_sets").select("weight_kg, reps").eq("owner_id", ownerId).ilike("exercise", exercise.replace(/[%_\\]/g, "\\$&")).not("weight_kg", "is", null).limit(5000);
+  let best: number | null = null;
+  for (const r of (data ?? []) as { weight_kg: number; reps: number }[]) {
+    const est = e1rm(Number(r.weight_kg), r.reps);
+    if (est !== null && (best === null || est > best)) best = est;
+  }
+  return best;
+}
+const recordOf = (prev: number | null, exercise: string, muscle: Muscle, weight: number | null, reps: number): LiftRecord | undefined => {
+  const est = isNewRecord(prev, weight, reps);
+  return est !== null && prev !== null && weight !== null ? { exercise, muscle, e1rm: est, previous: prev, weight, reps } : undefined;
+};
 
 const blank = (v: unknown) => (v === "" || v == null ? null : v);
 const setSchema = z.object({
@@ -19,23 +40,26 @@ const setSchema = z.object({
 });
 
 /** Logs one or more identical sets ("3 × 5 at 100 kg"). Known lifts fill in their muscle. */
-export async function addSets(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+export async function addSets(_: LiftResult | null, form: FormData): Promise<LiftResult> {
   const parsed = setSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { ownerId, sets, ...v } = parsed.data;
   const muscle = v.muscle ?? exerciseInfo(v.exercise)?.muscle ?? null;
   if (!muscle) return { error: "Pick the main muscle for this exercise" };
   const name = exerciseInfo(v.exercise)?.name ?? v.exercise;
+  let record: LiftRecord | undefined;
   try {
     const session = await requireWrite("fitness", ownerId);
+    const prev = await bestBefore(session.supabase, ownerId, name);
     const row = { ...v, exercise: name, muscle, owner_id: ownerId, household_id: session.household.id };
     const { error } = await session.supabase.from("strength_sets").insert(Array.from({ length: sets }, () => row));
     if (error) return { error: "Couldn't save the sets." };
+    record = recordOf(prev, name, muscle, v.weight_kg, v.reps);
   } catch (e) {
     return { error: errorMessage(e) };
   }
   refreshModule("/body");
-  return { ok: true, message: sets === 1 ? "Set logged." : `${sets} sets logged.` };
+  return { ok: true, message: sets === 1 ? "Set logged." : `${sets} sets logged.`, record };
 }
 
 export async function deleteSet(id: string): Promise<ActionResult> {
@@ -66,7 +90,7 @@ export async function repeatSession(ownerId: string, fromDate: string, onDate: s
 }
 
 /** One more set like this one, today (or `onDate`), optionally a little heavier. */
-export async function addSetLike(setId: string, onDate: string, addKg = 0): Promise<ActionResult> {
+export async function addSetLike(setId: string, onDate: string, addKg = 0): Promise<LiftResult> {
   if (!day.safeParse(onDate).success) return { error: "Invalid date" };
   try {
     const s = await getSession();
@@ -75,10 +99,11 @@ export async function addSetLike(setId: string, onDate: string, addKg = 0): Prom
     const r = data as { owner_id: string; exercise: string; muscle: string; weight_kg: number | null; reps: number };
     const session = await requireWrite("fitness", r.owner_id);
     const kg = r.weight_kg === null ? null : Math.min(500, Math.max(0, Number(r.weight_kg) + addKg));
+    const prev = await bestBefore(session.supabase, r.owner_id, r.exercise);
     const { error } = await session.supabase.from("strength_sets").insert({ exercise: r.exercise, muscle: r.muscle, weight_kg: kg, reps: r.reps, performed_on: onDate, owner_id: r.owner_id, household_id: session.household.id });
     if (error) return { error: "Couldn't save the set." };
     refreshModule("/body");
-    return { ok: true, message: `${r.exercise}${kg ? ` ${kg} kg` : ""} × ${r.reps} logged.` };
+    return { ok: true, message: `${r.exercise}${kg ? ` ${kg} kg` : ""} × ${r.reps} logged.`, record: recordOf(prev, r.exercise, r.muscle as Muscle, kg, r.reps) };
   } catch (e) {
     return { error: errorMessage(e) };
   }
