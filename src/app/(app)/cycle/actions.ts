@@ -2,7 +2,8 @@
 
 import { z } from "zod";
 import { dbErrorMessage, errorMessage, refreshModule, requireWrite } from "@/lib/guards";
-import { FLOWS, SYMPTOMS } from "@/modules/cycle/logic";
+import { CYCLE_MODES, FLOWS, SYMPTOMS, dueFromLastPeriod } from "@/modules/cycle/logic";
+import { getSession } from "@/lib/session";
 import type { ActionResult } from "@/lib/types";
 import { todayIn } from "@/lib/dates";
 
@@ -50,6 +51,35 @@ export async function periodStarted(ownerId: string, day: string): Promise<Actio
     const session = await requireWrite(MODULE, ownerId);
     const { data } = await session.supabase.from("cycle_days").select("symptoms, notes").eq("owner_id", ownerId).eq("day", day).maybeSingle();
     return saveCycleDay(ownerId, { day, flow: "medium", symptoms: (data?.symptoms as string[] | undefined) ?? [], notes: data?.notes ?? null });
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+}
+
+const modeSchema = z.object({
+  mode: z.enum(CYCLE_MODES),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  lastPeriod: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+});
+
+/** Tracking periods, trying to conceive, or pregnant (from a due date, or the first day of the last period). Yours only. */
+export async function setCycleMode(input: unknown): Promise<ActionResult> {
+  const parsed = modeSchema.safeParse(input);
+  if (!parsed.success) return { error: "Check the dates." };
+  try {
+    const session = await requireWrite(MODULE, (await getSession()).userId);
+    const v = parsed.data;
+    const today = todayIn(session.profile.timezone);
+    let due: string | null = null;
+    if (v.mode === "pregnant") {
+      due = v.dueDate ?? (v.lastPeriod ? dueFromLastPeriod(v.lastPeriod) : null);
+      if (!due) return { error: "Add the due date, or the first day of your last period." };
+      if (due < today || due > dueFromLastPeriod(today)) return { error: "That due date doesn't look right: it should be within the next 40 weeks." };
+    }
+    const { error } = await session.supabase.from("cycle_settings").upsert({ owner_id: session.userId, mode: v.mode, due_date: due, updated_at: new Date().toISOString() });
+    if (error) return { error: dbErrorMessage(error, "Couldn't save. Run the latest database update in Supabase if this keeps happening.") };
+    refreshModule("/cycle");
+    return { ok: true, message: v.mode === "pregnant" ? "Congratulations! Period predictions are paused." : v.mode === "conceive" ? "Showing your fertile window first." : "Back to tracking periods." };
   } catch (e) {
     return { error: errorMessage(e) };
   }

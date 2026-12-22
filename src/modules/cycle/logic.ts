@@ -142,3 +142,20 @@ export function leaksByPhase(periods: Period[], leakDays: Map<string, number>, l
   }
   return (Object.keys(acc) as Phase[]).map((p) => ({ phase: p, days: acc[p].days, avg: acc[p].days ? Math.round((acc[p].leaks / acc[p].days) * 10) / 10 : null }));
 }
+
+export const CYCLE_MODES = ["periods", "conceive", "pregnant"] as const;
+export type CycleMode = (typeof CYCLE_MODES)[number];
+
+/**
+ * Pregnancy week from the due date (the due date is 280 days after the last period started):
+ * weeks + days, trimester (1: up to 13+6, 2: 14–27+6, 3: from 28), days to go.
+ */
+export function pregnancyStatus(dueDate: string, today: string) {
+  const lmp = addDays(dueDate, -280);
+  const along = Math.max(0, dayDiff(lmp, today));
+  const weeks = Math.floor(along / 7);
+  return { weeks, days: along % 7, trimester: weeks < 14 ? 1 : weeks < 28 ? 2 : 3, daysToGo: dayDiff(today, dueDate), lmp } as const;
+}
+
+/** A due date from the first day of the last period (Naegele: +280 days). */
+export const dueFromLastPeriod = (lmp: string) => addDays(lmp, 280);

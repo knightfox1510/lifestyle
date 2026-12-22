@@ -58,3 +58,13 @@ describe("what happens after drinks", () => {
     expect(r.usual!).toBeLessThan(0.3);
   });
 });
+
+describe("pregnancy", () => {
+  it("counts weeks, trimester and days to go from the due date", async () => {
+    const { pregnancyStatus, dueFromLastPeriod } = await import("@/modules/cycle/logic");
+    expect(dueFromLastPeriod("2026-09-01")).toBe("2027-06-08");
+    expect(pregnancyStatus("2027-06-08", "2026-12-22")).toMatchObject({ weeks: 16, days: 0, trimester: 2, daysToGo: 168 });
+    expect(pregnancyStatus("2027-06-08", "2026-09-20")).toMatchObject({ weeks: 2, trimester: 1 });
+    expect(pregnancyStatus("2027-06-08", "2027-05-01")).toMatchObject({ weeks: 34, trimester: 3 });
+  });
+});
