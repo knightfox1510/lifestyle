@@ -158,6 +158,12 @@ private fun NextBlock(ctx: Context, s: Summary, n: Next) {
             Spacer(GlanceModifier.height(4.dp))
             Pill("Log", Pal.foodSoft, Pal.food, openHearth(ctx, "/log"), GlanceModifier.fillMaxWidth())
         }
+        is Next.Task -> {
+            Text(n.title, style = TextStyle(color = Pal.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+            Text(n.start?.let { time12(it) } ?: "Today's plan", style = TextStyle(color = if (n.overdue) Pal.danger else Pal.muted, fontSize = 12.sp), maxLines = 1)
+            Spacer(GlanceModifier.height(4.dp))
+            Pill("Done", Pal.accentSoft, Pal.accent, actionRunCallback<ToggleTaskAction>(actionParametersOf(TASK_ID to n.id, TASK_DONE to true)), GlanceModifier.fillMaxWidth())
+        }
         Next.Check -> {
             Text("Evening check-in", style = TextStyle(color = Pal.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = 1)
             Text("Sleep, mood, energy", style = TextStyle(color = Pal.muted, fontSize = 12.sp), maxLines = 1)

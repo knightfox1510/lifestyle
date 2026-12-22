@@ -76,6 +76,10 @@ The planner sections follow their modules: `goals` and `plan` need Goals & plann
 
 `private` mode only hides medicine names; weight, food, steps, goals, jars and books are shown as they are. Child, lab, bladder and other medical data are never in the widget API.
 
+### Planned tasks in Next up (`?sections=tasks`)
+
+Opt-in, because older apps read an unknown `next` kind as the check-in. With `tasks`, `next` is the same one list as Today: today's open planned tasks woven in by time as `{ kind: "task", id, title, start, overdue }` (up to 6 items in all). In `private` mode the title is just "Task". Ticking one uses `POST /api/widget/task`. The Android app asks for it from this version on.
+
 ### Recomp (`?sections=body`)
 
 `body: { readiness, call, protein, proteinGoal, kgPerWeek, liftDays }`: readiness (0–100, from last night's wearable data, else null) with the day's call (`hard`, `normal`, `easy`), protein eaten today against the goal (or 1.6 g per kg of the latest weight), the 4-week weight trend in kg a week, and days with lifts logged this week. Numbers only. Dropped when Body is off. The Android **Recomp** widget draws it.

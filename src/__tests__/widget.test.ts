@@ -252,3 +252,21 @@ describe("body block", () => {
     expect(pruneExtras({ body }, new Set()).body).toBeUndefined();
   });
 });
+
+describe("tasks in the widget's Next up", () => {
+  const tasks = [{ id: "t1", title: "Send the Q1 deck", start: "14:30", minutes: 30, goal: null }, { id: "t2", title: "Book dentist", start: null, minutes: 15, goal: null }];
+  it("leaves them out unless the app asked for tasks", () => {
+    expect(shapeSummary(base()).next.some((n) => n.kind === "task")).toBe(false);
+  });
+  it("weaves them in, hiding titles in private mode", () => {
+    const priv = shapeSummary(base({ tasks }));
+    const t = priv.next.filter((n) => n.kind === "task");
+    expect(t.map((n) => n.kind === "task" && n.id)).toEqual(["t1", "t2"]);
+    expect(t.every((n) => n.kind === "task" && n.title === "Task")).toBe(true);
+    const full = shapeSummary(base({ privacy: "full", tasks }));
+    expect(full.next.find((n) => n.kind === "task")).toMatchObject({ title: "Send the Q1 deck", start: "14:30" });
+  });
+  it("accepts tasks as a section", () => {
+    expect(parseSections("rings,next,tasks").has("tasks")).toBe(true);
+  });
+});
