@@ -22,7 +22,9 @@ export async function loadMonthRecap(session: AppSession, ownerId: string, month
   ]);
   const metrics = (m ?? []) as Pick<BodyMetric, "measured_at" | "weight_kg" | "body_fat_pct" | "waist_cm">[];
   const pts = (k: "weight_kg" | "body_fat_pct" | "waist_cm") => [...new Map(metrics.filter((x) => x[k] != null).map((x) => [localDate(x.measured_at, tz), Number(x[k])])).entries()].map(([date, value]) => ({ date, value }));
-  const recap = monthRecap({ month, weights: pts("weight_kg"), waist: pts("waist_cm"), bodyFat: pts("body_fat_pct"), sets: ((s ?? []) as StrengthSet[]).map((x) => ({ ...x, weight_kg: x.weight_kg === null ? null : Number(x.weight_kg) })) });
+  const sets = ((s ?? []) as StrengthSet[]).map((x) => ({ ...x, weight_kg: x.weight_kg === null ? null : Number(x.weight_kg) }));
+  const weights = pts("weight_kg");
+  const recap = monthRecap({ month, weights, waist: pts("waist_cm"), bodyFat: pts("body_fat_pct"), sets });
   const byDay = new Map<string, { p: number; k: number }>();
   for (const e of (f ?? []) as { eaten_at: string; protein_g: number | null; calories: number | null }[]) {
     const d = localDate(e.eaten_at, tz);
@@ -33,5 +35,6 @@ export async function loadMonthRecap(session: AppSession, ownerId: string, month
   }
   const days = [...byDay.values()];
   const food = days.length ? { loggedDays: days.length, avgProtein: Math.round(days.reduce((a, d) => a + d.p, 0) / days.length), avgKcal: Math.round(days.reduce((a, d) => a + d.k, 0) / days.length) } : null;
-  return { recap, food };
+  // For "Play my month": the month's weigh-ins, sets and protein per logged day.
+  return { recap, food, sets, weights: weights.filter((p) => p.date.startsWith(month)).map((p) => p.value), proteinPerDay: days.map((d) => Math.round(d.p)) };
 }
