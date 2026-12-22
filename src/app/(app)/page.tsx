@@ -296,7 +296,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <span className="text-2xl" aria-hidden>👋</span>
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{t("Welcome to Hearth")}</p>
-            <p className="text-[13px] text-fg-muted">{t("Three quick steps: pick your features, share with {name}, put the app on your home screen.", { name: session.partner?.display_name ?? t("your partner") })}</p>
+            <p className="text-[13px] text-fg-muted">{session.household.solo && !session.partner ? t("Two quick steps: pick your features, then put the app on your home screen.") : t("Three quick steps: pick your features, share with {name}, put the app on your home screen.", { name: session.partner?.display_name ?? t("your partner") })}</p>
           </div>
           <div className="flex items-center gap-2">
             <form action={finishWelcome}><button className="text-[13px] text-fg-muted hover:text-fg">{t("Not now")}</button></form>
