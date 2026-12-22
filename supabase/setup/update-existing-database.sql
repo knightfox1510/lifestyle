@@ -1768,3 +1768,12 @@ drop policy if exists "routine_runs: owner" on public.routine_runs;
 create policy "routine_runs: owner" on public.routine_runs for all to authenticated
   using (owner_id = auth.uid())
   with check (owner_id = auth.uid() and exists (select 1 from public.routines r where r.id = routine_id and r.owner_id = auth.uid()));
+
+-- ============================================================
+-- 20270102000001_downloads.sql
+-- ============================================================
+-- Public downloads: the Android app (APK) and latest.json, which CI uploads with the service role
+-- and anyone can read. Nothing personal is ever stored here.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('downloads', 'downloads', true, 104857600, array['application/vnd.android.package-archive', 'application/json'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;

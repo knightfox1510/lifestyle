@@ -15,7 +15,7 @@ android {
         targetSdk = 35
         // CI sets the build number so each APK installs over the last.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0) + 100
-        versionName = "2.0"
+        versionName = "2.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
     // The release key lives outside the repo: CI decodes it from a secret into HEARTH_KEYSTORE_FILE.

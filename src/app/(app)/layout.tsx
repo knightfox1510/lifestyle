@@ -14,6 +14,7 @@ import { I18nProvider } from "@/lib/i18n/client";
 import { getLang } from "@/lib/i18n/server";
 import { dictFor, makeT } from "@/lib/i18n/core";
 import { VisitTracker } from "@/components/visit-tracker";
+import { AppUpdate } from "@/components/app-update";
 
 // Pages by feature, for the device-only "last opened" note.
 const FEATURE_HREFS = MODULES.filter((m) => m.href && m.status === "available").map((m) => ({ key: m.key, href: m.href! }));
@@ -61,6 +62,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <div className="min-h-dvh md:grid md:grid-cols-[248px_1fr] print:block">
       <AppNav groups={groups} tabs={tabs} householdName={session.household.name} quickLog={quickLog} logLabel={t("Log")} />
       <VisitTracker hrefs={FEATURE_HREFS} />
+      <AppUpdate />
       <div className="min-w-0 pb-28 md:pb-8 print:pb-0">
         <div className="sticky top-0 z-20 print:hidden">
         <header className="flex items-center justify-between gap-3 bg-bg/80 px-4 py-3 backdrop-blur-xl md:px-8">
