@@ -9,6 +9,7 @@ import { SetForm } from "@/components/body/set-form";
 import { Spark } from "@/components/body/spark";
 import { MUSCLES, MUSCLE_LABEL, setsByMuscle, topLifts, weeklyBand, weeklyVolume, type StrengthSet } from "@/modules/body/muscles";
 import { deleteSet } from "../strength-actions";
+import { RepeatSessions, SetAgain } from "@/components/body/quick-lifts";
 
 export const metadata = { title: "Strength" };
 
@@ -38,6 +39,14 @@ export default async function StrengthPage() {
   const kg = (n: number) => `${Math.round(n).toLocaleString("en-IN")} kg`;
   const lastDay = rows[0]?.performed_on;
   const lastSession = lastDay ? rows.filter((s) => s.performed_on === lastDay) : [];
+  // The last few sessions before today, to log again in one tap.
+  const pastDays = [...new Set(rows.map((s) => s.performed_on))].filter((d) => d < today).slice(0, 3);
+  const lang = `${session.profile.language ?? "en"}-IN`;
+  const past = pastDays.map((d) => {
+    const sets = rows.filter((s) => s.performed_on === d);
+    const names = [...new Set(sets.map((s) => s.exercise))];
+    return { date: d, sets: sets.length, label: new Date(`${d}T12:00:00Z`).toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }), summary: names.slice(0, 4).join(", ") + (names.length > 4 ? ` +${names.length - 4}` : "") };
+  });
 
   return (
     <div className="space-y-4">
@@ -48,6 +57,13 @@ export default async function StrengthPage() {
           { tone: "lilac", value: volume.at(-1) ? `${Math.round(volume.at(-1)! / 100) / 10}t` : "0", label: t("this week") },
         ]}
       />
+
+      {access === "write" && past.length ? (
+        <section className="space-y-2">
+          <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-fg-muted">{t("Do it again")}</h2>
+          <RepeatSessions ownerId={ownerId} today={today} sessions={past} />
+        </section>
+      ) : null}
 
       {access === "write" ? (
         <Card tone="orange">
@@ -109,8 +125,9 @@ export default async function StrengthPage() {
             {lastSession.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-[14px]">
                 <span className="min-w-0 truncate">{s.exercise} <span className="text-fg-muted">· {t(MUSCLE_LABEL[s.muscle])}</span></span>
-                <span className="flex shrink-0 items-center gap-3 tabular">
+                <span className="flex shrink-0 items-center gap-2 tabular">
                   {s.weight_kg ? `${s.weight_kg} kg × ${s.reps}` : `× ${s.reps}`}
+                  {access === "write" ? <SetAgain setId={s.id} today={today} hasWeight={Boolean(s.weight_kg)} /> : null}
                   {session.userId === ownerId ? (
                     <form action={deleteSet.bind(null, s.id)}><button className="text-[12px] text-fg-muted hover:text-danger" aria-label={t("Delete set")}>✕</button></form>
                   ) : null}

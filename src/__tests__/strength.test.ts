@@ -66,3 +66,22 @@ describe("recomp", () => {
     expect(readiness(base.slice(0, 3), "2026-03-03")).toBeNull();
   });
 });
+
+import { goalPace } from "@/modules/body/recomp";
+describe("goal pace", () => {
+  const base = { latest: 80, target: 74, today: "2026-01-01", bodyFat: 25, targetBodyFat: 18 };
+  it("works out the needed pace and the ETA", () => {
+    const g = goalPace({ ...base, targetDate: "2026-04-01", rate: -0.47 });
+    expect(g.needKgPerWeek).toBeCloseTo(-0.47, 1);
+    expect(g.status).toBe("on_track");
+    expect(g.eta! > "2026-03-01").toBe(true);
+    expect(g.fatToGo).toBe(7);
+  });
+  it("says ahead, behind, wrong way and reached", () => {
+    expect(goalPace({ ...base, targetDate: "2026-04-01", rate: -0.8 }).status).toBe("ahead");
+    expect(goalPace({ ...base, targetDate: "2026-04-01", rate: -0.2 }).status).toBe("behind");
+    expect(goalPace({ ...base, targetDate: "2026-04-01", rate: 0.1 }).status).toBe("wrong_way");
+    expect(goalPace({ ...base, latest: 74.1, targetDate: null, rate: -0.3 }).status).toBe("reached");
+    expect(goalPace({ ...base, targetDate: null, rate: -0.5 }).status).toBe("no_date");
+  });
+});
