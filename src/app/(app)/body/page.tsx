@@ -202,7 +202,7 @@ export default async function BodyPage() {
           <span>{t("30 days")} <b className="tabular-nums text-fg">{fmtDelta(delta(monthAgo))}</b></span>
         </p>
       ) : null}
-      {canWrite ? <WeightForm ownerId={ownerId} last={latest} /> : null}
+      {canWrite ? <div id="log" className="scroll-mt-24"><WeightForm ownerId={ownerId} last={latest} /></div> : null}
 
       {mv ? (
         <Card className="space-y-2">

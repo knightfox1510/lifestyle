@@ -143,3 +143,10 @@ test("body: the what-moves-your-weight card is there", async ({ page }) => {
   await page.goto("/body");
   await expect(page.getByRole("heading", { name: "What moves your weight" })).toBeVisible();
 });
+
+test("shortcuts: the voice log page and the weigh-in anchor open", async ({ page }) => {
+  await page.goto("/log?say=1");
+  await expect(page.getByLabel("What to log")).toBeVisible();
+  await page.goto("/body#log");
+  await expect(page.locator("#log")).toBeVisible();
+});
