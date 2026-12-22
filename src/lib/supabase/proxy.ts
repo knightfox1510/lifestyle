@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // /api/cron, /api/ingest and /api/widget authenticate themselves (CRON_SECRET / per-user tokens).
-const PUBLIC_PATHS = ["/login", "/auth", "/offline", "/api/cron", "/api/ingest", "/api/widget", "/setup-keys.html"];
+// The public site (landing, privacy, terms, download) and the app's update check are open to everyone.
+const PUBLIC_PATHS = ["/login", "/auth", "/offline", "/api/cron", "/api/ingest", "/api/widget", "/setup-keys.html", "/hello", "/privacy", "/terms", "/download", "/api/app", "/api/razorpay"];
 
 /** Refreshes the Supabase session cookie and gates private routes. */
 export async function updateSession(request: NextRequest) {
@@ -34,6 +35,13 @@ export async function updateSession(request: NextRequest) {
   const signedIn = Boolean(data?.claims?.sub);
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+
+  // Signed out at the root: the landing page (the address stays "/"). Signed in, "/" is Today.
+  if (!signedIn && path === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/hello";
+    return NextResponse.rewrite(url, { request });
+  }
 
   if (!signedIn && !isPublic) {
     if (path.startsWith("/api/")) {

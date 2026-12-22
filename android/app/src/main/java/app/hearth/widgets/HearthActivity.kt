@@ -18,7 +18,9 @@ class HearthActivity : LauncherActivity() {
             data != null && data.scheme == "https" && host.endsWith(data.host ?: "?") -> (data.encodedPath ?: "/") + (data.encodedQuery?.let { "?$it" } ?: "")
             else -> intent?.getStringExtra(EXTRA_PATH) ?: "/"
         }
-        return Uri.parse(host + if (path.startsWith("/")) path else "/$path")
+        // The site learns which app build this is, to say when a newer one is out.
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).longVersionCode }.getOrDefault(0L)
+        return Uri.parse(host + (if (path.startsWith("/")) path else "/$path")).buildUpon().appendQueryParameter("hearth_app", version.toString()).build()
     }
 
     companion object {
