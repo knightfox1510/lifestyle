@@ -41,7 +41,7 @@ export function GoalsCard({ ownerId, today, goals, canWrite, isSelf }: { ownerId
           </button>
         ) : null}
       </div>
-      {!goals.length && !adding ? <p className="text-sm text-fg-muted">Any days you like: e.g. gym 4 times a week, walk 3 times. Classes you tick off and workouts you log count.</p> : null}
+      {!goals.length && !adding ? <p className="text-sm text-fg-muted">Any days you like: e.g. gym 4 times a week, walk 3 times. Classes you tick off, workouts you log and days you log lifts (as gym) all count.</p> : null}
       <ul className="space-y-3">
         {goals.map((g) => {
           const p = g.progress;

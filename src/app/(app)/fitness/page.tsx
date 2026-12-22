@@ -8,7 +8,7 @@ import { ClassButtons, WorkoutForm } from "./client";
 import { deleteWorkout, updateWorkout } from "./actions";
 import { EditRecord } from "@/components/edit-record";
 import { WORKOUT_KINDS } from "@/lib/types";
-import { goalProgress, type FitnessGoal } from "@/modules/fitness/goals";
+import { goalProgress, withLiftDays, type FitnessGoal } from "@/modules/fitness/goals";
 import { GoalsCard } from "./goals-card";
 import { getT } from "@/lib/i18n/server";
 import { StatChips } from "@/components/blocks";
@@ -33,7 +33,6 @@ export default async function FitnessPage() {
     session.supabase.from("workout_logs").select("*").eq("owner_id", ownerId).gte("performed_on", addDays(monday, -84)).order("performed_on", { ascending: false }),
     session.supabase.from("fitness_goals").select("*").eq("owner_id", ownerId).eq("active", true).order("created_at"),
   ]);
-  const goals = ((g ?? []) as FitnessGoal[]).map((x) => ({ id: x.id, kind: x.kind, times_per_week: x.times_per_week, min_minutes: x.min_minutes, progress: goalProgress(x, (l ?? []) as WorkoutLog[], today) }));
   const classes = (c ?? []) as FitnessClass[];
   const logs = (l ?? []) as WorkoutLog[];
   const done = logs.filter((x) => x.status === "done");
@@ -44,10 +43,14 @@ export default async function FitnessPage() {
 
   // Lift days (Body → Strength) and, for you, meeting load from your Outlook calendar.
   const [{ data: liftRows }, firstCal] = await Promise.all([
-    session.supabase.from("strength_sets").select("performed_on").eq("owner_id", ownerId).gte("performed_on", weeks[0]),
+    // 12 weeks, like the workouts: goal streaks look that far back.
+    session.supabase.from("strength_sets").select("performed_on").eq("owner_id", ownerId).gte("performed_on", addDays(monday, -84)),
     isSelf ? loadMeetings(session.supabase, session.userId, session.profile.timezone, week[0]).catch(() => ({ connected: false as const })) : Promise.resolve({ connected: false as const }),
   ]);
   const liftDays = new Set(((liftRows ?? []) as { performed_on: string }[]).map((r) => r.performed_on));
+  // Weekly goals count lifting days as gym sessions too.
+  const goalLogs = withLiftDays((l ?? []) as WorkoutLog[], liftDays);
+  const goals = ((g ?? []) as FitnessGoal[]).map((x) => ({ id: x.id, kind: x.kind, times_per_week: x.times_per_week, min_minutes: x.min_minutes, progress: goalProgress(x, goalLogs, today) }));
   const meetingMin = firstCal.connected
     ? await Promise.all(week.map(async (d, k) => {
         const r = k === 0 ? firstCal : await loadMeetings(session.supabase, session.userId, session.profile.timezone, d).catch(() => ({ connected: false as const }));
