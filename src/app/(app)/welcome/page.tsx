@@ -9,6 +9,8 @@ import { MyFeatureToggle } from "../settings/features/toggle";
 import { ShareSelect } from "../settings/sharing/share-select";
 import { WelcomeSteps } from "./steps";
 import { FirstGoal } from "./first-goal";
+import { PackPicker } from "@/components/pack-picker";
+import { PACKS, currentPacks } from "@/modules/packs";
 
 export const metadata = { title: "Welcome" };
 
@@ -21,20 +23,25 @@ export default async function WelcomePage() {
   const features = MODULES.filter((m) => m.href && session.isModuleEnabled(m.key));
   const partner = session.partner;
   const level = (key: string) => session.shares.find((s) => s.owner_id === session.userId && s.grantee_id === partner?.user_id && s.module_key === key)?.level ?? "none";
+  // Packs already showing; a fresh account has everything on, which reads as "nothing picked yet".
+  const packsNow = currentPacks(new Set(features.filter((m) => session.isHiddenFor(m.key, session.userId)).map((m) => m.key)), features.map((m) => m.key));
+  const initialPacks = packsNow.length === PACKS.length ? [] : packsNow;
   const shareable = EVERYDAY.map((k) => MODULES.find((m) => m.key === k) ?? SHARE_ONLY.find((m) => m.key === k)).filter((m): m is NonNullable<typeof m> => Boolean(m) && (m!.key === "water" || session.isModuleEnabled(m!.key)));
 
   return (
     <div className="mx-auto max-w-lg">
       <WelcomeSteps
+        // Packs come first: applying them can hide later steps (e.g. Goals), never earlier ones.
         steps={[
-          ...(session.isShown("goals")
-            ? [{ title: t("What do you want this year?"), intro: t("Start with one goal that matters. Give it a few steps and it shows up on Today and on your plan."), body: <FirstGoal /> }]
-            : []),
           {
-            title: t("Pick what you'll use"),
-            intro: t("Turn off anything you don't need. It only changes your own menus and Today; nothing is deleted and you can change it any time in Settings."),
+            title: t("What are you here for?"),
+            intro: t("Pick one or more. Hearth shows just those features; the rest are hidden for you (not deleted, and not for your partner)."),
             body: (
-              <Card className="!p-0">
+              <div className="space-y-3">
+              <PackPicker auto initial={initialPacks} />
+              <details className="group">
+                <summary className="cursor-pointer text-[13px] font-medium text-accent">{t("Fine-tune each feature")}</summary>
+              <Card className="mt-2 !p-0">
                 <ul className="max-h-[55vh] divide-y divide-border overflow-auto">
                   {features.map((m) => (
                     <li key={m.key} className="flex items-center justify-between gap-3 px-4 py-2.5">
@@ -50,8 +57,13 @@ export default async function WelcomePage() {
                   ))}
                 </ul>
               </Card>
+              </details>
+              </div>
             ),
           },
+          ...(session.isShown("goals")
+            ? [{ title: t("What do you want this year?"), intro: t("Start with one goal that matters. Give it a few steps and it shows up on Today and on your plan."), body: <FirstGoal /> }]
+            : []),
           {
             title: partner ? t("Share with {name}", { name: partner.display_name }) : t("Share with your partner"),
             intro: partner

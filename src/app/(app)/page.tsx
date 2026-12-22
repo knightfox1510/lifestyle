@@ -24,6 +24,8 @@ import { jointWeek, partnerHint } from "@/modules/engagement/us";
 import { activityFor, checkMilestones, recentCheers } from "@/lib/engagement";
 import { restDay } from "@/lib/streak";
 import { RingWatch } from "@/components/today/ring-watch";
+import { SetupCard } from "@/components/today/setup-card";
+import { setupChecklist } from "@/lib/setup-checklist";
 import { perfectWeek } from "@/modules/engagement/rings";
 import { dayScore, missedOn, nextUp, withTasks } from "@/modules/engagement/rings";
 import { DayBars, WeekStrip } from "@/components/today/day-views";
@@ -113,9 +115,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         )
       : Promise.resolve(null),
   ]);
-  const [[fresh, cheers], checkin] = await Promise.all([
+  const [[fresh, cheers], checkin, setup] = await Promise.all([
     isSelf && !past ? Promise.all([checkMilestones(session, day, me.streak, today), recentCheers(session)]) : Promise.resolve([[], []] as [Awaited<ReturnType<typeof checkMilestones>>, Awaited<ReturnType<typeof recentCheers>>]),
     isSelf && !past ? loadCoachCheckin(session).catch(() => null) : Promise.resolve(null),
+    isSelf && !past ? setupChecklist(session, t).catch(() => []) : Promise.resolve([]),
   ]);
 
   const dayPhotos = [...new Map(((photoRows ?? []) as { photo_path: string; eaten_at: string; description: string }[]).filter((p) => localDate(p.eaten_at, tz) === viewDate).map((p) => [p.photo_path, p])).values()].slice(0, 8);
@@ -235,6 +238,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           perfectWeek={perfectWeek(day.statuses, today)}
         />
       ) : null}
+      {setup.length ? <SetupCard items={setup} /> : null}
       {isSelf ? (
         <DayStrip
           meetings={meetings.map((m) => ({ start: m.startDate < viewDate ? 0 : hhmmToMin(m.start), end: m.endDate > viewDate ? 1440 : hhmmToMin(m.end), title: m.title }))}
