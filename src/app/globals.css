@@ -254,6 +254,8 @@ h1, .font-display {
 @keyframes story-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes star-twinkle { 0%, 100% { opacity: .25; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.15); } }
 @keyframes cloud-drift { from { transform: translateX(-22px); } to { transform: translateX(22px); } }
+@keyframes flap { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.25); } }
+@keyframes flutter { 0%, 100% { transform: translate(0, 0); } 33% { transform: translate(14px, -10px); } 66% { transform: translate(-10px, -4px); } }
 
 /* Progress bars (a rounded fill with an inline width) grow from the left when they appear. */
 .h-full.rounded-full[style*="width"] { transform-origin: left; animation: grow-x .85s cubic-bezier(.3,.8,.3,1) .15s both; }
