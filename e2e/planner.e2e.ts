@@ -18,8 +18,11 @@ test("goal: add one with steps, tick the first step, it stays ticked and the sec
   await page.waitForURL(/\/plan\/[0-9a-f-]{36}/);
   const first = page.getByRole("button", { name: `Mark done: E2E first ${id}` }).first();
   await expect(first).toBeVisible();
+  // The tick shows at once (optimistic); wait for the save itself before reloading.
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/plan/"));
   await first.click();
   await expect(page.getByRole("button", { name: `Mark not done: E2E first ${id}` }).first()).toBeVisible();
+  await saved;
   await page.reload();
   await expect(page.getByRole("button", { name: `Mark not done: E2E first ${id}` }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: `Mark done: E2E second ${id}` }).first()).toBeVisible();
@@ -34,8 +37,10 @@ test("task: add one, tick it, and it stays ticked after a reload", async ({ page
   // The row is found by its title and its tick button, whichever state the tick is in.
   const row = () => page.locator("div").filter({ hasText: title }).filter({ has: page.getByRole("button", { name: /^Mark (not )?done$/ }) }).last();
   await expect(row()).toBeVisible();
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/plan/tasks"));
   await row().getByRole("button", { name: "Mark done" }).click();
   await expect(row().getByRole("button", { name: "Mark not done" })).toHaveAttribute("aria-pressed", "true");
+  await saved;
   await page.reload();
   await expect(row().getByRole("button", { name: "Mark not done" })).toHaveAttribute("aria-pressed", "true");
 });
