@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: the things you log most, straight into the app. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="say" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_say" android:shortcutLongLabel="@string/sc_say_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.hearth.widgets" android:targetClass="app.hearth.widgets.HearthActivity">
+            <extra android:name="path" android:value="/log?say=1" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="water" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_water" android:shortcutLongLabel="@string/sc_water_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.hearth.widgets" android:targetClass="app.hearth.widgets.HearthActivity">
+            <extra android:name="path" android:value="/quick/water" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="weight" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_weight" android:shortcutLongLabel="@string/sc_weight_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.hearth.widgets" android:targetClass="app.hearth.widgets.HearthActivity">
+            <extra android:name="path" android:value="/body#log" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="widgets" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/widget_settings" android:shortcutLongLabel="@string/widget_settings">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.hearth.widgets" android:targetClass="app.hearth.widgets.MainActivity" />
+    </shortcut>
+</shortcuts>

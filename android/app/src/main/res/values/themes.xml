@@ -5,4 +5,5 @@
     </style>
     <style name="Theme.Hearth.Floating" parent="@android:style/Theme.Translucent.NoTitleBar" />
     <color name="ic_launcher_background">#25594B</color>
+    <color name="hearth_cream">#F3EEE3</color>
 </resources>

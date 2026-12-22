@@ -1,5 +1,13 @@
 <resources>
-    <string name="app_name">Hearth widgets</string>
+    <string name="app_name">Hearth</string>
+    <string name="widget_settings">Widget settings</string>
+    <string name="sc_say">Just say it</string>
+    <string name="sc_say_long">Log anything by voice</string>
+    <string name="sc_water">+250 ml water</string>
+    <string name="sc_water_long">Add a glass of water</string>
+    <string name="sc_weight">Weigh in</string>
+    <string name="sc_weight_long">Log your weight</string>
+    <string name="asset_statements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://hearth-nine-lake.vercel.app\" } }]</string>
     <string name="widget_today">Hearth · Today</string>
     <string name="widget_water">Hearth · Water</string>
     <string name="widget_groceries">Hearth · Groceries</string>
