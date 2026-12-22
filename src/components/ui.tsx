@@ -87,18 +87,21 @@ export function Button({
 }
 
 const fieldBase =
-  "w-full rounded-xl border-0 bg-surface-2 px-3.5 py-2 text-fg shadow-[inset_0_0_0_1px_var(--border)] placeholder:text-fg-muted/70 focus:outline-none focus:ring-2 focus:ring-accent/50";
+  "rounded-xl border-0 bg-surface-2 px-3.5 py-2 text-fg shadow-[inset_0_0_0_1px_var(--border)] placeholder:text-fg-muted/70 focus:outline-none focus:ring-2 focus:ring-accent/50";
+
+/** Full width unless the caller sets a width (cx only joins classes, so a later w-36 wouldn't beat w-full). */
+const width = (className?: string) => (className && /(^|\s)([a-z0-9]+:)?w-/.test(className) ? null : "w-full");
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
-  return <input className={cx(fieldBase, "h-11", className)} {...props} />;
+  return <input className={cx(fieldBase, width(className), "h-11", className)} {...props} />;
 }
 
 export function Select({ className, ...props }: ComponentProps<"select">) {
-  return <select className={cx(fieldBase, "h-11", className)} {...props} />;
+  return <select className={cx(fieldBase, width(className), "h-11", className)} {...props} />;
 }
 
 export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
-  return <textarea className={cx(fieldBase, "min-h-20", className)} {...props} />;
+  return <textarea className={cx(fieldBase, width(className), "min-h-20", className)} {...props} />;
 }
 
 export function Field({ label, hint, children, className }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
