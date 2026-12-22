@@ -5,6 +5,7 @@ import { InstallPrompt } from "@/components/install-prompt";
 import { FeedbackSettings } from "@/components/feedback-settings";
 import { HubList } from "@/components/hub";
 import { ProfileSettingsForm } from "./profile-settings-form";
+import { ThemeChoice } from "@/components/theme-switch";
 import { getT } from "@/lib/i18n/server";
 import { Bell, CalendarDays, Clock, Home, LayoutGrid, Lock, SlidersHorizontal, Smartphone, Sparkles, Users } from "lucide-react";
 
@@ -20,6 +21,10 @@ export default async function SettingsPage() {
         <Card>
           <h2 className="mb-3 font-semibold">{t("You")}</h2>
           <ProfileSettingsForm profile={session.profile} />
+        </Card>
+        <Card className="space-y-3">
+          <h2 className="font-semibold">{t("Theme")}</h2>
+          <ThemeChoice />
         </Card>
         <HubList
           title={t("Household & sharing")}

@@ -17,7 +17,7 @@ export function AnnouncementBanner({ a }: { a: { id: string; title: string; body
   if (seen === a.id) return null;
   const close = () => { try { localStorage.setItem(KEY, a.id); } catch {} listeners.forEach((f) => f()); };
   return (
-    <div role="status" className="mx-auto mb-3 flex max-w-2xl items-start gap-3 rounded-2xl bg-lilac px-4 py-3 text-ink">
+    <div role="status" className="mb-3 flex w-full items-start gap-3 rounded-2xl bg-lilac px-4 py-3 text-ink">
       <Megaphone className="mt-0.5 size-5 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1 text-[14px]">
         <p className="font-semibold">{a.title}</p>
