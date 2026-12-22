@@ -138,3 +138,8 @@ test("quick add: log a workout and a task from the ＋ sheet", async ({ page }) 
   await sheet.getByRole("button", { name: "Add task" }).click();
   await expect(sheet.getByText(`Task added: ${title}`)).toBeVisible();
 });
+
+test("body: the what-moves-your-weight card is there", async ({ page }) => {
+  await page.goto("/body");
+  await expect(page.getByRole("heading", { name: "What moves your weight" })).toBeVisible();
+});

@@ -17,6 +17,7 @@ import { BodyMap } from "@/components/body/body-map";
 import { composition, goalPace, proteinTarget, readiness, recompVerdict, weeklyRate } from "@/modules/body/recomp";
 import { setsByMuscle, type StrengthSet } from "@/modules/body/muscles";
 import { ActionForm } from "@/components/action-form";
+import { loadMovers } from "@/lib/movers";
 
 const BODY_FIELDS: EditField[] = [
   { name: "when", label: "Date & time", type: "datetime-local" },
@@ -51,6 +52,8 @@ export default async function BodyPage() {
   const fitnessOn = session.isModuleEnabled("fitness") && session.accessTo("fitness", ownerId) !== "none";
   const wearOn = session.isModuleEnabled("wearables") && session.accessTo("wearables", ownerId) !== "none";
   const t = await getT(session);
+  // What moves your weight: 16 weeks compared, loaded alongside everything else.
+  const moversP = loadMovers(session, ownerId, today).catch(() => null);
   const [{ data: liftRows }, { data: wearRows }] = await Promise.all([
     fitnessOn ? session.supabase.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps").eq("owner_id", ownerId).gte("performed_on", addDays(today, -27)).limit(2000) : Promise.resolve({ data: [] }),
     wearOn ? session.supabase.from("wearable_daily").select("day, hrv_ms, resting_hr, sleep_minutes").eq("owner_id", ownerId).gte("day", addDays(today, -70)).order("day") : Promise.resolve({ data: [] }),
@@ -147,6 +150,9 @@ export default async function BodyPage() {
   };
   const longDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
+  const mv = await moversP;
+  const FACTOR_ICON = { sleep: "😴", steps: "👟", protein: "🥚", lifting: "🏋️", calories: "🍽️" } as const;
+  const kgw = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(2)} kg`;
   return (
     <div className="space-y-4">
       <Block tone={VERDICT.tone}>
@@ -197,6 +203,29 @@ export default async function BodyPage() {
         </p>
       ) : null}
       {canWrite ? <WeightForm ownerId={ownerId} last={latest} /> : null}
+
+      {mv ? (
+        <Card className="space-y-2">
+          <h2 className="text-[13px] font-semibold">{t("What moves your weight")}</h2>
+          {mv.movers.length ? (
+            <ul className="space-y-2.5">
+              {mv.movers.slice(0, 3).map((x) => (
+                <li key={x.factor} className="flex items-start gap-3">
+                  <span className="text-[22px] leading-none" aria-hidden>{FACTOR_ICON[x.factor]}</span>
+                  <span className="min-w-0 flex-1 text-[14px]">
+                    <b>{t("Weeks with {split}", { split: t(x.split) })}</b>
+                    <span className="block text-fg-muted">{t("{a} a week, against {b} in other weeks", { a: kgw(x.better), b: kgw(x.worse) })} <span className="text-[12px]">({t("{n} vs {m} weeks", { n: x.weeksBetter, m: x.weeksWorse })})</span></span>
+                  </span>
+                  <span className={cx("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", x.helps ? "bg-green text-cream" : "bg-orange text-ink")}>{x.helps ? t("helps") : t("works against")}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-[13px] text-fg-muted">{mv.weeks < 6 ? t("After about six weeks of weigh-ins (with sleep, steps, food or lifts logged), Hearth shows which of your habits line up with your weight moving.") : t("Nothing stands out yet: your weeks look alike. Keep logging and this fills in.")}</p>
+          )}
+          <p className="text-[11px] text-fg-muted">{t("From your own weeks, not a rule: they go together, which doesn't prove one causes the other.")}</p>
+        </Card>
+      ) : null}
 
       {fitnessOn ? (
         <Card className="space-y-2">
