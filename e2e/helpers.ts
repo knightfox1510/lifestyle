@@ -18,6 +18,13 @@ export async function signIn(page: Page) {
   await page.goto(`/auth/confirm?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=magiclink`);
   await page.getByRole("button", { name: "Sign in to Hearth" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/auth") && !u.pathname.startsWith("/login"));
+  // First run: agree to the terms, as a person would.
+  if (page.url().includes("/consent")) {
+    await page.getByRole("checkbox", { name: /I agree to the/ }).check();
+    await page.getByRole("checkbox", { name: /18 or older/ }).check();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForURL((u) => !u.pathname.startsWith("/consent"));
+  }
   // First run: the test account makes its own household.
   if (page.url().includes("/onboarding")) {
     await page.getByRole("button", { name: "Create household" }).first().click().catch(() => undefined);

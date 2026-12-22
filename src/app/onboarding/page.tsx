@@ -3,12 +3,16 @@ import { getUser } from "@/lib/session";
 import Link from "next/link";
 import { MODULES } from "@/modules/registry";
 import { OnboardingForms } from "./forms";
+import { CONSENT_VERSION } from "@/lib/brand";
 
 export const metadata = { title: "Get started" };
 
 export default async function OnboardingPage({ searchParams }: PageProps<"/onboarding">) {
   const { profile } = await getUser();
   const { code, new: addAnother, tab, error } = await searchParams;
+  if (profile && "consent_version" in profile && (profile as { consent_version?: string | null }).consent_version !== CONSENT_VERSION) {
+    redirect(`/consent?next=${encodeURIComponent(`/onboarding${code ? `?code=${code}` : ""}`)}`);
+  }
   if (profile?.active_household_id && !addAnother) redirect("/");
 
   return (

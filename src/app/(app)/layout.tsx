@@ -18,12 +18,16 @@ import { AppUpdate } from "@/components/app-update";
 import { AnnouncementBanner } from "@/components/announcement";
 import { ThemeButton } from "@/components/theme-switch";
 import { addDays, todayIn } from "@/lib/dates";
+import { CONSENT_VERSION } from "@/lib/brand";
+import { redirect } from "next/navigation";
 
 // Pages by feature, for the device-only "last opened" note.
 const FEATURE_HREFS = MODULES.filter((m) => m.href && m.status === "available").map((m) => ({ key: m.key, href: m.href! }));
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const session = await getSession();
+  // Consent first (only once the database has the column, so an older database doesn't lock everyone out).
+  if ("consent_version" in session.profile && session.profile.consent_version !== CONSENT_VERSION) redirect("/consent");
   const today = todayIn(session.profile.timezone);
   // Two small things together: note today as "seen" (once a day, for active-user counts) and the
   // latest announcement from the last fortnight.

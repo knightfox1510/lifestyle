@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Contact, LegalPage } from "@/components/site/legal";
 import { BRAND } from "@/lib/brand";
@@ -45,7 +46,10 @@ export default function Privacy() {
         <li>Delete your account and data at any time.</li>
         <li>Stop AI use of your records, turn notifications off, or stop sharing, whenever you like.</li>
       </ul>
-      <p>For any question, a correction you can’t make yourself, or a complaint, <Contact />. We reply within 30 days.</p>
+      <p>For any question, a correction you can’t make yourself, or a complaint, <Contact />. We reply within 30 days. Our grievance officer and other ways to reach us are on the <Link href="/contact" className="text-accent underline">contact page</Link>.</p>
+
+      <h2>Consent</h2>
+      <p>When you start using {BRAND.name}, you confirm you’re 18 or older and consent to us processing what you log, including health data, for the purposes above. You can withdraw that consent at any time by deleting your account (Settings → Privacy &amp; data), which stops all processing and removes your data.</p>
 
       <h2>Children</h2>
       <p>{BRAND.name} is for adults (18+). Parents can keep records about their children (feeds, sleep, vaccines); those belong to the parent’s household.</p>

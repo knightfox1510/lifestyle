@@ -12,6 +12,9 @@ export type Profile = {
   supplement_times?: Record<string, string> | null;
   /** The last day the app was opened (for active-user counts). */
   last_seen_on?: string | null;
+  /** When they consented, and to which wording (missing before the update). */
+  consent_at?: string | null;
+  consent_version?: string | null;
 };
 
 export type Household = {
