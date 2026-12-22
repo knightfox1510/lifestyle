@@ -40,3 +40,23 @@ export function streakWithRest(dates: Set<string>, today: string, maxDays = 400)
   }
   return n;
 }
+
+/**
+ * This week's rest day (the one forgiven miss, Mon–Sun): still "available", or already "used" by a
+ * gap inside the current streak. "none" when there's no streak to protect.
+ */
+export function restDay(dates: Set<string>, today: string): "available" | "used" | "none" {
+  const n = streakWithRest(dates, today);
+  if (n === 0) return "none";
+  const wk = weekKey(today);
+  // Walk back over the streak (n active days plus any rest day) and look for a gap in this week.
+  let d = dates.has(today) ? today : addDays(today, -1);
+  let seen = 0;
+  while (seen < n) {
+    if (dates.has(d)) seen += 1;
+    else if (weekKey(d) === wk) return "used";
+    if (weekKey(d) < wk) break;
+    d = addDays(d, -1);
+  }
+  return "available";
+}
