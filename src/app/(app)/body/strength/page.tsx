@@ -26,7 +26,12 @@ export default async function StrengthPage() {
   }
   const weekOf = (d: string) => addDays(d, -((dayOfWeek(d) + 6) % 7));
   const from = addDays(today, -27);
-  const { data } = await session.supabase.from("strength_sets").select("id, performed_on, exercise, muscle, weight_kg, reps, created_at").eq("owner_id", ownerId).gte("performed_on", addDays(today, -84)).order("performed_on", { ascending: false }).order("created_at", { ascending: false }).limit(2000);
+  const medicalOn = session.isModuleEnabled("medical_records") && session.accessTo("medical_records", ownerId) !== "none";
+  const [{ data }, { data: mp }] = await Promise.all([
+    session.supabase.from("strength_sets").select("id, performed_on, exercise, muscle, weight_kg, reps, created_at").eq("owner_id", ownerId).gte("performed_on", addDays(today, -84)).order("performed_on", { ascending: false }).order("created_at", { ascending: false }).limit(2000),
+    // Only to pick the body map's figure.
+    medicalOn ? session.supabase.from("medical_profiles").select("sex").eq("owner_id", ownerId).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
   const rows = ((data ?? []) as (StrengthSet & { id: string })[]).map((s) => ({ ...s, weight_kg: s.weight_kg === null ? null : Number(s.weight_kg) }));
   const last4 = rows.filter((s) => s.performed_on >= from);
   const byMuscle = setsByMuscle(rows, from);
@@ -80,6 +85,7 @@ export default async function StrengthPage() {
         </div>
         <BodyMap
           sets={byMuscle}
+          sex={(mp as { sex: "female" | "male" | "other" | null } | null)?.sex ?? null}
           footer={under.length && rows.length ? <p className="rounded-xl bg-surface-2 px-3 py-2 text-[13px]">{t("Light on: {list}. For fat loss without losing muscle, aim for about 10 hard sets a week for each big muscle.", { list: under.slice(0, 5).map((m) => t(MUSCLE_LABEL[m]).toLowerCase()).join(", ") })}</p> : null}
         />
       </Card>

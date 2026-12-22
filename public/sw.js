@@ -1,5 +1,5 @@
 /* Hearth service worker: app shell + offline fallback.
- * - Static build assets: cache-first (they are content-hashed).
+ * - Static build assets, icons and 3D models: cache-first (hashed or versioned names).
  * - Page navigations: network-first, falling back to the last cached copy,
  *   then to /offline. Pages are cached per device and wiped on sign-out.
  * - API, auth and Supabase calls are never cached.
@@ -57,7 +57,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) return;
 
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/models/")) {
     event.respondWith(
       caches.match(req).then(
         (hit) =>

@@ -193,7 +193,7 @@ export default async function BodyPage() {
             <h2 className="text-[13px] font-semibold">{t("Sets by muscle")}</h2>
             <Link href="/body/strength" className="text-[13px] font-medium text-accent">{lifts.length ? t("Strength →") : t("Log a lift →")}</Link>
           </div>
-          <BodyMap sets={setsByMuscle(lifts, addDays(today, -27))} />
+          <BodyMap sets={setsByMuscle(lifts, addDays(today, -27))} sex={sex} />
         </Card>
       ) : null}
 
