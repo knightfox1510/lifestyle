@@ -1,6 +1,6 @@
 import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
-import { todayIn } from "@/lib/dates";
+import { localDate, todayIn } from "@/lib/dates";
 import { loadGoals } from "@/lib/goals";
 import { loadMeetings } from "@/lib/calendar/feed";
 import { busyBlocks, freeBlocks } from "@/modules/calendar/day";
@@ -76,7 +76,7 @@ export default async function TasksPage() {
 
   const untimedToday = todays.filter((x) => !x.planned_start && !x.done_at);
   const later = tasks.filter((x) => x.planned_date !== today && !x.done_at);
-  const doneToday = tasks.filter((x) => x.done_at && (x.planned_date === today || x.done_at.slice(0, 10) === today));
+  const doneToday = tasks.filter((x) => x.done_at && (x.planned_date === today || localDate(x.done_at, tz) === today));
   const openCount = untimedToday.length + later.length + timed.length;
 
   return (
