@@ -75,6 +75,7 @@ const prefsSchema = z.object({
   planner: z.boolean(),
   body_habits: z.boolean(),
   news: z.boolean(),
+  emails: z.boolean(),
   close_day: z.boolean(),
   close_day_time: z.string().regex(/^\d{2}:\d{2}$/),
   partner_updates: z.boolean(),
@@ -88,7 +89,7 @@ const prefsSchema = z.object({
 });
 
 export async function saveNotificationPrefs(_: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const flags = ["medicines", "fitness", "expiries", "renewals", "maintenance", "child", "digest", "digest_ai", "occasions", "travel", "water", "planner", "body_habits", "news", "close_day", "partner_updates"];
+  const flags = ["medicines", "fitness", "expiries", "renewals", "maintenance", "child", "digest", "digest_ai", "occasions", "travel", "water", "planner", "body_habits", "news", "emails", "close_day", "partner_updates"];
   const parsed = prefsSchema.safeParse({
     ...Object.fromEntries(form),
     ...Object.fromEntries(flags.map((f) => [f, form.get(f) === "on"])),
@@ -99,7 +100,8 @@ export async function saveNotificationPrefs(_: ActionResult | null, form: FormDa
   let { error } = await session.supabase.from("notification_prefs").upsert({ ...parsed.data, user_id: session.userId }, { onConflict: "user_id" });
   if (error) {
     // Older database without the AI-summary column: save the rest.
-    const { digest_ai: _skip, body_habits: _skip2, news: _skip3, ...rest } = parsed.data;
+    const { digest_ai: _skip, body_habits: _skip2, news: _skip3, emails: _skip4, ...rest } = parsed.data;
+    void _skip4;
     void _skip;
     void _skip2;
     void _skip3;

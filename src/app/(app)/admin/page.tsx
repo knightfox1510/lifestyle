@@ -8,7 +8,7 @@ import { ScreenHero, StatChips } from "@/components/blocks";
 import { MODULE_BY_KEY } from "@/modules/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AnnounceForm } from "./announce-form";
-import { AiAccessSwitch, GrantPlus } from "./plus-controls";
+import { AiAccessSwitch, GrantPlus, TrialDays } from "./plus-controls";
 import { aiAccessMode } from "@/lib/plus";
 
 export const metadata = { title: "Admin" };
@@ -19,14 +19,16 @@ export default async function AdminPage() {
   if (!isAdmin(session.email)) notFound();
   const today = todayIn(session.profile.timezone);
   const db = createAdminClient();
-  const [s, { data: past }, mode, { data: fb }, { data: errs }, { count: errWeek }] = await Promise.all([
+  const [s, { data: past }, mode, { data: fb }, { data: errs }, { count: errWeek }, { data: trial }] = await Promise.all([
     adminStats(today),
     createAdminClient().from("announcements").select("id, title, pushed, created_at").order("created_at", { ascending: false }).limit(5),
     aiAccessMode({ supabase: createAdminClient() }),
     db.from("feedback").select("id, kind, message, path, app_version, created_at, user_id").order("created_at", { ascending: false }).limit(20),
     db.from("app_errors").select("id, created_at, source, path, message").order("created_at", { ascending: false }).limit(10),
     db.from("app_errors").select("id", { count: "exact", head: true }).gte("created_at", `${addDays(today, -6)}T00:00:00Z`),
+    db.from("app_settings").select("value").eq("key", "trial_days").maybeSingle(),
   ]);
+  const funnelTop = Math.max(1, s.funnel[0].n);
   const feedback = (fb ?? []) as { id: string; kind: string; message: string; path: string | null; app_version: string | null; created_at: string; user_id: string | null }[];
   const nameOf = new Map(s.recent.map((u) => [u.id, u.name || u.email || ""]));
   const errors = (errs ?? []) as { id: number; created_at: string; source: string; path: string | null; message: string }[];
@@ -60,10 +62,25 @@ export default async function AdminPage() {
           {s.modules.map(([k, n]) => <li key={k} className="flex justify-between gap-2"><span className="truncate">{MODULE_BY_KEY[k]?.name ?? k}</span><b className="tabular-nums">{n}</b></li>)}
         </ul>
       </Card>
+      <Card className="space-y-2">
+        <h2 className="text-[13px] font-semibold">From sign-up to paying</h2>
+        <p className="text-[12px] text-fg-muted">People who signed up in the last 8 weeks (at least 8 days ago).</p>
+        <ol className="space-y-1.5">
+          {s.funnel.map((f) => (
+            <li key={f.label} className="grid grid-cols-[150px_1fr_70px] items-center gap-2 text-[13px]">
+              <span>{f.label}</span>
+              <span className="h-3 overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full bg-accent" style={{ width: `${(f.n / funnelTop) * 100}%` }} /></span>
+              <span className="text-right tabular-nums"><b>{f.n}</b> {s.funnel[0].n ? `${Math.round((f.n / s.funnel[0].n) * 100)}%` : ""}</span>
+            </li>
+          ))}
+        </ol>
+      </Card>
       <Card className="space-y-3">
         <h2 className="text-[13px] font-semibold">Plus and AI · {s.plusHouseholds} Plus {s.plusHouseholds === 1 ? "household" : "households"}</h2>
         <p className="text-[13px] text-fg-muted">Who gets AI on your Gemini key. Households with their own key always can. Give your own household Plus before switching to Plus only.</p>
         <AiAccessSwitch mode={mode} />
+        <p className="text-[13px] text-fg-muted">On Plus now: {s.plusBy.razorpay} paying · {s.plusBy.trial} on trial · {s.plusBy.referral} from referrals · {s.plusBy.admin} given. {s.referrals} households joined through a friend.</p>
+        <TrialDays days={Number(trial?.value ?? 0)} />
         <GrantPlus households={s.householdList} />
       </Card>
       <Card className="space-y-3">

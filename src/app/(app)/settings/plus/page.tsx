@@ -4,6 +4,8 @@ import { Card } from "@/components/ui";
 import { ScreenHero } from "@/components/blocks";
 import { PLUS_PRICE, aiAccessMode, isPlus, razorpayReady } from "@/lib/plus";
 import { CancelButton, SubscribeButton } from "./checkout";
+import { ShareLink } from "./share-link";
+import { BRAND } from "@/lib/brand";
 
 export const metadata = { title: "Hearth Plus" };
 
@@ -17,7 +19,8 @@ const PERKS = [
 /** Hearth Plus: AI on the app's key, by subscription (Razorpay). Or bring your own Gemini key, free. */
 export default async function PlusPage() {
   const session = await getSession();
-  const h = session.household as typeof session.household & { plus_until?: string | null; plus_source?: string | null; razorpay_status?: string | null; has_custom_ai_key?: boolean };
+  const h = session.household as typeof session.household & { plus_until?: string | null; plus_source?: string | null; razorpay_status?: string | null; has_custom_ai_key?: boolean; referral_code?: string | null };
+  const { count: referred } = await session.supabase.rpc("referral_count").then((r) => ({ count: typeof r.data === "number" ? r.data : 0 }), () => ({ count: 0 }));
   const on = isPlus(h);
   const mode = await aiAccessMode(session);
   const until = h.plus_until ? new Date(h.plus_until).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : null;
@@ -27,7 +30,7 @@ export default async function PlusPage() {
       {on ? (
         <Card tone="green" className="space-y-2">
           <p className="font-display text-[22px]">Plus is on<span className="text-orange">.</span></p>
-          <p className="text-[14px]">{h.razorpay_status === "cancelling" || h.razorpay_status === "cancelled" ? `Cancelled: it stays on until ${until}.` : h.plus_source === "admin" ? `Given to your household until ${until}.` : `Renews on ${until}.`}</p>
+          <p className="text-[14px]">{h.razorpay_status === "cancelling" || h.razorpay_status === "cancelled" ? `Cancelled: it stays on until ${until}.` : h.plus_source === "admin" ? `Given to your household until ${until}.` : h.plus_source === "trial" ? `Free trial: on until ${until}. Subscribe any time to keep it after that.` : h.plus_source === "referral" ? `Free month from a friend: on until ${until}.` : `Renews on ${until}.`}</p>
           {h.plus_source === "razorpay" && h.razorpay_status !== "cancelling" && h.razorpay_status !== "cancelled" ? <CancelButton /> : null}
         </Card>
       ) : mode === "everyone" ? (
@@ -42,6 +45,9 @@ export default async function PlusPage() {
           </li>
         ))}
       </ul>
+      {on && (h.plus_source === "trial" || h.plus_source === "referral") && razorpayReady() ? (
+        <SubscribeButton price={PLUS_PRICE} />
+      ) : null}
       {!on ? (
         razorpayReady() ? (
           <div className="space-y-2">
@@ -52,6 +58,11 @@ export default async function PlusPage() {
           <p className="rounded-2xl bg-surface-2 p-4 text-[14px]">Subscriptions open soon.</p>
         )
       ) : null}
+      <Card className="space-y-2">
+        <h2 className="font-semibold">Invite friends, get Plus</h2>
+        <p className="text-[14px] text-fg-muted">When a friend starts Hearth from your link, you both get a month of Plus{referred ? ` (${referred} ${referred === 1 ? "friend" : "friends"} so far)` : ""}. Up to 12 months.</p>
+        {h.referral_code ? <ShareLink url={`${BRAND.site}/r/${h.referral_code}`} /> : <p className="text-[13px] text-fg-muted">Your link appears after the next database update.</p>}
+      </Card>
       <Card className="text-[14px]">
         <b>Prefer your own key?</b> Add a free Google Gemini key in <Link href="/settings/household" className="text-accent underline">Settings → Household</Link> and AI works without Plus, on your own Google account{h.has_custom_ai_key ? " (you have one set)" : ""}.
       </Card>

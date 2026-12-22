@@ -32,7 +32,9 @@ export async function confirmPlus(input: { paymentId: string; subscriptionId: st
   try {
     const sub = await razorpay<RzSubscription>(`/subscriptions/${input.subscriptionId}`);
     // Until the end of the paid period (Razorpay's current_end), or a month if it isn't set yet.
-    const until = sub.current_end ? new Date(sub.current_end * 1000) : new Date(Date.now() + 31 * 86_400_000);
+    const paid = sub.current_end ? sub.current_end * 1000 : Date.now() + 31 * 86_400_000;
+    const have = (session.household as { plus_until?: string | null }).plus_until;
+    const until = new Date(Math.max(paid, have ? Date.parse(have) : 0));
     await createAdminClient().from("households").update({ plus_until: until.toISOString(), plus_source: "razorpay", razorpay_status: sub.status }).eq("id", session.household.id);
   } catch (e) {
     return { error: `Payment received, but couldn't confirm it yet: ${(e as Error).message}. It will switch on within minutes.` };

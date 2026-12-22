@@ -64,3 +64,14 @@ export async function grantPlus(householdId: string, days: number): Promise<Acti
   revalidatePath("/admin");
   return { ok: true, message: days === 0 ? "Plus ended." : `Plus on for ${days} days.` };
 }
+
+/** Days of free Plus for each new household (0 = no trial). */
+export async function setTrialDays(days: number): Promise<ActionResult> {
+  const session = await getSession();
+  if (!isAdmin(session.email)) return { error: "Only admins can do that." };
+  if (!Number.isInteger(days) || days < 0 || days > 90) return { error: "Between 0 and 90 days." };
+  const { error } = await createAdminClient().from("app_settings").upsert({ key: "trial_days", value: days, updated_at: new Date().toISOString() });
+  if (error) return { error: "Couldn't save. Run the latest database update in Supabase if this keeps happening." };
+  revalidatePath("/admin");
+  return { ok: true, message: days ? `New households get ${days} days of Plus.` : "No trial for new households." };
+}
