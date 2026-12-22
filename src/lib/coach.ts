@@ -11,7 +11,7 @@ import { coachCheckin, type CheckinPlan } from "@/modules/coach/checkin";
 import { adherence, doseLabel } from "@/modules/medicines/logic";
 import { TIMING_LABEL } from "@/modules/supplements/meta";
 import { drinksOf } from "@/modules/private-log/meta";
-import { PHASE_LABEL, cycleStats, cycleStatus, periodsFrom, type CycleDay } from "@/modules/cycle/logic";
+import { PHASE_LABEL, cycleStats, cycleStatus, periodsFrom, type CycleDay, pregnancyStatus } from "@/modules/cycle/logic";
 
 /** The sources this person's data can be included from (feature on, shared with the asker, not hidden). */
 export function coachSourcesFor(session: AppSession, ownerId: string): CoachSource[] {
@@ -41,7 +41,7 @@ export async function loadCoachData(session: AppSession, ownerId: string, wanted
   const db = session.supabase;
   const q = <T,>(on: boolean, p: () => PromiseLike<{ data: T | null }>) => (on ? p() : Promise.resolve({ data: null as T | null }));
 
-  const [profile, ngoals, food, metrics, bgoals, wear, workouts, lifts, wear70, checkins, meds, doses, sups, cycle, bladder, drinks] = await Promise.all([
+  const [profile, ngoals, food, metrics, bgoals, wear, workouts, lifts, wear70, checkins, meds, doses, sups, cycle, cycleSet, bladder, drinks] = await Promise.all([
     q(session.isModuleEnabled("medical_records") && session.accessTo("medical_records", ownerId) !== "none", () => db.from("medical_profiles").select("height_cm, sex, date_of_birth").eq("owner_id", ownerId).maybeSingle()),
     q(allowed.has("food"), () => db.from("nutrition_goals").select("calories, protein_g, carbs_g, fat_g, fiber_g, goal, diet_type, activity_level").eq("owner_id", ownerId).maybeSingle()),
     q(inc.has("food"), () => db.from("food_entries").select("eaten_at, description, calories, protein_g, carbs_g, fat_g, fiber_g").eq("owner_id", ownerId).gte("eaten_at", fromIso).limit(5000)),
@@ -56,6 +56,7 @@ export async function loadCoachData(session: AppSession, ownerId: string, wanted
     q(inc.has("medicines"), () => db.from("medicine_doses").select("*").eq("owner_id", ownerId).gte("scheduled_date", addDays(today, -14))),
     q(inc.has("supplements"), () => db.from("supplements").select("*").eq("owner_id", ownerId).eq("active", true).eq("include_in_ai", true)),
     q(inc.has("cycle"), () => db.from("cycle_days").select("day, flow, symptoms").eq("owner_id", ownerId).gte("day", addDays(today, -200))),
+    q(inc.has("cycle"), () => db.from("cycle_settings").select("mode, due_date").eq("owner_id", ownerId).maybeSingle()),
     q(inc.has("bladder"), () => db.from("bladder_events").select("occurred_at, kind").eq("owner_id", ownerId).gte("occurred_at", fromIso)),
     // Drinks only: nothing else from the private log is ever read for AI.
     q(inc.has("alcohol"), () => db.from("private_logs").select("kind, detail, amount, occurred_on").eq("owner_id", ownerId).eq("kind", "alcohol").gte("occurred_on", from)),
@@ -103,7 +104,14 @@ export async function loadCoachData(session: AppSession, ownerId: string, wanted
   if (supList.length) {
     sections.push(`Supplements taken: ${supList.map((s) => `${s.name}${s.dose ? ` ${s.dose}` : ""} (${TIMING_LABEL[s.timing].toLowerCase()})`).join("; ")}. Don't suggest supplements they already take; say if one is unnecessary or worth checking with a doctor.`);
   }
-  if (inc.has("cycle")) {
+  const cs0 = cycleSet.data as { mode: string; due_date: string | null } | null;
+  if (inc.has("cycle") && cs0?.mode === "pregnant" && cs0.due_date) {
+    const pg = pregnancyStatus(cs0.due_date, today);
+    sections.push(`PREGNANT: week ${pg.weeks} (trimester ${pg.trimester}), due ${cs0.due_date}. Never suggest a calorie deficit, weight loss, fasting or new supplements; weight gain is expected. Keep training advice to what's generally safe in pregnancy and defer to their doctor.`);
+  } else if (inc.has("cycle") && cs0?.mode === "conceive") {
+    sections.push("Trying to conceive: avoid aggressive deficits; mention folic acid only as something to ask a doctor about.");
+  }
+  if (inc.has("cycle") && cs0?.mode !== "pregnant") {
     const periods = periodsFrom(((cycle.data ?? []) as CycleDay[]).sort((a, b) => a.day.localeCompare(b.day)));
     if (periods.length) {
       const st = cycleStatus(periods, today);

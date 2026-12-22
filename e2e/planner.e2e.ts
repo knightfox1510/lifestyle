@@ -175,3 +175,22 @@ test("referral: the Plus page shows your link, and a friend's link lands on the 
   expect((await guest.cookies()).some((c) => c.name === "hearth_ref")).toBe(true);
   await guest.close();
 });
+
+test("cycle: switch to pregnant with a due date, then back to tracking periods", async ({ page }) => {
+  // New households start with the cycle tracker off: switch it on first.
+  await page.goto("/settings/household");
+  const off = page.getByRole("switch", { name: "Cycle tracker off" });
+  if (await off.count()) {
+    await off.click();
+    await expect(page.getByRole("switch", { name: "Cycle tracker on" })).toBeVisible();
+  }
+  await page.goto("/cycle");
+  await page.getByRole("radio", { name: /Pregnant/ }).click();
+  const due = new Date(Date.now() + 120 * 86_400_000).toISOString().slice(0, 10);
+  await page.getByLabel("Due date").fill(due);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expectToast(page, /Congratulations/);
+  await expect(page.getByText(/trimester/)).toBeVisible();
+  await page.getByRole("radio", { name: /Tracking periods/ }).click();
+  await expectToast(page, /Back to tracking periods/);
+});

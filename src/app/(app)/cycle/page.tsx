@@ -3,7 +3,8 @@ import { getSession } from "@/lib/session";
 import { addDays, dayOfWeek, localDate, shortDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import { Card, buttonClass, cx } from "@/components/ui";
 import { DateJump } from "@/components/date-jump";
-import { PHASE_LABEL, cycleStats, cycleStatus, leaksByPhase, periodsFrom, phaseOn, type CycleDay, type Flow } from "@/modules/cycle/logic";
+import { PHASE_LABEL, cycleStats, cycleStatus, leaksByPhase, periodsFrom, phaseOn, pregnancyStatus, type CycleDay, type CycleMode, type Flow } from "@/modules/cycle/logic";
+import { ModePicker } from "./mode-picker";
 import { DayLogger, PeriodStartedButton } from "./day-logger";
 
 export const metadata = { title: "Cycle" };
@@ -31,12 +32,16 @@ export default async function CyclePage({ searchParams }: PageProps<"/cycle">) {
   const since = addDays(today, -400);
   const bladderOn = session.isModuleEnabled("bladder_diary") && session.accessTo("bladder_diary", ownerId) !== "none";
 
-  const [{ data, error }, bl] = await Promise.all([
+  const [{ data, error }, bl, setRes] = await Promise.all([
     session.supabase.from("cycle_days").select("day, flow, symptoms, notes").eq("owner_id", ownerId).gte("day", since).order("day"),
     bladderOn
       ? session.supabase.from("bladder_events").select("kind, occurred_at").eq("owner_id", ownerId).gte("occurred_at", startOfLocalDayIso(addDays(today, -180))).limit(5000)
       : Promise.resolve({ data: [] }),
+    session.supabase.from("cycle_settings").select("mode, due_date").eq("owner_id", ownerId).maybeSingle(),
   ]);
+  const setting = (setRes.error ? null : setRes.data) as { mode: CycleMode; due_date: string | null } | null;
+  const mode: CycleMode = setting?.mode ?? "periods";
+  const preg = mode === "pregnant" && setting?.due_date ? pregnancyStatus(setting.due_date, today) : null;
   if (error) {
     return <Card tone="orange"><p className="text-sm">The cycle tracker needs the latest database update: run <code>supabase/setup/update-existing-database.sql</code> in the Supabase SQL Editor.</p></Card>;
   }
@@ -50,9 +55,9 @@ export default async function CyclePage({ searchParams }: PageProps<"/cycle">) {
   // Calendar: last month, this month, next month (predictions).
   const months = [prevMonth(monthStart(today)), monthStart(today), nextMonth(monthStart(today))];
   const predicted = new Set<string>();
-  if (status.nextStart) for (let i = 0; i < stats.period; i++) predicted.add(addDays(status.nextStart, i));
+  if (status.nextStart && !preg) for (let i = 0; i < stats.period; i++) predicted.add(addDays(status.nextStart, i));
   const fertile = new Set<string>();
-  if (status.fertile) for (let d = status.fertile.start; d <= status.fertile.end; d = addDays(d, 1)) fertile.add(d);
+  if (status.fertile && !preg) for (let d = status.fertile.start; d <= status.fertile.end; d = addDays(d, 1)) fertile.add(d);
 
   // Bladder by phase.
   const bev = (bl.data ?? []) as { kind: string; occurred_at: string }[];
@@ -65,7 +70,17 @@ export default async function CyclePage({ searchParams }: PageProps<"/cycle">) {
   }
   const byPhase = bladderOn && periods.length ? leaksByPhase(periods, leakDays, logged) : [];
 
-  const headline = status.cycleDay === null
+  const ovulation = status.fertile && !preg ? addDays(status.fertile.end, -1) : null;
+  const TRI = ["", "first", "second", "third"];
+  const headline = preg
+    ? `Week ${preg.weeks}${preg.days ? ` + ${preg.days}` : ""} · ${TRI[preg.trimester]} trimester`
+    : mode === "conceive" && status.fertile
+      ? today >= status.fertile.start && today <= status.fertile.end
+        ? `Fertile window now, until ${shortDate(status.fertile.end)}`
+        : today < status.fertile.start
+          ? `Fertile window in ${Math.round((Date.parse(status.fertile.start) - Date.parse(today)) / 864e5)} days`
+          : status.cycleDay === null ? "Log the first day of your last period to start." : `Cycle day ${status.cycleDay}`
+    : status.cycleDay === null
     ? "Log the first day of your last period to start."
     : status.inPeriod
       ? `Period · day ${status.cycleDay}`
@@ -75,8 +90,22 @@ export default async function CyclePage({ searchParams }: PageProps<"/cycle">) {
 
   return (
     <div className="space-y-4">
-      <Card className="space-y-2">
+      {isSelf ? (
+        <Card className="space-y-2">
+          <ModePicker mode={mode} dueDate={setting?.due_date ?? null} />
+        </Card>
+      ) : null}
+      {preg ? (
+        <Card tone="lilac" className="space-y-2">
+          <p className="text-2xl font-display tracking-tight">{headline}</p>
+          <p className="text-sm">Due {shortDate(setting!.due_date!)} · {preg.daysToGo > 0 ? `${preg.daysToGo} days to go` : preg.daysToGo === 0 ? "due today" : `${-preg.daysToGo} days past the due date`}.</p>
+          <div className="h-2.5 overflow-hidden rounded-full bg-surface/60"><div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, Math.round(((280 - preg.daysToGo) / 280) * 100))}%` }} /></div>
+          <p className="text-xs text-fg-muted">Period predictions and late-period notes are paused. Log symptoms and notes as usual; your doctor’s dates come first if they differ.{isSelf ? " If your cycle is included in AI, the coach knows and won’t suggest a calorie deficit." : ""}</p>
+        </Card>
+      ) : null}
+      {preg ? null : <Card className="space-y-2">
         <p className="text-2xl font-display tracking-tight">{headline}</p>
+        {mode === "conceive" && ovulation ? <p className="text-sm">Ovulation (estimate): {shortDate(ovulation)}. Fertile window {shortDate(status.fertile!.start)}–{shortDate(status.fertile!.end)}.</p> : null}
         {status.nextStart && !status.inPeriod ? (
           <p className="text-sm text-fg-muted">
             {status.late > 0 ? `Expected ${shortDate(status.nextStart)}.` : `Next period expected around ${shortDate(status.nextStart)}${status.daysUntilNext !== null ? ` (in ${status.daysUntilNext} day${status.daysUntilNext === 1 ? "" : "s"})` : ""}.`}
@@ -90,7 +119,7 @@ export default async function CyclePage({ searchParams }: PageProps<"/cycle">) {
           {status.fertile ? ` Fertile window (estimate): ${shortDate(status.fertile.start)}–${shortDate(status.fertile.end)}. Not reliable for contraception.` : ""}
         </p>
         {canWrite && !byDay.get(today)?.flow ? <PeriodStartedButton ownerId={ownerId} day={today} label={isSelf ? "My period started today" : "Period started today"} /> : null}
-      </Card>
+      </Card>}
 
       {canWrite ? (
         <Card className="space-y-3">
@@ -134,7 +163,8 @@ export default async function CyclePage({ searchParams }: PageProps<"/cycle">) {
                         bleeding && "bg-danger font-semibold text-white",
                         entry?.flow === "spotting" && "bg-danger-soft",
                         !entry?.flow && predicted.has(d) && "border border-dashed border-danger",
-                        !entry?.flow && !predicted.has(d) && fertile.has(d) && "bg-accent-soft",
+                        !entry?.flow && !predicted.has(d) && fertile.has(d) && (mode === "conceive" ? "bg-accent/30 font-semibold text-fg" : "bg-accent-soft"),
+                        d === ovulation && mode === "conceive" && "ring-2 ring-accent/70",
                         d === date && "ring-2 ring-accent",
                         future && "pointer-events-none",
                         !entry?.flow && !predicted.has(d) && !fertile.has(d) && "text-fg-muted",

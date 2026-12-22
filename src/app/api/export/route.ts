@@ -12,7 +12,7 @@ const PERSONAL: [string, "owner_id" | "user_id"][] = [
   ["body_metrics", "owner_id"], ["body_goals", "owner_id"], ["fitness_classes", "owner_id"], ["workout_logs", "owner_id"],
   ["documents", "owner_id"], ["gift_ideas", "owner_id"], ["wearable_daily", "owner_id"], ["goals", "owner_id"], ["tasks", "owner_id"], ["focus_sessions", "owner_id"], ["journal_entries", "owner_id"], ["weekly_reflections", "owner_id"],
   ["jars", "owner_id"], ["library_items", "owner_id"],
-  ["coach_reports", "owner_id"], ["cycle_days", "owner_id"], ["day_closes", "owner_id"], ["fitness_goals", "owner_id"], ["private_logs", "owner_id"],
+  ["coach_reports", "owner_id"], ["cycle_days", "owner_id"], ["cycle_settings", "owner_id"], ["day_closes", "owner_id"], ["fitness_goals", "owner_id"], ["private_logs", "owner_id"],
   ["progress_photos", "owner_id"], ["quiet_periods", "owner_id"], ["routines", "owner_id"], ["routine_runs", "owner_id"], ["strength_sets", "owner_id"],
   ["milestones", "user_id"], ["share_access_log", "owner_id"],
   ["notification_prefs", "user_id"], ["digests", "user_id"], ["user_widgets", "user_id"], ["module_shares", "owner_id"], ["ai_usage", "user_id"],
