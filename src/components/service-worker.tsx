@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
 
 /**
@@ -11,6 +12,15 @@ import { useT } from "@/lib/i18n/client";
 export function ServiceWorker() {
   const t = useT();
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
+  const router = useRouter();
+
+  // The worker showed the last copy of a page on a slow connection; the fresh one is in now.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMsg = (e: MessageEvent) => { if (e.data?.type === "page-fresh") router.refresh(); };
+    navigator.serviceWorker.addEventListener("message", onMsg);
+    return () => navigator.serviceWorker.removeEventListener("message", onMsg);
+  }, [router]);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;

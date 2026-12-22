@@ -2,9 +2,11 @@
  * - Static build assets, icons and 3D models: cache-first (hashed or versioned names).
  * - Page navigations: network-first, falling back to the last cached copy,
  *   then to /offline. Pages are cached per device and wiped on sign-out.
+ *   On a slow connection (no answer in 1.5 s) the last copy shows at once;
+ *   when the fresh page arrives it's cached and the open page is told to refresh.
  * - API, auth and Supabase calls are never cached.
  */
-const VERSION = "v6";
+const VERSION = "v7";
 const SHELL_CACHE = `shell-${VERSION}`;
 const PAGE_CACHE = `pages-${VERSION}`;
 // Files shared into the app (Android share sheet), picked up by /dining/share.
@@ -75,16 +77,37 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (req.mode === "navigate") {
+    const network = fetch(req).then((res) => {
+      if (res.ok && !res.redirected && url.pathname !== "/login") {
+        const copy = res.clone();
+        caches.open(PAGE_CACHE).then((c) => c.put(req, copy));
+      }
+      return res;
+    });
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok && !res.redirected && url.pathname !== "/login") {
-            const copy = res.clone();
-            caches.open(PAGE_CACHE).then((c) => c.put(req, copy));
-          }
-          return res;
-        })
-        .catch(async () => (await caches.match(req)) || (await caches.match("/offline")) || Response.error()),
+      (async () => {
+        const cached = await caches.match(req);
+        if (!cached) return network.catch(async () => (await caches.match("/offline")) || Response.error());
+        let slow = false;
+        const timer = new Promise((resolve) => setTimeout(() => { slow = true; resolve(null); }, 1500));
+        const first = await Promise.race([network.catch(() => null), timer]);
+        if (first) return first;
+        if (!slow) return cached; // the network failed: offline copy
+        // Slow: show the last copy now, and tell the page when the fresh one is in.
+        event.waitUntil(
+          network
+            .then(async (res) => {
+              if (!res.ok) return;
+              for (let i = 0; i < 10; i++) {
+                const client = event.resultingClientId ? await self.clients.get(event.resultingClientId) : null;
+                if (client) return client.postMessage({ type: "page-fresh" });
+                await new Promise((r) => setTimeout(r, 300));
+              }
+            })
+            .catch(() => {}),
+        );
+        return cached;
+      })(),
     );
   }
 });
