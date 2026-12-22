@@ -249,6 +249,16 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </div>
         }
       />
+      {isSelf ? (
+        <DayStrip
+          meetings={meetings.map((m) => ({ start: m.startDate < viewDate ? 0 : hhmmToMin(m.start), end: m.endDate > viewDate ? 1440 : hhmmToMin(m.end), title: m.title }))}
+          focus={focusToday.map((f) => { const st = hhmmToMin(localTime(f.started_at, tz)); return { start: st, end: st + Math.max(5, Math.round((Date.parse(f.ended_at!) - Date.parse(f.started_at)) / 60000)) }; })}
+          events={day.events}
+          now={past ? null : nowMin}
+          past={past}
+          t={t}
+        />
+      ) : null}
       {/* Wide screens: your day on the left, what's next and the people on the right. */}
       <div className="space-y-5 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)] xl:items-start xl:gap-5 xl:space-y-0">
       <div className="min-w-0 space-y-5">
@@ -280,16 +290,6 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       ))}
       {setup.length ? <SetupCard items={setup} /> : null}
       {tidy ? <TidyCard features={tidy.shown} suggestion={tidy.suggestion} /> : null}
-      {isSelf ? (
-        <DayStrip
-          meetings={meetings.map((m) => ({ start: m.startDate < viewDate ? 0 : hhmmToMin(m.start), end: m.endDate > viewDate ? 1440 : hhmmToMin(m.end), title: m.title }))}
-          focus={focusToday.map((f) => { const st = hhmmToMin(localTime(f.started_at, tz)); return { start: st, end: st + Math.max(5, Math.round((Date.parse(f.ended_at!) - Date.parse(f.started_at)) / 60000)) }; })}
-          events={day.events}
-          now={past ? null : nowMin}
-          past={past}
-          t={t}
-        />
-      ) : null}
 
       {isSelf && !past && (session.profile as { welcome_done_at?: string | null }).welcome_done_at === null ? (
         <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-accent-soft p-4 [animation:toast-in_.3s_ease-out]">
