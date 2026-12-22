@@ -13,6 +13,7 @@ export default async function FitnessLayout({ children }: LayoutProps<"/fitness"
       tabs={[
         { href: "/fitness", label: "This week" },
         { href: "/fitness/classes", label: "Schedule" },
+        { href: "/fitness/year", label: "Year" },
       ]}
     >
       {children}
