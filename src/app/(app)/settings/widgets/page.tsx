@@ -3,6 +3,7 @@ import { getSession } from "@/lib/session";
 import { Badge, Card, PageHeader, buttonClass } from "@/components/ui";
 import { PairPhone } from "./client";
 import { revokeWidgetToken, setWidgetPrivacy } from "./actions";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Phone widgets" };
 
@@ -43,10 +44,10 @@ export default async function WidgetsPage() {
                     </div>
                   </div>
                   <div className="flex gap-1">
-                    <form action={setWidgetPrivacy.bind(null, r.id, r.privacy === "full" ? "private" : "full")}>
+                    <ActionForm action={setWidgetPrivacy.bind(null, r.id, r.privacy === "full" ? "private" : "full")}>
                       <button className={buttonClass("ghost", "sm")}>{r.privacy === "full" ? "Hide names" : "Show names"}</button>
-                    </form>
-                    <form action={revokeWidgetToken.bind(null, r.id)}><button className={buttonClass("ghost", "sm")}>Remove</button></form>
+                    </ActionForm>
+                    <ActionForm action={revokeWidgetToken.bind(null, r.id)}><button className={buttonClass("ghost", "sm")}>Remove</button></ActionForm>
                   </div>
                 </li>
               ))}

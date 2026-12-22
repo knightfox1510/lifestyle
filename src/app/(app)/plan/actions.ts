@@ -136,16 +136,20 @@ export async function updateMilestone(id: string, input: Record<string, unknown>
   return { ok: true, message: "Saved." };
 }
 
-export async function deleteMilestone(id: string) {
+export async function deleteMilestone(id: string): Promise<ActionResult> {
   const session = await requireModule("goals");
-  await session.supabase.from("goal_milestones").delete().eq("id", id);
+  const { data: rows, error } = await session.supabase.from("goal_milestones").delete().eq("id", id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/plan");
+  return { ok: true };
 }
 
-export async function setGoalStatus(id: string, status: "active" | "paused") {
+export async function setGoalStatus(id: string, status: "active" | "paused"): Promise<ActionResult> {
   const session = await requireModule("goals");
-  await session.supabase.from("goals").update({ status, completed_at: null }).eq("id", id);
+  const { error } = await session.supabase.from("goals").update({ status, completed_at: null }).eq("id", id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/plan");
+  return { ok: true };
 }
 
 export async function deleteGoal(id: string) {

@@ -88,22 +88,28 @@ export async function logOrder(_: ActionResult | null, form: FormData): Promise<
   return { ok: true, message: "Order saved." };
 }
 
-export async function toggleFavoritePlace(id: string, favorite: boolean) {
+export async function toggleFavoritePlace(id: string, favorite: boolean): Promise<ActionResult> {
   const session = await requireModule("dining");
-  await session.supabase.from("dining_places").update({ favorite }).eq("id", id).eq("household_id", session.household.id);
+  const { error } = await session.supabase.from("dining_places").update({ favorite }).eq("id", id).eq("household_id", session.household.id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/dining");
+  return { ok: true };
 }
 
-export async function deletePlace(id: string) {
+export async function deletePlace(id: string): Promise<ActionResult> {
   const session = await requireModule("dining");
-  await session.supabase.from("dining_places").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("dining_places").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/dining");
+  return { ok: true };
 }
 
-export async function deleteDish(id: string) {
+export async function deleteDish(id: string): Promise<ActionResult> {
   const session = await requireModule("dining");
-  await session.supabase.from("dining_dishes").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("dining_dishes").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/dining");
+  return { ok: true };
 }
 
 /**
@@ -185,10 +191,12 @@ export async function updateDishNutrition(dishId: string, form: FormData) {
   refreshModule("/dining");
 }
 
-export async function clearMenu(placeId: string) {
+export async function clearMenu(placeId: string): Promise<ActionResult> {
   const session = await requireModule("dining");
-  await session.supabase.from("dining_dishes").delete().eq("place_id", placeId).eq("household_id", session.household.id).eq("source", "menu_import");
+  const { error } = await session.supabase.from("dining_dishes").delete().eq("place_id", placeId).eq("household_id", session.household.id).eq("source", "menu_import");
+  if (error) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/dining");
+  return { ok: true };
 }
 
 /** Creates a place with just a name (used when importing a shared menu). */

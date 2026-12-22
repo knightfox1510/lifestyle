@@ -128,14 +128,18 @@ export async function rateItem(id: string, rating: number | null): Promise<Actio
   }
 }
 
-export async function reopenItem(id: string) {
+export async function reopenItem(id: string): Promise<ActionResult> {
   const session = await requireModule("library");
-  await session.supabase.from("library_items").update({ status: "reading", finished_on: null }).eq("id", id);
+  const { data, error } = await session.supabase.from("library_items").update({ status: "reading", finished_on: null }).eq("id", id).select("id");
+  if (error || !data?.length) return { error: "Couldn't change it." };
   refreshModule("/library");
+  return { ok: true };
 }
 
-export async function deleteItem(id: string) {
+export async function deleteItem(id: string): Promise<ActionResult> {
   const session = await requireModule("library");
-  await session.supabase.from("library_items").delete().eq("id", id).eq("owner_id", session.userId);
+  const { data, error } = await session.supabase.from("library_items").delete().eq("id", id).eq("owner_id", session.userId).select("id");
+  if (error || !data?.length) return { error: "Only the person who added it can delete it." };
   refreshModule("/library");
+  return { ok: true };
 }

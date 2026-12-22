@@ -31,7 +31,7 @@ import { TodaySky } from "@/components/today/sky";
 import { DayStrip } from "@/components/today/day-strip";
 import { DayBlocks, blocksFor } from "@/components/today/blocks";
 import { SipButton } from "@/components/today/sip-button";
-import { loadMeetings } from "@/lib/calendar/feed";
+import { loadMeetings, type MeetingsResult } from "@/lib/calendar/feed";
 import { busyBlocks, freeBlocks } from "@/modules/calendar/day";
 import { readiness } from "@/modules/body/recomp";
 import { YearCard } from "@/components/today/year-card";
@@ -55,6 +55,26 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const now = past ? "23:59" : localTime(new Date(), tz);
   const locale = `${session.profile.language ?? "en"}-IN`;
   const can = (m: string) => session.isShown(m) && session.accessTo(m, subject.user_id) !== "none";
+
+  // Things that don't depend on each other start together, so Today waits for the slowest, not the sum.
+  // The year card: only on your own, current day, and only if Goals is on.
+  const showYear = isSelf && !past && can("goals");
+  const yearP = showYear
+    ? Promise.all([
+        loadGoals(session),
+        session.supabase.from("tasks").select("id, done_at, title, planned_start, est_minutes, goal_id, parent_id").eq("owner_id", session.userId).eq("planned_date", today),
+        session.supabase.from("focus_sessions").select("*").eq("owner_id", session.userId).gte("started_at", startOfLocalDayIso(addDays(today, -1))),
+      ])
+    : Promise.resolve([[] as Awaited<ReturnType<typeof loadGoals>>, { data: [] as unknown[] }, { data: [] as unknown[] }] as const);
+  // Readiness from wearable data (HRV and resting heart rate against your normal, and sleep).
+  const wearP = can("wearables") && !past ? session.supabase.from("wearable_daily").select("day, hrv_ms, resting_hr, sleep_minutes").eq("owner_id", subject.user_id).gte("day", addDays(today, -70)).order("day") : Promise.resolve({ data: [] });
+  // Your meetings (Outlook calendar). A slow calendar server never holds Today up: after 2.5 s it shows without them.
+  const calP: Promise<MeetingsResult> = isSelf && !past
+    ? Promise.race([
+        loadMeetings(session.supabase, session.userId, tz, today),
+        new Promise<MeetingsResult>((r) => setTimeout(() => r({ connected: true, meetings: [], error: "slow" }), 2500)),
+      ]).catch((): MeetingsResult => ({ connected: false }))
+    : Promise.resolve({ connected: false });
 
   const water = await waterSettings(session.supabase, subject.user_id);
   const waterAcc = isSelf ? "write" : waterAccess(session, subject.user_id);
@@ -99,22 +119,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const photoLinks = dayPhotos.length ? ((await session.supabase.storage.from("food-photos").createSignedUrls(dayPhotos.map((p) => p.photo_path), 3600)).data ?? []) : [];
   const plates = dayPhotos.map((p) => ({ ...p, url: photoLinks.find((l) => l.path === p.photo_path)?.signedUrl ?? null })).filter((p) => p.url);
 
-  // The year card: only on your own, current day, and only if Goals is on.
-  const showYear = isSelf && !past && can("goals");
-  const [yearGoals, yearTasks, yearFocus] = showYear
-    ? await Promise.all([
-        loadGoals(session),
-        session.supabase.from("tasks").select("id, done_at, title, planned_start, est_minutes, goal_id, parent_id").eq("owner_id", session.userId).eq("planned_date", today),
-        session.supabase.from("focus_sessions").select("*").eq("owner_id", session.userId).gte("started_at", startOfLocalDayIso(addDays(today, -1))),
-      ])
-    : [[], { data: [] }, { data: [] }];
-  // Readiness from wearable data (HRV and resting heart rate against your normal, and sleep).
-  const { data: wearRows } = can("wearables") && !past ? await session.supabase.from("wearable_daily").select("day, hrv_ms, resting_hr, sleep_minutes").eq("owner_id", subject.user_id).gte("day", addDays(today, -70)).order("day") : { data: [] };
+  const [[yearGoals, yearTasks, yearFocus], { data: wearRows }, cal] = await Promise.all([yearP, wearP, calP]);
   const wear = (wearRows ?? []) as { day: string; hrv_ms: number | null; resting_hr: number | null; sleep_minutes: number | null }[];
   // Only fresh data counts: last night's (today) or the night before's row.
   const ready = wear.at(-1) && wear.at(-1)!.day >= addDays(today, -1) ? readiness(wear, today) : null;
-  // Your meetings (Outlook calendar), only on your own current day.
-  const cal = isSelf && !past ? await loadMeetings(session.supabase, session.userId, tz, today).catch(() => ({ connected: false as const })) : { connected: false as const };
   const meetings = cal.connected ? cal.meetings.filter((m) => !m.allDay) : [];
   const hhmmToMin = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
   const busy = busyBlocks(meetings, viewDate);

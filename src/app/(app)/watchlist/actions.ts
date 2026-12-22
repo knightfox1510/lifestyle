@@ -80,14 +80,16 @@ export async function watchNewSeason(id: string) {
   refreshModule("/watchlist");
 }
 
-export async function setWatchStatus(id: string, status: "want" | "watching" | "paused" | "finished" | "dropped") {
+export async function setWatchStatus(id: string, status: "want" | "watching" | "paused" | "finished" | "dropped"): Promise<ActionResult> {
   const session = await requireModule("watchlist");
-  await session.supabase.from("watchlist_items").update({ status }).eq("id", id).eq("household_id", session.household.id);
+  const { error } = await session.supabase.from("watchlist_items").update({ status }).eq("id", id).eq("household_id", session.household.id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/watchlist");
+  return { ok: true };
 }
 
 /** Moves my own marker. episodeDelta adds to the current episode; newSeason starts the next season at 0. */
-export async function moveProgress(itemId: string, change: { episodeDelta?: number; nextSeason?: boolean; season?: number; episode?: number }) {
+export async function moveProgress(itemId: string, change: { episodeDelta?: number; nextSeason?: boolean; season?: number; episode?: number }): Promise<ActionResult> {
   const session = await requireModule("watchlist");
   const { data: cur } = await session.supabase.from("watch_progress").select("season, episode").eq("item_id", itemId).eq("user_id", session.userId).maybeSingle();
   let season = cur?.season ?? 1;
@@ -99,12 +101,15 @@ export async function moveProgress(itemId: string, change: { episodeDelta?: numb
   if (change.episodeDelta) episode = Math.max(0, episode + change.episodeDelta);
   if (change.season !== undefined) season = Math.max(0, Math.min(100, Math.floor(change.season)));
   if (change.episode !== undefined) episode = Math.max(0, Math.min(2000, Math.floor(change.episode)));
-  await session.supabase.from("watch_progress").upsert(
+  const { error } = await session.supabase.from("watch_progress").upsert(
     { item_id: itemId, user_id: session.userId, household_id: session.household.id, season, episode, updated_at: new Date().toISOString() },
     { onConflict: "item_id,user_id" },
   );
+  if (error) return { error: "Couldn't save that. Try again." };
+  // Starting a show moves it from "want" to "watching" (no error if it was already there).
   await session.supabase.from("watchlist_items").update({ status: "watching" }).eq("id", itemId).eq("status", "want");
   refreshModule("/watchlist");
+  return { ok: true };
 }
 
 export async function setMyPosition(itemId: string, form: FormData) {
@@ -114,20 +119,24 @@ export async function setMyPosition(itemId: string, form: FormData) {
   await moveProgress(itemId, { season, episode });
 }
 
-export async function rateItem(itemId: string, rating: number) {
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return;
+export async function rateItem(itemId: string, rating: number): Promise<ActionResult> {
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { error: "Pick 1 to 5 stars." };
   const session = await requireModule("watchlist");
-  await session.supabase.from("watch_progress").upsert(
+  const { error } = await session.supabase.from("watch_progress").upsert(
     { item_id: itemId, user_id: session.userId, household_id: session.household.id, rating, updated_at: new Date().toISOString() },
     { onConflict: "item_id,user_id" },
   );
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/watchlist");
+  return { ok: true };
 }
 
-export async function deleteWatchItem(id: string) {
+export async function deleteWatchItem(id: string): Promise<ActionResult> {
   const session = await requireModule("watchlist");
-  await session.supabase.from("watchlist_items").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows1, error: error1 } = await session.supabase.from("watchlist_items").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error1 || !rows1?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/watchlist");
+  return { ok: true };
 }
 
 /** Shared: run a household-scoped update with a schema, for the inline editors. */

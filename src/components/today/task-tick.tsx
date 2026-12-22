@@ -22,7 +22,7 @@ export function TaskTick({ taskId, title }: { taskId: string; title: string }) {
       onClick={() => start(async () => {
         const r = await toggleTask(taskId, true);
         if (r.error) return toast(r.error, { tone: "error" });
-        toast(t("Done: {task}", { task: title }), { undo: () => toggleTask(taskId, false).then(() => router.refresh()) });
+        toast(t("Done: {task}", { task: title }), { undo: () => toggleTask(taskId, false).then((res) => { router.refresh(); return res; }) });
         router.refresh();
       })}
       className={cx(buttonClass("soft", "sm"), "gap-1")}

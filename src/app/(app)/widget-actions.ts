@@ -1,5 +1,7 @@
 "use server";
 
+import type { ActionResult } from "@/lib/types";
+
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/session";
 import { DEFAULT_WIDGETS, WIDGET_BY_KEY } from "@/modules/widgets";
@@ -25,22 +27,26 @@ function done() {
   revalidatePath("/customize");
 }
 
-export async function addWidget(key: string) {
-  if (!WIDGET_BY_KEY[key]) return;
+export async function addWidget(key: string): Promise<ActionResult> {
+  if (!WIDGET_BY_KEY[key]) return { error: "Unknown widget." };
   const { session, widgets } = await load();
-  if (widgets.some((w) => w.widget_key === key)) return;
-  await session.supabase.from("user_widgets").insert({
+  if (widgets.some((w) => w.widget_key === key)) return { ok: true };
+  const { error } = await session.supabase.from("user_widgets").insert({
     widget_key: key,
     position: widgets.length,
     size: WIDGET_BY_KEY[key].defaultSize,
   });
+  if (error) return { error: "Couldn't save that. Try again." };
   done();
+  return { ok: true };
 }
 
-export async function removeWidget(key: string) {
+export async function removeWidget(key: string): Promise<ActionResult> {
   const { session } = await load();
-  await session.supabase.from("user_widgets").delete().eq("user_id", session.userId).eq("widget_key", key);
+  const { error } = await session.supabase.from("user_widgets").delete().eq("user_id", session.userId).eq("widget_key", key);
+  if (error) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   done();
+  return { ok: true };
 }
 
 export async function moveWidget(key: string, direction: -1 | 1) {
@@ -55,15 +61,19 @@ export async function moveWidget(key: string, direction: -1 | 1) {
   done();
 }
 
-export async function resizeWidget(key: string, size: WidgetSize) {
-  if (!["sm", "md", "lg"].includes(size)) return;
+export async function resizeWidget(key: string, size: WidgetSize): Promise<ActionResult> {
+  if (!["sm", "md", "lg"].includes(size)) return { error: "Unknown size." };
   const { session } = await load();
-  await session.supabase.from("user_widgets").update({ size }).eq("user_id", session.userId).eq("widget_key", key);
+  const { error } = await session.supabase.from("user_widgets").update({ size }).eq("user_id", session.userId).eq("widget_key", key);
+  if (error) return { error: "Couldn't save that. Try again." };
   done();
+  return { ok: true };
 }
 
-export async function resetWidgets() {
+export async function resetWidgets(): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("user_widgets").delete().eq("user_id", session.userId);
+  const { error } = await session.supabase.from("user_widgets").delete().eq("user_id", session.userId);
+  if (error) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   done();
+  return { ok: true };
 }

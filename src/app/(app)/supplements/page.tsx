@@ -16,6 +16,7 @@ import { SUPPLEMENT_TIMINGS } from "@/lib/types";
 import { SupplementNutrientsEditor } from "./nutrients-editor";
 import { NUTRIENT_META, formatNutrient, type NutrientKey } from "@/modules/nutrition/nutrients";
 import { getT } from "@/lib/i18n/server";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Supplements" };
 
@@ -135,16 +136,16 @@ export default async function SupplementsPage() {
                   <td className="pl-2">
                     {canWrite ? (
                       <div className="flex justify-end gap-1">
-                        <form action={setSupplementActive.bind(null, s.id, ownerId, !s.active)}>
+                        <ActionForm action={setSupplementActive.bind(null, s.id, ownerId, !s.active)}>
                           <button className={buttonClass("ghost", "sm")}>{s.active ? "Pause" : "Resume"}</button>
-                        </form>
-                        <form action={setSupplementAi.bind(null, s.id, ownerId, !s.include_in_ai)}>
+                        </ActionForm>
+                        <ActionForm action={setSupplementAi.bind(null, s.id, ownerId, !s.include_in_ai)}>
                           <button className={buttonClass("ghost", "sm")}>{s.include_in_ai ? "Hide from AI" : "Use in AI"}</button>
-                        </form>
+                        </ActionForm>
                         {isOwner ? (
-                          <form action={deleteSupplement.bind(null, s.id)}>
+                          <ActionForm action={deleteSupplement.bind(null, s.id)}>
                             <button className={buttonClass("danger", "sm")} aria-label={`Delete ${s.name}`}>✕</button>
-                          </form>
+                          </ActionForm>
                         ) : null}
                       </div>
                     ) : null}

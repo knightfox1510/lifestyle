@@ -11,7 +11,7 @@ export function AddLabForm({ ownerId }: { ownerId: string }) {
   const [marker, setMarker] = useState("");
   const [state, action] = useActionState(addLabResult, null);
   const known = COMMON_MARKERS.find((m) => m.marker.toLowerCase() === marker.trim().toLowerCase());
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString("en-CA");
 
   if (!open) {
     return (

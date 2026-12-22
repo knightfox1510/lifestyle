@@ -37,7 +37,7 @@ export function BladderQuickButtons({ ownerId, counts }: { ownerId: string; coun
               start(async () => {
                 const r = await quickLog(ownerId, b.what);
                 if (r.error) return toast(r.error, { tone: "error" });
-                toast(t("{what} logged", { what: b.label }), { undo: r.id ? () => undoQuickLog(b.what === "water" ? "water" : "bladder", r.id!).then(() => router.refresh()) : undefined });
+                toast(t("{what} logged", { what: b.label }), { undo: r.id ? () => undoQuickLog(b.what === "water" ? "water" : "bladder", r.id!).then((res) => { router.refresh(); return res; }) : undefined });
               })
             }
           >

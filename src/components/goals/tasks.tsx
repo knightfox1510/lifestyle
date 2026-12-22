@@ -160,7 +160,7 @@ export function TaskItem({ row, canWrite, clock }: { row: TaskRow; canWrite: boo
               <CalendarClock className="size-4" aria-hidden />
             </button>
           )}
-          <button aria-label={t("Delete task")} onClick={() => start(async () => { await deleteTask(row.id); })} className="pressable grid size-8 place-items-center rounded-full text-fg-muted hover:bg-surface-2">
+          <button aria-label={t("Delete task")} onClick={() => start(async () => { const r = await deleteTask(row.id); if (r.error) toast(r.error, { tone: "error" }); })} className="pressable grid size-8 place-items-center rounded-full text-fg-muted hover:bg-surface-2">
             <Trash2 className="size-4" aria-hidden />
           </button>
         </div>
@@ -203,7 +203,7 @@ function Subtasks({ parentId, subs, canWrite, color }: { parentId: string; subs:
           </button>
           <span className={cx("min-w-0 flex-1 truncate text-[13px]", x.done && "text-fg-muted line-through")}>{x.title}</span>
           {canWrite ? (
-            <button aria-label={t("Delete task")} onClick={() => start(async () => { await deleteTask(x.id); })} className="pressable grid size-6 place-items-center rounded-full text-fg-muted hover:bg-surface-2">
+            <button aria-label={t("Delete task")} onClick={() => start(async () => { const r = await deleteTask(x.id); if (r.error) toast(r.error, { tone: "error" }); })} className="pressable grid size-6 place-items-center rounded-full text-fg-muted hover:bg-surface-2">
               <Trash2 className="size-3.5" aria-hidden />
             </button>
           ) : null}

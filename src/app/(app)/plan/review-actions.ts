@@ -21,7 +21,8 @@ export async function saveReflection(_: ActionResult | null, form: FormData): Pr
   try {
     const session = await requireModule("goals");
     if (!win && !next_focus) {
-      await session.supabase.from("weekly_reflections").delete().eq("owner_id", session.userId).eq("week_start", week);
+      const { error } = await session.supabase.from("weekly_reflections").delete().eq("owner_id", session.userId).eq("week_start", week);
+      if (error) return { error: dbErrorMessage(error, "Couldn't clear the reflection.") };
     } else {
       const { error } = await session.supabase.from("weekly_reflections").upsert({ owner_id: session.userId, week_start: week, win, next_focus }, { onConflict: "owner_id,week_start" });
       if (error) return { error: dbErrorMessage(error, "Couldn't save the reflection.") };

@@ -4,6 +4,7 @@ import type { NotificationPrefs } from "@/lib/types";
 import { localTime } from "@/lib/dates";
 import { PushToggle, PrefsForm } from "./client";
 import { removeDevice } from "./actions";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Notifications" };
 
@@ -32,9 +33,9 @@ export default async function NotificationsPage() {
                     <span className="block truncate">{(d.user_agent ?? "Device").replace(/\(.*?\)/g, "").slice(0, 60)}</span>
                     <span className="text-xs text-fg-muted">added {new Date(d.created_at).toLocaleDateString("en-IN")}{d.last_success_at ? ` · last delivered ${new Date(d.last_success_at).toLocaleDateString("en-IN")}` : ""}</span>
                   </span>
-                  <form action={removeDevice.bind(null, d.id)}>
+                  <ActionForm action={removeDevice.bind(null, d.id)}>
                     <button className={buttonClass("ghost", "sm")}>Remove</button>
-                  </form>
+                  </ActionForm>
                 </li>
               ))}
             </ul>

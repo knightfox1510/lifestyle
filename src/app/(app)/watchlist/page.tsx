@@ -9,6 +9,7 @@ import { EditRecord } from "@/components/edit-record";
 import { InfoLine } from "./info-line";
 import { LookupAll, LookupButton, PickTonight, SeasonCheck, WatchSuggest } from "./watch-ai";
 import { WATCH_SORTS, newSeason, sortWatch, type WatchSort } from "@/modules/watchlist/logic";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Watchlist" };
 
@@ -145,19 +146,19 @@ export default async function WatchlistPage({ searchParams }: PageProps<"/watchl
                       </details>
                     ) : null}
                     {it.status === "want" ? (
-                      <form action={setWatchStatus.bind(null, it.id, "watching")}><button className={buttonClass("primary", "sm")}>Start watching</button></form>
+                      <ActionForm action={setWatchStatus.bind(null, it.id, "watching")}><button className={buttonClass("primary", "sm")}>Start watching</button></ActionForm>
                     ) : null}
                     {it.status === "watching" ? (
                       <>
-                        <form action={setWatchStatus.bind(null, it.id, "finished")}><button className={buttonClass("ghost", "sm")}>Finished</button></form>
-                        <form action={setWatchStatus.bind(null, it.id, "paused")}><button className={buttonClass("ghost", "sm")}>Pause</button></form>
+                        <ActionForm action={setWatchStatus.bind(null, it.id, "finished")}><button className={buttonClass("ghost", "sm")}>Finished</button></ActionForm>
+                        <ActionForm action={setWatchStatus.bind(null, it.id, "paused")}><button className={buttonClass("ghost", "sm")}>Pause</button></ActionForm>
                       </>
                     ) : null}
                     {it.status === "paused" || it.status === "finished" || it.status === "dropped" ? (
-                      <form action={setWatchStatus.bind(null, it.id, "watching")}><button className={buttonClass("ghost", "sm")}>Resume</button></form>
+                      <ActionForm action={setWatchStatus.bind(null, it.id, "watching")}><button className={buttonClass("ghost", "sm")}>Resume</button></ActionForm>
                     ) : null}
                     {it.status !== "dropped" && it.status !== "finished" ? (
-                      <form action={setWatchStatus.bind(null, it.id, "dropped")}><button className={buttonClass("ghost", "sm")}>Drop</button></form>
+                      <ActionForm action={setWatchStatus.bind(null, it.id, "dropped")}><button className={buttonClass("ghost", "sm")}>Drop</button></ActionForm>
                     ) : null}
                     <EditRecord
                       fields={[
@@ -172,9 +173,9 @@ export default async function WatchlistPage({ searchParams }: PageProps<"/watchl
                       values={{ title: it.title, kind: it.kind, platform: it.platform, status: it.status, total_seasons: it.total_seasons, together: it.together, notes: it.notes }}
                       onSave={updateWatchItem.bind(null, it.id)}
                     />
-                    <form action={deleteWatchItem.bind(null, it.id)}>
+                    <ActionForm action={deleteWatchItem.bind(null, it.id)}>
                       <button className="px-1 text-xs text-fg-muted hover:text-danger" aria-label={`Delete ${it.title}`}>✕</button>
-                    </form>
+                    </ActionForm>
                   </div>
                 </Card>
               </li>

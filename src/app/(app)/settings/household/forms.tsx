@@ -99,7 +99,7 @@ export function AiSettings({
               {hasCustomKey ? (
                 <>
                   <Badge tone="accent">custom key active</Badge>
-                  <button formAction={removeGeminiKey} className="text-sm text-danger hover:underline">
+                  <button formAction={async () => { await removeGeminiKey(); }} className="text-sm text-danger hover:underline">
                     Remove key
                   </button>
                 </>

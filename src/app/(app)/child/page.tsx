@@ -9,6 +9,7 @@ import { deleteChildLog, endSleep, startSleep, updateChildLog } from "./actions"
 import { EditRecord } from "@/components/edit-record";
 import { CHILD_LOG_KINDS } from "@/lib/types";
 import { isoToLocalInput } from "@/lib/dates";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Child routine" };
 
@@ -60,13 +61,13 @@ export default async function ChildPage({ searchParams }: PageProps<"/child">) {
           <p className="text-sm text-fg-muted">{ageLabel(dep.date_of_birth, today)}</p>
         </div>
         {openSleep ? (
-          <form action={endSleep.bind(null, openSleep.id)}>
+          <ActionForm action={endSleep.bind(null, openSleep.id)}>
             <button className={buttonClass("primary")}>☀️ Woke up · slept {since(openSleep.started_at)}</button>
-          </form>
+          </ActionForm>
         ) : (
-          <form action={startSleep.bind(null, dep.id)}>
+          <ActionForm action={startSleep.bind(null, dep.id)}>
             <button className={buttonClass("secondary")}>😴 Start nap / sleep</button>
-          </form>
+          </ActionForm>
         )}
       </Card>
 
@@ -131,9 +132,9 @@ export default async function ChildPage({ searchParams }: PageProps<"/child">) {
                     values={{ kind: x.kind, started: isoToLocalInput(x.started_at, tz), ended: x.ended_at ? isoToLocalInput(x.ended_at, tz) : null, amount_ml: x.amount_ml, value: x.value, detail: x.detail }}
                     onSave={updateChildLog.bind(null, x.id)}
                   />
-                  <form action={deleteChildLog.bind(null, x.id)}>
+                  <ActionForm action={deleteChildLog.bind(null, x.id)}>
                     <button className="text-xs text-fg-muted hover:text-danger" aria-label="Delete entry">✕</button>
-                  </form>
+                  </ActionForm>
                 </span>
               </li>
             ))}

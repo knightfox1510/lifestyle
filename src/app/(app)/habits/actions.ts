@@ -45,16 +45,20 @@ export async function toggleHabit(habitId: string, ownerId: string, date: string
   return { ok: true };
 }
 
-export async function archiveHabit(id: string, ownerId: string, active: boolean) {
+export async function archiveHabit(id: string, ownerId: string, active: boolean): Promise<ActionResult> {
   const session = await requireWrite("habits", ownerId);
-  await session.supabase.from("habits").update({ active }).eq("id", id);
+  const { error } = await session.supabase.from("habits").update({ active }).eq("id", id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/habits");
+  return { ok: true };
 }
 
-export async function deleteHabit(id: string) {
+export async function deleteHabit(id: string): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("habits").delete().eq("id", id).eq("owner_id", session.userId);
+  const { data: rows, error } = await session.supabase.from("habits").delete().eq("id", id).eq("owner_id", session.userId).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/habits");
+  return { ok: true };
 }
 
 /** Rename a habit, change its icon or weekly target. */

@@ -37,35 +37,41 @@ export async function saveTask(_: ActionResult | null, form: FormData): Promise<
 }
 
 /** Adds a common task with a sensible interval, due now unless a date is known. */
-export async function addTemplate(title: string, category: string, interval: number) {
+export async function addTemplate(title: string, category: string, interval: number): Promise<ActionResult> {
   const session = await requireModule("maintenance");
   const parsed = taskSchema.safeParse({ title, category, interval_days: String(interval), next_due_on: todayIn(session.profile.timezone) });
-  if (!parsed.success) return;
+  if (!parsed.success) return { error: "Pick a valid task." };
   const { id: _id, ...values } = parsed.data;
   void _id;
-  await session.supabase.from("maintenance_tasks").insert({ ...values, household_id: session.household.id, created_by: session.userId });
+  const { error } = await session.supabase.from("maintenance_tasks").insert({ ...values, household_id: session.household.id, created_by: session.userId });
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/maintenance");
+  return { ok: true };
 }
 
-export async function markDone(taskId: string, form: FormData) {
+export async function markDone(taskId: string, form: FormData): Promise<ActionResult> {
   const session = await requireModule("maintenance");
   const today = todayIn(session.profile.timezone);
   const doneOn = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).catch(today).parse(form.get("done_on") || today);
   const cost = z.preprocess(blank, z.coerce.number().min(0).max(10_000_000).nullable()).catch(null).parse(form.get("cost"));
   const { data: task } = await session.supabase.from("maintenance_tasks").select("*").eq("id", taskId).eq("household_id", session.household.id).single();
-  if (!task) return;
-  await session.supabase.from("maintenance_log").insert({ task_id: taskId, household_id: session.household.id, done_on: doneOn, done_by: session.userId, cost });
+  if (!task) return { error: "That task is gone." };
+  const { error } = await session.supabase.from("maintenance_log").insert({ task_id: taskId, household_id: session.household.id, done_on: doneOn, done_by: session.userId, cost });
+  if (error) return { error: "Couldn't save that. Try again." };
   await session.supabase
     .from("maintenance_tasks")
     .update({ last_done_on: doneOn, next_due_on: task.interval_days ? addDays(doneOn, task.interval_days) : null })
     .eq("id", taskId);
   refreshModule("/maintenance");
+  return { ok: true };
 }
 
-export async function deleteTask(id: string) {
+export async function deleteTask(id: string): Promise<ActionResult> {
   const session = await requireModule("maintenance");
-  await session.supabase.from("maintenance_tasks").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("maintenance_tasks").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/maintenance");
+  return { ok: true };
 }
 
 /** Edit a maintenance task (same rules as adding one). */

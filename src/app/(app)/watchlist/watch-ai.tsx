@@ -215,6 +215,7 @@ type Pickable = { id: string; title: string; kind: WatchItem["kind"]; runtime_mi
 
 /** "Pick one for us": a quick shuffle, weighted towards well-rated titles that fit the time you have. */
 export function PickTonight({ items }: { items: Pickable[] }) {
+  const { toast } = useToast();
   const [minutes, setMinutes] = useState<number | null>(null);
   const [shown, setShown] = useState<Pickable | null>(null);
   const [spinning, setSpinning] = useState(false);
@@ -254,7 +255,7 @@ export function PickTonight({ items }: { items: Pickable[] }) {
           {!spinning ? (
             <div className="flex gap-1.5">
               {shown.status === "want" ? (
-                <Button size="sm" disabled={pending} onClick={() => start(async () => { await setWatchStatus(shown.id, "watching"); router.refresh(); })}>Start watching</Button>
+                <Button size="sm" disabled={pending} onClick={() => start(async () => { const r = await setWatchStatus(shown.id, "watching"); if (r.error) toast(r.error, { tone: "error" }); router.refresh(); })}>Start watching</Button>
               ) : null}
               <Button size="sm" variant="ghost" onClick={() => void pick()}>Another</Button>
             </div>

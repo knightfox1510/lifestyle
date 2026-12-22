@@ -9,6 +9,7 @@ import { SubForm } from "./sub-form";
 import { deleteSubscription, markRenewed, setSubscriptionActive, updateSubscription } from "./actions";
 import { EditRecord } from "@/components/edit-record";
 import { BILLING_CYCLES, SUB_CATEGORIES } from "@/lib/types";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Subscriptions" };
 
@@ -65,13 +66,13 @@ export default async function SubscriptionsPage() {
                     <div className="flex flex-wrap items-center gap-1">
                       {s.active && d !== null && d <= 7 ? <Badge tone={d < 0 ? "danger" : "warn"}>{d < 0 ? "renewal passed" : d === 0 ? "renews today" : `renews in ${d}d`}</Badge> : null}
                       {s.next_renewal_on && s.active ? (
-                        <form action={markRenewed.bind(null, s.id)}>
+                        <ActionForm action={markRenewed.bind(null, s.id)}>
                           <button className={buttonClass("ghost", "sm")}>Renewed</button>
-                        </form>
+                        </ActionForm>
                       ) : null}
-                      <form action={setSubscriptionActive.bind(null, s.id, !s.active)}>
+                      <ActionForm action={setSubscriptionActive.bind(null, s.id, !s.active)}>
                         <button className={buttonClass("ghost", "sm")}>{s.active ? "Cancelled" : "Reactivate"}</button>
-                      </form>
+                      </ActionForm>
                       <EditRecord
                         fields={[
                           { name: "name", label: "Name", type: "text", maxLength: 80 },
@@ -88,9 +89,9 @@ export default async function SubscriptionsPage() {
                         values={{ name: s.name, category: s.category, cost: s.cost, currency: s.currency, billing_cycle: s.billing_cycle, next_renewal_on: s.next_renewal_on, paid_by: s.paid_by, url: s.url, auto_renew: s.auto_renew, notes: s.notes }}
                         onSave={updateSubscription.bind(null, s.id)}
                       />
-                      <form action={deleteSubscription.bind(null, s.id)}>
+                      <ActionForm action={deleteSubscription.bind(null, s.id)}>
                         <button className="px-1 text-xs text-fg-muted hover:text-danger" aria-label={`Delete ${s.name}`}>✕</button>
-                      </form>
+                      </ActionForm>
                     </div>
                   </div>
                 </Card>

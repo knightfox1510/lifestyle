@@ -30,16 +30,20 @@ export async function savePushSubscription(sub: unknown, userAgent: string): Pro
   return { ok: true, message: "Notifications are on for this device." };
 }
 
-export async function removePushSubscription(endpoint: string) {
+export async function removePushSubscription(endpoint: string): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("push_subscriptions").delete().eq("endpoint", endpoint).eq("user_id", session.userId);
+  const { error } = await session.supabase.from("push_subscriptions").delete().eq("endpoint", endpoint).eq("user_id", session.userId);
+  if (error) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   revalidatePath("/settings/notifications");
+  return { ok: true };
 }
 
-export async function removeDevice(id: string) {
+export async function removeDevice(id: string): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("push_subscriptions").delete().eq("id", id).eq("user_id", session.userId);
+  const { data: rows, error } = await session.supabase.from("push_subscriptions").delete().eq("id", id).eq("user_id", session.userId).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   revalidatePath("/settings/notifications");
+  return { ok: true };
 }
 
 export async function sendTestNotification(): Promise<ActionResult> {

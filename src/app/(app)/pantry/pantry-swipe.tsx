@@ -13,7 +13,7 @@ export function PantrySwipe({ id, name, children }: { id: string; name: string; 
     <SwipeRow
       className="rounded-xl"
       right={{ label: "Used up", icon: <PackageCheck className="size-4" aria-hidden />, onAction: () => void markUsedUp(id, false).then((r) => toast(r.error ?? r.message ?? "Used up.", r.error ? { tone: "error" } : { kind: "pantry" })) }}
-      left={{ label: "Delete", onAction: () => void deletePantryItem(id).then(() => toast(`${name} deleted.`, { kind: "delete" })) }}
+      left={{ label: "Delete", onAction: () => void deletePantryItem(id).then((r) => (r.error ? toast(r.error, { tone: "error" }) : toast(`${name} deleted.`, { kind: "delete" }))) }}
     >
       {children}
     </SwipeRow>

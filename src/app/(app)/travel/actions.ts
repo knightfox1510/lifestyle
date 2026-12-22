@@ -37,10 +37,12 @@ export async function addTrip(_: ActionResult | null, form: FormData): Promise<A
   }
 }
 
-export async function setTripStatus(id: string, status: "idea" | "planning" | "booked" | "done") {
+export async function setTripStatus(id: string, status: "idea" | "planning" | "booked" | "done"): Promise<ActionResult> {
   const session = await requireModule("travel");
-  await session.supabase.from("trips").update({ status }).eq("id", id).eq("household_id", session.household.id);
+  const { error } = await session.supabase.from("trips").update({ status }).eq("id", id).eq("household_id", session.household.id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/travel");
+  return { ok: true };
 }
 
 export async function deleteTrip(id: string) {
@@ -77,16 +79,20 @@ export async function addTripItem(_: ActionResult | null, form: FormData): Promi
   return { ok: true, message: "Added." };
 }
 
-export async function toggleBooked(id: string, booked: boolean) {
+export async function toggleBooked(id: string, booked: boolean): Promise<ActionResult> {
   const session = await requireModule("travel");
-  await session.supabase.from("trip_items").update({ booked }).eq("id", id).eq("household_id", session.household.id);
+  const { error } = await session.supabase.from("trip_items").update({ booked }).eq("id", id).eq("household_id", session.household.id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/travel");
+  return { ok: true };
 }
 
-export async function deleteTripItem(id: string) {
+export async function deleteTripItem(id: string): Promise<ActionResult> {
   const session = await requireModule("travel");
-  await session.supabase.from("trip_items").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("trip_items").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/travel");
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------- packing --
@@ -110,16 +116,20 @@ export async function addPacking(_: ActionResult | null, form: FormData): Promis
   return { ok: true };
 }
 
-export async function togglePacked(id: string, packed: boolean) {
+export async function togglePacked(id: string, packed: boolean): Promise<ActionResult> {
   const session = await requireModule("travel");
-  await session.supabase.from("trip_packing").update({ packed }).eq("id", id).eq("household_id", session.household.id);
+  const { error } = await session.supabase.from("trip_packing").update({ packed }).eq("id", id).eq("household_id", session.household.id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/travel");
+  return { ok: true };
 }
 
-export async function deletePacking(id: string) {
+export async function deletePacking(id: string): Promise<ActionResult> {
   const session = await requireModule("travel");
-  await session.supabase.from("trip_packing").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("trip_packing").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/travel");
+  return { ok: true };
 }
 
 /** Adds a template's items to a trip (skipping names already on the list). */
@@ -144,20 +154,24 @@ export async function applyTemplate(tripId: string, templateKey: string): Promis
   return { ok: true, message: `Added ${rows.length} item${rows.length === 1 ? "" : "s"}.` };
 }
 
-export async function saveAsTemplate(tripId: string, form: FormData) {
+export async function saveAsTemplate(tripId: string, form: FormData): Promise<ActionResult> {
   const name = z.string().trim().min(1).max(80).safeParse(form.get("name"));
-  if (!name.success) return;
+  if (!name.success) return { error: "Name the template." };
   const session = await requireModule("travel");
   const { data } = await session.supabase.from("trip_packing").select("name, category, qty").eq("trip_id", tripId).eq("household_id", session.household.id);
-  if (!data?.length) return;
-  await session.supabase.from("packing_templates").insert({ household_id: session.household.id, name: name.data, items: data });
+  if (!data?.length) return { error: "Add some packing items first." };
+  const { error } = await session.supabase.from("packing_templates").insert({ household_id: session.household.id, name: name.data, items: data });
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/travel");
+  return { ok: true };
 }
 
-export async function deleteTemplate(id: string) {
+export async function deleteTemplate(id: string): Promise<ActionResult> {
   const session = await requireModule("travel");
-  await session.supabase.from("packing_templates").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("packing_templates").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/travel");
+  return { ok: true };
 }
 
 /** Saves an AI plan's selected parts into the trip. */

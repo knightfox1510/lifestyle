@@ -5,6 +5,7 @@ import { DAY_LETTERS } from "@/modules/medicines/logic";
 import { KIND_META } from "@/modules/fitness/meta";
 import { ClassForm } from "../client";
 import { deleteClass, setClassActive } from "../actions";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Class schedule" };
 
@@ -42,13 +43,13 @@ export default async function ClassesPage() {
                   </div>
                   {canWrite ? (
                     <div className="flex gap-1">
-                      <form action={setClassActive.bind(null, c.id, ownerId, !c.active)}>
+                      <ActionForm action={setClassActive.bind(null, c.id, ownerId, !c.active)}>
                         <button className={buttonClass("ghost", "sm")}>{c.active ? "Pause" : "Resume"}</button>
-                      </form>
+                      </ActionForm>
                       {ownerId === session.userId ? (
-                        <form action={deleteClass.bind(null, c.id)}>
+                        <ActionForm action={deleteClass.bind(null, c.id)}>
                           <button className={buttonClass("danger", "sm")}>Delete</button>
-                        </form>
+                        </ActionForm>
                       ) : null}
                     </div>
                   ) : null}

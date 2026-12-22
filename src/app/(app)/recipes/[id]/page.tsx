@@ -9,6 +9,7 @@ import { RecipeForm } from "../recipe-form";
 import { RecipeActions } from "./recipe-actions";
 import { RecipeNutrition } from "./recipe-nutrition";
 import { deleteRecipe, toggleFavorite } from "../actions";
+import { ActionForm } from "@/components/action-form";
 
 export default async function RecipePage({ params, searchParams }: PageProps<"/recipes/[id]">) {
   const { id } = await params;
@@ -34,13 +35,13 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h2 className="text-xl font-semibold">{recipe.title}</h2>
           <div className="flex gap-1">
-            <form action={toggleFavorite.bind(null, recipe.id, !recipe.favorite)}>
+            <ActionForm action={toggleFavorite.bind(null, recipe.id, !recipe.favorite)}>
               <button className={buttonClass("ghost", "sm")} aria-label={recipe.favorite ? "Unfavourite" : "Favourite"}>{recipe.favorite ? "★" : "☆"}</button>
-            </form>
+            </ActionForm>
             <Link href={`/recipes/${recipe.id}?edit=1`} className={buttonClass("ghost", "sm")}>Edit</Link>
-            <form action={deleteRecipe.bind(null, recipe.id)}>
+            <ActionForm action={deleteRecipe.bind(null, recipe.id)}>
               <button className={buttonClass("danger", "sm")}>Delete</button>
-            </form>
+            </ActionForm>
           </div>
         </div>
         {recipe.description ? <p className="text-sm text-fg-muted">{recipe.description}</p> : null}

@@ -9,6 +9,7 @@ import type { LabFlag, LabResult } from "@/lib/types";
 import { AddLabForm } from "./add-lab-form";
 import { setLabIncludeInAi } from "../actions";
 import { LabRowActions } from "./lab-row-actions";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Blood work & lab results" };
 
@@ -66,9 +67,9 @@ export default async function LabsPage({ searchParams }: PageProps<"/medical/lab
                 <span className="flex flex-wrap items-center justify-end gap-1">
                   {r.document_id ? <Link href={`/medical/documents#${r.document_id}`} className={buttonClass("ghost", "sm")}>Report</Link> : null}
                   {canWrite ? (
-                    <form action={setLabIncludeInAi.bind(null, r.id, ownerId, !r.include_in_ai)}>
+                    <ActionForm action={setLabIncludeInAi.bind(null, r.id, ownerId, !r.include_in_ai)}>
                       <button className={buttonClass("ghost", "sm")}>{r.include_in_ai ? "Hide from AI" : "Use in AI"}</button>
-                    </form>
+                    </ActionForm>
                   ) : null}
                   {canWrite ? <LabRowActions result={r} ownerId={ownerId} canDelete={isOwner || r.created_by === session.userId} /> : null}
                 </span>

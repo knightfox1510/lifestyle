@@ -15,6 +15,7 @@ import { Block, StatChips } from "@/components/blocks";
 import { BodyMap } from "@/components/body/body-map";
 import { composition, goalPace, proteinTarget, readiness, recompVerdict, weeklyRate } from "@/modules/body/recomp";
 import { setsByMuscle, type StrengthSet } from "@/modules/body/muscles";
+import { ActionForm } from "@/components/action-form";
 
 const BODY_FIELDS: EditField[] = [
   { name: "when", label: "Date & time", type: "datetime-local" },
@@ -59,7 +60,7 @@ export default async function BodyPage() {
     foodVisible
       ? session.supabase.from("food_entries").select("eaten_at, calories, protein_g, carbs_g, fat_g, fiber_g").eq("owner_id", ownerId).gte("eaten_at", startOfLocalDayIso(addDays(today, -42)))
       : Promise.resolve({ data: [] }),
-    foodVisible ? session.supabase.from("nutrition_goals").select("calories, activity_level").eq("owner_id", ownerId).maybeSingle() : Promise.resolve({ data: null }),
+    foodVisible ? session.supabase.from("nutrition_goals").select("calories, activity_level, protein_g").eq("owner_id", ownerId).maybeSingle() : Promise.resolve({ data: null }),
     medicalOn ? session.supabase.from("medical_profiles").select("height_cm, sex, date_of_birth").eq("owner_id", ownerId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const profile = mp.data as Pick<MedicalProfile, "height_cm" | "sex" | "date_of_birth"> | null;
@@ -118,7 +119,8 @@ export default async function BodyPage() {
   const lastFat = [...metrics].reverse().find((x) => x.body_fat_pct !== null);
   const comp = latest !== null && lastFat ? composition(latest, Number(lastFat.body_fat_pct)) : null;
   const verdict = recompVerdict({ weightRate: wRate, weightKg: latest, fatRate });
-  const pTarget = latest !== null ? proteinTarget(latest) : null;
+  // Your own protein goal (Food → Goals) wins; otherwise 1.6 g per kg, the same rule Food uses.
+  const pTarget = (ng.data as { protein_g: number | null } | null)?.protein_g ?? (latest !== null ? proteinTarget(latest) : null);
   const proteinDays = pTarget && foodVisible ? lastNDays(today, 7).filter((d) => totals(entries.filter((e) => localDate(e.eaten_at, tz) === d)).protein_g >= pTarget).length : null;
   const ready = readiness((wearRows ?? []) as { day: string; hrv_ms: number | null; resting_hr: number | null; sleep_minutes: number | null }[], today);
   const lifts = ((liftRows ?? []) as StrengthSet[]);
@@ -351,9 +353,9 @@ export default async function BodyPage() {
                   <td className="text-right">{x.thigh_cm ?? "–"}</td>
                   <td className="text-right">
                     {isOwner ? (
-                      <form action={deleteBodyMetric.bind(null, x.id)}>
+                      <ActionForm action={deleteBodyMetric.bind(null, x.id)}>
                         <button className="text-xs text-fg-muted hover:text-danger" aria-label="Delete entry">✕</button>
-                      </form>
+                      </ActionForm>
                     ) : null}
                   </td>
                 </tr>
@@ -393,9 +395,9 @@ export default async function BodyPage() {
                       />
                     ) : null}
                     {isOwner ? (
-                      <form action={deleteBodyMetric.bind(null, x.id)}>
+                      <ActionForm action={deleteBodyMetric.bind(null, x.id)}>
                         <button className="text-xs text-fg-muted hover:text-danger" aria-label="Delete entry">✕</button>
-                      </form>
+                      </ActionForm>
                     ) : null}
                   </span>
                 </li>

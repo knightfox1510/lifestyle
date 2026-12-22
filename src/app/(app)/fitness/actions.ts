@@ -43,16 +43,20 @@ export async function saveClass(_: ActionResult | null, form: FormData): Promise
   return { ok: true, message: id ? "Saved." : "Class added to your schedule." };
 }
 
-export async function setClassActive(id: string, ownerId: string, active: boolean) {
+export async function setClassActive(id: string, ownerId: string, active: boolean): Promise<ActionResult> {
   const session = await requireWrite(MODULE, ownerId);
-  await session.supabase.from("fitness_classes").update({ active }).eq("id", id);
+  const { error } = await session.supabase.from("fitness_classes").update({ active }).eq("id", id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/fitness");
+  return { ok: true };
 }
 
-export async function deleteClass(id: string) {
+export async function deleteClass(id: string): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("fitness_classes").delete().eq("id", id).eq("owner_id", session.userId);
+  const { data: rows, error } = await session.supabase.from("fitness_classes").delete().eq("id", id).eq("owner_id", session.userId).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/fitness");
+  return { ok: true };
 }
 
 /** Marks a scheduled class as done/skipped for a day (toggle back with status null). */
@@ -108,13 +112,15 @@ export async function logWorkout(_: ActionResult | null, form: FormData): Promis
   return { ok: true, message: "Workout logged. 💪" };
 }
 
-export async function deleteWorkout(id: string) {
+export async function deleteWorkout(id: string): Promise<ActionResult> {
   const session = await getSession();
   // A workout imported from Health Connect is remembered as deleted, so the next sync doesn't bring it back.
   const { data: row } = await session.supabase.from("workout_logs").select("external_id").eq("id", id).eq("owner_id", session.userId).maybeSingle();
   if (row?.external_id) await session.supabase.from("workout_dismissed").upsert({ owner_id: session.userId, external_id: row.external_id }, { onConflict: "owner_id,external_id" });
-  await session.supabase.from("workout_logs").delete().eq("id", id).eq("owner_id", session.userId);
+  const { data: rows, error } = await session.supabase.from("workout_logs").delete().eq("id", id).eq("owner_id", session.userId).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/fitness");
+  return { ok: true };
 }
 
 /** Fix a logged workout: date, type, name, minutes, effort and notes. */

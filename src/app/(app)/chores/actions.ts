@@ -91,7 +91,8 @@ export async function undoChore(logId: string): Promise<ActionResult> {
       const chore = c as Chore;
       const back = afterUndo(chore, (rest ?? []) as { done_on: string }[]);
       // The turn goes back to whoever it was for: the person who undid it.
-      await session.supabase.from("chores").update({ ...back, assigned_to: chore.assign === "alternate" ? entry.done_by : chore.assigned_to }).eq("id", chore.id);
+      const { error } = await session.supabase.from("chores").update({ ...back, assigned_to: chore.assign === "alternate" ? entry.done_by : chore.assigned_to }).eq("id", chore.id);
+      if (error) return { error: "Undone, but the chore's next date didn't update. Refresh and check it." };
     }
     refreshModule("/chores");
     return { ok: true };
@@ -100,14 +101,18 @@ export async function undoChore(logId: string): Promise<ActionResult> {
   }
 }
 
-export async function archiveChore(id: string) {
+export async function archiveChore(id: string): Promise<ActionResult> {
   const session = await requireModule("chores");
-  await session.supabase.from("chores").update({ archived_at: new Date().toISOString() }).eq("id", id);
+  const { data, error } = await session.supabase.from("chores").update({ archived_at: new Date().toISOString() }).eq("id", id).select("id");
+  if (error || !data?.length) return { error: "Couldn't stop the chore." };
   refreshModule("/chores");
+  return { ok: true };
 }
 
-export async function deleteChore(id: string) {
+export async function deleteChore(id: string): Promise<ActionResult> {
   const session = await requireModule("chores");
-  await session.supabase.from("chores").delete().eq("id", id);
+  const { data, error } = await session.supabase.from("chores").delete().eq("id", id).select("id");
+  if (error || !data?.length) return { error: "Couldn't delete the chore." };
   refreshModule("/chores");
+  return { ok: true };
 }

@@ -34,24 +34,30 @@ export async function addSubscription(_: ActionResult | null, form: FormData): P
 }
 
 /** Moves the renewal date forward by one billing cycle. */
-export async function markRenewed(id: string) {
+export async function markRenewed(id: string): Promise<ActionResult> {
   const session = await requireModule("subscriptions");
   const { data } = await session.supabase.from("subscriptions").select("next_renewal_on, billing_cycle").eq("id", id).eq("household_id", session.household.id).single();
-  if (!data?.next_renewal_on) return;
-  await session.supabase.from("subscriptions").update({ next_renewal_on: nextRenewal(data.next_renewal_on, data.billing_cycle) }).eq("id", id);
+  if (!data?.next_renewal_on) return { error: "Set a renewal date first." };
+  const { error } = await session.supabase.from("subscriptions").update({ next_renewal_on: nextRenewal(data.next_renewal_on, data.billing_cycle) }).eq("id", id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/subscriptions");
+  return { ok: true };
 }
 
-export async function setSubscriptionActive(id: string, active: boolean) {
+export async function setSubscriptionActive(id: string, active: boolean): Promise<ActionResult> {
   const session = await requireModule("subscriptions");
-  await session.supabase.from("subscriptions").update({ active }).eq("id", id).eq("household_id", session.household.id);
+  const { error } = await session.supabase.from("subscriptions").update({ active }).eq("id", id).eq("household_id", session.household.id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/subscriptions");
+  return { ok: true };
 }
 
-export async function deleteSubscription(id: string) {
+export async function deleteSubscription(id: string): Promise<ActionResult> {
   const session = await requireModule("subscriptions");
-  await session.supabase.from("subscriptions").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("subscriptions").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/subscriptions");
+  return { ok: true };
 }
 
 /** Edit a subscription: name, cost, cycle, renewal date, who pays, auto-renew. */

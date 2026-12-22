@@ -10,6 +10,7 @@ import { Spark } from "@/components/body/spark";
 import { MUSCLES, MUSCLE_LABEL, setsByMuscle, topLifts, weeklyBand, weeklyVolume, type StrengthSet } from "@/modules/body/muscles";
 import { deleteSet } from "../strength-actions";
 import { RepeatSessions, SetAgain } from "@/components/body/quick-lifts";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Strength" };
 
@@ -129,7 +130,7 @@ export default async function StrengthPage() {
                   {s.weight_kg ? `${s.weight_kg} kg × ${s.reps}` : `× ${s.reps}`}
                   {access === "write" ? <SetAgain setId={s.id} today={today} hasWeight={Boolean(s.weight_kg)} /> : null}
                   {session.userId === ownerId ? (
-                    <form action={deleteSet.bind(null, s.id)}><button className="text-[12px] text-fg-muted hover:text-danger" aria-label={t("Delete set")}>✕</button></form>
+                    <ActionForm action={deleteSet.bind(null, s.id)}><button className="text-[12px] text-fg-muted hover:text-danger" aria-label={t("Delete set")}>✕</button></ActionForm>
                   ) : null}
                 </span>
               </li>

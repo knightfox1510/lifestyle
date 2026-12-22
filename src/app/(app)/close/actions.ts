@@ -46,7 +46,8 @@ export async function closeDay(input: unknown): Promise<ActionResult> {
 export async function reopenDay(date: string): Promise<ActionResult> {
   const session = await validDay(date);
   if (!session) return { error: "Pick today or a recent day." };
-  await session.supabase.from("day_closes").update({ closed_at: null, skipped: [], updated_at: new Date().toISOString() }).eq("owner_id", session.userId).eq("day", date);
+  const { error } = await session.supabase.from("day_closes").update({ closed_at: null, skipped: [], updated_at: new Date().toISOString() }).eq("owner_id", session.userId).eq("day", date);
+  if (error) return { error: "Couldn't reopen the day. Try again." };
   refresh();
   return { ok: true, message: "Day reopened." };
 }

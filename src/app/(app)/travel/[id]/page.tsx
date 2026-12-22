@@ -11,6 +11,7 @@ import { PackingList, TripItemForm, TripPlanner } from "../client";
 import { deleteTrip, deleteTripItem, saveAsTemplate, setTripStatus, toggleBooked, updateTrip, updateTripItem } from "../actions";
 import { EditRecord } from "@/components/edit-record";
 import { TRIP_ITEM_KINDS } from "@/lib/types";
+import { ActionForm } from "@/components/action-form";
 
 export default async function TripPage({ params }: PageProps<"/travel/[id]">) {
   const { id } = await params;
@@ -44,9 +45,9 @@ export default async function TripPage({ params }: PageProps<"/travel/[id]">) {
       </span>
       <span className="flex flex-wrap items-center gap-1">
         {["flight", "stay", "transport", "activity"].includes(i.kind) ? (
-          <form action={toggleBooked.bind(null, i.id, !i.booked)}>
+          <ActionForm action={toggleBooked.bind(null, i.id, !i.booked)}>
             <button className={cx("rounded-full px-2 py-0.5 text-xs", i.booked ? "bg-accent-soft text-accent" : "bg-surface-2 text-fg-muted")}>{i.booked ? "booked ✓" : "not booked"}</button>
-          </form>
+          </ActionForm>
         ) : null}
         <EditRecord
           fields={[
@@ -62,7 +63,7 @@ export default async function TripPage({ params }: PageProps<"/travel/[id]">) {
           values={{ kind: i.kind, title: i.title, day_date: i.day_date, start_time: i.start_time?.slice(0, 5) ?? null, location: i.location, cost: i.cost, url: i.url, notes: i.notes }}
           onSave={updateTripItem.bind(null, i.id)}
         />
-        <form action={deleteTripItem.bind(null, i.id)}><button className="px-1 text-xs text-fg-muted hover:text-danger" aria-label="Delete">✕</button></form>
+        <ActionForm action={deleteTripItem.bind(null, i.id)}><button className="px-1 text-xs text-fg-muted hover:text-danger" aria-label="Delete">✕</button></ActionForm>
       </span>
     </li>
   );
@@ -97,9 +98,9 @@ export default async function TripPage({ params }: PageProps<"/travel/[id]">) {
               onSave={updateTrip.bind(null, trip.id)}
             />
             {(["idea", "planning", "booked", "done"] as const).map((s) => (
-              <form key={s} action={setTripStatus.bind(null, trip.id, s)}>
+              <ActionForm key={s} action={setTripStatus.bind(null, trip.id, s)}>
                 <button className={cx("rounded-full px-2.5 py-1 text-xs", trip.status === s ? "bg-accent text-accent-fg" : "bg-surface-2 text-fg-muted")}>{s}</button>
-              </form>
+              </ActionForm>
             ))}
           </div>
         </div>
@@ -137,10 +138,10 @@ export default async function TripPage({ params }: PageProps<"/travel/[id]">) {
         <h2 className="font-semibold">Packing</h2>
         <PackingList tripId={trip.id} items={packing} members={members} templates={templates} />
         {packing.length ? (
-          <form action={saveAsTemplate.bind(null, trip.id)} className="flex items-center gap-2 border-t border-border pt-3">
+          <ActionForm action={saveAsTemplate.bind(null, trip.id)} className="flex items-center gap-2 border-t border-border pt-3">
             <input name="name" required maxLength={80} placeholder="Save this list as a template…" className="h-8 flex-1 rounded-lg border border-border bg-surface px-2 text-sm" aria-label="Template name" />
             <button className={buttonClass("secondary", "sm")}>Save template</button>
-          </form>
+          </ActionForm>
         ) : null}
       </Card>
 

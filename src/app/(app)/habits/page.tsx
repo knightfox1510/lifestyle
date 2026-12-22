@@ -7,6 +7,7 @@ import { HabitGrid } from "./habit-grid";
 import { AddHabitForm } from "./add-habit-form";
 import { archiveHabit, deleteHabit, updateHabit } from "./actions";
 import { EditRecord } from "@/components/edit-record";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Habits" };
 
@@ -74,14 +75,14 @@ export default async function HabitsPage() {
                       />
                     ) : null}
                     {canWrite ? (
-                      <form action={archiveHabit.bind(null, x.id, ownerId, !x.active)}>
+                      <ActionForm action={archiveHabit.bind(null, x.id, ownerId, !x.active)}>
                         <button className={buttonClass("ghost", "sm")}>{x.active ? "Archive" : "Restore"}</button>
-                      </form>
+                      </ActionForm>
                     ) : null}
                     {ownerId === session.userId ? (
-                      <form action={deleteHabit.bind(null, x.id)}>
+                      <ActionForm action={deleteHabit.bind(null, x.id)}>
                         <button className={buttonClass("danger", "sm")} aria-label={`Delete ${x.name}`}>✕</button>
-                      </form>
+                      </ActionForm>
                     ) : null}
                   </div>
                 </li>

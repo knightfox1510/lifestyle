@@ -6,6 +6,8 @@ import { MEDICAL_CATEGORIES, type MedicalCategory, type MedicalEvent } from "@/l
 import { AddEventForm } from "./add-event-form";
 import { endMedicalEvent, setEventIncludeInAi } from "./actions";
 import { EventActions } from "./record-actions";
+import { todayIn } from "@/lib/dates";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Medical timeline" };
 
@@ -28,7 +30,7 @@ export default async function MedicalTimelinePage({ searchParams }: PageProps<"/
   const events = filter ? all.filter((e) => e.category === filter) : all;
   const byId = new Map(all.map((e) => [e.id, e]));
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(session.profile.timezone);
   const allergies = all.filter((e) => e.category === "allergy");
   const conditions = all.filter((e) => e.category === "condition" && (e.ongoing || !e.end_date));
   const currentMeds = all.filter((e) => e.category === "medication" && (e.ongoing || (e.end_date ?? "") >= today));
@@ -119,15 +121,15 @@ export default async function MedicalTimelinePage({ searchParams }: PageProps<"/
                     ) : null}
                     {canWrite ? (
                       <EventActions event={e} ownerId={ownerId} relatable={relatableOptions} canDelete={isOwner || e.created_by === session.userId}>
-                        <form action={setEventIncludeInAi.bind(null, e.id, ownerId, !e.include_in_ai)}>
+                        <ActionForm action={setEventIncludeInAi.bind(null, e.id, ownerId, !e.include_in_ai)}>
                           <button className="rounded-lg px-2 py-1 text-xs text-fg-muted hover:bg-surface-2">
                             {e.include_in_ai ? "Hide from AI" : "Use in AI"}
                           </button>
-                        </form>
+                        </ActionForm>
                         {e.ongoing ? (
-                          <form action={endMedicalEvent.bind(null, e.id, ownerId)}>
+                          <ActionForm action={endMedicalEvent.bind(null, e.id, ownerId)}>
                             <button className="rounded-lg px-2 py-1 text-xs text-fg-muted hover:bg-surface-2">Mark ended today</button>
-                          </form>
+                          </ActionForm>
                         ) : null}
                       </EventActions>
                     ) : null}

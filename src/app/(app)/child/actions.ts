@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { errorMessage, refreshModule, requireModule } from "@/lib/guards";
-import { addDays, localInputToIso } from "@/lib/dates";
+import { addDays, localInputToIso, todayIn } from "@/lib/dates";
 import { IAP_SCHEDULE } from "@/modules/child/vaccines";
 import { CHILD_LOG_KINDS, type ActionResult } from "@/lib/types";
 
@@ -29,9 +29,13 @@ export async function addDependent(_: ActionResult | null, form: FormData): Prom
       .single();
     if (error || !data) return { error: "Couldn't add." };
     if (seed_vaccines && values.kind === "child" && values.date_of_birth) {
-      await session.supabase.from("vaccinations").insert(
+      const { error: vErr } = await session.supabase.from("vaccinations").insert(
         IAP_SCHEDULE.map((v) => ({ dependent_id: data.id, household_id: session.household.id, vaccine: v.vaccine, due_on: addDays(values.date_of_birth!, v.ageDays) })),
       );
+      if (vErr) {
+        refreshModule("/child");
+        return { ok: true, message: "Added, but the vaccine schedule didn't save. Add vaccines by hand." };
+      }
     }
   } catch (e) {
     return { error: errorMessage(e) };
@@ -71,22 +75,28 @@ export async function logChild(_: ActionResult | null, form: FormData): Promise<
   return { ok: true, message: "Logged." };
 }
 
-export async function startSleep(dependentId: string) {
+export async function startSleep(dependentId: string): Promise<ActionResult> {
   const session = await requireModule("child");
-  await session.supabase.from("child_logs").insert({ dependent_id: dependentId, household_id: session.household.id, logged_by: session.userId, kind: "sleep" });
+  const { error } = await session.supabase.from("child_logs").insert({ dependent_id: dependentId, household_id: session.household.id, logged_by: session.userId, kind: "sleep" });
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/child");
+  return { ok: true };
 }
 
-export async function endSleep(logId: string) {
+export async function endSleep(logId: string): Promise<ActionResult> {
   const session = await requireModule("child");
-  await session.supabase.from("child_logs").update({ ended_at: new Date().toISOString() }).eq("id", logId).eq("household_id", session.household.id);
+  const { error } = await session.supabase.from("child_logs").update({ ended_at: new Date().toISOString() }).eq("id", logId).eq("household_id", session.household.id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/child");
+  return { ok: true };
 }
 
-export async function deleteChildLog(id: string) {
+export async function deleteChildLog(id: string): Promise<ActionResult> {
   const session = await requireModule("child");
-  await session.supabase.from("child_logs").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("child_logs").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/child");
+  return { ok: true };
 }
 
 export async function setVaccineGiven(id: string, given: boolean, form: FormData) {
@@ -94,7 +104,7 @@ export async function setVaccineGiven(id: string, given: boolean, form: FormData
   const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).safeParse(form.get("given_on"));
   await session.supabase
     .from("vaccinations")
-    .update({ given_on: given ? (date.success ? date.data : new Date().toISOString().slice(0, 10)) : null })
+    .update({ given_on: given ? (date.success ? date.data : todayIn(session.profile.timezone)) : null })
     .eq("id", id)
     .eq("household_id", session.household.id);
   refreshModule("/child");
@@ -115,10 +125,12 @@ export async function addVaccine(_: ActionResult | null, form: FormData): Promis
   return { ok: true, message: "Added." };
 }
 
-export async function deleteVaccine(id: string) {
+export async function deleteVaccine(id: string): Promise<ActionResult> {
   const session = await requireModule("child");
-  await session.supabase.from("vaccinations").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("vaccinations").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/child");
+  return { ok: true };
 }
 
 const growthSchema = z.object({
@@ -203,8 +215,10 @@ export async function updateGrowth(id: string, input: Record<string, unknown>): 
   return { ok: true, message: "Saved." };
 }
 
-export async function deleteGrowth(id: string) {
+export async function deleteGrowth(id: string): Promise<ActionResult> {
   const session = await requireModule("child");
-  await session.supabase.from("growth_records").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("growth_records").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/child");
+  return { ok: true };
 }

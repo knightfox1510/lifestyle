@@ -4,6 +4,7 @@ import type { AppSession } from "@/lib/session";
 import type { LabResult, MedicalDocument, MedicalEvent, MedicalProfile } from "@/lib/types";
 import { byMarker, refLabel, valueLabel } from "@/modules/medical/labs";
 import { buildTrackingContext } from "@/lib/ai/tracking-context";
+import { todayIn } from "@/lib/dates";
 
 /**
  * Builds the personal context that every AI feature receives. Today this is
@@ -102,7 +103,7 @@ export async function buildMedicalContext(
     "title" | "doc_type" | "document_date" | "provider" | "notes" | "ai_summary"
   >[];
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(session.profile.timezone);
   const byId = new Map(events.map((e) => [e.id, e]));
   const lines: string[] = [];
 
@@ -184,7 +185,7 @@ export async function buildAiContext(
   const useMedical = opts.useMedicalHistory ?? (isSelf ? session.profile.ai_use_medical_history : true);
   const header = [
     `Person: ${subject?.display_name ?? "household member"}${isSelf ? " (the user asking)" : " (the asker's partner)"}.`,
-    `Timezone: ${session.profile.timezone}. Units: ${session.profile.units}. Today: ${new Date().toISOString().slice(0, 10)}.`,
+    `Timezone: ${session.profile.timezone}. Units: ${session.profile.units}. Today: ${todayIn(session.profile.timezone)}.`,
   ].join("\n");
 
   const empty = { events: 0, documents: 0, profile: false };

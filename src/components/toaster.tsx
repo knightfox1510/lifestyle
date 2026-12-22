@@ -102,8 +102,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 className="shrink-0 underline underline-offset-2"
                 onClick={async () => {
                   dismiss(x.id);
-                  await x.undo?.();
-                  toast(t("Undone"));
+                  // An undo can fail (offline, no permission): say so instead of claiming it worked.
+                  try {
+                    const r = (await x.undo?.()) as { error?: string } | void;
+                    if (r && typeof r === "object" && r.error) toast(r.error, { tone: "error" });
+                    else toast(t("Undone"));
+                  } catch {
+                    toast(t("Couldn't undo. Check your connection and try again."), { tone: "error" });
+                  }
                 }}
               >
                 {t("Undo")}

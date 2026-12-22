@@ -36,9 +36,12 @@ export function ServiceWorker() {
     const onVisible = () => {
       if (document.visibilityState === "visible") reg?.update().catch(() => {});
     };
+    // Reload only when a new version takes over from an old one. On the very first visit the worker
+    // claims the page too, and reloading then would swallow whatever the person was tapping or typing.
+    const hadController = Boolean(navigator.serviceWorker.controller);
     let reloading = false;
     const onController = () => {
-      if (reloading) return;
+      if (reloading || !hadController) return;
       reloading = true;
       window.location.reload();
     };

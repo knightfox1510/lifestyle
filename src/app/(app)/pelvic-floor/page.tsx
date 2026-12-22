@@ -7,6 +7,7 @@ import type { PelvicFloorSession } from "@/lib/types";
 import { KegelTrainer } from "./trainer";
 import { deleteKegelSession, updateKegelSession } from "./actions";
 import { EditRecord } from "@/components/edit-record";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Pelvic floor trainer" };
 
@@ -97,9 +98,9 @@ export default async function PelvicFloorPage() {
                     />
                   ) : null}
                   {ownerId === session.userId ? (
-                    <form action={deleteKegelSession.bind(null, s.id)}>
+                    <ActionForm action={deleteKegelSession.bind(null, s.id)}>
                       <button className="text-xs hover:text-danger" aria-label="Delete session">✕</button>
-                    </form>
+                    </ActionForm>
                   ) : null}
                 </span>
               </li>

@@ -7,7 +7,8 @@ test.beforeEach(async ({ page }) => {
   await signIn(page);
 });
 
-test("goal: add one with steps, tick the next step, the following step takes its place", async ({ page }) => {
+// On the goal's own page: the Plan page only lists the four nearest steps across every goal.
+test("goal: add one with steps, tick the first step, it stays ticked and the second is still open", async ({ page }) => {
   const id = Date.now();
   await page.goto("/plan");
   await page.getByRole("button", { name: "Add a goal" }).click();
@@ -15,14 +16,16 @@ test("goal: add one with steps, tick the next step, the following step takes its
   await page.getByLabel("Steps, one per line").fill(`E2E first ${id}\nE2E second ${id}`);
   await page.getByRole("button", { name: "Save goal" }).click();
   await page.waitForURL(/\/plan\/[0-9a-f-]{36}/);
-  await page.goto("/plan");
   const first = page.getByRole("button", { name: `Mark done: E2E first ${id}` }).first();
   await expect(first).toBeVisible();
+  // The tick shows at once (optimistic); wait for the save itself before reloading.
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/plan/"));
   await first.click();
-  await expect(first).toBeDisabled();
+  await expect(page.getByRole("button", { name: `Mark not done: E2E first ${id}` }).first()).toBeVisible();
+  await saved;
   await page.reload();
+  await expect(page.getByRole("button", { name: `Mark not done: E2E first ${id}` }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: `Mark done: E2E second ${id}` }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: `Mark done: E2E first ${id}` })).toHaveCount(0);
 });
 
 test("task: add one, tick it, and it stays ticked after a reload", async ({ page }) => {
@@ -31,12 +34,15 @@ test("task: add one, tick it, and it stays ticked after a reload", async ({ page
   await page.getByRole("button", { name: "Add a task" }).click();
   await page.getByLabel("What needs doing?").fill(title);
   await page.getByRole("button", { name: "Save task" }).click();
-  const row = page.locator("div").filter({ hasText: title }).filter({ has: page.getByRole("button", { name: "Mark done" }) }).last();
-  await expect(row).toBeVisible();
-  await row.getByRole("button", { name: "Mark done" }).click();
-  await expect(row.getByRole("button", { name: "Mark not done" })).toHaveAttribute("aria-pressed", "true");
+  // The row is found by its title and its tick button, whichever state the tick is in.
+  const row = () => page.locator("div").filter({ hasText: title }).filter({ has: page.getByRole("button", { name: /^Mark (not )?done$/ }) }).last();
+  await expect(row()).toBeVisible();
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/plan/tasks"));
+  await row().getByRole("button", { name: "Mark done" }).click();
+  await expect(row().getByRole("button", { name: "Mark not done" })).toHaveAttribute("aria-pressed", "true");
+  await saved;
   await page.reload();
-  await expect(page.getByText(title).first()).toBeVisible();
+  await expect(row().getByRole("button", { name: "Mark not done" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("journal: write an entry and it is still there after a reload", async ({ page }) => {
@@ -53,7 +59,7 @@ test("chore: add one, mark it done, undo", async ({ page }) => {
   const name = `E2E chore ${Date.now()}`;
   await page.goto("/chores");
   await page.getByRole("button", { name: "Add a chore" }).click();
-  await page.getByLabel("Chore").fill(name);
+  await page.getByRole("textbox", { name: "Chore" }).fill(name);
   await page.getByRole("button", { name: "Save chore" }).click();
   const done = page.getByRole("button", { name: `Mark ${name} done` });
   await expect(done).toBeVisible();

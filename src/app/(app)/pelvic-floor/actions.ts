@@ -34,10 +34,12 @@ export async function saveKegelSession(input: z.input<typeof sessionSchema>): Pr
   return { ok: true, message: values.completed ? "Session saved. Nice work! 💪" : "Partial session saved." };
 }
 
-export async function deleteKegelSession(id: string) {
+export async function deleteKegelSession(id: string): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("pelvic_floor_sessions").delete().eq("id", id).eq("owner_id", session.userId);
+  const { data: rows, error } = await session.supabase.from("pelvic_floor_sessions").delete().eq("id", id).eq("owner_id", session.userId).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/pelvic-floor");
+  return { ok: true };
 }
 
 /** Fix a logged session: when, sets, reps, hold and whether it was finished. */

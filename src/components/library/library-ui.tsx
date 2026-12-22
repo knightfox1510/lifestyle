@@ -113,7 +113,7 @@ export function WantRow({ id, title, author, emoji, canWrite, canDelete, total, 
       </div>
       {canWrite ? <Button size="sm" variant="secondary" onClick={() => start(async () => { const r = await startItem(id); if (r.error) toast(r.error, { tone: "error" }); else haptic(10); })}>{t("Start")}</Button> : null}
       {canDelete ? (
-        <button aria-label={t("Delete")} onClick={() => start(async () => { await deleteItem(id); })} className="pressable grid size-8 place-items-center rounded-full text-fg-muted hover:bg-surface-2"><Trash2 className="size-4" aria-hidden /></button>
+        <button aria-label={t("Delete")} onClick={() => start(async () => { const r = await deleteItem(id); if (r.error) toast(r.error, { tone: "error" }); })} className="pressable grid size-8 place-items-center rounded-full text-fg-muted hover:bg-surface-2"><Trash2 className="size-4" aria-hidden /></button>
       ) : null}
     </div>
   );
@@ -122,6 +122,7 @@ export function WantRow({ id, title, author, emoji, canWrite, canDelete, total, 
 /** A finished item with its rating (editable) and a way back if you weren't done. */
 export function DoneRow({ id, title, author, emoji, rating, finished, canWrite }: { id: string; title: string; author: string | null; emoji: string; rating: number | null; finished: string; canWrite: boolean }) {
   const t = useT();
+  const { toast } = useToast();
   const [, start] = useTransition();
   const [r, setR] = useState(rating);
   return (
@@ -132,7 +133,7 @@ export function DoneRow({ id, title, author, emoji, rating, finished, canWrite }
         <p className="truncate text-[12px] text-fg-muted">{[author, finished].filter(Boolean).join(" · ")}</p>
         <div className="-ml-1.5 mt-0.5"><Stars value={r} disabled={!canWrite} onChange={(n) => { setR(n); start(async () => { await rateItem(id, n); }); }} /></div>
       </div>
-      {canWrite ? <button onClick={() => start(async () => { await reopenItem(id); })} className="shrink-0 pt-1 text-[12px] text-fg-muted hover:text-fg">{t("Not done")}</button> : null}
+      {canWrite ? <button onClick={() => start(async () => { const r = await reopenItem(id); if (r.error) toast(r.error, { tone: "error" }); })} className="shrink-0 pt-1 text-[12px] text-fg-muted hover:text-fg">{t("Not done")}</button> : null}
     </div>
   );
 }

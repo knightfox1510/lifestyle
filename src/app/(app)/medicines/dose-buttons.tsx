@@ -32,7 +32,7 @@ export function DoseButtons({
     });
   if (doseId) {
     return (
-      <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(() => undoDose(doseId, ownerId))}>
+      <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(async () => { const r = await undoDose(doseId, ownerId); if (r.error) toast(r.error, { tone: "error" }); })}>
         {t("Undo")}
       </Button>
     );

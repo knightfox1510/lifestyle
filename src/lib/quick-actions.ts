@@ -2,9 +2,10 @@
 
 import { getSession } from "@/lib/session";
 import { localDate, localTime, todayIn } from "@/lib/dates";
-import type { DailyCheckin, Medicine, MedicineDose, Supplement } from "@/lib/types";
+import type { ActionResult, DailyCheckin, Medicine, MedicineDose, Supplement } from "@/lib/types";
+import { revalidatePath } from "next/cache";
 import { slotsForDay } from "@/modules/medicines/logic";
-import { deleteBladderEvent, deleteFluid } from "@/app/(app)/bladder/actions";
+import { deleteBladderEvent } from "@/app/(app)/bladder/actions";
 import { undoDose } from "@/app/(app)/medicines/actions";
 import { toggleSupplement } from "@/app/(app)/supplements/actions";
 import { supplementRepeat, timingTimes } from "@/modules/supplements/meta";
@@ -48,15 +49,21 @@ export async function getQuickLogData() {
   };
 }
 
-export async function undoQuickLog(kind: "water" | "bladder" | "dose" | "supplement", id: string) {
+/** Undo for a quick log. Returns the result so the toast can say when it didn't work. */
+export async function undoQuickLog(kind: "water" | "bladder" | "dose" | "supplement", id: string): Promise<ActionResult> {
   const session = await getSession();
   if (kind === "supplement") {
     // id is "supplementId|date"
     const [supplementId, date] = id.split("|");
-    await toggleSupplement(supplementId, session.userId, date, false);
-    return;
+    return toggleSupplement(supplementId, session.userId, date, false);
   }
-  if (kind === "water") await deleteFluid(id, session.userId);
-  else if (kind === "bladder") await deleteBladderEvent(id, session.userId);
-  else await undoDose(id, session.userId);
+  if (kind === "water") {
+    // Your own water: deleted directly, so it works even when the bladder diary is switched off.
+    const { data, error } = await session.supabase.from("fluid_intake").delete().eq("id", id).eq("owner_id", session.userId).select("id");
+    if (error || !data?.length) return { error: "Couldn't undo the water. It's still logged." };
+    revalidatePath("/", "layout");
+    return { ok: true };
+  }
+  if (kind === "bladder") return deleteBladderEvent(id, session.userId);
+  return undoDose(id, session.userId);
 }

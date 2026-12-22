@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AREA_BY_KEY, GOAL_AREAS, goalProgress, roadmapBar, yearFraction } from "@/modules/goals/logic";
 import type { Goal, GoalMilestone } from "@/lib/types";
 import type { T } from "@/lib/i18n/core";
+import { ScrollToNow } from "@/components/goals/scroll-to-now";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -20,7 +21,7 @@ export function Roadmap({ rows, year, today, t }: { rows: { goal: Goal; mileston
 
   if (!lanes.length) return <p className="text-sm text-fg-muted">{t("No goals run through {year} yet.", { year })}</p>;
   return (
-    <div className="overflow-x-auto pb-1">
+    <ScrollToNow at={nowAt} className="overflow-x-auto pb-1">
       <div className="relative min-w-[640px]">
         <div className="relative h-5 text-[11px] font-medium text-fg-muted" aria-hidden>
           {MONTHS.map((m, i) => (
@@ -68,6 +69,6 @@ export function Roadmap({ rows, year, today, t }: { rows: { goal: Goal; mileston
           </div>
         ))}
       </div>
-    </div>
+    </ScrollToNow>
   );
 }

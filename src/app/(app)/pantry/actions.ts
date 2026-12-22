@@ -128,10 +128,12 @@ export async function setRunningLow(id: string): Promise<ActionResult> {
 }
 
 /** Staples (atta, milk, eggs…) are always re-added to the list when they run out. */
-export async function setStaple(id: string, on: boolean) {
+export async function setStaple(id: string, on: boolean): Promise<ActionResult> {
   const session = await requireModule("pantry");
-  await session.supabase.from("pantry_items").update({ staple: on }).eq("id", id).eq("household_id", session.household.id);
+  const { error } = await session.supabase.from("pantry_items").update({ staple: on }).eq("id", id).eq("household_id", session.household.id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/pantry");
+  return { ok: true };
 }
 
 /** Open pantry items that match these ingredient or food names (for "used any of these?"). */
@@ -198,30 +200,36 @@ export async function restockFromGroceries(groceryIds: string[]): Promise<Action
     if (!error) added += 1;
   }
   // Clear them from the list (soft delete, like "Clear checked").
-  await session.supabase.from("grocery_items").update({ deleted_at: new Date().toISOString() }).eq("household_id", session.household.id).in("id", ids.data);
+  const { error: clearError } = await session.supabase.from("grocery_items").update({ deleted_at: new Date().toISOString() }).eq("household_id", session.household.id).in("id", ids.data);
   refreshModule("/pantry");
   refreshModule("/groceries");
-  return { ok: true, message: `${added} item${added === 1 ? "" : "s"} put in the pantry.` };
+  return { ok: true, message: `${added} item${added === 1 ? "" : "s"} put in the pantry.${clearError ? " They're still on the list: clear them there." : ""}` };
 }
 
-export async function setOpened(id: string, opened: boolean) {
+export async function setOpened(id: string, opened: boolean): Promise<ActionResult> {
   const session = await requireModule("pantry");
-  await session.supabase.from("pantry_items").update({ opened }).eq("id", id).eq("household_id", session.household.id);
+  const { error } = await session.supabase.from("pantry_items").update({ opened }).eq("id", id).eq("household_id", session.household.id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/pantry");
+  return { ok: true };
 }
 
-export async function setExpiry(id: string, form: FormData) {
+export async function setExpiry(id: string, form: FormData): Promise<ActionResult> {
   const date = z.preprocess(blank, z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable()).safeParse(form.get("expires_on"));
-  if (!date.success) return;
+  if (!date.success) return { error: "Pick a valid date." };
   const session = await requireModule("pantry");
-  await session.supabase.from("pantry_items").update({ expires_on: date.data, expiry_estimated: false }).eq("id", id).eq("household_id", session.household.id);
+  const { error } = await session.supabase.from("pantry_items").update({ expires_on: date.data, expiry_estimated: false }).eq("id", id).eq("household_id", session.household.id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/pantry");
+  return { ok: true };
 }
 
-export async function deletePantryItem(id: string) {
+export async function deletePantryItem(id: string): Promise<ActionResult> {
   const session = await requireModule("pantry");
-  await session.supabase.from("pantry_items").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("pantry_items").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/pantry");
+  return { ok: true };
 }
 
 /** Eat portions of a leftover: logs them from its recipe and counts down; used up at 0. */

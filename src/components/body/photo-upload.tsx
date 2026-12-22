@@ -26,7 +26,9 @@ export function PhotoUpload({ today, lastWeight }: { today: string; lastWeight: 
         const db = createClient();
         const { data: u } = await db.auth.getUser();
         if (!u.user) return toast(t("Sign in again to add a photo."), { tone: "error" });
-        const small = await compressImage(file, 1280, 0.8);
+        const small = await compressImage(file, 1280, 0.8, { alwaysJpeg: true });
+        // A format the browser can't read (some HEIC photos outside Safari) can't be turned into a JPEG.
+        if (small.type !== "image/jpeg") return toast(t("This photo's format isn't supported here. Take it with the camera, or pick a JPEG."), { tone: "error" });
         const path = `${u.user.id}/${crypto.randomUUID()}.jpg`;
         const { error } = await db.storage.from("body-photos").upload(path, small, { contentType: "image/jpeg" });
         if (error) return toast(t("The photo didn't upload. Try again."), { tone: "error" });

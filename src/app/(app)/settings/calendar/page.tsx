@@ -4,6 +4,7 @@ import { loadMeetings } from "@/lib/calendar/feed";
 import { todayIn } from "@/lib/dates";
 import { ConnectForm } from "./client";
 import { disconnectCalendar } from "./actions";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Work calendar" };
 
@@ -25,7 +26,7 @@ export default async function CalendarSettings() {
           {connected && r.error ? <p role="alert" className="text-sm text-danger">{r.error}</p> : null}
           <ConnectForm connected={connected} />
           {connected ? (
-            <form action={disconnectCalendar}><button className={buttonClass("ghost", "sm")}>Disconnect and forget the link</button></form>
+            <ActionForm action={disconnectCalendar}><button className={buttonClass("ghost", "sm")}>Disconnect and forget the link</button></ActionForm>
           ) : null}
         </Card>
 

@@ -13,6 +13,7 @@ import { getT } from "@/lib/i18n/server";
 import { Block } from "@/components/blocks";
 import { BandChart } from "@/components/body/band-chart";
 import { normalBand, readiness } from "@/modules/body/recomp";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Wearable data" };
 
@@ -138,7 +139,7 @@ export default async function WearablesPage() {
                 {(tokens.data as { id: string; label: string; created_at: string; last_used_at: string | null }[]).map((t) => (
                   <li key={t.id} className="flex items-center justify-between gap-2 py-1.5">
                     <span>{t.label} <span className="text-xs text-fg-muted">· created {new Date(t.created_at).toLocaleDateString("en-IN")}{t.last_used_at ? ` · last used ${new Date(t.last_used_at).toLocaleDateString("en-IN")}` : " · never used"}</span></span>
-                    <form action={revokeIngestToken.bind(null, t.id)}><button className={buttonClass("ghost", "sm")}>Revoke</button></form>
+                    <ActionForm action={revokeIngestToken.bind(null, t.id)}><button className={buttonClass("ghost", "sm")}>Revoke</button></ActionForm>
                   </li>
                 ))}
               </ul>

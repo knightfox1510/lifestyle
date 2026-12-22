@@ -9,6 +9,7 @@ import { TRIP_ITEM_KINDS, type PackingItem } from "@/lib/types";
 import { ITEM_META } from "@/modules/travel/templates";
 import { addPacking, addTrip, addTripItem, applyTemplate, importPlan, togglePacked, updatePacking } from "./actions";
 import { EditRecord } from "@/components/edit-record";
+import { useToast } from "@/components/toaster";
 
 export function AddTripForm() {
   const router = useRouter();
@@ -86,6 +87,7 @@ export function PackingList({ tripId, items, members, templates }: { tripId: str
   const [state, action] = useActionState(addPacking, null);
   const [msg, setMsg] = useState<string | null>(null);
   const [list, setPacked] = useOptimistic(items, (s, c: { id: string; packed: boolean }) => s.map((i) => (i.id === c.id ? { ...i, packed: c.packed } : i)));
+  const { toast } = useToast();
   const categories = [...new Set(list.map((i) => i.category))].sort();
   const packed = list.filter((i) => i.packed).length;
   const nameOf = (id: string | null) => members.find((m) => m.id === id)?.name;
@@ -123,7 +125,7 @@ export function PackingList({ tripId, items, members, templates }: { tripId: str
                 <button
                   type="button"
                   aria-pressed={i.packed}
-                  onClick={() => start(async () => { setPacked({ id: i.id, packed: !i.packed }); await togglePacked(i.id, !i.packed); })}
+                  onClick={() => start(async () => { setPacked({ id: i.id, packed: !i.packed }); const r = await togglePacked(i.id, !i.packed); if (r.error) toast(r.error, { tone: "error" }); })}
                   className={cx("flex min-w-0 flex-1 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm", i.packed ? "border-accent/40 bg-accent-soft text-fg-muted line-through" : "border-border hover:bg-surface-2")}
                 >
                   <span aria-hidden>{i.packed ? "✓" : "○"}</span>
