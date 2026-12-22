@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BLADDER_TRIGGERS, DRINKS, GROCERY_CATEGORIES, LEAK_AMOUNTS } from "@/lib/types";
+import { BLADDER_TRIGGERS, DRINKS, GROCERY_CATEGORIES, LEAK_AMOUNTS, WORKOUT_KINDS } from "@/lib/types";
 
 export const MEALS = ["breakfast", "lunch", "dinner", "snack", "other"] as const;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -78,6 +78,10 @@ export const quickLogSchema = z.object({
     time: z.string().regex(/^\d{2}:\d{2}$/).nullable(),
   })).max(15),
   weight_kg: z.number().min(20).max(350).nullable(),
+  lifts: z.array(z.object({ exercise: z.string().min(1).max(60).describe("Common English name, e.g. 'Back squat', 'Bench press', 'Romanian deadlift'"), weight_kg: z.number().min(0).max(500).nullable(), reps: z.number().int().min(1).max(100), sets: z.number().int().min(1).max(10) })).max(10),
+  workouts: z.array(z.object({ kind: z.enum(WORKOUT_KINDS), minutes: z.number().int().min(1).max(600).nullable() })).max(5),
+  tasks: z.array(z.object({ title: z.string().min(1).max(160), when: z.enum(["today", "tomorrow", "later"]) })).max(10),
+  groceries: z.array(z.string().min(1).max(120)).max(20).describe("Things to buy"),
   unrecognised: z.string().max(300).nullable().describe("Anything that couldn't be mapped"),
 });
 export type QuickLog = z.infer<typeof quickLogSchema>;
