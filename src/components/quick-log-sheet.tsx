@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Droplet, Pill, Scale, Smile, Utensils, X, Toilet } from "lucide-react";
+import { ArrowLeft, Check, Droplet, Pill, Scale, Smile, Utensils, X, Toilet, Dumbbell, Footprints, ListTodo, ShoppingBasket, Sparkles, Brush, PiggyBank, StickyNote, Camera, ChevronDown } from "lucide-react";
+import { ExtraStepView, type ExtraStep } from "@/components/quick-extras";
+import { RecordMomentHost } from "@/components/body/record-moment";
+import { rankTiles, recordUse, type Usage } from "@/modules/quick";
 import { Button, Skeleton, cx } from "@/components/ui";
 import { QuickLogBox } from "@/components/quick-log-box";
 import { QuickWeighIn } from "@/components/phase1-widgets";
@@ -17,8 +20,14 @@ import { useT } from "@/lib/i18n/client";
 import { haptic, useToast } from "@/components/toaster";
 import { inferDetail, inferKind } from "@/lib/feedback-kind";
 
-export type QuickLogConfig = { ownerId: string; medicines: boolean; supplements?: boolean; bladder: boolean; body: boolean; checkin: boolean; food: boolean };
-type Step = null | "dose" | "water" | "food" | "bladder" | "weight" | "check";
+export type QuickLogConfig = {
+  ownerId: string; medicines: boolean; supplements?: boolean; bladder: boolean; body: boolean; checkin: boolean; food: boolean;
+  fitness?: boolean; goals?: boolean; groceries?: boolean; habits?: boolean; chores?: boolean; jars?: boolean;
+};
+type Step = null | "dose" | "water" | "food" | "bladder" | "weight" | "check" | ExtraStep;
+
+const USAGE_KEY = "hearth:quick:usage";
+const readUsage = (): Usage => { try { return JSON.parse(localStorage.getItem(USAGE_KEY) ?? "{}") as Usage; } catch { return {}; } };
 type Data = Awaited<ReturnType<typeof getQuickLogData>>;
 
 /** The ＋ sheet: everything you log daily, in two taps. */
@@ -26,7 +35,13 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
   const t = useT();
   const router = useRouter();
   const { toast, stamp } = useToast();
-  const [step, setStep] = useState<Step>(null);
+  const [step, setStepRaw] = useState<Step>(null);
+  const [more, setMore] = useState(false);
+  // Remember which tiles you open at which hour, to put them first next time.
+  const setStep = (s: Step) => {
+    if (s) try { localStorage.setItem(USAGE_KEY, JSON.stringify(recordUse(readUsage(), s, new Date().getHours()))); } catch {}
+    setStepRaw(s);
+  };
   const [data, setData] = useState<Data | null>(null);
   const [pending, start] = useTransition();
   const [added, setAdded] = useState<{ id: number; label: string; undo?: () => Promise<unknown> }[]>([]);
@@ -50,7 +65,8 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
 
   function close() {
     onClose();
-    setStep(null);
+    setStepRaw(null);
+    setMore(false);
     if (added.length) router.refresh();
     setAdded([]);
   }
@@ -63,7 +79,7 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
     const id = ++seq.current;
     setAdded((xs) => [...xs, { id, label: message, undo: undo?.id ? () => undoQuickLog(undo.kind, undo.id!) : undefined }]);
     if (doseKey && data) setData({ ...data, due: data.due.filter((d) => `${d.medicineId}-${d.time}` !== doseKey) });
-    setStep(null);
+    setStepRaw(null);
   }
 
   async function undoAdded(id: number) {
@@ -86,7 +102,19 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
     { key: "bladder" as const, on: config.bladder, label: t("Bladder"), Icon: Toilet, tint: "text-fg" },
     { key: "weight" as const, on: config.body, label: t("Weight"), Icon: Scale, tint: "text-fg" },
     { key: "check" as const, on: config.checkin, label: t("Check-in"), Icon: Smile, tint: "text-cat-check" },
+    { key: "lift" as const, on: Boolean(config.fitness), label: t("Lift"), Icon: Dumbbell, tint: "text-blue" },
+    { key: "workout" as const, on: Boolean(config.fitness), label: t("Workout"), Icon: Footprints, tint: "text-sun" },
+    { key: "task" as const, on: Boolean(config.goals), label: t("Task"), Icon: ListTodo, tint: "text-fg" },
+    { key: "grocery" as const, on: Boolean(config.groceries), label: t("Grocery"), Icon: ShoppingBasket, tint: "text-accent" },
+    { key: "habit" as const, on: Boolean(config.habits), label: t("Habit"), Icon: Sparkles, tint: "text-cat-check" },
+    { key: "chore" as const, on: Boolean(config.chores), label: t("Chore"), Icon: Brush, tint: "text-fg" },
+    { key: "jar" as const, on: Boolean(config.jars), label: t("Jar"), Icon: PiggyBank, tint: "text-sun" },
+    { key: "note" as const, on: true, label: t("Note"), Icon: StickyNote, tint: "text-fg" },
   ].filter((x) => x.on);
+  // Most-used around this hour first; past six, the rest wait under "More".
+  const order = rankTiles(tiles.map((x) => x.key), readUsage(), new Date().getHours());
+  const ranked = order.map((k) => tiles.find((x) => x.key === k)!);
+  const shownTiles = more || ranked.length <= 6 ? ranked : ranked.slice(0, 6);
 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center md:items-center" role="presentation">
@@ -130,7 +158,7 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
         {step === null ? (
           <>
             <div className="grid grid-cols-3 gap-2">
-              {tiles.map(({ key, label, Icon, tint }) => (
+              {shownTiles.map(({ key, label, Icon, tint }) => (
                 <button
                   key={key}
                   onClick={() => setStep(key)}
@@ -140,7 +168,18 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
                   {label}
                 </button>
               ))}
+              {more && config.body ? (
+                <Link href="/body/photos" onClick={close} className="pressable flex aspect-[1.05] flex-col items-center justify-center gap-2 rounded-[20px] bg-surface text-[14px] font-medium shadow-[0_0_0_1px_var(--border)]">
+                  <Camera className="size-7 text-fg" strokeWidth={1.75} aria-hidden />
+                  {t("Photo")}
+                </Link>
+              ) : null}
             </div>
+            {ranked.length > 6 ? (
+              <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="pressable mx-auto mt-2 flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium text-fg-muted">
+                {more ? t("Fewer") : t("More · {n}", { n: ranked.length - 6 + (config.body ? 1 : 0) })} <ChevronDown className={cx("size-4 transition-transform", more && "rotate-180")} aria-hidden />
+              </button>
+            ) : null}
             <div className="mt-4 rounded-[20px] bg-surface p-3 shadow-[0_0_0_1px_var(--border)]">
               <p className="mb-2 text-[13px] font-medium text-fg-muted">{t("Or just say it, several things at once (e.g. 2 idlis, chai and a glass of water)")}</p>
               <QuickLogBox ownerId={config.ownerId} compact />
@@ -258,6 +297,11 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
             </Link>
           </div>
         ) : null}
+
+        {step === "lift" || step === "workout" || step === "task" || step === "grocery" || step === "habit" || step === "chore" || step === "jar" || step === "note" ? (
+          <ExtraStepView step={step} ownerId={config.ownerId} done={(m) => done(m)} />
+        ) : null}
+        <RecordMomentHost />
 
         {step === "weight" ? <QuickWeighIn ownerId={config.ownerId} last={data?.lastWeight ?? null} /> : null}
 

@@ -14,6 +14,10 @@ const SYSTEM = `Turn a short spoken or typed note into structured log entries.
 - drinks: water, tea, coffee, etc. with ml (cup of tea/coffee ≈ 150 ml, glass ≈ 250 ml, bottle ≈ 500 ml unless stated). Tea, coffee and cola are caffeinated.
 - bladder: leaks (with amount drops/small/medium/large), urges, bathroom visits (void); triggers like cough, sneeze, laugh, lifting, exercise, yoga, running, jumping, standing_up, bending, urgency, during_sleep.
 - weight_kg if they mention weighing themselves.
+- lifts: strength sets ("3 sets of squats at 80", "bench 60 kg 5 reps x3"); weight_kg null for body weight.
+- workouts: walks, runs, yoga, cycling, swims, classes, sport, with minutes if said ("30 min walk").
+- tasks: things to do ("remind me to call the plumber", "need to renew the insurance tomorrow"); when = today unless they say tomorrow or later.
+- groceries: things to buy ("we're out of milk", "add eggs and atta to the list").
 Times as HH:MM 24h if mentioned ("at 7:40", "this morning" ≈ 08:00), else null. Don't invent entries.`;
 
 export async function POST(request: Request) {

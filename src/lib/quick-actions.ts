@@ -67,3 +67,31 @@ export async function undoQuickLog(kind: "water" | "bladder" | "dose" | "supplem
   if (kind === "bladder") return deleteBladderEvent(id, session.userId);
   return undoDose(id, session.userId);
 }
+
+/** What the extra ＋ tiles need: the last lifting session, habits and chores due, your jars. Loaded when one opens. */
+export async function getQuickExtras() {
+  const session = await getSession();
+  const me = session.userId;
+  const today = todayIn(session.profile.timezone);
+  const shown = (m: string) => session.isShown(m);
+  const none = Promise.resolve({ data: null });
+  const [lifts, habits, habitLogs, chores, jars] = await Promise.all([
+    shown("fitness") ? session.supabase.from("strength_sets").select("performed_on, exercise").eq("owner_id", me).order("performed_on", { ascending: false }).limit(300) : none,
+    shown("habits") ? session.supabase.from("habits").select("id, name, icon").eq("owner_id", me).eq("active", true).order("sort") : none,
+    shown("habits") ? session.supabase.from("habit_logs").select("habit_id").eq("owner_id", me).eq("log_date", today) : none,
+    shown("chores") ? session.supabase.from("chores").select("id, name, emoji, next_due_on").eq("household_id", session.household.id).lte("next_due_on", today).order("next_due_on").limit(8) : none,
+    shown("jars") ? session.supabase.from("jars").select("id, name, emoji, currency").is("archived_at", null).order("created_at").limit(8) : none,
+  ]);
+  const sets = (lifts.data ?? []) as { performed_on: string; exercise: string }[];
+  const lastDay = sets.find((s) => s.performed_on < today)?.performed_on ?? null;
+  const done = new Set(((habitLogs.data ?? []) as { habit_id: string }[]).map((h) => h.habit_id));
+  return {
+    today,
+    ownerId: me,
+    lastLift: lastDay ? { date: lastDay, sets: sets.filter((s) => s.performed_on === lastDay).length, names: [...new Set(sets.filter((s) => s.performed_on === lastDay).map((s) => s.exercise))].slice(0, 4) } : null,
+    recentExercises: [...new Set(sets.map((s) => s.exercise))].slice(0, 6),
+    habits: ((habits.data ?? []) as { id: string; name: string; icon: string | null }[]).map((h) => ({ ...h, done: done.has(h.id) })),
+    chores: (chores.data ?? []) as { id: string; name: string; emoji: string | null; next_due_on: string }[],
+    jars: (jars.data ?? []) as { id: string; name: string; emoji: string | null; currency: string }[],
+  };
+}

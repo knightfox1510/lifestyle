@@ -4,7 +4,10 @@ import { z } from "zod";
 import { refreshModule } from "@/lib/guards";
 import { getSession } from "@/lib/session";
 import { foodItemSchema, MEALS } from "@/lib/ai/phase2-schemas";
-import { BLADDER_TRIGGERS, DRINKS, LEAK_AMOUNTS, type ActionResult } from "@/lib/types";
+import { BLADDER_TRIGGERS, DRINKS, LEAK_AMOUNTS, WORKOUT_KINDS, type ActionResult } from "@/lib/types";
+import { addDays, todayIn } from "@/lib/dates";
+import { exerciseInfo } from "@/modules/body/muscles";
+import { guessCategory } from "@/modules/groceries/meta";
 
 const at = z.iso.datetime({ offset: true });
 const payloadSchema = z.object({
@@ -12,6 +15,10 @@ const payloadSchema = z.object({
   drinks: z.array(z.object({ drink: z.enum(DRINKS), volume_ml: z.number().int().min(10).max(3000), caffeinated: z.boolean(), at })).max(15),
   bladder: z.array(z.object({ kind: z.enum(["leak", "urge", "void"]), amount: z.enum(LEAK_AMOUNTS).nullable(), urgency: z.number().int().min(1).max(5).nullable(), triggers: z.array(z.enum(BLADDER_TRIGGERS)).max(6), at })).max(15),
   weight_kg: z.number().min(20).max(350).nullable(),
+  lifts: z.array(z.object({ exercise: z.string().trim().min(1).max(60), weight_kg: z.number().min(0).max(500).nullable(), reps: z.number().int().min(1).max(100), sets: z.number().int().min(1).max(10) })).max(10).default([]),
+  workouts: z.array(z.object({ kind: z.enum(WORKOUT_KINDS), minutes: z.number().int().min(1).max(600).nullable() })).max(5).default([]),
+  tasks: z.array(z.object({ title: z.string().trim().min(1).max(160), when: z.enum(["today", "tomorrow", "later"]) })).max(10).default([]),
+  groceries: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
 });
 
 /** Saves confirmed quick-log entries into each module the person can write to. */
@@ -23,7 +30,8 @@ export async function saveQuickLog(ownerId: string, payload: unknown): Promise<A
   const base = { owner_id: ownerId, created_by: session.userId, household_id: session.household.id };
   const done: string[] = [];
   const skipped: string[] = [];
-  const { food, drinks, bladder, weight_kg } = parsed.data;
+  const { food, drinks, bladder, weight_kg, lifts, workouts, tasks, groceries } = parsed.data;
+  const today = todayIn(session.profile.timezone);
 
   if (food.length) {
     if (can("food_diary")) {
@@ -60,7 +68,38 @@ export async function saveQuickLog(ownerId: string, payload: unknown): Promise<A
     } else skipped.push("weight");
   }
 
-  for (const p of ["/food", "/bladder", "/body"]) refreshModule(p);
+  if (lifts.length) {
+    // Known lifts only: the muscle comes from the lift (an unknown name needs the form to pick one).
+    const known = lifts.map((l) => ({ l, info: exerciseInfo(l.exercise) })).filter((x) => x.info);
+    if (can("fitness") && known.length) {
+      const rows = known.flatMap(({ l, info }) => Array.from({ length: l.sets }, () => ({ owner_id: ownerId, household_id: session.household.id, performed_on: today, exercise: info!.name, muscle: info!.muscle, weight_kg: l.weight_kg, reps: l.reps })));
+      const { error } = await session.supabase.from("strength_sets").insert(rows);
+      if (!error) done.push(`${rows.length} set${rows.length === 1 ? "" : "s"}`);
+    }
+    if (!can("fitness")) skipped.push("lifts");
+    else if (known.length < lifts.length) skipped.push("lifts with unknown names (log them under Strength)");
+  }
+  if (workouts.length) {
+    if (can("fitness")) {
+      const { error } = await session.supabase.from("workout_logs").insert(workouts.map((w) => ({ owner_id: ownerId, household_id: session.household.id, performed_on: today, kind: w.kind, title: w.kind[0].toUpperCase() + w.kind.slice(1), status: "done", duration_minutes: w.minutes })));
+      if (!error) done.push(`${workouts.length} workout${workouts.length === 1 ? "" : "s"}`);
+    } else skipped.push("workouts");
+  }
+  // Tasks and the grocery list are the signed-in person's own (or the household's).
+  if (tasks.length) {
+    if (session.isModuleEnabled("goals") && ownerId === session.userId) {
+      const { error } = await session.supabase.from("tasks").insert(tasks.map((x) => ({ title: x.title, household_id: session.household.id, est_minutes: 25, planned_date: x.when === "today" ? today : x.when === "tomorrow" ? addDays(today, 1) : null })));
+      if (!error) done.push(`${tasks.length} task${tasks.length === 1 ? "" : "s"}`);
+    } else skipped.push("tasks");
+  }
+  if (groceries.length) {
+    if (session.isModuleEnabled("groceries")) {
+      const { error } = await session.supabase.from("grocery_items").insert(groceries.map((name) => ({ id: crypto.randomUUID(), name, household_id: session.household.id, created_by: session.userId, category: guessCategory(name) })));
+      if (!error) done.push(`${groceries.length} to the grocery list`);
+    } else skipped.push("groceries");
+  }
+
+  for (const p of ["/food", "/bladder", "/body", "/fitness", "/plan", "/groceries"]) refreshModule(p);
   if (!done.length) return { error: skipped.length ? `Those features are off or not shared: ${skipped.join(", ")}.` : "Nothing was saved." };
   return { ok: true, message: `Logged ${done.join(", ")}.${skipped.length ? ` Skipped ${skipped.join(", ")} (feature off).` : ""}` };
 }

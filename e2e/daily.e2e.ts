@@ -118,3 +118,23 @@ test("strength: beating your best shows a new record", async ({ page }) => {
   await expect(page.getByRole("status").filter({ hasText: "New record" })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: name })).toBeVisible();
 });
+
+test("quick add: log a workout and a task from the ＋ sheet", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Log$/ }).first().click();
+  const sheet = page.getByRole("dialog", { name: "Quick log" });
+  const tile = async (name: string) => {
+    if (!(await sheet.getByRole("button", { name, exact: true }).count())) await sheet.getByRole("button", { name: /^More/ }).click();
+    await sheet.getByRole("button", { name, exact: true }).click();
+  };
+  await tile("Workout");
+  await sheet.getByRole("button", { name: /Walk/ }).click();
+  await sheet.getByRole("button", { name: "20 min" }).click();
+  await sheet.getByRole("button", { name: "Log workout" }).click();
+  await expect(sheet.getByText("Walk, 20 min logged")).toBeVisible();
+  const title = `E2E quick task ${Date.now()}`;
+  await tile("Task");
+  await sheet.getByLabel("What needs doing?").fill(title);
+  await sheet.getByRole("button", { name: "Add task" }).click();
+  await expect(sheet.getByText(`Task added: ${title}`)).toBeVisible();
+});

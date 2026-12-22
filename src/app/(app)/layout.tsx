@@ -43,6 +43,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     body: session.isModuleEnabled("body_recomp") && !session.isHiddenFor("body_recomp", session.userId),
     checkin: session.isModuleEnabled("checkin") && !session.isHiddenFor("checkin", session.userId),
     food: session.isModuleEnabled("food_diary") && !session.isHiddenFor("food_diary", session.userId),
+    fitness: session.isModuleEnabled("fitness") && !session.isHiddenFor("fitness", session.userId),
+    goals: session.isModuleEnabled("goals") && !session.isHiddenFor("goals", session.userId),
+    groceries: session.isModuleEnabled("groceries") && !session.isHiddenFor("groceries", session.userId),
+    habits: session.isModuleEnabled("habits") && !session.isHiddenFor("habits", session.userId),
+    chores: session.isModuleEnabled("chores") && !session.isHiddenFor("chores", session.userId),
+    jars: session.isModuleEnabled("jars") && !session.isHiddenFor("jars", session.userId),
   };
 
   return (

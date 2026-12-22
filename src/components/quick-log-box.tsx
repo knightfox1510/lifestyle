@@ -54,6 +54,10 @@ export function QuickLogBox({ ownerId, compact = false }: { ownerId: string; com
         drinks: result.drinks.map(({ time, ...d }) => ({ ...d, at: toIso(time) })),
         bladder: result.bladder.map(({ time, ...b }) => ({ ...b, at: toIso(time) })),
         weight_kg: result.weight_kg,
+        lifts: result.lifts ?? [],
+        workouts: result.workouts ?? [],
+        tasks: result.tasks ?? [],
+        groceries: result.groceries ?? [],
       });
       setMsg(res.error ? { tone: "danger", text: res.error } : { tone: "accent", text: res.message ?? "Logged." });
       if (!res.error) {
@@ -63,7 +67,7 @@ export function QuickLogBox({ ownerId, compact = false }: { ownerId: string; com
     });
   }
 
-  const empty = result && !result.food.length && !result.drinks.length && !result.bladder.length && result.weight_kg === null;
+  const empty = result && !result.food.length && !result.drinks.length && !result.bladder.length && result.weight_kg === null && !(result.lifts ?? []).length && !(result.workouts ?? []).length && !(result.tasks ?? []).length && !(result.groceries ?? []).length;
 
   return (
     <div className="space-y-3">
@@ -73,7 +77,7 @@ export function QuickLogBox({ ownerId, compact = false }: { ownerId: string; com
           onChange={(e) => setText(e.target.value)}
           maxLength={1000}
           className={compact ? "min-h-10 flex-1" : "min-h-16 flex-1"}
-          placeholder="e.g. “2 coffees, poha for breakfast, small leak during squats at 7:40, weighed 63.8”"
+          placeholder="e.g. “poha and chai, 3 sets of squats at 80, 30 min walk, we're out of milk”"
           aria-label="What to log"
         />
         <div className="flex flex-col gap-2">
@@ -100,6 +104,10 @@ export function QuickLogBox({ ownerId, compact = false }: { ownerId: string; com
               </li>
             ))}
             {result.weight_kg !== null ? <li>⚖️ Weight {result.weight_kg} kg</li> : null}
+            {(result.lifts ?? []).map((l, i) => <li key={`l${i}`}>🏋️ {l.exercise} {l.sets} × {l.reps}{l.weight_kg ? ` · ${l.weight_kg} kg` : ""}</li>)}
+            {(result.workouts ?? []).map((w, i) => <li key={`w${i}`}>🏃 {w.kind[0].toUpperCase() + w.kind.slice(1)}{w.minutes ? ` · ${w.minutes} min` : ""}</li>)}
+            {(result.tasks ?? []).map((x, i) => <li key={`t${i}`}>✅ {x.title} · {x.when}</li>)}
+            {(result.groceries ?? []).length ? <li>🛒 {(result.groceries ?? []).join(", ")}</li> : null}
           </ul>
           {result.unrecognised ? <p className="text-xs text-fg-muted">Not logged: {result.unrecognised}</p> : null}
           <div className="flex gap-2">
