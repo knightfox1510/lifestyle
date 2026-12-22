@@ -80,3 +80,10 @@ test("badges: the shelf opens and shows earned and locked badges", async ({ page
   await expect(page.getByText("Showing up", { exact: false }).first()).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Week on fire" })).toBeVisible();
 });
+
+test("us: the week together shows the garden", async ({ page }) => {
+  await page.goto("/us");
+  await expect(page.getByRole("heading", { name: /Our week/ })).toBeVisible();
+  await expect(page.getByText("Our garden")).toBeVisible();
+  await expect(page.getByRole("img", { name: /days this year/ })).toBeVisible();
+});
