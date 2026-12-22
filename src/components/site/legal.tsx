@@ -16,6 +16,7 @@ export function LegalPage({ title, updated, children }: { title: string; updated
         <p className="text-[13px] text-fg-muted">Last updated {updated}</p>
         {children}
       </article>
+      <SiteFooterLinks />
     </main>
   );
 }
@@ -26,5 +27,17 @@ export function Contact() {
     <>email <a className="text-accent underline" href={`mailto:${BRAND.contact}`}>{BRAND.contact}</a></>
   ) : (
     <>use Settings → Privacy &amp; data in the app</>
+  );
+}
+
+/** The site's small print links, at the foot of every public page. */
+export function SiteFooterLinks() {
+  return (
+    <nav className="mx-auto flex max-w-3xl flex-wrap gap-x-4 gap-y-1 border-t border-border px-5 py-6 text-[13px] text-fg-muted">
+      <Link href="/privacy" className="hover:text-fg">Privacy</Link>
+      <Link href="/terms" className="hover:text-fg">Terms</Link>
+      <Link href="/refunds" className="hover:text-fg">Cancellation &amp; refunds</Link>
+      <Link href="/contact" className="hover:text-fg">Contact</Link>
+    </nav>
   );
 }

@@ -26,7 +26,7 @@ export default function Terms() {
       <h2>{BRAND.name} Plus</h2>
       <ul>
         <li>Plus adds AI features (meal estimates from photos and text, suggestions, summaries). It’s a subscription, billed through Razorpay, and renews until you cancel.</li>
-        <li>Cancel any time from Settings; Plus stays on until the end of the period you paid for. Payments already made aren’t refunded, except where the law says so.</li>
+        <li>Cancel any time from Settings; Plus stays on until the end of the period you paid for. Refunds are covered on the <Link href="/refunds" className="text-accent underline">cancellation and refunds</Link> page.</li>
         <li>We may change the price with at least 30 days’ notice in the app; it applies from your next renewal.</li>
       </ul>
 

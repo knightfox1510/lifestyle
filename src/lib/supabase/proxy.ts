@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // /api/cron, /api/ingest and /api/widget authenticate themselves (CRON_SECRET / per-user tokens).
 // The public site (landing, privacy, terms, download) and the app's update check are open to everyone.
-const PUBLIC_PATHS = ["/login", "/auth", "/offline", "/api/cron", "/api/ingest", "/api/widget", "/setup-keys.html", "/hello", "/privacy", "/terms", "/download", "/api/app", "/api/razorpay", "/r", "/api/email"];
+const PUBLIC_PATHS = ["/login", "/auth", "/offline", "/api/cron", "/api/ingest", "/api/widget", "/setup-keys.html", "/hello", "/privacy", "/terms", "/download", "/api/app", "/api/razorpay", "/r", "/api/email", "/refunds", "/contact"];
 
 /** Refreshes the Supabase session cookie and gates private routes. */
 export async function updateSession(request: NextRequest) {

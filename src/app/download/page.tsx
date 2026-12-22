@@ -39,7 +39,17 @@ export default async function Download() {
           </ol>
           <p className="text-[13px] text-fg-muted">Updating: when a new version is out, {BRAND.name} tells you inside the app. Download it the same way; it installs over the old one and keeps everything.</p>
         </div>
-        <p className="text-[13px] text-fg-muted">iPhone? Open {BRAND.name} in Safari, tap Share → Add to Home Screen.</p>
+        <div id="iphone" className="space-y-3 rounded-[22px] bg-surface p-5 shadow-[0_0_0_1px_var(--border)]">
+          <h2 className="font-display text-[22px]">On iPhone or iPad</h2>
+          <p className="text-[14px] text-fg-muted">No App Store needed: {BRAND.name} installs straight from Safari and opens full screen like any app, with reminders.</p>
+          <ol className="list-decimal space-y-1.5 pl-5 text-[14px]">
+            <li>Open <b>{BRAND.site.replace(/^https?:\/\//, "")}</b> in <b>Safari</b> (it has to be Safari).</li>
+            <li>Tap the <b>Share</b> button (the square with an arrow), then <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+            <li>Open {BRAND.name} from the new icon and sign in.</li>
+            <li>For reminders: Settings → Notifications → <b>Turn on for this device</b>, and allow notifications. (Needs iOS 16.4 or later.)</li>
+          </ol>
+          <p className="text-[13px] text-fg-muted">Updates arrive by themselves, every time you open it. Home-screen widgets are Android-only for now.</p>
+        </div>
       </section>
     </main>
   );

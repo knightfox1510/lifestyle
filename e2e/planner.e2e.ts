@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
 import { expectToast, ready, signIn } from "./helpers";
 
 test.skip(!ready, "Set E2E_BASE_URL, NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and E2E_EMAIL to run these.");
@@ -193,4 +194,16 @@ test("cycle: switch to pregnant with a due date, then back to tracking periods",
   await expect(page.getByText(/trimester/)).toBeVisible();
   await page.getByRole("radio", { name: /Tracking periods/ }).click();
   await expectToast(page, /Back to tracking periods/);
+});
+
+test("consent: without it the app asks first, and agreeing carries on to the app", async ({ page }) => {
+  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const me = (await admin.auth.admin.listUsers({ perPage: 1000 })).data.users.find((u) => u.email === process.env.E2E_EMAIL);
+  await admin.from("profiles").update({ consent_version: null }).eq("id", me!.id);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/consent/);
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
+  await page.getByRole("checkbox", { name: /18 or older/ }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL((u) => u.pathname === "/");
 });
