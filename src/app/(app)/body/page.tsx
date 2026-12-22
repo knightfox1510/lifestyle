@@ -13,7 +13,7 @@ import Link from "next/link";
 import { getT } from "@/lib/i18n/server";
 import { Block, StatChips } from "@/components/blocks";
 import { BodyMap } from "@/components/body/body-map";
-import { composition, proteinTarget, readiness, recompVerdict, weeklyRate } from "@/modules/body/recomp";
+import { composition, goalPace, proteinTarget, readiness, recompVerdict, weeklyRate } from "@/modules/body/recomp";
 import { setsByMuscle, type StrengthSet } from "@/modules/body/muscles";
 
 const BODY_FIELDS: EditField[] = [
@@ -130,6 +130,19 @@ export default async function BodyPage() {
     early: { tone: "lilac" as const, title: t("Weigh in a few times"), body: t("Three weigh-ins over a week or more and Hearth shows your trend.") },
   }[verdict];
   const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
+  // Your own goal: the pace you need, when you'd get there, and body fat still to go.
+  const targetFat = goals?.target_body_fat_pct != null ? Number(goals.target_body_fat_pct) : null;
+  const pace = latest !== null && target !== null ? goalPace({ latest, target, targetDate: goals?.target_date ?? null, today, rate: wRate, bodyFat: lastFat ? Number(lastFat.body_fat_pct) : null, targetBodyFat: targetFat }) : null;
+  const PACE = {
+    reached: { tone: "green" as const, text: t("You've reached your target weight.") },
+    ahead: { tone: "green" as const, text: t("Ahead of plan.") },
+    on_track: { tone: "green" as const, text: t("On track for your date.") },
+    behind: { tone: "orange" as const, text: t("Behind plan.") },
+    wrong_way: { tone: "orange" as const, text: t("Heading the wrong way for your goal.") },
+    no_trend: { tone: "lilac" as const, text: t("A few more weigh-ins and Hearth can tell your pace.") },
+    no_date: { tone: "blue" as const, text: t("Add a date to see if you're on pace.") },
+  };
+  const longDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
   return (
     <div className="space-y-4">
@@ -146,6 +159,29 @@ export default async function BodyPage() {
           ...(ready ? [{ tone: "lilac" as const, value: String(ready.score), label: t("readiness") }] : []),
         ]}
       />
+
+      {pace && target !== null ? (
+        <Card tone={PACE[pace.status].tone} className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-[13px] font-semibold">{t("Your goal")}</h2>
+            <a href="#goal" className="text-[12px] text-fg-muted underline">{t("Edit")}</a>
+          </div>
+          <p className="font-display text-[22px] leading-tight">
+            {t("{kg} kg", { kg: target })}{targetFat !== null ? ` · ${targetFat}%` : ""}{goals?.target_date ? <span className="text-fg-muted"> {t("by {date}", { date: longDate(goals.target_date) })}</span> : null}
+          </p>
+          <p className="text-[14px] font-medium">{PACE[pace.status].text}</p>
+          <ul className="space-y-0.5 text-[13px] text-fg-muted">
+            {pace.kgToGo !== 0 ? <li>{pace.kgToGo > 0 ? t("{n} kg to lose", { n: pace.kgToGo }) : t("{n} kg to gain", { n: -pace.kgToGo })}{pace.fatToGo !== null && pace.fatToGo > 0 ? ` · ${t("{n} body-fat points to go", { n: pace.fatToGo })}` : ""}</li> : null}
+            {pace.needKgPerWeek !== null && pace.status !== "reached" ? <li>{t("Needs {need} kg a week; you're at {now}.", { need: signed(pace.needKgPerWeek), now: wRate !== null ? signed(wRate) : "–" })}</li> : null}
+            {pace.eta ? <li>{t("At this pace you'd get there around {date}.", { date: longDate(pace.eta) })}</li> : null}
+          </ul>
+          {start !== null && latest !== null && start !== target ? (
+            <div className="h-2.5 overflow-hidden rounded-full bg-surface/70" aria-hidden><div className="h-full rounded-full bg-green" style={{ width: `${Math.max(0, Math.min(100, ((start - latest) / (start - target)) * 100))}%` }} /></div>
+          ) : null}
+        </Card>
+      ) : canWrite ? (
+        <a href="#goal" className="pressable block rounded-[22px] border-[1.5px] border-dashed border-border px-4 py-3 text-[14px] font-medium">{t("Set a target weight, body fat and date to see if you're on pace →")}</a>
+      ) : null}
 
       {canWrite ? <WeightForm ownerId={ownerId} last={latest} /> : null}
 
@@ -246,7 +282,7 @@ export default async function BodyPage() {
         </Card>
       ) : null}
 
-      {canWrite ? <BodyGoalsForm ownerId={ownerId} goals={goals} current={latest} /> : null}
+      {canWrite ? <div id="goal" className="scroll-mt-20"><BodyGoalsForm ownerId={ownerId} goals={goals} current={latest} /></div> : null}
 
       {daily.length ? (
         <Card>

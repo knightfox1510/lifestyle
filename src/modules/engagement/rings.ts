@@ -66,7 +66,27 @@ export type NextUpItem =
   | { kind: "supplement"; supplementId: string; name: string; dose: string | null; time: string; overdue: boolean; pillShape?: string | null; pillColor?: string | null }
   | { kind: "water"; ml: number; target: number; behind: number }
   | { kind: "meal"; meal: (typeof MAIN_MEALS)[number] }
-  | { kind: "check" };
+  | { kind: "check" }
+  | { kind: "task"; taskId: string; title: string; start: string | null; minutes: number; goal: string | null; overdue: boolean };
+
+export type TodayTask = { id: string; title: string; start: string | null; minutes: number; goal: string | null };
+
+/**
+ * One list for the day: today's planned tasks woven into Next up. Anything timed for now or the next hour
+ * (doses, supplements, tasks) comes first in time order, then water, the meal and the check-in, then
+ * tasks later today by time, then tasks with no time.
+ */
+export function withTasks(items: NextUpItem[], tasks: TodayTask[], now: string, limit = 8): NextUpItem[] {
+  const n = toMin(now);
+  const timeOf = (x: NextUpItem) => (x.kind === "dose" || x.kind === "supplement" ? x.time || null : x.kind === "task" ? x.start : null);
+  const asItem = (t: TodayTask): NextUpItem => ({ kind: "task", taskId: t.id, title: t.title, start: t.start, minutes: t.minutes, goal: t.goal, overdue: t.start !== null && toMin(t.start) + t.minutes < n });
+  const taskItems = tasks.map(asItem);
+  const soon = [...items.filter((x) => timeOf(x) !== null), ...taskItems.filter((x) => timeOf(x) !== null && toMin(timeOf(x)!) <= n + 60)].sort((a, b) => timeOf(a)!.localeCompare(timeOf(b)!));
+  const rest = items.filter((x) => timeOf(x) === null);
+  const later = taskItems.filter((x) => timeOf(x) !== null && toMin(timeOf(x)!) > n + 60).sort((a, b) => timeOf(a)!.localeCompare(timeOf(b)!));
+  const untimed = taskItems.filter((x) => timeOf(x) === null);
+  return [...soon, ...rest, ...later, ...untimed].slice(0, limit);
+}
 
 const MEAL_WINDOWS: Record<(typeof MAIN_MEALS)[number], [string, string]> = { breakfast: ["06:30", "11:00"], lunch: ["12:00", "15:30"], dinner: ["19:00", "22:30"] };
 

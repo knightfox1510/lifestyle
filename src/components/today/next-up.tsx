@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { PillIcon } from "@/components/pill-icon";
-import { Droplet, Smile, Utensils } from "lucide-react";
+import { CheckSquare, Droplet, Smile, Utensils } from "lucide-react";
+import { TaskTick } from "@/components/today/task-tick";
 import type { NextUpItem } from "@/modules/engagement/rings";
 import { DoseButtons } from "@/app/(app)/medicines/dose-buttons";
 import { SupplementTakeButton } from "@/app/(app)/supplements/take-button";
@@ -17,7 +18,7 @@ export function NextUp({ items, ownerId, date, past = false }: { items: NextUpIt
   if (!items.length) return null;
   const icon = (i: NextUpItem) => (
             <span className={cx("grid shrink-0 place-items-center", i === items[0] && !past ? "size-12 rounded-full bg-white/20 text-white" : "size-9 rounded-xl bg-surface-2 text-fg-muted")}>
-              {(i.kind === "dose" || i.kind === "supplement") && (i.pillShape || i.pillColor) ? <PillIcon shape={i.pillShape} color={i.pillColor} size={28} /> : i.kind === "dose" ? <ModuleIcon moduleKey="medicines" className="size-[18px]" /> : i.kind === "supplement" ? <ModuleIcon moduleKey="supplements" className="size-[18px]" /> : i.kind === "water" ? <Droplet className="size-[18px]" aria-hidden /> : i.kind === "meal" ? <Utensils className="size-[18px]" aria-hidden /> : <Smile className="size-[18px]" aria-hidden />}
+              {(i.kind === "dose" || i.kind === "supplement") && (i.pillShape || i.pillColor) ? <PillIcon shape={i.pillShape} color={i.pillColor} size={28} /> : i.kind === "dose" ? <ModuleIcon moduleKey="medicines" className="size-[18px]" /> : i.kind === "supplement" ? <ModuleIcon moduleKey="supplements" className="size-[18px]" /> : i.kind === "water" ? <Droplet className="size-[18px]" aria-hidden /> : i.kind === "meal" ? <Utensils className="size-[18px]" aria-hidden /> : i.kind === "task" ? <CheckSquare className="size-[18px]" aria-hidden /> : <Smile className="size-[18px]" aria-hidden />}
             </span>
   );
   const text = (i: NextUpItem) => (
@@ -42,6 +43,11 @@ export function NextUp({ items, ownerId, date, past = false }: { items: NextUpIt
                   <p className="text-[15px] font-medium">{t("Log {meal}", { meal: t(i.meal === "breakfast" ? "Breakfast" : i.meal === "lunch" ? "Lunch" : "Dinner").toLowerCase() })}</p>
                   <p className="text-[13px] text-fg-muted">{t("Say it or snap it")}</p>
                 </>
+              ) : i.kind === "task" ? (
+                <>
+                  <p className="truncate text-[15px] font-medium">{i.title}</p>
+                  <p className={cx("truncate text-[13px]", i.overdue ? "text-danger" : "text-fg-muted")}>{[i.start ? t("At {time}", { time: i.start }) : t("Today's plan"), `${i.minutes} min`, i.goal].filter(Boolean).join(" · ")}</p>
+                </>
               ) : (
                 <>
                   <p className="text-[15px] font-medium">{past ? t("Check in for that day") : t("How was today?")}</p>
@@ -60,13 +66,16 @@ export function NextUp({ items, ownerId, date, past = false }: { items: NextUpIt
               <WaterButtons amounts={past ? [250, 500] : [250]} date={past ? date : undefined} />
             ) : i.kind === "meal" ? (
               <Link href={past ? `/food?date=${date}&meal=${i.meal}` : "/food"} className={buttonClass("soft", "sm")}>{t("Log")}</Link>
+            ) : i.kind === "task" ? (
+              <TaskTick taskId={i.taskId} title={i.title} />
             ) : (
               <Link href={past ? `/checkin?date=${date}` : "/close"} className={buttonClass("soft", "sm")}>{t("Check in")}</Link>
             )}
     </>
   );
   const [first, ...rest] = items;
-  const when = "time" in first && first.time ? (first.overdue ? t("Due at {time}", { time: first.time }) : t("At {time}", { time: first.time })) : t("Now");
+  const firstTime = first.kind === "task" ? first.start : "time" in first ? first.time : null;
+  const when = first.kind === "task" && !first.start ? t("Today's plan") : firstTime && "overdue" in first ? (first.overdue ? t("Due at {time}", { time: firstTime }) : t("At {time}", { time: firstTime })) : t("Now");
   return (
     <section className="space-y-2.5">
       {!past ? (

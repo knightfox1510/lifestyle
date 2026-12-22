@@ -1691,3 +1691,10 @@ drop policy if exists "body photos: delete your own" on storage.objects;
 create policy "body photos: delete your own" on storage.objects for delete to authenticated using (
   bucket_id = 'body-photos' and (storage.foldername(name))[1] = auth.uid()::text
 );
+
+-- ============================================================
+-- 20261230000001_body_reminders.sql
+-- ============================================================
+-- Reminders for the body habits: weigh in, a monthly progress photo, protein by the evening.
+alter table public.notification_prefs
+  add column if not exists body_habits boolean not null default true;

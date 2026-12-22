@@ -48,3 +48,14 @@
 ## Round six
 
 - **Your year of movement** (Fitness → Year, with year arrows): "135 sessions, 221 days moving." with chips for sessions, days moving and the longest run of moving days; a square for every day of the year (rest, steps only (7,000+), a session, 40+ minutes, 75+ minutes in orange) that opens at the latest weeks; and sessions by month. Lift days count as a session. Logic in `src/modules/fitness/year.ts`.
+
+## Round seven
+
+- **Your goal** (Body → Progress): with a target weight (and optionally body fat and a date) set, a card shows the pace you need, your actual pace, when you'd get there at that pace, and whether you're ahead, on track, behind or heading the wrong way (`goalPace` in `recomp.ts`).
+- **Quicker lift logging** (Body → Strength): "Do it again" lists your last three sessions; one tap logs the whole session for today. Each set in the last session has "+" (one more like it) and "+2.5" (one more, 2.5 kg heavier).
+- **AI on the new screens**: the weekly summary gets a 💪 body line (weight, protein days and whether rest days fall short, lifting days and sets, a lift's estimated change, average readiness), and the AI version is told to use it. The monthly recap has "Ask the coach about this month": a short AI note from the numbers only (never photos), cached for 30 days per set of numbers.
+- **Body-habit reminders** (Settings → Notifications → Body habits, on by default): weigh in on Mondays and Thursdays when the last weigh-in is 3+ days old; a progress photo on the 1st (and the 3rd) when none was taken that month; and at 6:30 pm, protein still to go when food is logged but under 70% of target. Migration `20261230000001` adds the setting.
+
+## Today: one list
+
+Today's planned tasks now sit in Next up with everything else: anything timed for now or the next hour (doses, supplements, tasks) first in time order, then water, the meal and the check-in, then later tasks by time, then untimed tasks. Tasks tick off right there with Undo (`withTasks` in `rings.ts`).
