@@ -100,7 +100,7 @@ export function PushToggle({ vapidKey }: { vapidKey: string }) {
 
 export function PrefsForm({ prefs, waterGoal }: { prefs: NotificationPrefs | null; waterGoal: number | null }) {
   const [state, action] = useActionState(saveNotificationPrefs, null);
-  const p = prefs ?? { medicines: true, fitness: true, expiries: true, renewals: true, maintenance: true, child: true, digest: true, digest_ai: false, planner: true, body_habits: true, news: true, emails: true, occasions: true, travel: true, water: false, water_target_ml: null, water_interval_min: 120, water_start: "08:00", water_end: "19:30", close_day: true, close_day_time: "21:00", partner_updates: true, daily_hour: 9, quiet_start: null, quiet_end: null };
+  const p = prefs ?? { medicines: true, fitness: true, expiries: true, renewals: true, maintenance: true, child: true, digest: true, digest_ai: false, planner: true, body_habits: true, news: true, emails: true, close_day_smart: true, occasions: true, travel: true, water: false, water_target_ml: null, water_interval_min: 120, water_start: "08:00", water_end: "19:30", close_day: true, close_day_time: "21:00", partner_updates: true, daily_hour: 9, quiet_start: null, quiet_end: null };
   const rows: [keyof typeof p, string, string][] = [
     ["medicines", "Medicine doses", "At each scheduled dose time"],
     ["fitness", "Classes & workouts", "Before each scheduled class"],
@@ -149,6 +149,7 @@ export function PrefsForm({ prefs, waterGoal }: { prefs: NotificationPrefs | nul
             <Input type="time" name="close_day_time" defaultValue={p.close_day_time.slice(0, 5)} required />
           </Field>
         </div>
+        <Checkbox name="close_day_smart" defaultChecked={(p as { close_day_smart?: boolean }).close_day_smart !== false} label="Learn my usual time" hint="After you've closed the day five times, the nudge comes about 20 minutes before your usual time instead." />
         <Checkbox name="partner_updates" defaultChecked={p.partner_updates} label="Partner updates" hint="When your partner closes their day or cheers you on." />
       </fieldset>
       <fieldset className="space-y-3 rounded-2xl bg-surface-2/60 p-4">

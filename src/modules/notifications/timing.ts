@@ -66,3 +66,14 @@ export function dueWaterSlot(opts: {
   const expected = waterExpectedBy(slot, opts.start, opts.end, opts.interval, opts.target);
   return opts.drunkMl < expected ? { slot, expected } : null;
 }
+
+/**
+ * When to nudge "close your day", learned from when you usually close it: 20 minutes before your typical
+ * time (the median of your last closes), kept between 18:00 and 23:30. Needs 5 closes; otherwise null.
+ */
+export function usualCloseNudge(closedMinutes: number[]): number | null {
+  const xs = closedMinutes.filter((m) => m >= 15 * 60).sort((a, b) => a - b);
+  if (xs.length < 5) return null;
+  const mid = xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2;
+  return Math.min(23 * 60 + 30, Math.max(18 * 60, Math.round(mid / 5) * 5 - 20));
+}
