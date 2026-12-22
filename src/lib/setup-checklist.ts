@@ -27,10 +27,10 @@ export async function setupChecklist(session: AppSession, t: (k: string) => stri
   const add = (on: boolean, key: string, label: string, href: string, done: boolean) => on && items.push({ key, label, href, done });
   const body = mp.data as { height_cm: number | null; sex: string | null } | null;
   add(shown("body_recomp") && session.isModuleEnabled("medical_records"), "basics", t("Height and sex, for BMI and calories"), "/body#basics", Boolean(body?.height_cm && body?.sex));
-  add(shown("body_recomp"), "goal", t("A goal weight and date"), "/body#goal", Boolean((goal.data as { target_weight_kg: number | null } | null)?.target_weight_kg));
-  add(shown("food_diary"), "protein", t("Your calorie and protein targets"), "/food/goals", Boolean((ng.data as { protein_g: number | null } | null)?.protein_g));
+  add(shown("body_recomp"), "goal", t("A goal weight and date"), "/targets#weight", Boolean((goal.data as { target_weight_kg: number | null } | null)?.target_weight_kg));
+  add(shown("food_diary"), "protein", t("Your calorie and protein targets"), "/targets#food", Boolean((ng.data as { protein_g: number | null } | null)?.protein_g));
   const water = (wp.data as { water_target_ml: number | null } | null)?.water_target_ml ?? (ng.data as { water_ml: number | null } | null)?.water_ml ?? null;
-  add(true, "water", t("Your daily water target"), "/settings/notifications", water !== null);
+  add(true, "water", t("Your daily water target"), "/targets#water", water !== null);
   add(true, "reminders", t("Reminders on this phone"), "/settings/notifications", (push.count ?? 0) > 0);
   add(true, "partner", t("Invite your partner"), "/settings/household", session.members.length > 1);
   add(Boolean(session.partner), "sharing", t("Choose what your partner can see"), "/settings/sharing", (shares.count ?? 0) > 0);

@@ -20,6 +20,7 @@ export default async function GoalsPage() {
           <Link href="/body" className="text-accent underline">Body</Link>.
         </p>
       ) : null}
+      <p className="text-[13px]"><Link href="/targets" className="text-accent underline">All your targets in one place →</Link></p>
       <Card>
         <GoalsForm
           ownerId={ownerId}
