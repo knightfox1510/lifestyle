@@ -7,7 +7,7 @@ import { addDays, localTime, startOfLocalDayIso, todayIn, localDate } from "@/li
 import type { Medicine, MedicineDose } from "@/lib/types";
 import { slotsForDay } from "@/modules/medicines/logic";
 import type { T } from "@/lib/i18n/core";
-import { goalDays, weekStartOf, type FitnessGoal } from "@/modules/fitness/goals";
+import { goalDays, weekStartOf, withLiftDays, type FitnessGoal } from "@/modules/fitness/goals";
 import { KIND_META } from "@/modules/fitness/meta";
 
 /** One-line live statuses for hub tiles. Cheap counts only; missing modules return nothing. */
@@ -19,7 +19,7 @@ export async function hubStatuses(session: AppSession, t: T): Promise<Record<str
   const hid = session.household.id;
   const none = Promise.resolve({ data: null as unknown, count: null as number | null });
   const weekStart = weekStartOf(today);
-  const [meds, doses, supps, suppLogs, bladder, groceries, pantry, checkin, lab, fgoals, fweek] = await Promise.all([
+  const [meds, doses, supps, suppLogs, bladder, groceries, pantry, checkin, lab, fgoals, fweek, flifts] = await Promise.all([
     can("medicines") ? session.supabase.from("medicines").select("*").eq("owner_id", me).eq("active", true) : none,
     can("medicines") ? session.supabase.from("medicine_doses").select("*").eq("owner_id", me).eq("scheduled_date", today) : none,
     can("supplements") ? session.supabase.from("supplements").select("id", { count: "exact", head: true }).eq("owner_id", me).eq("active", true) : none,
@@ -31,6 +31,7 @@ export async function hubStatuses(session: AppSession, t: T): Promise<Record<str
     can("medical_records") ? session.supabase.from("lab_results").select("id, marker, test_date, flag, value, value_text, unit, panel").eq("owner_id", me).gte("test_date", addDays(today, -730)).limit(2000) : none,
     can("fitness") ? session.supabase.from("fitness_goals").select("kind, times_per_week, min_minutes").eq("owner_id", me).eq("active", true) : none,
     can("fitness") ? session.supabase.from("workout_logs").select("performed_on, kind, status, duration_minutes").eq("owner_id", me).gte("performed_on", weekStart) : none,
+    can("fitness") ? session.supabase.from("strength_sets").select("performed_on").eq("owner_id", me).gte("performed_on", weekStart) : none,
   ]);
   const out: Record<string, { text: string; alert?: boolean; count?: number }> = {};
   if (meds.data) {
@@ -57,7 +58,8 @@ export async function hubStatuses(session: AppSession, t: T): Promise<Record<str
   }
   const goals = (Array.isArray(fgoals.data) ? fgoals.data : []) as Pick<FitnessGoal, "kind" | "times_per_week" | "min_minutes">[];
   if (goals.length) {
-    const logs = (Array.isArray(fweek.data) ? fweek.data : []) as Parameters<typeof goalDays>[1];
+    const lifts = ((Array.isArray(flifts.data) ? flifts.data : []) as { performed_on: string }[]).map((r) => r.performed_on);
+    const logs = withLiftDays((Array.isArray(fweek.data) ? fweek.data : []) as Parameters<typeof goalDays>[1], lifts);
     const parts = goals.map((g) => ({ g, n: goalDays(g, logs, weekStart, addDays(weekStart, 6)).size }));
     const open = parts.filter((p) => p.n < p.g.times_per_week);
     out.fitness = { text: open.length ? parts.map((p) => `${p.g.kind === "any" ? t("Workouts") : t(KIND_META[p.g.kind].label)} ${p.n}/${p.g.times_per_week}`).join(" · ") : `✓ ${t("Weekly goals met")}` };

@@ -20,7 +20,7 @@ import { collectBatches, submitBatch } from "@/lib/ai/batch";
 import { applySeasons, seasonPrompt, seasonShows, type SeasonShow } from "@/lib/watch-seasons";
 import { seasonCheckSchema } from "@/lib/ai/watch-schemas";
 import { toGeminiSchema } from "@/lib/ai/schemas";
-import { goalNudge, weekStartOf, type FitnessGoal } from "@/modules/fitness/goals";
+import { goalNudge, weekStartOf, withLiftDays, type FitnessGoal } from "@/modules/fitness/goals";
 import { KIND_META } from "@/modules/fitness/meta";
 import { loadDays, waterSettings } from "@/lib/today";
 import { choresNudge, journalNudge, morningNudge } from "@/modules/planner/nudges";
@@ -28,7 +28,7 @@ import { photoNudge, proteinNudge, weighInNudge } from "@/modules/body/nudges";
 import { proteinTarget } from "@/modules/body/recomp";
 import { dayNum } from "@/modules/goals/logic";
 import { serviceSession } from "@/lib/service-session";
-import type { FitnessClass, Medicine, NotificationPrefs, Profile, Supplement, WorkoutKind } from "@/lib/types";
+import type { FitnessClass, Medicine, NotificationPrefs, Profile, Supplement, WorkoutKind, WorkoutLog } from "@/lib/types";
 
 /** When the weekly-goal nudge goes out (local time): early evening, still time for a walk or the gym. */
 const GOAL_NUDGE_MINUTES = 18 * 60 + 30;
@@ -176,11 +176,13 @@ async function remindUser(
     // Weekly goals that are slipping: one nudge in the early evening, while there's still time to go.
     if (!closedToday && inWindow(time, GOAL_NUDGE_MINUTES)) {
       const ws = weekStartOf(today);
-      const [{ data: goals }, { data: wlogs }] = await Promise.all([
+      const [{ data: goals }, { data: wlogs }, { data: lifts }] = await Promise.all([
         admin.from("fitness_goals").select("kind, times_per_week, min_minutes").eq("owner_id", profile.id).eq("active", true),
         admin.from("workout_logs").select("performed_on, kind, status, duration_minutes").eq("owner_id", profile.id).gte("performed_on", ws),
+        admin.from("strength_sets").select("performed_on").eq("owner_id", profile.id).gte("performed_on", ws),
       ]);
-      const nudge = goals?.length ? goalNudge(goals as FitnessGoal[], (wlogs ?? []) as never, today, (k) => (k === "any" ? tr("Workouts") : tr(KIND_META[k as WorkoutKind]?.label ?? k))) : null;
+      const weekLogs = withLiftDays((wlogs ?? []) as Pick<WorkoutLog, "performed_on" | "kind" | "status" | "duration_minutes">[], ((lifts ?? []) as { performed_on: string }[]).map((r) => r.performed_on));
+      const nudge = goals?.length ? goalNudge(goals as FitnessGoal[], weekLogs, today, (k) => (k === "any" ? tr("Workouts") : tr(KIND_META[k as WorkoutKind]?.label ?? k))) : null;
       if (nudge) await send("fitness", `fitgoal:${today}`, nudge.title, nudge.body, "/fitness");
     }
   }

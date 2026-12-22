@@ -4,7 +4,7 @@ import type { AppSession } from "@/lib/session";
 import { addDays } from "@/lib/dates";
 import { loadDays, waterSettings } from "@/lib/today";
 import { waterAccess } from "@/lib/water";
-import { goalDays, type FitnessGoal } from "@/modules/fitness/goals";
+import { goalDays, withLiftDays, type FitnessGoal } from "@/modules/fitness/goals";
 import { nextOccurrence } from "@/modules/occasions/logic";
 import { recapHighlights, recapWeek, type PersonWeek } from "@/modules/engagement/recap";
 import type { Occasion, WorkoutLog } from "@/lib/types";
@@ -27,7 +27,7 @@ export async function loadRecap(session: AppSession, which?: "this" | "last") {
       const id = m.user_id;
       const can = (mod: string) => session.isModuleEnabled(mod) && session.accessTo(mod, id) !== "none" && !session.isHiddenFor(mod, id);
       const water = await waterSettings(db, id);
-      const [days, logs, goals, wear, cheers] = await Promise.all([
+      const [days, logs, goals, wear, cheers, lifts] = await Promise.all([
         loadDays(db, id, {
           tz,
           today: week.end,
@@ -40,8 +40,10 @@ export async function loadRecap(session: AppSession, which?: "this" | "last") {
         can("fitness") ? db.from("fitness_goals").select("kind, times_per_week, min_minutes").eq("owner_id", id).eq("active", true) : Promise.resolve({ data: null }),
         can("wearables") ? db.from("wearable_daily").select("steps").eq("owner_id", id).gte("day", week.start).lte("day", week.end) : Promise.resolve({ data: null }),
         db.from("cheers").select("id", { count: "exact", head: true }).eq("household_id", hid).eq("from_user", id).gte("created_at", `${week.start}T00:00:00Z`).lte("created_at", `${addDays(week.end, 1)}T00:00:00Z`),
+        can("fitness") ? db.from("strength_sets").select("performed_on").eq("owner_id", id).gte("performed_on", week.start).lte("performed_on", week.end) : Promise.resolve({ data: null }),
       ]);
-      const wl = logs.data as Pick<WorkoutLog, "performed_on" | "kind" | "status" | "duration_minutes">[] | null;
+      // Lifting days (Body → Strength) count as gym sessions, as on the Fitness page.
+      const wl = logs.data ? withLiftDays(logs.data as Pick<WorkoutLog, "performed_on" | "kind" | "status" | "duration_minutes">[], ((lifts.data ?? []) as { performed_on: string }[]).map((r) => r.performed_on)) : null;
       const gl = goals.data as Pick<FitnessGoal, "kind" | "times_per_week" | "min_minutes">[] | null;
       const done = (wl ?? []).filter((l) => l.status === "done");
       const closedSet = new Set(days.statuses.filter((s) => s.closed || s.closedAt).map((s) => s.date));

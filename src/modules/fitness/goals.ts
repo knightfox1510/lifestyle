@@ -11,7 +11,18 @@ export type FitnessGoal = {
   active: boolean;
 };
 
-type Log = Pick<WorkoutLog, "performed_on" | "kind" | "status" | "duration_minutes">;
+type Log = Pick<WorkoutLog, "performed_on" | "kind" | "status" | "duration_minutes"> & { lift?: true };
+
+/**
+ * Days with sets logged in Body → Strength count as gym sessions, for goals and nudges, unless a
+ * gym workout is already logged that day. They carry no duration, so a minimum-minutes goal takes
+ * them on trust: a lifting session is a gym session.
+ */
+export function withLiftDays<L extends Log>(logs: L[], liftDays: Iterable<string>): (L | Log)[] {
+  const gym = new Set(logs.filter((l) => l.kind === "gym" && l.status === "done").map((l) => l.performed_on));
+  const extra: Log[] = [...new Set(liftDays)].filter((d) => !gym.has(d)).map((d) => ({ performed_on: d, kind: "gym", status: "done", duration_minutes: null, lift: true }));
+  return [...logs, ...extra];
+}
 
 /** Monday of the week a date falls in (weeks run Monday to Sunday). */
 export function weekStartOf(date: string) {
@@ -25,7 +36,7 @@ export function goalDays(goal: Pick<FitnessGoal, "kind" | "min_minutes">, logs: 
   for (const l of logs) {
     if (l.status !== "done" || l.performed_on < from || l.performed_on > to) continue;
     if (goal.kind !== "any" && l.kind !== goal.kind) continue;
-    if (goal.min_minutes && (l.duration_minutes ?? 0) < goal.min_minutes) continue;
+    if (goal.min_minutes && !l.lift && (l.duration_minutes ?? 0) < goal.min_minutes) continue;
     days.add(l.performed_on);
   }
   return days;
