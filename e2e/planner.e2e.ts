@@ -111,3 +111,15 @@ test("quiet mode: start a pause, see it on Today, end it", async ({ page }) => {
   await expectToast(page, /Quiet mode is off/);
   await expect(page.getByRole("region", { name: "Quiet mode" })).toHaveCount(0);
 });
+
+test("routines: add one from a template and run a step", async ({ page }) => {
+  await page.goto("/routines");
+  await page.getByRole("button", { name: /Add an evening routine/ }).click();
+  await expectToast(page, /Evening routine added/);
+  await page.getByRole("button", { name: /^(Start|Continue)$/ }).last().click();
+  const run = page.getByRole("dialog");
+  await expect(run.getByText(/Step 1 of 4/)).toBeVisible();
+  await run.getByRole("button", { name: "Skip this one" }).click();
+  await expect(run.getByText(/Step 2 of 4/)).toBeVisible();
+  await run.getByRole("button", { name: "Close" }).click();
+});

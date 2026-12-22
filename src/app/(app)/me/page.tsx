@@ -32,6 +32,7 @@ export default async function MeHub() {
         title={t("You")}
         items={[
           { href: "/digest/wrap", name: t("Your week"), hint: t("Streaks, doses, water and cheers") },
+          { href: "/routines", name: t("Routines"), hint: t("Morning and evening checklists in one go") },
           { href: "/targets", name: t("My targets"), hint: t("Weight, food, workouts and water, in one place") },
           { href: "/badges", name: t("Badges"), hint: t("What you've earned, and what's next") },
           { href: "/quiet", name: t("Quiet mode"), hint: t("Holiday or sick days: pause streaks and reminders") },

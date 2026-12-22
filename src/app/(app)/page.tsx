@@ -29,6 +29,9 @@ import { setupChecklist } from "@/lib/setup-checklist";
 import { loadTidy } from "@/lib/tidy";
 import { TidyCard } from "@/components/today/tidy-card";
 import { QuietBanner } from "@/components/quiet-controls";
+import { loadRoutines, type Routine } from "@/lib/routines";
+import { RoutineRunner } from "@/components/routines/runner";
+import { isComplete, routinesNow } from "@/modules/routines";
 import { perfectWeek } from "@/modules/engagement/rings";
 import { dayScore, missedOn, nextUp, withTasks } from "@/modules/engagement/rings";
 import { DayBars, WeekStrip } from "@/components/today/day-views";
@@ -95,6 +98,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     isSelf && !past ? loadCoachCheckin(session).catch(() => null) : Promise.resolve(null),
     isSelf && !past ? setupChecklist(session, t).catch(() => []) : Promise.resolve([]),
     isSelf && !past ? loadTidy(session, today).catch(() => null) : Promise.resolve(null),
+    isSelf && !past ? loadRoutines(session, today).catch(() => []) : Promise.resolve([] as Routine[]),
     isSelf && !past ? recentCheers(session) : Promise.resolve([] as Awaited<ReturnType<typeof recentCheers>>),
   ]);
   const water = await waterSettings(session.supabase, subject.user_id);
@@ -133,7 +137,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   ]);
   // Milestones need the day; the meal photos' links need the photo list: both together.
   const dayPhotos = [...new Map(((photoRows ?? []) as { photo_path: string; eaten_at: string; description: string }[]).filter((p) => localDate(p.eaten_at, tz) === viewDate).map((p) => [p.photo_path, p])).values()].slice(0, 8);
-  const [fresh, [checkin, setup, tidy, cheers], photoLinks] = await Promise.all([
+  const [fresh, [checkin, setup, tidy, routines, cheers], photoLinks] = await Promise.all([
     isSelf && !past ? checkMilestones(session, day, me.streak, today) : Promise.resolve([] as Awaited<ReturnType<typeof checkMilestones>>),
     sideP,
     dayPhotos.length ? session.supabase.storage.from("food-photos").createSignedUrls(dayPhotos.map((p) => p.photo_path), 3600).then((r) => r.data ?? []) : Promise.resolve([]),
@@ -261,6 +265,16 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <ChevronRight className="size-4 opacity-70" aria-hidden />
         </Link>
       ) : null}
+      {routinesNow(routines, hour, (r) => r.done).slice(0, 1).map((r) => (
+        <section key={r.id} className="flex items-center gap-3 rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]" aria-label={r.name}>
+          <span className="text-[28px]" aria-hidden>{r.emoji ?? "✨"}</span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold">{t("{name} routine", { name: r.name })}</p>
+            <p className="text-[12px] text-fg-muted">{isComplete(r.steps, r.done) ? t("Done today ✓") : t("{n} of {m} done", { n: r.done.filter((k) => r.steps.some((s) => s.key === k)).length, m: r.steps.length })}</p>
+          </div>
+          {!isComplete(r.steps, r.done) ? <RoutineRunner routine={r} ownerId={session.userId} /> : null}
+        </section>
+      ))}
       {setup.length ? <SetupCard items={setup} /> : null}
       {tidy ? <TidyCard features={tidy.shown} suggestion={tidy.suggestion} /> : null}
       {isSelf ? (
