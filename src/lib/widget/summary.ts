@@ -31,7 +31,8 @@ export async function loadWidgetSummary(ctx: WidgetCtx, sections: Set<WidgetSect
 
   const extraWanted = extraSections(sections);
   const wantCalendar = sections.has("calendar");
-  const [enabled, water, day, activity, grocery, extras, cal] = await Promise.all([
+  const wantTasks = sections.has("tasks");
+  const [enabled, water, day, activity, grocery, extras, cal, taskRows] = await Promise.all([
     enabledModules(ctx),
     waterSettings(ctx.db, ctx.userId),
     // Only today is needed. All goals are loaded, then filtered by what the household has on.
@@ -49,8 +50,15 @@ export async function loadWidgetSummary(ctx: WidgetCtx, sections: Set<WidgetSect
           new Promise<MeetingsResult>((r) => setTimeout(() => r({ connected: true, meetings: [], error: "slow" }), 3000)),
         ]).catch((): MeetingsResult => ({ connected: false }))
       : Promise.resolve(null),
+    // Today's open planned tasks (your own), for apps that draw them in Next up.
+    wantTasks
+      ? ctx.db.from("tasks").select("id, title, planned_start, est_minutes").eq("owner_id", ctx.userId).eq("planned_date", today).is("done_at", null).is("parent_id", null).limit(20)
+      : Promise.resolve({ data: null }),
   ]);
   if (!enabled) return null;
+  const tasks = wantTasks && enabled.has("goals")
+    ? ((taskRows.data ?? []) as { id: string; title: string; planned_start: string | null; est_minutes: number }[]).map((r) => ({ id: r.id, title: r.title, start: r.planned_start ? r.planned_start.slice(0, 5) : null, minutes: r.est_minutes, goal: null }))
+    : undefined;
 
   const dates = activity.data ? new Set((activity.data as string[]).map((d) => String(d).slice(0, 10))) : null;
   return shapeSummary({
@@ -67,6 +75,7 @@ export async function loadWidgetSummary(ctx: WidgetCtx, sections: Set<WidgetSect
     extras,
     calendar: cal && cal.connected ? { meetings: cal.meetings, error: Boolean(cal.error) } : null,
     enabledModules: enabled,
+    tasks,
     atToday: (t) => zonedIso(today, t, ctx.tz),
   });
 }

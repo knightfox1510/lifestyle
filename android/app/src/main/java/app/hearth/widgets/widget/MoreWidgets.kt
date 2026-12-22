@@ -130,6 +130,7 @@ class NextUpWidget : HearthWidget() {
                         is Next.Water -> "Water is behind" to "catch up"
                         is Next.Meal -> "${mealLabel(n.meal)} not logged" to "tap to log"
                         Next.Check -> "Evening check-in" to "sleep, mood, energy"
+                        is Next.Task -> n.title to (n.start?.let { time12(it) } ?: "today's plan")
                     }
                     Column(modifier = GlanceModifier.defaultWeight()) {
                         Text(label, style = TextStyle(color = Pal.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1)
@@ -140,6 +141,7 @@ class NextUpWidget : HearthWidget() {
                         is Next.Water -> Pill("+250", Pal.waterSoft, Pal.water, actionRunCallback<LogWaterAction>(actionParametersOf(ML to 250)), GlanceModifier.width(64.dp), 34.dp)
                         is Next.Meal -> Pill("Log", Pal.foodSoft, Pal.food, openHearth(ctx, "/log"), GlanceModifier.width(64.dp), 34.dp)
                         Next.Check -> Pill("Open", Pal.accentSoft, Pal.accent, openHearth(ctx, "/checkin"), GlanceModifier.width(64.dp), 34.dp)
+                        is Next.Task -> Pill("Done", Pal.accentSoft, Pal.accent, actionRunCallback<ToggleTaskAction>(actionParametersOf(TASK_ID to n.id, TASK_DONE to true)), GlanceModifier.width(64.dp), 34.dp)
                     }
                 }
             }

@@ -65,9 +65,11 @@ object Optimistic {
     }
 
     fun taskDone(s: Summary, id: String, done: Boolean): Summary {
-        val p = s.plan ?: return s
+        // Ticked from Next up: it leaves the list straight away.
+        val next = if (done) s.next.filterNot { it is Next.Task && it.id == id } else s.next
+        val p = s.plan ?: return s.copy(next = next)
         val tasks = p.tasks.map { if (it.id == id) it.copy(done = done) else it }
-        return s.copy(plan = p.copy(tasks = tasks, done = tasks.count { it.done }))
+        return s.copy(next = next, plan = p.copy(tasks = tasks, done = tasks.count { it.done }))
     }
 
     fun choreDone(s: Summary, id: String): Summary {

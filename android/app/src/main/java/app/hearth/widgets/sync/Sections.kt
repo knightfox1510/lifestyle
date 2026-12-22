@@ -21,7 +21,8 @@ object Sections {
     fun forInstalled(ctx: Context): String {
         val mgr = AppWidgetManager.getInstance(ctx)
         fun has(c: Class<*>) = mgr.getAppWidgetIds(ComponentName(ctx, c)).isNotEmpty()
-        val wanted = mutableListOf("rings", "next", "arc", "groceries")
+        // "tasks": this app understands planned tasks in Next up (older apps never ask for them).
+        val wanted = mutableListOf("rings", "next", "arc", "groceries", "tasks")
         if (has(CaloriesWidgetReceiver::class.java)) wanted += "food"
         if (has(BodyWidgetReceiver::class.java)) wanted += listOf("weight", "steps")
         if (has(CookingWidgetReceiver::class.java)) wanted += "cooking"

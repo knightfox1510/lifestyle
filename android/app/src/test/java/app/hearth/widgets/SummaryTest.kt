@@ -62,6 +62,15 @@ class SummaryTest {
         assertNull(none.recomp?.readiness)
     }
 
+    @Test fun tasksInNextUpParseAndTickOff() {
+        val o = org.json.JSONObject(SAMPLE)
+        o.getJSONArray("next").put(org.json.JSONObject("""{"kind": "task", "id": "t1", "title": "Send the deck", "start": "14:30", "overdue": false}"""))
+        val withTask = SummaryJson.parse(o.toString())
+        assertEquals(Next.Task("t1", "Send the deck", "14:30", false), withTask.next.last())
+        assertEquals(withTask, SummaryJson.parse(SummaryJson.toJson(withTask)))
+        assertFalse(Optimistic.taskDone(withTask, "t1", true).next.any { it is Next.Task })
+    }
+
     @Test fun cacheRoundTripsExactly() {
         assertEquals(s, SummaryJson.parse(SummaryJson.toJson(s)))
     }

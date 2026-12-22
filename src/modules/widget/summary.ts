@@ -6,7 +6,7 @@
 import { EXTRA_SECTIONS, pruneExtras, type ExtraSection, type Extras } from "@/modules/widget/extras";
 import { buildCalendarBlock, type CalendarBlock } from "@/modules/calendar/block";
 import type { Meeting } from "@/modules/calendar/ics";
-import { dayClosed, dayScore, nextUp, rings, waterPace, type Ring, type RingInput, type RingKey } from "@/modules/engagement/rings";
+import { dayClosed, dayScore, nextUp, rings, waterPace, withTasks, type Ring, type RingInput, type RingKey, type TodayTask } from "@/modules/engagement/rings";
 
 export type WidgetPrivacy = "private" | "full";
 
@@ -14,7 +14,9 @@ export type WidgetNext =
   | { kind: "dose"; medicineId: string; time: string; overdue: boolean; label: string; strength: string | null }
   | { kind: "water"; ml: number; target: number; behind: number }
   | { kind: "meal"; meal: "breakfast" | "lunch" | "dinner" }
-  | { kind: "check" };
+  | { kind: "check" }
+  /** Only for clients that ask for `?sections=tasks` (older apps would misread it). */
+  | { kind: "task"; id: string; title: string; start: string | null; overdue: boolean };
 
 export type WidgetSummary = Extras & {
   v: 1;
@@ -64,6 +66,8 @@ export type SummaryInput = {
   extras?: Extras;
   /** Modules the household has on, used to drop extras from switched-off ones. */
   enabledModules?: Set<string>;
+  /** Today's open planned tasks, when the client asked for `tasks` and Goals is on. */
+  tasks?: TodayTask[];
   /** Resolves a local "HH:MM" today to an ISO instant (needs the timezone, so it is passed in). */
   atToday: (time: string) => string;
 };
@@ -82,7 +86,7 @@ export function shapeSummary(i: SummaryInput): WidgetSummary {
     .map(({ key, value, target }) => ({ key, value, target }));
   const rs = rings([{ key: "water", value: i.day.waterMl, target: i.water.target }, ...others]);
 
-  const items = nextUp(
+  const base = nextUp(
     {
       now: i.now,
       dueDoses: i.enabled.medicines ? i.day.dueDoses : [],
@@ -92,9 +96,13 @@ export function shapeSummary(i: SummaryInput): WidgetSummary {
     },
     4,
   );
+  // With tasks, the widget gets the same one list as Today (a little longer, since tasks join it).
+  const items = i.tasks ? withTasks(base, i.tasks, i.now, 6) : base;
   // Supplements aren't part of the widget contract yet; v1 clients only know doses, water, meals and the check-in.
   const next: WidgetNext[] = items.flatMap((it): WidgetNext[] => {
-    if (it.kind === "supplement" || it.kind === "task") return [];
+    if (it.kind === "supplement") return [];
+    // Task titles can be work details: "private" mode sends a generic label, like meeting titles.
+    if (it.kind === "task") return [{ kind: "task", id: it.taskId, title: i.privacy === "full" ? it.title : "Task", start: it.start, overdue: it.overdue }];
     if (it.kind === "dose") return [{ kind: "dose", medicineId: it.medicineId, time: it.time, overdue: it.overdue, ...redactDose(it, i.privacy) }];
     if (it.kind === "water") return [{ kind: "water", ml: it.ml, target: it.target, behind: it.behind }];
     return [it];
@@ -150,8 +158,8 @@ export function shapeSummary(i: SummaryInput): WidgetSummary {
 
 /** Which blocks the caller wants. Skipping one skips its queries, which is what keeps a refresh quick. */
 export const WIDGET_SECTIONS = ["rings", "next", "arc", "groceries"] as const;
-export type WidgetSection = (typeof WIDGET_SECTIONS)[number] | ExtraSection | "calendar";
-const ALL_SECTIONS: readonly string[] = [...WIDGET_SECTIONS, ...EXTRA_SECTIONS, "calendar"];
+export type WidgetSection = (typeof WIDGET_SECTIONS)[number] | ExtraSection | "calendar" | "tasks";
+const ALL_SECTIONS: readonly string[] = [...WIDGET_SECTIONS, ...EXTRA_SECTIONS, "calendar", "tasks"];
 
 /** No list = the four base blocks (the quick default). Extras (food, weight, …) only come when named. */
 export function parseSections(raw: string | null): Set<WidgetSection> {

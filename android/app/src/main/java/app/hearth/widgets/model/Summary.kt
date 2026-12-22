@@ -12,6 +12,7 @@ sealed interface Next {
     data class Water(val ml: Int, val target: Int, val behind: Int) : Next
     data class Meal(val meal: String) : Next
     data object Check : Next
+    data class Task(val id: String, val title: String, val start: String?, val overdue: Boolean) : Next
 }
 
 data class Dot(val t: String, val k: String)
@@ -109,6 +110,7 @@ object SummaryJson {
                     "dose" -> Next.Dose(it.getString("medicineId"), it.getString("time"), it.optBoolean("overdue"), it.optString("label", "Medicine"), it.str("strength"))
                     "water" -> Next.Water(it.getInt("ml"), it.getInt("target"), it.getInt("behind"))
                     "meal" -> Next.Meal(it.getString("meal"))
+                    "task" -> Next.Task(it.getString("id"), it.getString("title"), it.str("start"), it.optBoolean("overdue"))
                     else -> Next.Check
                 }
             },
@@ -168,6 +170,7 @@ object SummaryJson {
                 is Next.Water -> JSONObject().put("kind", "water").put("ml", it.ml).put("target", it.target).put("behind", it.behind)
                 is Next.Meal -> JSONObject().put("kind", "meal").put("meal", it.meal)
                 Next.Check -> JSONObject().put("kind", "check")
+                is Next.Task -> JSONObject().put("kind", "task").put("id", it.id).put("title", it.title).put("start", it.start ?: JSONObject.NULL).put("overdue", it.overdue)
             }
         }))
         put("arc", JSONArray(s.arc.map { JSONObject().put("t", it.t).put("k", it.k) }))
