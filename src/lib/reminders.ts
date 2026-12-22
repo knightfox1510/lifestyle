@@ -24,6 +24,8 @@ import { goalNudge, weekStartOf, type FitnessGoal } from "@/modules/fitness/goal
 import { KIND_META } from "@/modules/fitness/meta";
 import { loadDays, waterSettings } from "@/lib/today";
 import { choresNudge, journalNudge, morningNudge } from "@/modules/planner/nudges";
+import { photoNudge, proteinNudge, weighInNudge } from "@/modules/body/nudges";
+import { proteinTarget } from "@/modules/body/recomp";
 import { dayNum } from "@/modules/goals/logic";
 import { serviceSession } from "@/lib/service-session";
 import type { FitnessClass, Medicine, NotificationPrefs, Profile, Supplement, WorkoutKind } from "@/lib/types";
@@ -43,6 +45,7 @@ const DEFAULT_PREFS: Omit<NotificationPrefs, "user_id"> = {
   digest: true,
   digest_ai: false,
   planner: true,
+  body_habits: true,
   occasions: true,
   travel: true,
   water: false,
@@ -246,6 +249,35 @@ async function remindUser(
 
   // Daily digest of due things, at the person's chosen hour.
   const dailyNow = inWindow(time, prefs.daily_hour * 60, WINDOW_MINUTES);
+
+  // Body habits: weigh in (Mon/Thu), a monthly progress photo, and protein by the evening.
+  if (prefs.body_habits !== false && !quiet && on("body_recomp")) {
+    if (dailyNow) {
+      const [{ data: lastW }, { count: monthPhotos }, { count: anyPhotos }] = await Promise.all([
+        admin.from("body_metrics").select("measured_at").eq("owner_id", profile.id).not("weight_kg", "is", null).order("measured_at", { ascending: false }).limit(1).maybeSingle(),
+        admin.from("progress_photos").select("id", { count: "exact", head: true }).eq("owner_id", profile.id).gte("taken_on", `${today.slice(0, 7)}-01`),
+        admin.from("progress_photos").select("id", { count: "exact", head: true }).eq("owner_id", profile.id),
+      ]);
+      const w = weighInNudge({ today, weekday: dayOfWeek(today), lastWeighIn: lastW ? localDate((lastW as { measured_at: string }).measured_at, tz) : null }, tr);
+      if (w) await send("body", `weigh:${today}`, w.title, w.body, w.url);
+      // Photos only for people who track their weight here (so we never nag someone who doesn't use Body).
+      if (lastW) {
+        const p = photoNudge({ today, photosThisMonth: monthPhotos ?? 0, everTaken: (anyPhotos ?? 0) > 0 }, tr);
+        if (p) await send("body", `photo:${today}`, p.title, p.body, p.url);
+      }
+    }
+    if (on("food_diary") && inWindow(time, toMinutes("18:30"), WINDOW_MINUTES)) {
+      const [{ data: food }, { data: ng }, { data: lastW }] = await Promise.all([
+        admin.from("food_entries").select("eaten_at, protein_g").eq("owner_id", profile.id).gte("eaten_at", startOfLocalDayIso(today)),
+        admin.from("nutrition_goals").select("protein_g").eq("owner_id", profile.id).maybeSingle(),
+        admin.from("body_metrics").select("weight_kg").eq("owner_id", profile.id).not("weight_kg", "is", null).order("measured_at", { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      const todays = ((food ?? []) as { eaten_at: string; protein_g: number | null }[]).filter((e) => localDate(e.eaten_at, tz) === today);
+      const goal = (ng as { protein_g: number | null } | null)?.protein_g ?? ((lastW as { weight_kg: number } | null)?.weight_kg ? proteinTarget(Number((lastW as { weight_kg: number }).weight_kg)) : null);
+      const n = proteinNudge({ protein: todays.reduce((a, e) => a + Number(e.protein_g ?? 0), 0), goal, mealsLogged: todays.length }, tr);
+      if (n) await send("body", `protein:${today}`, n.title, n.body, n.url);
+    }
+  }
 
   // Planner: steps due, a day to plan, chores due (at the daily hour), and a journal prompt in the evening.
   if (prefs.planner && !quiet) {

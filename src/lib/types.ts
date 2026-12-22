@@ -661,6 +661,8 @@ export type NotificationPrefs = {
   water_start: string;
   water_end: string;
   planner: boolean;
+  /** Weigh-in, monthly photo and evening protein reminders. */
+  body_habits?: boolean;
   close_day: boolean;
   close_day_time: string;
   partner_updates: boolean;
