@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cx } from "@/components/ui";
 import { useSpeechLang } from "@/lib/i18n/client";
 
@@ -16,7 +16,7 @@ type Recognition = {
 };
 
 /** Mic button using the browser's speech recognition (Chrome/Edge/Safari). Hidden where unsupported. */
-export function VoiceButton({ onText, lang }: { onText: (text: string) => void; lang?: string }) {
+export function VoiceButton({ onText, lang, autoStart = false }: { onText: (text: string) => void; lang?: string; /** Start listening as soon as it shows (the "Just say it" shortcut). */ autoStart?: boolean }) {
   const appLang = useSpeechLang();
   const [listening, setListening] = useState(false);
   const rec = useRef<Recognition | null>(null);
@@ -26,6 +26,13 @@ export function VoiceButton({ onText, lang }: { onText: (text: string) => void; 
     () => Boolean((window as unknown as Record<string, unknown>).SpeechRecognition ?? (window as unknown as Record<string, unknown>).webkitSpeechRecognition),
     () => false,
   );
+  useEffect(() => {
+    if (!autoStart) return;
+    // A moment after showing, so the page is ready; the browser may still ask for the microphone first.
+    const id = setTimeout(() => { try { toggle(); } catch { /* the speak button is still there */ } }, 300);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart]);
   if (!supported) return null;
 
   function toggle() {

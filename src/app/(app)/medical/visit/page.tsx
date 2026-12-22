@@ -7,6 +7,7 @@ import { refLabel, valueLabel } from "@/modules/medical/labs";
 import { CATEGORY_META } from "@/modules/medical/meta";
 import { PrintButton } from "@/app/(app)/bladder/report/print-button";
 import { AiVisitSummary } from "./ai-summary";
+import { VisitQuestions } from "./questions";
 import { PillIcon } from "@/components/pill-icon";
 import { ColumnChart, LineChart } from "@/components/charts";
 import { addDays, lastNDays, localDate, shortDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
@@ -21,19 +22,33 @@ export default async function VisitSummaryPage({ searchParams }: PageProps<"/med
   const reason = typeof sp.reason === "string" ? sp.reason.slice(0, 200) : "";
   const subject = session.subject;
   // Which sections to include (all unless some are unticked).
-  type VisitSection = "medicines" | "labs" | "vitals" | "bladder" | "food" | "wellbeing";
+  type VisitSection = "medicines" | "labs" | "vitals" | "bladder" | "food" | "wellbeing" | "training";
   const picked = typeof sp.inc === "string" ? sp.inc.split(",") : Array.isArray(sp.inc) ? sp.inc : null;
   const inc = (k: VisitSection) => !picked || picked.includes(k);
   const tz = session.profile.timezone;
   const today = todayIn(tz);
   const from = addDays(today, -(days - 1));
   const can = (m: string) => session.isModuleEnabled(m) && session.accessTo(m, subject.user_id) !== "none";
-  const [v, weightRows, leakRows, foodRows] = await Promise.all([
+  const [v, weightRows, leakRows, foodRows, trainRows, liftRows, compRows, hrRows] = await Promise.all([
     loadVisitData(session, subject.user_id, days),
     inc("vitals") && can("body_recomp") ? session.supabase.from("body_metrics").select("measured_at, weight_kg").eq("owner_id", subject.user_id).not("weight_kg", "is", null).gte("measured_at", startOfLocalDayIso(from)).order("measured_at") : Promise.resolve({ data: [] }),
     inc("bladder") && can("bladder_diary") ? session.supabase.from("bladder_events").select("occurred_at, kind").eq("owner_id", subject.user_id).gte("occurred_at", startOfLocalDayIso(from)) : Promise.resolve({ data: [] }),
     inc("food") && can("food_diary") ? session.supabase.from("food_entries").select("eaten_at, calories, protein_g, fiber_g").eq("owner_id", subject.user_id).gte("eaten_at", startOfLocalDayIso(from)).limit(5000) : Promise.resolve({ data: [] }),
+    // Training and body composition: workouts, lifting days, body fat and waist, resting heart rate.
+    inc("training") && can("fitness") ? session.supabase.from("workout_logs").select("performed_on, kind").eq("owner_id", subject.user_id).eq("status", "done").gte("performed_on", from) : Promise.resolve({ data: [] }),
+    inc("training") && can("fitness") ? session.supabase.from("strength_sets").select("performed_on").eq("owner_id", subject.user_id).gte("performed_on", from) : Promise.resolve({ data: [] }),
+    inc("training") && can("body_recomp") ? session.supabase.from("body_metrics").select("measured_at, body_fat_pct, waist_cm").eq("owner_id", subject.user_id).gte("measured_at", startOfLocalDayIso(from)).or("body_fat_pct.not.is.null,waist_cm.not.is.null").order("measured_at") : Promise.resolve({ data: [] }),
+    inc("training") && can("wearables") ? session.supabase.from("wearable_daily").select("resting_hr").eq("owner_id", subject.user_id).gte("day", from).not("resting_hr", "is", null) : Promise.resolve({ data: [] }),
   ]);
+  const weeksIn = Math.max(1, days / 7);
+  const workoutsWk = Math.round((((trainRows.data ?? []) as unknown[]).length / weeksIn) * 10) / 10;
+  const liftWk = Math.round((new Set(((liftRows.data ?? []) as { performed_on: string }[]).map((r) => r.performed_on)).size / weeksIn) * 10) / 10;
+  const comp = (compRows.data ?? []) as { body_fat_pct: number | null; waist_cm: number | null }[];
+  const firstLast = (k: "body_fat_pct" | "waist_cm") => { const xs = comp.filter((c) => c[k] != null).map((c) => Number(c[k])); return xs.length >= 2 ? [xs[0], xs.at(-1)!] as const : null; };
+  const fat = firstLast("body_fat_pct"), waist = firstLast("waist_cm");
+  const hrs = ((hrRows.data ?? []) as { resting_hr: number }[]).map((r) => Number(r.resting_hr));
+  const restingHr = hrs.length >= 5 ? Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length) : null;
+  const training = workoutsWk || liftWk || fat || waist || restingHr;
   const weights = [...new Map(((weightRows.data ?? []) as { measured_at: string; weight_kg: number }[]).map((w) => [localDate(w.measured_at, tz), Number(w.weight_kg)])).entries()].map(([d, kg]) => ({ date: d, value: kg, label: shortDate(d) }));
   const leakDays = lastNDays(today, Math.min(days, 60));
   const leaksBy = new Map<string, number>();
@@ -73,7 +88,7 @@ export default async function VisitSummaryPage({ searchParams }: PageProps<"/med
         <fieldset className="w-full">
           <legend className="mb-1 text-xs font-medium text-fg-muted">{t("Include")}</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {([["medicines", t("Medicines")], ["labs", t("Blood work & tests")], ["vitals", t("Vitals & weight")], ["bladder", t("Bladder diary")], ["food", t("Food & nutrition")], ["wellbeing", t("Sleep, mood & activity")]] as const).map(([k, label]) => (
+            {([["medicines", t("Medicines")], ["labs", t("Blood work & tests")], ["vitals", t("Vitals & weight")], ["bladder", t("Bladder diary")], ["food", t("Food & nutrition")], ["wellbeing", t("Sleep, mood & activity")], ["training", t("Training & body")]] as const).map(([k, label]) => (
               <label key={k} className="flex items-center gap-1.5 text-sm">
                 <input type="checkbox" name="inc" value={k} defaultChecked={inc(k)} className="size-4 accent-[var(--accent)]" /> {label}
               </label>
@@ -232,8 +247,22 @@ export default async function VisitSummaryPage({ searchParams }: PageProps<"/med
           </Section>
         ) : null}
 
+        {inc("training") && training ? (
+          <Section title={`🏋️ ${t("Training & body")}`}>
+            <p className="text-sm">
+              {[
+                workoutsWk ? t("{n} workouts a week", { n: workoutsWk }) : null,
+                liftWk ? t("{n} lifting days a week", { n: liftWk }) : null,
+                fat ? t("Body fat {a}% → {b}%", { a: fat[0], b: fat[1] }) : null,
+                waist ? t("Waist {a} → {b} cm", { a: waist[0], b: waist[1] }) : null,
+                restingHr ? t("Resting heart rate {n} bpm", { n: restingHr }) : null,
+              ].filter(Boolean).join(" · ")}
+            </p>
+          </Section>
+        ) : null}
+
         <Section title={`📝 ${t("My questions and notes")}`}>
-          <textarea className="min-h-24 w-full rounded-xl border border-border bg-transparent p-2 text-sm print:border-0" placeholder={t("Type anything you want to remember to ask…")} />
+          <VisitQuestions />
         </Section>
         <p className="text-[11px] text-fg-muted">{t("Prepared with Hearth from the patient's own records. Not a medical document; please verify with original reports.")}</p>
       </article>

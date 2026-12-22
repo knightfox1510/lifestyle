@@ -18,15 +18,17 @@ function toIso(time: string | null) {
   return d.toISOString();
 }
 
-export function QuickLogBox({ ownerId, compact = false }: { ownerId: string; compact?: boolean }) {
-  const [text, setText] = useState("");
+export function QuickLogBox({ ownerId, compact = false, autoVoice = false }: { ownerId: string; compact?: boolean; /** Listen at once and read it straight away (the "Just say it" shortcut). */ autoVoice?: boolean }) {
+  const [textNow, setText] = useState("");
+  const text = textNow;
   const [result, setResult] = useState<QuickLog | null>(null);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
   const [saving, start] = useTransition();
 
-  async function parse(e: React.FormEvent) {
-    e.preventDefault();
+  async function parse(e?: React.FormEvent, said?: string) {
+    e?.preventDefault();
+    const text = said ?? textNow;
     if (!text.trim()) return;
     setLoading(true);
     setMsg(null);
@@ -81,7 +83,15 @@ export function QuickLogBox({ ownerId, compact = false }: { ownerId: string; com
           aria-label="What to log"
         />
         <div className="flex flex-col gap-2">
-          <VoiceButton onText={(t) => setText((p) => (p ? `${p} ${t}` : t))} />
+          <VoiceButton
+            autoStart={autoVoice}
+            onText={(t) => {
+              const next = textNow ? `${textNow} ${t}` : t;
+              setText(next);
+              // From the shortcut: read it right away; you still confirm before anything is saved.
+              if (autoVoice) void parse(undefined, next);
+            }}
+          />
           <Button type="submit" size="sm" disabled={loading || !text.trim()} aria-label="Read note">{loading ? "…" : "✨"}</Button>
         </div>
       </form>
