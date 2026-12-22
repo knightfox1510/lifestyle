@@ -10,6 +10,8 @@ export type Profile = {
   home_view?: "arc" | "bars" | "tiles";
   /** Clock time per supplement timing (e.g. { morning: "07:30" }); defaults fill the rest. */
   supplement_times?: Record<string, string> | null;
+  /** The last day the app was opened (for active-user counts). */
+  last_seen_on?: string | null;
 };
 
 export type Household = {

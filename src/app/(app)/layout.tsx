@@ -15,12 +15,21 @@ import { getLang } from "@/lib/i18n/server";
 import { dictFor, makeT } from "@/lib/i18n/core";
 import { VisitTracker } from "@/components/visit-tracker";
 import { AppUpdate } from "@/components/app-update";
+import { AnnouncementBanner } from "@/components/announcement";
+import { addDays, todayIn } from "@/lib/dates";
 
 // Pages by feature, for the device-only "last opened" note.
 const FEATURE_HREFS = MODULES.filter((m) => m.href && m.status === "available").map((m) => ({ key: m.key, href: m.href! }));
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const session = await getSession();
+  const today = todayIn(session.profile.timezone);
+  // Two small things together: note today as "seen" (once a day, for active-user counts) and the
+  // latest announcement from the last fortnight.
+  const [, ann] = await Promise.all([
+    session.profile.last_seen_on !== today ? session.supabase.from("profiles").update({ last_seen_on: today }).eq("id", session.userId).then(() => null, () => null) : null,
+    session.supabase.from("announcements").select("id, title, body, url").gte("created_at", `${addDays(today, -14)}T00:00:00Z`).order("created_at", { ascending: false }).limit(1).maybeSingle().then((r) => r.data as { id: string; title: string; body: string | null; url: string | null } | null, () => null),
+  ]);
   const lang = await getLang(session);
   const t = makeT(lang);
   const enabled = MODULES.filter((m) => m.href && session.isShown(m.key));
@@ -85,7 +94,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </header>
         {session.viewMode === "partner" && session.partner ? <PartnerViewBanner partnerName={session.partner.display_name} /> : null}
         </div>
-        <main className="mx-auto w-full max-w-4xl px-4 py-6 md:px-8"><PageTransition>{children}</PageTransition></main>
+        <main className="mx-auto w-full max-w-4xl px-4 py-6 md:px-8">{ann ? <AnnouncementBanner a={ann} /> : null}<PageTransition>{children}</PageTransition></main>
       </div>
       <AppLockGate />
       <OfflineSync />

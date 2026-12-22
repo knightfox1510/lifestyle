@@ -5,6 +5,7 @@ import { MODULES } from "@/modules/registry";
 import { getT } from "@/lib/i18n/server";
 import { hubStatuses } from "@/lib/hub-status";
 import { SignOutButton } from "@/components/sign-out-button";
+import { isAdmin } from "@/lib/admin";
 
 export const metadata = { title: "Family" };
 
@@ -38,6 +39,7 @@ export default async function MeHub() {
           { href: "/quiet", name: t("Quiet mode"), hint: t("Holiday or sick days: pause streaks and reminders") },
           ...(session.members.length > 1 ? [{ href: "/us", name: t("Our week together"), hint: t("Both of you side by side: days closed, workouts, shows") }] : []),
           { href: "/assistant", name: t("Ask AI"), hint: t("Suggestions that use your health data") },
+          ...(isAdmin(session.email) ? [{ href: "/admin", name: t("Admin"), hint: t("Users, usage, announcements and Plus") }] : []),
           { href: "/settings", name: t("Settings"), hint: t("Language, Home view, profile") },
           { href: "/settings/notifications", name: t("Notifications"), hint: t("Reminders, water, close your day") },
           { href: "/settings/features", name: t("My features"), hint: t("Hide what you don't use") },

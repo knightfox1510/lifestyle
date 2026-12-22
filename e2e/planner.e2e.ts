@@ -123,3 +123,17 @@ test("routines: add one from a template and run a step", async ({ page }) => {
   await expect(run.getByText(/Step 2 of 4/)).toBeVisible();
   await run.getByRole("button", { name: "Close" }).click();
 });
+
+test("admin: the page opens for an admin, and an announcement shows as a banner", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: /Admin/ })).toBeVisible();
+  const title = `E2E news ${Date.now()}`;
+  await page.getByLabel("Title").fill(title);
+  await page.getByRole("button", { name: "Post banner" }).click();
+  await expectToast(page, /Posted as a banner/);
+  await page.goto("/");
+  const banner = page.getByRole("status").filter({ hasText: title });
+  await expect(banner).toBeVisible();
+  await banner.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("status").filter({ hasText: title })).toHaveCount(0);
+});
