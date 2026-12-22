@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { runReminders } from "@/lib/reminders";
 import { cleanupFoodPhotos } from "@/lib/photo-cleanup";
+import { runEmails } from "@/lib/emails";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const maxDuration = 60;
@@ -25,8 +26,13 @@ async function handle(request: NextRequest) {
   const summary = await runReminders(now);
   // Once a night (around 03:00–03:35 UTC, which the daily Vercel cron and the 5-minute job both hit): tidy unused meal photos.
   let photosRemoved = 0;
-  if (now.getUTCHours() === 3 && now.getUTCMinutes() < 35) photosRemoved = await cleanupFoodPhotos(createAdminClient(), now).catch(() => 0);
-  return NextResponse.json({ ok: true, ...summary, photosRemoved });
+  let emails = 0;
+  if (now.getUTCHours() === 3 && now.getUTCMinutes() < 35) {
+    photosRemoved = await cleanupFoodPhotos(createAdminClient(), now).catch(() => 0);
+    // Welcome, quiet-days and monthly emails, around 9 in the morning in India. Each goes once, so a second run in the window sends nothing.
+    emails = (await runEmails(now.toISOString().slice(0, 10)).catch(() => ({ emails: 0 }))).emails;
+  }
+  return NextResponse.json({ ok: true, ...summary, photosRemoved, emails });
 }
 
 export const GET = handle;

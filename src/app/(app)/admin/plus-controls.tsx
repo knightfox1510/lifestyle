@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Select, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
-import { grantPlus, setAiAccess } from "./actions";
+import { grantPlus, setAiAccess, setTrialDays } from "./actions";
 
 function useRun() {
   const router = useRouter();
@@ -39,6 +39,20 @@ export function GrantPlus({ households }: { households: { id: string; name: stri
       </Select>
       <Input type="number" min={0} max={3660} value={days} onChange={(e) => setDays(e.target.value)} aria-label="Days" className="w-24" />
       <Button pending={pending} disabled={!id} onClick={() => run(() => grantPlus(id, Number(days)))}>{Number(days) === 0 ? "End Plus" : "Give Plus"}</Button>
+    </div>
+  );
+}
+
+/** Free Plus days for new households. */
+export function TrialDays({ days }: { days: number }) {
+  const { pending, run } = useRun();
+  const [v, setV] = useState(String(days));
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-[14px]">
+      <span>Free trial for new households:</span>
+      <Input type="number" min={0} max={90} value={v} onChange={(e) => setV(e.target.value)} aria-label="Trial days" className="w-20" />
+      <span>days</span>
+      <Button size="sm" variant="secondary" pending={pending} disabled={Number(v) === days} onClick={() => run(() => setTrialDays(Number(v)))}>Save</Button>
     </div>
   );
 }

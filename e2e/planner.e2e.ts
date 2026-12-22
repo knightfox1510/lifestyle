@@ -163,3 +163,15 @@ test("export: spreadsheets download as a zip", async ({ page }) => {
   const bytes = await res.body();
   expect(bytes.subarray(0, 2).toString()).toBe("PK");
 });
+
+test("referral: the Plus page shows your link, and a friend's link lands on the home page", async ({ page, browser }) => {
+  await page.goto("/settings/plus");
+  const link = (await page.locator("code").filter({ hasText: "/r/" }).innerText()).trim();
+  expect(link).toMatch(/\/r\/[A-Z2-9]{7}$/);
+  const guest = await browser.newContext();
+  const g = await guest.newPage();
+  await g.goto(new URL(link).pathname);
+  await expect(g).toHaveURL(/\/$/);
+  expect((await guest.cookies()).some((c) => c.name === "hearth_ref")).toBe(true);
+  await guest.close();
+});

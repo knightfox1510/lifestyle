@@ -100,7 +100,7 @@ export function PushToggle({ vapidKey }: { vapidKey: string }) {
 
 export function PrefsForm({ prefs, waterGoal }: { prefs: NotificationPrefs | null; waterGoal: number | null }) {
   const [state, action] = useActionState(saveNotificationPrefs, null);
-  const p = prefs ?? { medicines: true, fitness: true, expiries: true, renewals: true, maintenance: true, child: true, digest: true, digest_ai: false, planner: true, body_habits: true, news: true, occasions: true, travel: true, water: false, water_target_ml: null, water_interval_min: 120, water_start: "08:00", water_end: "19:30", close_day: true, close_day_time: "21:00", partner_updates: true, daily_hour: 9, quiet_start: null, quiet_end: null };
+  const p = prefs ?? { medicines: true, fitness: true, expiries: true, renewals: true, maintenance: true, child: true, digest: true, digest_ai: false, planner: true, body_habits: true, news: true, emails: true, occasions: true, travel: true, water: false, water_target_ml: null, water_interval_min: 120, water_start: "08:00", water_end: "19:30", close_day: true, close_day_time: "21:00", partner_updates: true, daily_hour: 9, quiet_start: null, quiet_end: null };
   const rows: [keyof typeof p, string, string][] = [
     ["medicines", "Medicine doses", "At each scheduled dose time"],
     ["fitness", "Classes & workouts", "Before each scheduled class"],
@@ -141,6 +141,7 @@ export function PrefsForm({ prefs, waterGoal }: { prefs: NotificationPrefs | nul
       <fieldset className="space-y-3 rounded-2xl bg-surface-2/60 p-4">
         <Checkbox name="body_habits" defaultChecked={p.body_habits !== false} label="Body habits" hint="Weigh in on Mondays and Thursdays, a monthly progress photo, and protein still to go at 6:30 pm." />
         <Checkbox name="news" defaultChecked={(p as { news?: boolean }).news !== false} label="News from Hearth" hint="Now and then: new features and important changes. Never ads." />
+        <Checkbox name="emails" defaultChecked={(p as { emails?: boolean }).emails !== false} label="Emails from Hearth" hint="A welcome, a note after a few quiet days, and a monthly recap if you don't open the app much." />
         <Checkbox name="planner" defaultChecked={p.planner} label="Plan and chores" hint="Steps due or late, a day still to plan chores due and jar top-ups (morning), and a journal prompt in the evening." />
         <Checkbox name="close_day" defaultChecked={p.close_day} label="Close your day" hint="One evening nudge, only if something is left: missed doses, water, meals or the check-in." />
         <div className="grid gap-3 sm:grid-cols-3">

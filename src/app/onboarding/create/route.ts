@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getUser } from "@/lib/session";
 import { MODULES } from "@/modules/registry";
 import { createSchema } from "../shared";
+import { REF_COOKIE } from "@/lib/referral";
 
 /** Create a household. Plain POST + redirect, like join (safe across deploys). */
 export async function POST(request: NextRequest) {
@@ -28,7 +29,14 @@ export async function POST(request: NextRequest) {
       { onConflict: "household_id,module_key" },
     );
   }
-  return NextResponse.redirect(`${origin}/`, 303);
+  // Came through a friend's link: a month of Plus for both households.
+  const ref = request.cookies.get(REF_COOKIE)?.value;
+  const res = NextResponse.redirect(`${origin}/`, 303);
+  if (ref) {
+    await supabase.rpc("apply_referral", { code: ref }).then(() => null, () => null);
+    res.cookies.delete(REF_COOKIE);
+  }
+  return res;
 }
 
 /** Opened directly (e.g. after signing in): go to the setup page. */
