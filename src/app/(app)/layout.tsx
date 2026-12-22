@@ -12,7 +12,7 @@ import { PartnerViewBanner, ViewSwitch } from "@/components/view-switch";
 import { AppLockGate } from "@/components/app-lock";
 import { I18nProvider } from "@/lib/i18n/client";
 import { getLang } from "@/lib/i18n/server";
-import { makeT } from "@/lib/i18n/core";
+import { dictFor, makeT } from "@/lib/i18n/core";
 import { VisitTracker } from "@/components/visit-tracker";
 
 // Pages by feature, for the device-only "last opened" note.
@@ -56,7 +56,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   };
 
   return (
-    <I18nProvider lang={lang}>
+    <I18nProvider lang={lang} dict={dictFor(lang)}>
     <ToastProvider>
     <div className="min-h-dvh md:grid md:grid-cols-[248px_1fr] print:block">
       <AppNav groups={groups} tabs={tabs} householdName={session.household.name} quickLog={quickLog} logLabel={t("Log")} />

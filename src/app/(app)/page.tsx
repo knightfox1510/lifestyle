@@ -90,6 +90,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       ]).catch((): MeetingsResult => ({ connected: false }))
     : Promise.resolve({ connected: false });
 
+  // Things that don't need the day's data start now, alongside it (each stage is a round trip).
+  const sideP = Promise.all([
+    isSelf && !past ? loadCoachCheckin(session).catch(() => null) : Promise.resolve(null),
+    isSelf && !past ? setupChecklist(session, t).catch(() => []) : Promise.resolve([]),
+    isSelf && !past ? loadTidy(session, today).catch(() => null) : Promise.resolve(null),
+    isSelf && !past ? recentCheers(session) : Promise.resolve([] as Awaited<ReturnType<typeof recentCheers>>),
+  ]);
   const water = await waterSettings(session.supabase, subject.user_id);
   const waterAcc = isSelf ? "write" : waterAccess(session, subject.user_id);
   // Your partner's day for the "Us" card: only what they share with you.
@@ -124,15 +131,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         )
       : Promise.resolve(null),
   ]);
-  const [[fresh, cheers], checkin, setup, tidy] = await Promise.all([
-    isSelf && !past ? Promise.all([checkMilestones(session, day, me.streak, today), recentCheers(session)]) : Promise.resolve([[], []] as [Awaited<ReturnType<typeof checkMilestones>>, Awaited<ReturnType<typeof recentCheers>>]),
-    isSelf && !past ? loadCoachCheckin(session).catch(() => null) : Promise.resolve(null),
-    isSelf && !past ? setupChecklist(session, t).catch(() => []) : Promise.resolve([]),
-    isSelf && !past ? loadTidy(session, today).catch(() => null) : Promise.resolve(null),
-  ]);
-
+  // Milestones need the day; the meal photos' links need the photo list: both together.
   const dayPhotos = [...new Map(((photoRows ?? []) as { photo_path: string; eaten_at: string; description: string }[]).filter((p) => localDate(p.eaten_at, tz) === viewDate).map((p) => [p.photo_path, p])).values()].slice(0, 8);
-  const photoLinks = dayPhotos.length ? ((await session.supabase.storage.from("food-photos").createSignedUrls(dayPhotos.map((p) => p.photo_path), 3600)).data ?? []) : [];
+  const [fresh, [checkin, setup, tidy, cheers], photoLinks] = await Promise.all([
+    isSelf && !past ? checkMilestones(session, day, me.streak, today) : Promise.resolve([] as Awaited<ReturnType<typeof checkMilestones>>),
+    sideP,
+    dayPhotos.length ? session.supabase.storage.from("food-photos").createSignedUrls(dayPhotos.map((p) => p.photo_path), 3600).then((r) => r.data ?? []) : Promise.resolve([]),
+  ]);
   const plates = dayPhotos.map((p) => ({ ...p, url: photoLinks.find((l) => l.path === p.photo_path)?.signedUrl ?? null })).filter((p) => p.url);
 
   const [[yearGoals, yearTasks, yearFocus], { data: wearRows }, cal] = await Promise.all([yearP, wearP, calP]);

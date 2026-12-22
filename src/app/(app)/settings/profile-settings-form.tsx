@@ -5,7 +5,7 @@ import { Checkbox, Field, Input, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import type { Profile } from "@/lib/types";
 import { saveProfile } from "./actions";
-import { LANGS, LANG_META } from "@/lib/i18n/core";
+import { LANGS, LANG_META } from "@/lib/i18n/meta";
 import { useT } from "@/lib/i18n/client";
 
 const TIMEZONES = ["Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Asia/Tokyo", "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles", "Australia/Sydney", "UTC"];
