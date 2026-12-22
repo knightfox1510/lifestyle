@@ -12,6 +12,10 @@ import { plannerWeekLine } from "@/modules/planner/week";
 import { startOfLocalDayIso } from "@/lib/dates";
 import { minutesOn } from "@/modules/goals/plan";
 import type { FocusSession } from "@/lib/types";
+import { localDate } from "@/lib/dates";
+import { bodyWeekLine } from "@/modules/body/week-line";
+import { proteinTarget, readiness, weeklyRate } from "@/modules/body/recomp";
+import { topLifts, type StrengthSet } from "@/modules/body/muscles";
 
 export function weekStart(today: string) {
   return addDays(today, -((dayOfWeek(today) + 6) % 7));
@@ -71,6 +75,46 @@ async function plannerLine(session: AppSession, ws: string, today: string): Prom
   });
 }
 
+/** The body side of the week: weight, protein (and whether rest days fall short), lifting and readiness. */
+async function bodyLine(session: AppSession, ws: string, today: string): Promise<string | null> {
+  if (!session.isShown("body_recomp") && !session.isShown("fitness")) return null;
+  const db = session.supabase;
+  const tz = session.profile.timezone;
+  const me = session.userId;
+  const on = (k: string) => session.isShown(k);
+  const [w, food, ng, lifts, workouts, wear] = await Promise.all([
+    on("body_recomp") ? db.from("body_metrics").select("measured_at, weight_kg").eq("owner_id", me).not("weight_kg", "is", null).gte("measured_at", startOfLocalDayIso(addDays(ws, -21))).order("measured_at") : null,
+    on("food_diary") ? db.from("food_entries").select("eaten_at, protein_g").eq("owner_id", me).gte("eaten_at", startOfLocalDayIso(ws)) : null,
+    on("food_diary") ? db.from("nutrition_goals").select("protein_g").eq("owner_id", me).maybeSingle() : null,
+    on("fitness") ? db.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps").eq("owner_id", me).gte("performed_on", addDays(ws, -7)).limit(2000) : null,
+    on("fitness") ? db.from("workout_logs").select("performed_on").eq("owner_id", me).eq("status", "done").gte("performed_on", ws) : null,
+    on("wearables") ? db.from("wearable_daily").select("day, hrv_ms, resting_hr, sleep_minutes").eq("owner_id", me).gte("day", addDays(today, -70)).order("day") : null,
+  ]);
+  const pts = [...new Map(((w?.data ?? []) as { measured_at: string; weight_kg: number }[]).map((r) => [localDate(r.measured_at, tz), Number(r.weight_kg)])).entries()].map(([date, value]) => ({ date, value }));
+  const rate = weeklyRate(pts);
+  const latest = pts.at(-1)?.value ?? null;
+  const sets = ((lifts?.data ?? []) as StrengthSet[]).map((s) => ({ ...s, weight_kg: s.weight_kg === null ? null : Number(s.weight_kg) }));
+  const thisWeek = sets.filter((s) => s.performed_on >= ws);
+  const trained = new Set([...thisWeek.map((s) => s.performed_on), ...((workouts?.data ?? []) as { performed_on: string }[]).map((r) => r.performed_on)]);
+  const byDay = new Map<string, number>();
+  for (const e of (food?.data ?? []) as { eaten_at: string; protein_g: number | null }[]) {
+    const d = localDate(e.eaten_at, tz);
+    if (d < today) byDay.set(d, (byDay.get(d) ?? 0) + Number(e.protein_g ?? 0));
+  }
+  const top = topLifts(sets, (d) => (d >= ws ? "b" : "a"), 1)[0];
+  const wear70 = (wear?.data ?? []) as { day: string; hrv_ms: number | null; resting_hr: number | null; sleep_minutes: number | null }[];
+  const scores = Array.from({ length: 7 }, (_, i) => addDays(ws, i)).filter((d) => d <= today).map((d) => readiness(wear70.filter((x) => x.day <= d), d)?.score).filter((x): x is number => typeof x === "number");
+  return bodyWeekLine({
+    kgChange: rate,
+    proteinGoal: (ng?.data as { protein_g: number | null } | null)?.protein_g ?? (latest !== null ? proteinTarget(latest) : null),
+    days: [...byDay.entries()].map(([date, protein]) => ({ date, protein, trained: trained.has(date) })),
+    liftDays: new Set(thisWeek.map((s) => s.performed_on)).size,
+    sets: thisWeek.length,
+    bestLift: top && top.trend.length === 2 ? { name: top.name, change: Math.round(top.trend[1] - top.trend[0]) } : null,
+    readinessAvg: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
+  });
+}
+
 /**
  * Everything a week's summary is built from: the week's goals and score, what
  * the household has coming up, and (for the AI version) the request to send.
@@ -80,13 +124,14 @@ export async function digestInputs(session: AppSession, opts: { ai: boolean }) {
   const ws = weekStart(today);
   const shown = (m: string) => session.isShown(m);
   const water = await waterSettings(session.supabase, session.userId);
-  const [ctx, upcoming, days, planner] = await Promise.all([
+  const [ctx, upcoming, days, planner, body] = await Promise.all([
     opts.ai ? buildAiContext(session, { subjectId: session.userId, useMedicalHistory: session.profile.ai_use_medical_history, brief: true }) : Promise.resolve(null),
     householdUpcoming(session, today),
     loadDays(session.supabase, session.userId, { tz: session.profile.timezone, today, days: 14, enabled: { medicines: shown("medicines"), food: shown("food_diary"), checkin: shown("checkin"), supplements: shown("supplements") }, waterTarget: water.target, supplementTimes: session.profile.supplement_times }),
     plannerLine(session, ws, today),
+    bodyLine(session, ws, today).catch(() => null),
   ]);
-  const plain = () => plainDigest(days.statuses.slice(-7), days.statuses.slice(-14, -7), upcoming ? upcoming.split("\n") : []) + (planner ? `\n🏔️ ${planner}` : "");
+  const plain = () => plainDigest(days.statuses.slice(-7), days.statuses.slice(-14, -7), upcoming ? upcoming.split("\n") : []) + (planner ? `\n🏔️ ${planner}` : "") + (body ? `\n💪 ${body}` : "");
   if (!ctx) return { ws, plain, request: null, usedHealth: false };
   // The same score as the Health page, so the text and the screen agree.
   const scores = (list: typeof days.statuses) => list.filter((d) => d.rings.length).map((d) => ({ date: d.date, score: dayScore(d.rings) }));
@@ -108,7 +153,7 @@ If there is little data, say so briefly and suggest one thing to start tracking.
 Start the first line with the health score if given (e.g. "Score 68, up 7 on last week").
 ${scoreLine}
 
-${planner ? `Planner this week (goals, tasks, focus, journal, chores): ${planner}\nMention it in Wins if it is positive.\n` : ""}
+${planner ? `Planner this week (goals, tasks, focus, journal, chores): ${planner}\nMention it in Wins if it is positive.\n` : ""}${body ? `Body this week (their main goal is fat loss while keeping muscle): ${body}\nUse it: praise lifting and protein consistency in Wins; if protein falls short on rest days or weight drops over 1% a week, put it in Watch with one fix.\n` : ""}
 Household items:
 ${upcoming || "(none)"}`,
     config: { systemInstruction: `${SAFETY_INSTRUCTIONS}\n\n${ctx.text}`, temperature: 0.5 },
