@@ -9,7 +9,8 @@ import { encryptSecret } from "@/lib/crypto";
 import { generate } from "@/lib/ai/gemini";
 import { GoogleGenAI } from "@google/genai";
 import { MODELS, classifyAiError, cleanGeminiKey, isPlausibleGeminiKey } from "@/lib/ai/retry";
-import { MODULE_BY_KEY, SHARE_ONLY } from "@/modules/registry";
+import { MODULES, MODULE_BY_KEY, SHARE_ONLY } from "@/modules/registry";
+import { PACKS, hiddenFor, type PackKey } from "@/modules/packs";
 import { cookies } from "next/headers";
 import { LANGS, LANG_COOKIE } from "@/lib/i18n/core";
 import type { ActionResult } from "@/lib/types";
@@ -121,6 +122,19 @@ export async function setModuleHiddenForMe(moduleKey: string, hidden: boolean): 
   if (error) return { error: "Couldn't save." };
   refreshAll();
   return { ok: true, message: hidden ? `${def.name} is off for you.` : `${def.name} is on for you.` };
+}
+
+/** Apply starter packs: show their features (and the basics), hide the rest, for me only. */
+export async function applyPacks(packs: string[]): Promise<ActionResult> {
+  const keys = packs.filter((k): k is PackKey => PACKS.some((p) => p.key === k));
+  if (!keys.length) return { error: "Pick at least one." };
+  const session = await getSession();
+  const available = MODULES.filter((m) => m.href && m.status === "available" && session.isModuleEnabled(m.key)).map((m) => m.key);
+  const { error } = await session.supabase.from("profiles").update({ hidden_modules: hiddenFor(keys, available) }).eq("id", session.userId);
+  if (error) return { error: "Couldn't save. Run the latest database update in Supabase if this keeps happening." };
+  refreshAll();
+  const shown = available.length - hiddenFor(keys, available).length;
+  return { ok: true, message: `${shown} features on for you. The rest are hidden, not deleted.` };
 }
 
 // --------------------------------------------------------------------- AI ----

@@ -208,7 +208,7 @@ export default async function BodyPage() {
         </Card>
       ) : null}
 
-      <Card className="space-y-3">
+      <Card id="basics" className="scroll-mt-20 space-y-3">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold">Your body numbers</h2>
           {medicalOn && canWrite && height ? <BodyBasicsForm ownerId={ownerId} height={height} need={{ height: false, sex: !sex, dob: !age }} /> : null}

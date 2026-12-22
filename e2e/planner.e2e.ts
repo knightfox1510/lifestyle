@@ -87,3 +87,9 @@ test("us: the week together shows the garden", async ({ page }) => {
   await expect(page.getByText("Our garden")).toBeVisible();
   await expect(page.getByRole("img", { name: /days this year/ })).toBeVisible();
 });
+
+test("my features: starter packs are offered", async ({ page }) => {
+  await page.goto("/settings/features");
+  await expect(page.getByText("Quick setup: what are you here for?")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Fat loss and strength/ })).toBeVisible();
+});
