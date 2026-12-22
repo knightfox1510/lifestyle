@@ -157,7 +157,7 @@ export default async function BodyPage() {
         items={[
           { tone: "blue", value: wRate !== null ? signed(wRate) : "–", label: t("kg a week") },
           { tone: "green", value: comp ? `${comp.leanKg}` : "–", label: t("lean kg") },
-          { tone: "yellow", value: proteinDays !== null ? `${proteinDays}/7` : "–", label: pTarget ? t("days {g} g protein", { g: pTarget }) : t("protein days") },
+          { tone: "yellow", value: proteinDays !== null ? `${proteinDays}/7` : "–", label: t("protein") },
           ...(ready ? [{ tone: "lilac" as const, value: String(ready.score), label: t("readiness") }] : []),
         ]}
       />
@@ -177,14 +177,37 @@ export default async function BodyPage() {
             {pace.needKgPerWeek !== null && pace.status !== "reached" ? <li>{t("Needs {need} kg a week; you're at {now}.", { need: signed(pace.needKgPerWeek), now: wRate !== null ? signed(wRate) : "–" })}</li> : null}
             {pace.eta ? <li>{t("At this pace you'd get there around {date}.", { date: longDate(pace.eta) })}</li> : null}
           </ul>
-          {start !== null && latest !== null && start !== target ? (
-            <div className="h-2.5 overflow-hidden rounded-full bg-surface/70" aria-hidden><div className="h-full rounded-full bg-green" style={{ width: `${Math.max(0, Math.min(100, ((start - latest) / (start - target)) * 100))}%` }} /></div>
+          {progress !== null ? (
+            <div className="flex items-center gap-2">
+              <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-surface/70" aria-hidden><div className="h-full rounded-full bg-green" style={{ width: `${progress}%` }} /></div>
+              <span className="text-[12px] tabular-nums text-fg-muted">{Math.round(progress)}%</span>
+            </div>
+          ) : null}
+          {goals?.milestones.length ? (
+            <ul className="flex flex-wrap gap-1.5" aria-label={t("Milestones")}>
+              {goals.milestones.map((ms) => {
+                const reached = latest !== null && start !== null && (start > (target ?? 0) ? latest <= ms : latest >= ms);
+                const firstHit = daily.find((d) => (start! > (target ?? 0) ? d.value <= ms : d.value >= ms));
+                return (
+                  <li key={ms} className={cx("rounded-full px-2.5 py-1 text-xs", reached ? "bg-green font-medium text-cream" : "bg-surface/70 text-fg-muted")}>
+                    {reached ? "🏁 " : ""}{ms} kg{reached && firstHit ? ` · ${shortDate(firstHit.date)}` : ""}
+                  </li>
+                );
+              })}
+            </ul>
           ) : null}
         </Card>
       ) : canWrite ? (
         <a href="#goal" className="pressable block rounded-[22px] border-[1.5px] border-dashed border-border px-4 py-3 text-[14px] font-medium">{t("Set a target weight, body fat and date to see if you're on pace →")}</a>
       ) : null}
 
+      {latest !== null ? (
+        <p className="flex flex-wrap gap-x-3 px-1 text-[13px] text-fg-muted">
+          <span>{t("Now")} <b className="font-display text-[17px] text-fg tabular-nums">{latest} kg</b></span>
+          <span>{t("7 days")} <b className="tabular-nums text-fg">{fmtDelta(delta(weekAgo))}</b></span>
+          <span>{t("30 days")} <b className="tabular-nums text-fg">{fmtDelta(delta(monthAgo))}</b></span>
+        </p>
+      ) : null}
       {canWrite ? <WeightForm ownerId={ownerId} last={latest} /> : null}
 
       {fitnessOn ? (
@@ -196,26 +219,6 @@ export default async function BodyPage() {
           <BodyMap sets={setsByMuscle(lifts, addDays(today, -27))} sex={sex} />
         </Card>
       ) : null}
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card tone="green" className="!p-3.5">
-          <p className="text-xs text-fg-muted">Current</p>
-          <p className="text-2xl font-display tabular-nums">{latest ?? "–"}<span className="text-sm font-normal text-fg-muted"> kg</span></p>
-        </Card>
-        <Card className="!p-3.5">
-          <p className="text-xs text-fg-muted">7 days</p>
-          <p className="text-2xl font-display tabular-nums">{fmtDelta(delta(weekAgo))}</p>
-        </Card>
-        <Card className="!p-3.5">
-          <p className="text-xs text-fg-muted">30 days</p>
-          <p className="text-2xl font-display tabular-nums">{fmtDelta(delta(monthAgo))}</p>
-        </Card>
-        <Card className="!p-3.5">
-          <p className="text-xs text-fg-muted">To target</p>
-          <p className="text-2xl font-display tabular-nums">{latest !== null && target !== null ? `${Math.round(Math.abs(latest - target) * 10) / 10} kg` : "–"}</p>
-          {target !== null ? <p className="text-xs text-fg-muted">target {target} kg{goals?.target_date ? ` by ${shortDate(goals.target_date)}` : ""}</p> : null}
-        </Card>
-      </div>
 
       <Card className="space-y-3">
         <div className="flex items-baseline justify-between gap-2">
@@ -258,31 +261,6 @@ export default async function BodyPage() {
         {protein ? <p className="text-xs text-fg-muted">Protein: at least {protein.rda} g a day (0.8 g/kg); {protein.active[0]}–{protein.active[1]} g when losing fat or strength training.</p> : null}
         <p className="text-xs text-fg-muted">BMI uses the cut-offs for Indian adults (overweight from 23). It doesn&apos;t see muscle, so waist ÷ height is often the better guide. Not a diagnosis.</p>
       </Card>
-
-      {progress !== null ? (
-        <Card className="space-y-3">
-          <div className="flex justify-between text-sm">
-            <span className="font-medium">Progress to {target} kg</span>
-            <span className="tabular-nums text-fg-muted">{Math.round(progress)}%</span>
-          </div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full rounded-full bg-accent" style={{ width: `${progress}%` }} />
-          </div>
-          {goals?.milestones.length ? (
-            <ul className="flex flex-wrap gap-1.5">
-              {goals.milestones.map((ms) => {
-                const reached = latest !== null && start !== null && (start > (target ?? 0) ? latest <= ms : latest >= ms);
-                const firstHit = daily.find((d) => (start! > (target ?? 0) ? d.value <= ms : d.value >= ms));
-                return (
-                  <li key={ms} className={cx("rounded-full border px-2.5 py-1 text-xs", reached ? "border-accent bg-accent-soft font-medium text-accent" : "border-border text-fg-muted")}>
-                    {reached ? "🏁 " : ""}{ms} kg{reached && firstHit ? ` · ${shortDate(firstHit.date)}` : ""}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
-        </Card>
-      ) : null}
 
       {canWrite ? <div id="goal" className="scroll-mt-20"><BodyGoalsForm ownerId={ownerId} goals={goals} current={latest} /></div> : null}
 
