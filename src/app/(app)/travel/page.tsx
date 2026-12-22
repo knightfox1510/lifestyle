@@ -7,6 +7,7 @@ import { formatDate } from "@/modules/medical/meta";
 import { daysUntil } from "@/modules/pantry/match";
 import { AddTripForm } from "./client";
 import { deleteTemplate } from "./actions";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Travel" };
 
@@ -64,7 +65,7 @@ export default async function TravelPage() {
             {templates.map((t) => (
               <li key={t.id} className="flex items-center justify-between">
                 <span>{t.name} <span className="text-fg-muted">· {t.items.length} items</span></span>
-                <form action={deleteTemplate.bind(null, t.id)}><button className={buttonClass("ghost", "sm")}>Delete</button></form>
+                <ActionForm action={deleteTemplate.bind(null, t.id)}><button className={buttonClass("ghost", "sm")}>Delete</button></ActionForm>
               </li>
             ))}
           </ul>

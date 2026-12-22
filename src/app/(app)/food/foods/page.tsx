@@ -6,6 +6,7 @@ import type { Nutrients } from "@/modules/nutrition/nutrients";
 import { FoodAmountLogger } from "../food-logger";
 import { ManualFoodCreator } from "./manual-food";
 import { deleteCustomFood, forgetFood } from "../actions";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "My foods" };
 
@@ -49,9 +50,9 @@ export default async function FoodsPage() {
                   <div className="flex items-center gap-1">
                     <Badge>{SOURCE_LABEL[f.source]}</Badge>
                     {f.barcode ? <Badge>▥ {f.barcode}</Badge> : null}
-                    <form action={deleteCustomFood.bind(null, f.id)}>
+                    <ActionForm action={deleteCustomFood.bind(null, f.id)}>
                       <button className="px-1 text-xs text-fg-muted hover:text-danger" aria-label={`Delete ${f.name}`}>✕</button>
-                    </form>
+                    </ActionForm>
                   </div>
                 </div>
                 {canLog ? (

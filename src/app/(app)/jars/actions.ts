@@ -73,16 +73,20 @@ export async function addEntry(jarId: string, input: { amount: number | string; 
   }
 }
 
-export async function deleteEntry(id: string) {
+export async function deleteEntry(id: string): Promise<ActionResult> {
   const session = await requireModule("jars");
-  await session.supabase.from("jar_entries").delete().eq("id", id);
+  const { data: rows, error } = await session.supabase.from("jar_entries").delete().eq("id", id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/jars");
+  return { ok: true };
 }
 
-export async function setJarArchived(id: string, archived: boolean) {
+export async function setJarArchived(id: string, archived: boolean): Promise<ActionResult> {
   const session = await requireModule("jars");
-  await session.supabase.from("jars").update({ archived_at: archived ? new Date().toISOString() : null }).eq("id", id);
+  const { error } = await session.supabase.from("jars").update({ archived_at: archived ? new Date().toISOString() : null }).eq("id", id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/jars");
+  return { ok: true };
 }
 
 export async function deleteJar(id: string) {

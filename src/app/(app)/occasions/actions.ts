@@ -40,10 +40,12 @@ export async function addOccasion(_: ActionResult | null, form: FormData): Promi
   return { ok: true, message: "Saved." };
 }
 
-export async function deleteOccasion(id: string) {
+export async function deleteOccasion(id: string): Promise<ActionResult> {
   const session = await requireModule("occasions");
-  await session.supabase.from("occasions").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("occasions").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/occasions");
+  return { ok: true };
 }
 
 const giftSchema = z.object({
@@ -69,16 +71,20 @@ export async function addGift(_: ActionResult | null, form: FormData): Promise<A
   return { ok: true, message: "Saved privately." };
 }
 
-export async function setGiftStatus(id: string, status: "idea" | "bought" | "given") {
+export async function setGiftStatus(id: string, status: "idea" | "bought" | "given"): Promise<ActionResult> {
   const session = await requireModule("occasions");
-  await session.supabase.from("gift_ideas").update({ status }).eq("id", id).eq("owner_id", session.userId);
+  const { error } = await session.supabase.from("gift_ideas").update({ status }).eq("id", id).eq("owner_id", session.userId);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/occasions");
+  return { ok: true };
 }
 
-export async function deleteGift(id: string) {
+export async function deleteGift(id: string): Promise<ActionResult> {
   const session = await requireModule("occasions");
-  await session.supabase.from("gift_ideas").delete().eq("id", id).eq("owner_id", session.userId);
+  const { data: rows, error } = await session.supabase.from("gift_ideas").delete().eq("id", id).eq("owner_id", session.userId).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/occasions");
+  return { ok: true };
 }
 
 const asForm = (input: Record<string, unknown>) => Object.fromEntries(Object.entries(input).map(([k, v]) => [k, v == null ? "" : v]));

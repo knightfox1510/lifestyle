@@ -493,10 +493,12 @@ export async function saveCustomFood(input: unknown): Promise<ActionResult & { i
   return { ok: true, id: res.data.id, message: "Saved to your foods." };
 }
 
-export async function deleteCustomFood(id: string) {
+export async function deleteCustomFood(id: string): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("custom_foods").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("custom_foods").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/food");
+  return { ok: true };
 }
 
 /** Copies everything from one meal on an earlier day (e.g. yesterday's breakfast) to the same meal on `toDate`. */

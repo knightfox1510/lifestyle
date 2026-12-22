@@ -10,6 +10,7 @@ import { GoalSteps } from "@/components/goals/goal-steps";
 import { AREA_BY_KEY, GOAL_AREAS, dayNum, dueLabel, goalProgress, pace } from "@/modules/goals/logic";
 import type { Goal, GoalMilestone } from "@/lib/types";
 import { deleteGoal, setGoalStatus, updateGoal } from "../actions";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Goal" };
 
@@ -71,9 +72,9 @@ export default async function GoalPage({ params }: PageProps<"/plan/[id]">) {
             onSave={updateGoal.bind(null, goal.id)}
           />
           {goal.status !== "done" ? (
-            <form action={setGoalStatus.bind(null, goal.id, goal.status === "paused" ? "active" : "paused")}>
+            <ActionForm action={setGoalStatus.bind(null, goal.id, goal.status === "paused" ? "active" : "paused")}>
               <button className={buttonClass("secondary", "sm")}>{goal.status === "paused" ? t("Resume") : t("Pause")}</button>
-            </form>
+            </ActionForm>
           ) : null}
           {isOwner ? (
             <form action={deleteGoal.bind(null, goal.id)}>

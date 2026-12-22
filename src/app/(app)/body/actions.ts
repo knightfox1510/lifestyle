@@ -53,10 +53,12 @@ export async function logBodyMetric(_: ActionResult | null, form: FormData): Pro
   return { ok: true, message: "Saved." };
 }
 
-export async function deleteBodyMetric(id: string) {
+export async function deleteBodyMetric(id: string): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("body_metrics").delete().eq("id", id).eq("owner_id", session.userId);
+  const { data: rows, error } = await session.supabase.from("body_metrics").delete().eq("id", id).eq("owner_id", session.userId).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/body");
+  return { ok: true };
 }
 
 const goalsSchema = z.object({

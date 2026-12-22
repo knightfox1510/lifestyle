@@ -86,3 +86,17 @@ test("strength: log sets and see the body map", async ({ page }) => {
   await expectToast(page, /2 sets logged/);
   await expect(page.getByText("Sets by muscle").first()).toBeVisible();
 });
+
+test("a quick delete that can't reach the server says so", async ({ page, context }) => {
+  await page.goto("/body/strength");
+  await page.getByLabel("Exercise", { exact: true }).fill("Plank");
+  await page.getByLabel("Reps", { exact: true }).fill("1");
+  await page.getByLabel("Sets", { exact: true }).fill("1");
+  await page.getByRole("button", { name: "Log sets" }).click();
+  await expectToast(page, /Set logged/);
+  await page.reload();
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Delete set" }).first().click();
+  await expectToast(page, /didn't work/);
+  await context.setOffline(false);
+});

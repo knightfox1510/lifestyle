@@ -7,6 +7,7 @@ import { occasionInfo } from "@/modules/occasions/logic";
 import { GiftForm, OccasionForm } from "./client";
 import { deleteGift, deleteOccasion, setGiftStatus, updateGift, updateOccasion } from "./actions";
 import { EditRecord } from "@/components/edit-record";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Occasions & gifts" };
 
@@ -55,7 +56,7 @@ export default async function OccasionsPage() {
                       values={{ title: x.title, kind: x.kind, date: `${x.year ?? new Date().getFullYear()}-${String(x.month).padStart(2, "0")}-${String(x.day).padStart(2, "0")}`, person: x.person, remind_days_before: x.remind_days_before, year_known: x.year != null, recurring: x.recurring, notes: x.notes }}
                       onSave={updateOccasion.bind(null, x.id)}
                     />
-                    <form action={deleteOccasion.bind(null, x.id)}><button className="px-1 text-xs text-fg-muted hover:text-danger" aria-label={`Delete ${x.title}`}>✕</button></form>
+                    <ActionForm action={deleteOccasion.bind(null, x.id)}><button className="px-1 text-xs text-fg-muted hover:text-danger" aria-label={`Delete ${x.title}`}>✕</button></ActionForm>
                   </div>
                 </div>
               </Card>
@@ -81,9 +82,9 @@ export default async function OccasionsPage() {
                 </span>
                 <span className="flex items-center gap-1">
                   {(["idea", "bought", "given"] as const).map((s) => (
-                    <form key={s} action={setGiftStatus.bind(null, gi.id, s)}>
+                    <ActionForm key={s} action={setGiftStatus.bind(null, gi.id, s)}>
                       <button className={`rounded-full px-2 py-0.5 text-xs ${gi.status === s ? "bg-accent text-accent-fg" : "bg-surface-2 text-fg-muted"}`}>{s}</button>
-                    </form>
+                    </ActionForm>
                   ))}
                   <EditRecord
                     fields={[
@@ -97,7 +98,7 @@ export default async function OccasionsPage() {
                     values={{ for_person: gi.for_person, idea: gi.idea, occasion_id: gi.occasion_id, price: gi.price, url: gi.url, notes: gi.notes }}
                     onSave={updateGift.bind(null, gi.id)}
                   />
-                  <form action={deleteGift.bind(null, gi.id)}><button className={buttonClass("ghost", "sm")} aria-label="Delete idea">✕</button></form>
+                  <ActionForm action={deleteGift.bind(null, gi.id)}><button className={buttonClass("ghost", "sm")} aria-label="Delete idea">✕</button></ActionForm>
                 </span>
               </li>
             ))}

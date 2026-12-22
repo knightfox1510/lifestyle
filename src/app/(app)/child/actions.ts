@@ -75,22 +75,28 @@ export async function logChild(_: ActionResult | null, form: FormData): Promise<
   return { ok: true, message: "Logged." };
 }
 
-export async function startSleep(dependentId: string) {
+export async function startSleep(dependentId: string): Promise<ActionResult> {
   const session = await requireModule("child");
-  await session.supabase.from("child_logs").insert({ dependent_id: dependentId, household_id: session.household.id, logged_by: session.userId, kind: "sleep" });
+  const { error } = await session.supabase.from("child_logs").insert({ dependent_id: dependentId, household_id: session.household.id, logged_by: session.userId, kind: "sleep" });
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/child");
+  return { ok: true };
 }
 
-export async function endSleep(logId: string) {
+export async function endSleep(logId: string): Promise<ActionResult> {
   const session = await requireModule("child");
-  await session.supabase.from("child_logs").update({ ended_at: new Date().toISOString() }).eq("id", logId).eq("household_id", session.household.id);
+  const { error } = await session.supabase.from("child_logs").update({ ended_at: new Date().toISOString() }).eq("id", logId).eq("household_id", session.household.id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/child");
+  return { ok: true };
 }
 
-export async function deleteChildLog(id: string) {
+export async function deleteChildLog(id: string): Promise<ActionResult> {
   const session = await requireModule("child");
-  await session.supabase.from("child_logs").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("child_logs").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/child");
+  return { ok: true };
 }
 
 export async function setVaccineGiven(id: string, given: boolean, form: FormData) {
@@ -119,10 +125,12 @@ export async function addVaccine(_: ActionResult | null, form: FormData): Promis
   return { ok: true, message: "Added." };
 }
 
-export async function deleteVaccine(id: string) {
+export async function deleteVaccine(id: string): Promise<ActionResult> {
   const session = await requireModule("child");
-  await session.supabase.from("vaccinations").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("vaccinations").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/child");
+  return { ok: true };
 }
 
 const growthSchema = z.object({
@@ -207,8 +215,10 @@ export async function updateGrowth(id: string, input: Record<string, unknown>): 
   return { ok: true, message: "Saved." };
 }
 
-export async function deleteGrowth(id: string) {
+export async function deleteGrowth(id: string): Promise<ActionResult> {
   const session = await requireModule("child");
-  await session.supabase.from("growth_records").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("growth_records").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/child");
+  return { ok: true };
 }

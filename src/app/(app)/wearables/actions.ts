@@ -83,10 +83,12 @@ export async function createIngestToken(label: string): Promise<ActionResult & {
   return { ok: true, token };
 }
 
-export async function revokeIngestToken(id: string) {
+export async function revokeIngestToken(id: string): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("ingest_tokens").delete().eq("id", id).eq("user_id", session.userId);
+  const { data: rows, error } = await session.supabase.from("ingest_tokens").delete().eq("id", id).eq("user_id", session.userId).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   revalidatePath("/wearables");
+  return { ok: true };
 }
 
 const weightSchema = z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), at: z.iso.datetime({ offset: true }), weight_kg: z.number().min(20).max(350) });

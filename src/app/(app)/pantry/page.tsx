@@ -12,6 +12,7 @@ import { deletePantryItem, setExpiry, setOpened, updatePantryItem } from "./acti
 import { EditRecord } from "@/components/edit-record";
 import { GROCERY_CATEGORIES } from "@/lib/types";
 import { PantryItemActions } from "./item-actions";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Pantry" };
 
@@ -108,16 +109,16 @@ export default async function PantryPage() {
                           <details className="relative">
                             <summary className={cx(buttonClass("ghost", "sm"), "list-none")}>⋯</summary>
                             <div className="absolute right-0 z-10 mt-1 w-56 space-y-2 rounded-xl border border-border bg-surface p-3 shadow-lg">
-                              <form action={setExpiry.bind(null, i.id)} className="flex gap-1">
+                              <ActionForm action={setExpiry.bind(null, i.id)} className="flex gap-1">
                                 <input type="date" name="expires_on" defaultValue={i.expires_on ?? ""} className="h-8 flex-1 rounded-lg border border-border bg-surface px-2 text-sm" aria-label="Expiry date" />
                                 <button className={buttonClass("secondary", "sm")}>Set</button>
-                              </form>
-                              <form action={setOpened.bind(null, i.id, !i.opened)}>
+                              </ActionForm>
+                              <ActionForm action={setOpened.bind(null, i.id, !i.opened)}>
                                 <button className="text-sm">{i.opened ? "Mark unopened" : "Mark opened"}</button>
-                              </form>
-                              <form action={deletePantryItem.bind(null, i.id)}>
+                              </ActionForm>
+                              <ActionForm action={deletePantryItem.bind(null, i.id)}>
                                 <button className="text-sm text-danger">Remove</button>
-                              </form>
+                              </ActionForm>
                             </div>
                           </details>
                         </div>

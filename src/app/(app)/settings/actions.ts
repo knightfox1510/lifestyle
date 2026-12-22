@@ -70,19 +70,24 @@ export async function createInvite(): Promise<ActionResult & { code?: string }> 
   return { ok: true, code: data as string };
 }
 
-export async function revokeInvite(inviteId: string) {
+export async function revokeInvite(inviteId: string): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("invites").delete().eq("id", inviteId).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("invites").delete().eq("id", inviteId).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   revalidatePath("/settings/household");
+  return { ok: true };
 }
 
-export async function removeMember(userId: string) {
+export async function removeMember(userId: string): Promise<ActionResult> {
   const session = await getSession();
-  if (session.me.role !== "owner" || userId === session.userId) return;
+  if (session.me.role !== "owner" || userId === session.userId) return { error: "Only the household owner can remove members." };
   // Revoke shares in both directions before removing.
-  await session.supabase.from("module_shares").delete().eq("owner_id", session.userId).eq("grantee_id", userId);
-  await session.supabase.from("household_members").delete().eq("household_id", session.household.id).eq("user_id", userId);
+  const { error: error1 } = await session.supabase.from("module_shares").delete().eq("owner_id", session.userId).eq("grantee_id", userId);
+  if (error1) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
+  const { error: error2 } = await session.supabase.from("household_members").delete().eq("household_id", session.household.id).eq("user_id", userId);
+  if (error2) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshAll();
+  return { ok: true };
 }
 
 export async function leaveHousehold() {
@@ -206,13 +211,16 @@ export async function saveGeminiKey(_: ActionResult | null, form: FormData): Pro
   return { ok: true, message: "Key saved. Your household now uses its own Gemini key." };
 }
 
-export async function removeGeminiKey() {
+export async function removeGeminiKey(): Promise<ActionResult> {
   const session = await getSession();
-  if (session.me.role !== "owner") return;
+  if (session.me.role !== "owner") return { error: "Only the household owner can remove the key." };
   const admin = createAdminClient();
-  await admin.from("household_secrets").delete().eq("household_id", session.household.id);
-  await admin.from("households").update({ has_custom_ai_key: false }).eq("id", session.household.id);
+  const { error: error1 } = await admin.from("household_secrets").delete().eq("household_id", session.household.id);
+  if (error1) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
+  const { error: error2 } = await admin.from("households").update({ has_custom_ai_key: false }).eq("id", session.household.id);
+  if (error2) return { error: "Couldn't save that. Try again." };
   refreshAll();
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------- sharing ----

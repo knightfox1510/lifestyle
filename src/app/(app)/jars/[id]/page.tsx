@@ -10,6 +10,7 @@ import { JarCelebrate } from "@/components/jars/jar-celebrate";
 import { balance, formatMoney, jarPct } from "@/modules/jars/logic";
 import type { Jar, JarEntry } from "@/lib/types";
 import { deleteEntry, deleteJar, setJarArchived, updateJar } from "../actions";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Jar" };
 
@@ -64,9 +65,9 @@ export default async function JarPage({ params }: PageProps<"/jars/[id]">) {
             values={{ name: jar.name, emoji: jar.emoji, target: jar.target, target_date: jar.target_date, remind_day: jar.remind_day, remind_amount: jar.remind_amount }}
             onSave={updateJar.bind(null, jar.id)}
           />
-          <form action={setJarArchived.bind(null, jar.id, !jar.archived_at)}>
+          <ActionForm action={setJarArchived.bind(null, jar.id, !jar.archived_at)}>
             <button className={buttonClass("secondary", "sm")}>{jar.archived_at ? t("Bring back") : t("Put away")}</button>
-          </form>
+          </ActionForm>
           {isOwner ? (
             <form action={deleteJar.bind(null, jar.id)}>
               <button className={buttonClass("danger", "sm")}>{t("Delete jar")}</button>
@@ -89,9 +90,9 @@ export default async function JarPage({ params }: PageProps<"/jars/[id]">) {
                 </span>
                 <span className={`shrink-0 font-medium tabular ${e.amount < 0 ? "text-danger" : ""}`}>{e.amount > 0 ? "+" : "−"}{money(Math.abs(e.amount))}</span>
                 {canWrite ? (
-                  <form action={deleteEntry.bind(null, e.id)}>
+                  <ActionForm action={deleteEntry.bind(null, e.id)}>
                     <button aria-label={t("Remove this entry")} className="pressable grid size-8 place-items-center rounded-full text-fg-muted hover:bg-surface-2"><X className="size-4" aria-hidden /></button>
-                  </form>
+                  </ActionForm>
                 ) : null}
               </li>
             ))}

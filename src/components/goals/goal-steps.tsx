@@ -13,6 +13,7 @@ import { Burst } from "@/components/goals/burst";
 import { goalProgress } from "@/modules/goals/logic";
 import type { Goal, GoalMilestone } from "@/lib/types";
 import { addMilestone, deleteMilestone, toggleMilestone, updateMilestone } from "@/app/(app)/plan/actions";
+import { ActionForm } from "@/components/action-form";
 
 type Step = Pick<GoalMilestone, "id" | "title" | "due_date" | "done_at" | "position">;
 
@@ -98,11 +99,11 @@ export function GoalSteps({ goal, steps, canWrite, dueText }: { goal: Pick<Goal,
                     values={{ title: m.title, due_date: m.due_date }}
                     onSave={updateMilestone.bind(null, m.id)}
                   />
-                  <form action={deleteMilestone.bind(null, m.id)}>
+                  <ActionForm action={deleteMilestone.bind(null, m.id)}>
                     <button className="grid size-8 place-items-center rounded-full text-fg-muted hover:bg-surface-2 hover:text-danger" aria-label={t("Delete step")}>
                       <Trash2 className="size-4" aria-hidden />
                     </button>
-                  </form>
+                  </ActionForm>
                 </span>
               ) : null}
             </li>

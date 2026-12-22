@@ -9,6 +9,7 @@ import { BulkImport } from "./bulk-import";
 import { MenuGrabber } from "./menu-grabber";
 import { deletePlace, toggleFavoritePlace, updateOrder, updatePlace } from "./actions";
 import { EditRecord } from "@/components/edit-record";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Takeout & dining" };
 
@@ -68,12 +69,12 @@ export default async function DiningPage() {
                         values={{ name: pl.name, cuisine: pl.cuisine, area: pl.area, mode: pl.mode, order_via: pl.order_via, notes: pl.notes }}
                         onSave={updatePlace.bind(null, pl.id)}
                       />
-                      <form action={toggleFavoritePlace.bind(null, pl.id, !pl.favorite)}>
+                      <ActionForm action={toggleFavoritePlace.bind(null, pl.id, !pl.favorite)}>
                         <button className={buttonClass("ghost", "sm")} aria-label={pl.favorite ? "Unfavourite" : "Favourite"}>{pl.favorite ? "★" : "☆"}</button>
-                      </form>
-                      <form action={deletePlace.bind(null, pl.id)}>
+                      </ActionForm>
+                      <ActionForm action={deletePlace.bind(null, pl.id)}>
                         <button className={buttonClass("ghost", "sm")} aria-label={`Delete ${pl.name}`}>✕</button>
-                      </form>
+                      </ActionForm>
                     </div>
                   </div>
                   <PlaceMenu placeId={pl.id} placeName={pl.name} dishes={list} members={members} me={session.userId} canLog={canLog} />

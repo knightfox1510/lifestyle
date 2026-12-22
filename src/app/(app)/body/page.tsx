@@ -15,6 +15,7 @@ import { Block, StatChips } from "@/components/blocks";
 import { BodyMap } from "@/components/body/body-map";
 import { composition, goalPace, proteinTarget, readiness, recompVerdict, weeklyRate } from "@/modules/body/recomp";
 import { setsByMuscle, type StrengthSet } from "@/modules/body/muscles";
+import { ActionForm } from "@/components/action-form";
 
 const BODY_FIELDS: EditField[] = [
   { name: "when", label: "Date & time", type: "datetime-local" },
@@ -352,9 +353,9 @@ export default async function BodyPage() {
                   <td className="text-right">{x.thigh_cm ?? "–"}</td>
                   <td className="text-right">
                     {isOwner ? (
-                      <form action={deleteBodyMetric.bind(null, x.id)}>
+                      <ActionForm action={deleteBodyMetric.bind(null, x.id)}>
                         <button className="text-xs text-fg-muted hover:text-danger" aria-label="Delete entry">✕</button>
-                      </form>
+                      </ActionForm>
                     ) : null}
                   </td>
                 </tr>
@@ -394,9 +395,9 @@ export default async function BodyPage() {
                       />
                     ) : null}
                     {isOwner ? (
-                      <form action={deleteBodyMetric.bind(null, x.id)}>
+                      <ActionForm action={deleteBodyMetric.bind(null, x.id)}>
                         <button className="text-xs text-fg-muted hover:text-danger" aria-label="Delete entry">✕</button>
-                      </form>
+                      </ActionForm>
                     ) : null}
                   </span>
                 </li>

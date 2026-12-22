@@ -9,6 +9,7 @@ import { normalizeName } from "@/modules/pantry/match";
 import { MenuImport } from "./menu-import";
 import { deleteDish, logDish, updateDish, updateDishNutrition } from "./actions";
 import { EditRecord } from "@/components/edit-record";
+import { ActionForm } from "@/components/action-form";
 
 /** A restaurant's saved menu: search, sections, log a dish, import more. */
 export function PlaceMenu({
@@ -120,9 +121,9 @@ export function PlaceMenu({
                               values={{ name: d.name, veg: d.veg === true ? "veg" : d.veg === false ? "nonveg" : null, price: d.price, calories: d.calories, protein_g: d.protein_g, notes: d.notes ?? null }}
                               onSave={updateDish.bind(null, d.id)}
                             />
-                            <form action={deleteDish.bind(null, d.id)}>
+                            <ActionForm action={deleteDish.bind(null, d.id)}>
                               <button className="text-xs text-danger">Remove from menu</button>
-                            </form>
+                            </ActionForm>
                           </div>
                         </details>
                       </span>

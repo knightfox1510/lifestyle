@@ -7,6 +7,7 @@ import { daysUntil } from "@/modules/pantry/match";
 import { TaskForm } from "./task-form";
 import { addTemplate, deleteTask, markDone, updateTask } from "./actions";
 import { EditRecord } from "@/components/edit-record";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Home maintenance" };
 
@@ -45,9 +46,9 @@ export default async function MaintenancePage() {
           <p className="mb-2 text-sm font-medium">Quick add common tasks</p>
           <div className="flex flex-wrap gap-1.5">
             {templates.map(([title, cat, days]) => (
-              <form key={title} action={addTemplate.bind(null, title, cat, days)}>
+              <ActionForm key={title} action={addTemplate.bind(null, title, cat, days)}>
                 <button className="rounded-full border border-border px-3 py-1 text-sm hover:bg-surface-2">+ {title} <span className="text-fg-muted">· {days}d</span></button>
-              </form>
+              </ActionForm>
             ))}
           </div>
         </Card>
@@ -78,10 +79,10 @@ export default async function MaintenancePage() {
                           {d < 0 ? `overdue ${-d}d` : d === 0 ? "due today" : `due in ${d}d`}
                         </Badge>
                       ) : null}
-                      <form action={markDone.bind(null, x.id)} className="flex items-center gap-1">
+                      <ActionForm action={markDone.bind(null, x.id)} className="flex items-center gap-1">
                         <input name="cost" type="number" min={0} placeholder="₹ cost" aria-label="Cost" className="h-8 w-20 rounded-lg border border-border bg-surface px-2 text-sm" />
                         <button className={buttonClass("primary", "sm")}>Done</button>
-                      </form>
+                      </ActionForm>
                       <EditRecord
                         fields={[
                           { name: "title", label: "Task", type: "text", maxLength: 120 },
@@ -96,9 +97,9 @@ export default async function MaintenancePage() {
                         values={{ title: x.title, category: x.category, interval_days: x.interval_days, last_done_on: x.last_done_on, next_due_on: x.next_due_on, remind_days_before: x.remind_days_before, vendor: x.vendor, notes: x.notes }}
                         onSave={updateTask.bind(null, x.id)}
                       />
-                      <form action={deleteTask.bind(null, x.id)}>
+                      <ActionForm action={deleteTask.bind(null, x.id)}>
                         <button className="px-1 text-xs text-fg-muted hover:text-danger" aria-label={`Delete ${x.title}`}>✕</button>
-                      </form>
+                      </ActionForm>
                     </div>
                   </div>
                 </Card>

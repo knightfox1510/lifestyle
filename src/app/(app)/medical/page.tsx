@@ -7,6 +7,7 @@ import { AddEventForm } from "./add-event-form";
 import { endMedicalEvent, setEventIncludeInAi } from "./actions";
 import { EventActions } from "./record-actions";
 import { todayIn } from "@/lib/dates";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Medical timeline" };
 
@@ -120,15 +121,15 @@ export default async function MedicalTimelinePage({ searchParams }: PageProps<"/
                     ) : null}
                     {canWrite ? (
                       <EventActions event={e} ownerId={ownerId} relatable={relatableOptions} canDelete={isOwner || e.created_by === session.userId}>
-                        <form action={setEventIncludeInAi.bind(null, e.id, ownerId, !e.include_in_ai)}>
+                        <ActionForm action={setEventIncludeInAi.bind(null, e.id, ownerId, !e.include_in_ai)}>
                           <button className="rounded-lg px-2 py-1 text-xs text-fg-muted hover:bg-surface-2">
                             {e.include_in_ai ? "Hide from AI" : "Use in AI"}
                           </button>
-                        </form>
+                        </ActionForm>
                         {e.ongoing ? (
-                          <form action={endMedicalEvent.bind(null, e.id, ownerId)}>
+                          <ActionForm action={endMedicalEvent.bind(null, e.id, ownerId)}>
                             <button className="rounded-lg px-2 py-1 text-xs text-fg-muted hover:bg-surface-2">Mark ended today</button>
-                          </form>
+                          </ActionForm>
                         ) : null}
                       </EventActions>
                     ) : null}

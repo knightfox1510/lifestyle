@@ -32,12 +32,23 @@ wearable data, a week of meals, goals, tasks, jars, journal, chores, a medicine)
 CI now runs the browser tests on every push against a throwaway local Supabase (`e2e-local` job,
 `supabase/config.toml`), so they're no longer skipped.
 
-## Still open (not fixed here)
+## Second pass: the open items
 
-- **About 90 smaller server actions return nothing**, mostly delete and toggle buttons used as plain
-  form actions (for example deleting a workout, a body reading, a set or a photo). If one fails (offline
-  or no permission), the button just does nothing; nothing is lost, but nothing says so. Worth moving to
-  the same "returns a result, shows a toast" pattern over time.
-- **Realtime** (live grocery list updates) wasn't tested: the local stack ran without it.
-- **AI features** were checked only for the "no key" path; real answers need a Gemini key.
-- **Push notifications** were checked up to the point of sending; real delivery needs VAPID keys and a phone.
+- **Every quick action now reports failure.** 72 server actions that returned nothing (deletes, archives,
+  toggles, "mark done", widget layout, sharing settings, and more) now check the database result and
+  return an error when it didn't work; deletes also check that a row was actually removed. The ~90
+  buttons that used them as plain form actions now use `ActionForm` (`src/components/action-form.tsx`),
+  which shows the error, or a connection message when the request can't be sent. The few client
+  buttons that called them directly (watchlist progress and ratings, pantry staple and swipe-delete,
+  packing ticks, "Start watching") check the result too.
+- Checked live: deleting a set works; the same delete offline says "That didn't work. Check your
+  connection"; deleting from a stale second tab says it may already be gone; archiving a jar works.
+  A browser test covers the offline case.
+- **Realtime** tested: two tabs on the grocery list, an item added in one shows up in the other
+  without a reload.
+
+## Still open
+
+- **AI answers** need a Gemini key; only the "no key" path could be tested here.
+- **Push delivery** needs the notification (VAPID) keys and a real phone; the reminders were tested up to
+  the point of sending.

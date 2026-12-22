@@ -39,7 +39,7 @@ export function PantryItemActions({ id, staple, runningLow, groceriesOn }: { id:
         title={staple ? t("Staple: always re-added to the list when it runs out") : t("Mark as a staple")}
         aria-label={staple ? t("Remove from staples") : t("Mark as a staple")}
         className={cx("pressable grid size-9 place-items-center rounded-full", staple ? "text-sun" : "text-fg-muted hover:bg-surface-2")}
-        onClick={() => start(async () => { await setStaple(id, !staple); toast(staple ? t("No longer a staple") : t("Staple: always re-added to the list when it runs out")); })}
+        onClick={() => start(async () => { const r = await setStaple(id, !staple); if (r.error) return void toast(r.error, { tone: "error" }); toast(staple ? t("No longer a staple") : t("Staple: always re-added to the list when it runs out")); })}
       >
         <Star className={cx("size-4", staple && "fill-current")} aria-hidden />
       </button>

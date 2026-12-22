@@ -82,17 +82,21 @@ export async function addMedicalEvent(_: ActionResult | null, form: FormData): P
   return { ok: true, message: "Added to the timeline." };
 }
 
-export async function setEventIncludeInAi(eventId: string, ownerId: string, include: boolean) {
+export async function setEventIncludeInAi(eventId: string, ownerId: string, include: boolean): Promise<ActionResult> {
   const session = await requireWrite(ownerId);
-  await session.supabase.from("medical_events").update({ include_in_ai: include }).eq("id", eventId);
+  const { error } = await session.supabase.from("medical_events").update({ include_in_ai: include }).eq("id", eventId);
+  if (error) return { error: "Couldn't save that. Try again." };
   refresh();
+  return { ok: true };
 }
 
-export async function endMedicalEvent(eventId: string, ownerId: string) {
+export async function endMedicalEvent(eventId: string, ownerId: string): Promise<ActionResult> {
   const session = await requireWrite(ownerId);
   const today = todayIn(session.profile.timezone);
-  await session.supabase.from("medical_events").update({ ongoing: false, end_date: today }).eq("id", eventId);
+  const { error } = await session.supabase.from("medical_events").update({ ongoing: false, end_date: today }).eq("id", eventId);
+  if (error) return { error: "Couldn't save that. Try again." };
   refresh();
+  return { ok: true };
 }
 
 /** Edits any timeline entry, including ones read from papers. */
@@ -219,23 +223,27 @@ export async function createMedicalDocument(input: z.input<typeof documentSchema
   }
 }
 
-export async function setDocumentIncludeInAi(documentId: string, ownerId: string, include: boolean) {
+export async function setDocumentIncludeInAi(documentId: string, ownerId: string, include: boolean): Promise<ActionResult> {
   const session = await requireWrite(ownerId);
-  await session.supabase.from("medical_documents").update({ include_in_ai: include }).eq("id", documentId);
+  const { error } = await session.supabase.from("medical_documents").update({ include_in_ai: include }).eq("id", documentId);
+  if (error) return { error: "Couldn't save that. Try again." };
   refresh();
+  return { ok: true };
 }
 
-export async function deleteMedicalDocument(documentId: string) {
+export async function deleteMedicalDocument(documentId: string): Promise<ActionResult> {
   const session = await getSession();
   const { data } = await session.supabase
     .from("medical_documents")
     .select("storage_path, owner_id")
     .eq("id", documentId)
     .maybeSingle();
-  if (!data || data.owner_id !== session.userId) return;
+  if (!data || data.owner_id !== session.userId) return { error: "Only the person who uploaded it can delete it." };
   await session.supabase.storage.from("medical-documents").remove([data.storage_path]);
-  await session.supabase.from("medical_documents").delete().eq("id", documentId);
+  const { data: rows, error } = await session.supabase.from("medical_documents").delete().eq("id", documentId).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refresh();
+  return { ok: true };
 }
 
 /** Saves the AI-proposed timeline entries and lab values the user ticked. */
@@ -328,10 +336,12 @@ export async function addLabResult(_: ActionResult | null, form: FormData): Prom
   return { ok: true, message: "Result added." };
 }
 
-export async function setLabIncludeInAi(id: string, ownerId: string, include: boolean) {
+export async function setLabIncludeInAi(id: string, ownerId: string, include: boolean): Promise<ActionResult> {
   const session = await requireWrite(ownerId);
-  await session.supabase.from("lab_results").update({ include_in_ai: include }).eq("id", id);
+  const { error } = await session.supabase.from("lab_results").update({ include_in_ai: include }).eq("id", id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refresh();
+  return { ok: true };
 }
 
 /** Fixes a lab value (e.g. one AI misread), re-checking it against the reference range. */

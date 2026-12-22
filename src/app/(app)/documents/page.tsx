@@ -9,6 +9,7 @@ import { DocForm } from "./doc-form";
 import { deleteDocument, updateDocument } from "./actions";
 import { EditRecord } from "@/components/edit-record";
 import { VAULT_DOC_TYPES } from "@/lib/types";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Documents" };
 
@@ -67,9 +68,9 @@ export default async function DocumentsPage() {
                         />
                       ) : null}
                       {d.owner_id === session.userId || d.scope === "household" ? (
-                        <form action={deleteDocument.bind(null, d.id)}>
+                        <ActionForm action={deleteDocument.bind(null, d.id)}>
                           <button className="px-1 text-xs text-fg-muted hover:text-danger" aria-label={`Delete ${d.title}`}>✕</button>
-                        </form>
+                        </ActionForm>
                       ) : null}
                     </div>
                   </div>

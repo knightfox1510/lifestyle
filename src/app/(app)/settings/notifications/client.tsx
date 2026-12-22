@@ -62,7 +62,8 @@ export function PushToggle({ vapidKey }: { vapidKey: string }) {
     const reg = await navigator.serviceWorker.getRegistration();
     const sub = await reg?.pushManager.getSubscription();
     if (sub) {
-      await removePushSubscription(sub.endpoint);
+      // Stop the phone's subscription even if the server copy couldn't be removed: no more pushes either way.
+      await removePushSubscription(sub.endpoint).catch(() => undefined);
       await sub.unsubscribe();
     }
     setState("off");

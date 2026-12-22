@@ -3,6 +3,7 @@ import { Card, PageHeader, buttonClass } from "@/components/ui";
 import { DEFAULT_WIDGETS, WIDGETS, WIDGET_BY_KEY } from "@/modules/widgets";
 import type { UserWidget, WidgetSize } from "@/lib/types";
 import { addWidget, moveWidget, removeWidget, resetWidgets, resizeWidget } from "../widget-actions";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Customize home" };
 
@@ -47,14 +48,14 @@ export default async function CustomizePage() {
                   <div className="flex items-center gap-1">
                     <div className="flex rounded-lg bg-surface-2 p-0.5" role="group" aria-label="Size">
                       {SIZES.map((s) => (
-                        <form key={s.value} action={resizeWidget.bind(null, w.key, s.value)}>
+                        <ActionForm key={s.value} action={resizeWidget.bind(null, w.key, s.value)}>
                           <button
                             aria-pressed={w.size === s.value}
                             className={`h-7 w-7 rounded-md text-xs ${w.size === s.value ? "bg-surface font-semibold shadow-sm" : "text-fg-muted"}`}
                           >
                             {s.label}
                           </button>
-                        </form>
+                        </ActionForm>
                       ))}
                     </div>
                     <form action={moveWidget.bind(null, w.key, -1)}>
@@ -63,9 +64,9 @@ export default async function CustomizePage() {
                     <form action={moveWidget.bind(null, w.key, 1)}>
                       <button disabled={i === current.length - 1} aria-label="Move down" className={buttonClass("ghost", "sm")}>↓</button>
                     </form>
-                    <form action={removeWidget.bind(null, w.key)}>
+                    <ActionForm action={removeWidget.bind(null, w.key)}>
                       <button className={buttonClass("danger", "sm")}>Remove</button>
-                    </form>
+                    </ActionForm>
                   </div>
                 </li>
               );
@@ -83,9 +84,9 @@ export default async function CustomizePage() {
                     <p className="text-sm font-medium">{w.name}</p>
                     <p className="text-xs text-fg-muted">{w.description}</p>
                   </div>
-                  <form action={addWidget.bind(null, w.key)}>
+                  <ActionForm action={addWidget.bind(null, w.key)}>
                     <button className={buttonClass("secondary", "sm")}>Add</button>
-                  </form>
+                  </ActionForm>
                 </li>
               ))}
             </ul>
@@ -94,9 +95,9 @@ export default async function CustomizePage() {
           )}
         </Card>
 
-        <form action={resetWidgets}>
+        <ActionForm action={resetWidgets}>
           <button className={buttonClass("ghost", "sm")}>Reset to default</button>
-        </form>
+        </ActionForm>
       </div>
     </>
   );

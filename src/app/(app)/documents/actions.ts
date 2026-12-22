@@ -37,10 +37,12 @@ export async function saveDocument(_: ActionResult | null, form: FormData): Prom
   return { ok: true, message: "Saved." };
 }
 
-export async function deleteDocument(id: string) {
+export async function deleteDocument(id: string): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("documents").delete().eq("id", id);
+  const { data: rows, error } = await session.supabase.from("documents").delete().eq("id", id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/documents");
+  return { ok: true };
 }
 
 /** Edit a saved document's details (same rules as adding one). */

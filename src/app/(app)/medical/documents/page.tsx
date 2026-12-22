@@ -7,6 +7,7 @@ import { AnalyzeDocument } from "./analyze-document";
 import { deleteMedicalDocument, setDocumentIncludeInAi, updateMedicalDocument } from "../actions";
 import { EditRecord } from "@/components/edit-record";
 import { DOC_TYPES } from "@/lib/types";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Papers & reports" };
 
@@ -62,9 +63,9 @@ export default async function DocumentsPage() {
                   </a>
                   {canWrite ? <AnalyzeDocument documentId={d.id} alreadyRead={Boolean(d.ai_processed_at)} /> : null}
                   {canWrite ? (
-                    <form action={setDocumentIncludeInAi.bind(null, d.id, ownerId, !d.include_in_ai)}>
+                    <ActionForm action={setDocumentIncludeInAi.bind(null, d.id, ownerId, !d.include_in_ai)}>
                       <button className={buttonClass("ghost", "sm")}>{d.include_in_ai ? "Hide from AI" : "Use in AI"}</button>
-                    </form>
+                    </ActionForm>
                   ) : null}
                   {canWrite ? (
                     <EditRecord
@@ -82,9 +83,9 @@ export default async function DocumentsPage() {
                     />
                   ) : null}
                   {isOwner ? (
-                    <form action={deleteMedicalDocument.bind(null, d.id)}>
+                    <ActionForm action={deleteMedicalDocument.bind(null, d.id)}>
                       <button className={buttonClass("danger", "sm")}>Delete</button>
-                    </form>
+                    </ActionForm>
                   ) : null}
                 </div>
               </Card>

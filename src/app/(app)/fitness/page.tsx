@@ -16,6 +16,7 @@ import { SessionGrid, TrainingWeek } from "@/components/fitness/training-week";
 import { sessionGrid, weekSessions } from "@/modules/fitness/week";
 import { loadMeetings } from "@/lib/calendar/feed";
 import { busyBlocks } from "@/modules/calendar/day";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Fitness" };
 
@@ -142,9 +143,9 @@ export default async function FitnessPage() {
                       />
                     ) : null}
                     {ownerId === session.userId ? (
-                      <form action={deleteWorkout.bind(null, x.id)}>
+                      <ActionForm action={deleteWorkout.bind(null, x.id)}>
                         <button className="text-xs text-fg-muted hover:text-danger" aria-label="Delete workout">✕</button>
-                      </form>
+                      </ActionForm>
                     ) : null}
                   </li>
                 ))}

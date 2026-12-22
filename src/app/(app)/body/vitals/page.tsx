@@ -5,6 +5,7 @@ import { LineChart } from "@/components/charts";
 import type { BodyMetric } from "@/lib/types";
 import { VitalsForm } from "../forms";
 import { deleteBodyMetric } from "../actions";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Vitals" };
 
@@ -65,9 +66,9 @@ export default async function VitalsPage() {
                     ].filter(Boolean).join(" · ")}
                   </span>
                   {ownerId === session.userId ? (
-                    <form action={deleteBodyMetric.bind(null, r.id)}>
+                    <ActionForm action={deleteBodyMetric.bind(null, r.id)}>
                       <button className="text-xs text-fg-muted hover:text-danger" aria-label="Delete reading">✕</button>
-                    </form>
+                    </ActionForm>
                   ) : null}
                 </li>
               ))}

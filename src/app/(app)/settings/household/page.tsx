@@ -6,6 +6,7 @@ import { InviteCreator } from "./invite-creator";
 import { AiSettings, RenameHousehold } from "./forms";
 import Link from "next/link";
 import { leaveHousehold, removeMember, revokeInvite, setModuleEnabled, switchHousehold } from "../actions";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Household" };
 
@@ -56,9 +57,9 @@ export default async function HouseholdSettingsPage() {
                 <span className="flex items-center gap-2">
                   <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{m.role}</Badge>
                   {isOwner && m.user_id !== session.userId ? (
-                    <form action={removeMember.bind(null, m.user_id)}>
+                    <ActionForm action={removeMember.bind(null, m.user_id)}>
                       <button className={buttonClass("danger", "sm")}>Remove</button>
-                    </form>
+                    </ActionForm>
                   ) : null}
                 </span>
               </li>
@@ -73,9 +74,9 @@ export default async function HouseholdSettingsPage() {
                   <span className="font-mono tracking-widest">{i.code}</span>
                   <span className="flex items-center gap-2 text-xs text-fg-muted">
                     expires {new Date(i.expires_at).toLocaleDateString("en-IN")}
-                    <form action={revokeInvite.bind(null, i.id)}>
+                    <ActionForm action={revokeInvite.bind(null, i.id)}>
                       <button className="text-danger hover:underline">Revoke</button>
-                    </form>
+                    </ActionForm>
                   </span>
                 </div>
               ))}

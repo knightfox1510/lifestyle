@@ -8,6 +8,7 @@ import { formatDate } from "@/modules/medical/meta";
 import { GrowthForm, VaccineForm } from "../client";
 import { deleteGrowth, deleteVaccine, setVaccineGiven, updateGrowth, updateVaccine } from "../actions";
 import { EditRecord } from "@/components/edit-record";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Vaccinations & growth" };
 
@@ -66,9 +67,9 @@ export default async function ChildHealthPage({ searchParams }: PageProps<"/chil
                       values={{ vaccine: x.vaccine, due_on: x.due_on, given_on: x.given_on }}
                       onSave={updateVaccine.bind(null, x.id)}
                     />
-                    <form action={deleteVaccine.bind(null, x.id)}>
+                    <ActionForm action={deleteVaccine.bind(null, x.id)}>
                       <button className="px-1 text-xs text-fg-muted hover:text-danger" aria-label={`Remove ${x.vaccine}`}>✕</button>
-                    </form>
+                    </ActionForm>
                   </span>
                 </li>
               );
@@ -142,9 +143,9 @@ export default async function ChildHealthPage({ searchParams }: PageProps<"/chil
                         values={{ measured_on: x.measured_on, weight_kg: x.weight_kg, height_cm: x.height_cm, head_cm: x.head_cm }}
                         onSave={updateGrowth.bind(null, x.id)}
                       />
-                      <form action={deleteGrowth.bind(null, x.id)}>
+                      <ActionForm action={deleteGrowth.bind(null, x.id)}>
                         <button className="text-xs text-fg-muted hover:text-danger" aria-label="Delete measurement">✕</button>
-                      </form>
+                      </ActionForm>
                     </span>
                   </td>
                 </tr>

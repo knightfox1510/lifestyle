@@ -105,22 +105,28 @@ export async function toggleSupplement(supplementId: string, ownerId: string, da
   return { ok: true };
 }
 
-export async function setSupplementActive(id: string, ownerId: string, active: boolean) {
+export async function setSupplementActive(id: string, ownerId: string, active: boolean): Promise<ActionResult> {
   const session = await requireWrite(MODULE, ownerId);
-  await session.supabase.from("supplements").update({ active }).eq("id", id);
+  const { error } = await session.supabase.from("supplements").update({ active }).eq("id", id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/supplements");
+  return { ok: true };
 }
 
-export async function setSupplementAi(id: string, ownerId: string, include: boolean) {
+export async function setSupplementAi(id: string, ownerId: string, include: boolean): Promise<ActionResult> {
   const session = await requireWrite(MODULE, ownerId);
-  await session.supabase.from("supplements").update({ include_in_ai: include }).eq("id", id);
+  const { error } = await session.supabase.from("supplements").update({ include_in_ai: include }).eq("id", id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/supplements");
+  return { ok: true };
 }
 
-export async function deleteSupplement(id: string) {
+export async function deleteSupplement(id: string): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("supplements").delete().eq("id", id).eq("owner_id", session.userId);
+  const { data: rows, error } = await session.supabase.from("supplements").delete().eq("id", id).eq("owner_id", session.userId).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/supplements");
+  return { ok: true };
 }
 
 const nutrientsSchema = z

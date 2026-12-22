@@ -38,10 +38,12 @@ export async function addSets(_: ActionResult | null, form: FormData): Promise<A
   return { ok: true, message: sets === 1 ? "Set logged." : `${sets} sets logged.` };
 }
 
-export async function deleteSet(id: string) {
+export async function deleteSet(id: string): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("strength_sets").delete().eq("id", id).eq("owner_id", session.userId);
+  const { data: rows, error } = await session.supabase.from("strength_sets").delete().eq("id", id).eq("owner_id", session.userId).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/body");
+  return { ok: true };
 }
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);

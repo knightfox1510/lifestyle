@@ -35,10 +35,12 @@ export async function connectCalendar(_: ActionResult | null, form: FormData): P
   return { ok: true, message: `Connected. ${count} ${count === 1 ? "meeting" : "meetings"} today.` };
 }
 
-export async function disconnectCalendar() {
+export async function disconnectCalendar(): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("calendar_feeds").delete().eq("user_id", session.userId);
+  const { error } = await session.supabase.from("calendar_feeds").delete().eq("user_id", session.userId);
+  if (error) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   forgetCalendar(session.userId);
   revalidatePath("/settings/calendar");
   revalidatePath("/");
+  return { ok: true };
 }

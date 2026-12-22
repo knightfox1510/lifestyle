@@ -108,16 +108,20 @@ export async function saveIdeaAsRecipe(idea: unknown): Promise<ActionResult & { 
   }
 }
 
-export async function toggleFavorite(id: string, favorite: boolean) {
+export async function toggleFavorite(id: string, favorite: boolean): Promise<ActionResult> {
   const session = await requireModule("recipes");
-  await session.supabase.from("recipes").update({ favorite }).eq("id", id).eq("household_id", session.household.id);
+  const { error } = await session.supabase.from("recipes").update({ favorite }).eq("id", id).eq("household_id", session.household.id);
+  if (error) return { error: "Couldn't save that. Try again." };
   refreshModule("/recipes");
+  return { ok: true };
 }
 
-export async function deleteRecipe(id: string) {
+export async function deleteRecipe(id: string): Promise<ActionResult> {
   const session = await requireModule("recipes");
-  await session.supabase.from("recipes").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("recipes").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/recipes");
+  return { ok: true };
 }
 
 /** Adds items to the shared grocery list, skipping ones already on it (unchecked). */
@@ -177,10 +181,12 @@ export async function addToPlan(_: ActionResult | null, form: FormData): Promise
   return { ok: true, message: "Planned." };
 }
 
-export async function removeFromPlan(id: string) {
+export async function removeFromPlan(id: string): Promise<ActionResult> {
   const session = await requireModule("recipes");
-  await session.supabase.from("meal_plan").delete().eq("id", id).eq("household_id", session.household.id);
+  const { data: rows, error } = await session.supabase.from("meal_plan").delete().eq("id", id).eq("household_id", session.household.id).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/recipes");
+  return { ok: true };
 }
 
 /** Per-serving nutrition for a recipe: calculated values if available, else the typed macros. */

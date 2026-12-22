@@ -281,9 +281,11 @@ export async function addDiaryEvent(_: ActionResult | null, form: FormData): Pro
   return { ok: true, message: type === "medicine_started" ? "Event added. Add it to Medicines too for reminders." : "Event added." };
 }
 
-export async function deleteDiaryEvent(id: string) {
+export async function deleteDiaryEvent(id: string): Promise<ActionResult> {
   const session = await getSession();
-  await session.supabase.from("medical_events").delete().eq("id", id).eq("owner_id", session.userId);
+  const { data: rows, error } = await session.supabase.from("medical_events").delete().eq("id", id).eq("owner_id", session.userId).select("id");
+  if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/bladder");
   revalidatePath("/medical", "layout");
+  return { ok: true };
 }

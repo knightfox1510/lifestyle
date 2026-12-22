@@ -12,6 +12,7 @@ import { DateJump } from "@/components/date-jump";
 import { AddDiaryEvent } from "./add-event";
 import { deleteDiaryEvent } from "./actions";
 import { BladderEventRow, FluidRow } from "./entry-row";
+import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Bladder diary" };
 
@@ -134,9 +135,9 @@ export default async function BladderDiaryPage({ searchParams }: PageProps<"/bla
                   {h.details ? <p className="mt-0.5 text-fg-muted">{h.details}</p> : null}
                 </div>
                 {isOwner ? (
-                  <form action={deleteDiaryEvent.bind(null, h.id)}>
+                  <ActionForm action={deleteDiaryEvent.bind(null, h.id)}>
                     <button className="text-xs text-fg-muted hover:text-danger" aria-label={t("Delete event")}>✕</button>
-                  </form>
+                  </ActionForm>
                 ) : null}
               </li>
             ))}
