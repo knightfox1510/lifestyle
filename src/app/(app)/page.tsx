@@ -207,7 +207,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
   return (
     <PullToRefresh>
-    <div className="space-y-5">
+    <div data-wide className="space-y-5">
       <TodaySky
         hour={hour}
         kicker={past ? (isSelf ? t("Your day") : t("{person}'s day", { person: subject.display_name })) : isSelf ? `${greeting}, ${session.me.display_name}` : t("{person}'s day", { person: subject.display_name })}
@@ -249,6 +249,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </div>
         }
       />
+      {/* Wide screens: your day on the left, what's next and the people on the right. */}
+      <div className="space-y-5 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)] xl:items-start xl:gap-5 xl:space-y-0">
+      <div className="min-w-0 space-y-5">
       {isSelf && !past ? (
         <RingWatch
           date={today}
@@ -410,7 +413,6 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         </section>
       ) : null}
 
-      {isSelf && !closedToday ? <NextUp items={items} ownerId={session.userId} date={viewDate} past={past} /> : null}
 
       {past && (isSelf || dayStatus?.note) ? (
         <section className="space-y-1 rounded-[20px] bg-surface px-3 py-2 shadow-[0_0_0_1px_var(--border)]">
@@ -438,6 +440,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         </section>
       ) : null}
 
+      </div>
+      <div className="min-w-0 space-y-5">
+      {isSelf && !closedToday ? <NextUp items={items} ownerId={session.userId} date={viewDate} past={past} /> : null}
       {checkin ? <CoachCheckinCard facts={checkin.facts} t={t} /> : null}
 
       {isSelf && !past && !closedToday && Number(now.slice(0, 2)) >= 18 ? (
@@ -473,6 +478,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       ) : null}
 
       {!past ? <InstallPrompt compact /> : null}
+      </div>
+      </div>
 
       {!past ? <section className="space-y-2.5">
         <div className="flex items-baseline justify-between px-1">

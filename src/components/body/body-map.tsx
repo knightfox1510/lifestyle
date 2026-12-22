@@ -118,7 +118,8 @@ export function BodyMap({ sets, weeks = 4, footer, sex, records = [] }: { sets: 
     const read = () => setColors(readColors());
     read();
     mq.addEventListener("change", read);
-    return () => mq.removeEventListener("change", read);
+    window.addEventListener("hearth-theme", read);
+    return () => { mq.removeEventListener("change", read); window.removeEventListener("hearth-theme", read); };
   }, []);
   const perWeek = Object.fromEntries(MUSCLES.map((m) => [m, Math.round((sets[m] / weeks) * 10) / 10])) as Record<Muscle, number>;
   const back = Math.abs((((angle % 360) + 360) % 360) - 180) < 90;

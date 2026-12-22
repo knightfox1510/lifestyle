@@ -11,6 +11,7 @@ import { ServiceWorker } from "@/components/service-worker";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { isLang, LANG_COOKIE } from "@/lib/i18n/core";
 import "./globals.css";
+import { THEME_COOKIE } from "@/lib/theme";
 
 export const metadata: Metadata = {
   // Absolute URLs for the social preview image etc.
@@ -34,20 +35,25 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f3eee3" },
-    { media: "(prefers-color-scheme: dark)", color: "#14120f" },
-  ],
-};
+export async function generateViewport(): Promise<Viewport> {
+  const theme = (await cookies()).get(THEME_COOKIE)?.value;
+  return {
+    width: "device-width",
+    initialScale: 1,
+    viewportFit: "cover",
+    themeColor: theme === "light" ? "#f3eee3" : theme === "dark" ? "#14120f" : [
+      { media: "(prefers-color-scheme: light)", color: "#f3eee3" },
+      { media: "(prefers-color-scheme: dark)", color: "#14120f" },
+    ],
+  };
+}
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const c = (await cookies()).get(LANG_COOKIE)?.value;
+  const jar = await cookies();
+  const c = jar.get(LANG_COOKIE)?.value;
+  const theme = jar.get(THEME_COOKIE)?.value;
   return (
-    <html lang={isLang(c) ? c : "en"} className={`h-full antialiased ${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang={isLang(c) ? c : "en"} data-theme={theme === "light" || theme === "dark" ? theme : undefined} className={`h-full antialiased ${GeistSans.variable} ${GeistMono.variable}`}>
       <body className="min-h-full font-sans">
         {children}
         <ServiceWorker />

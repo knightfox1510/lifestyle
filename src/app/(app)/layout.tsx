@@ -16,6 +16,7 @@ import { dictFor, makeT } from "@/lib/i18n/core";
 import { VisitTracker } from "@/components/visit-tracker";
 import { AppUpdate } from "@/components/app-update";
 import { AnnouncementBanner } from "@/components/announcement";
+import { ThemeButton } from "@/components/theme-switch";
 import { addDays, todayIn } from "@/lib/dates";
 
 // Pages by feature, for the device-only "last opened" note.
@@ -82,6 +83,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             {t("Signed in as")} <span className="font-medium text-fg">{session.me.display_name}</span>
           </div>
           <div className="flex items-center gap-2">
+          <span className="hidden sm:contents"><ThemeButton /></span>
           <Link href="/search" aria-label={t("Search")} className="pressable grid size-10 shrink-0 place-items-center rounded-full border border-border bg-surface-2 text-fg-muted hover:text-fg">
             <Search className="size-[18px]" aria-hidden />
           </Link>
@@ -94,7 +96,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </header>
         {session.viewMode === "partner" && session.partner ? <PartnerViewBanner partnerName={session.partner.display_name} /> : null}
         </div>
-        <main className="mx-auto w-full max-w-4xl px-4 py-6 md:px-8">{ann ? <AnnouncementBanner a={ann} /> : null}<PageTransition>{children}</PageTransition></main>
+        <main className="mx-auto w-full max-w-4xl px-4 py-6 md:px-8 xl:has-[[data-wide]]:max-w-6xl">{ann ? <AnnouncementBanner a={ann} /> : null}<PageTransition>{children}</PageTransition></main>
       </div>
       <AppLockGate />
       <OfflineSync />
