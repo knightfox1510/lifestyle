@@ -73,3 +73,10 @@ test("Today: the year card and the plan chips are there and link on", async ({ p
   await page.getByRole("link", { name: /Plan your day|tasks today/ }).first().click();
   await page.waitForURL("**/plan/tasks");
 });
+
+test("badges: the shelf opens and shows earned and locked badges", async ({ page }) => {
+  await page.goto("/badges");
+  await expect(page.getByRole("heading", { name: /Your badges/ })).toBeVisible();
+  await expect(page.getByText("Showing up", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Week on fire" })).toBeVisible();
+});

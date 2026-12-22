@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
-import { Flame } from "lucide-react";
+import { Flame, Shield, ShieldOff } from "lucide-react";
 
 /**
  * Today's header, as in the agreed mockup: a sky with hills and the sun (the moon after dark),
  * the greeting, the date set big ("Mon. 21"), and the day's load on the right.
  * Colours come from the theme (--sky-*, --hill-*), so dark mode gets the dusk version.
  */
-export function TodaySky({ hour, kicker, weekday, day, status, side, streak, streakLabel, score, scoreLabel, nav }: {
+export function TodaySky({ hour, kicker, weekday, day, status, side, streak, streakLabel, rest = "none", restLabel, score, scoreLabel, nav }: {
   hour: number;
   /** "Good morning", or whose day it is. */
   kicker: string;
@@ -17,6 +17,9 @@ export function TodaySky({ hour, kicker, weekday, day, status, side, streak, str
   side: ReactNode;
   streak: number;
   streakLabel: string;
+  /** This week's forgiven miss: a shield while it's still there, a faded one once used. */
+  rest?: "available" | "used" | "none";
+  restLabel?: { available: string; used: string };
   score: number | null;
   scoreLabel: string;
   nav: ReactNode;
@@ -49,6 +52,11 @@ export function TodaySky({ hour, kicker, weekday, day, status, side, streak, str
           <span className="inline-flex items-center gap-1 rounded-full bg-surface/85 px-2.5 py-1 text-[13px] font-semibold tabular-nums shadow-[0_0_0_1px_var(--border)] backdrop-blur" title={streakLabel}>
             <Flame className={`size-3.5 origin-bottom text-orange ${streak > 0 ? "[animation:flick_1.8s_ease-in-out_infinite]" : "opacity-50"}`} aria-hidden />
             {streak}
+            {rest !== "none" && restLabel ? (
+              <span title={restLabel[rest]} aria-label={restLabel[rest]} className="ml-0.5 inline-flex">
+                {rest === "available" ? <Shield className="size-3.5 fill-blue/30 text-blue" aria-hidden /> : <ShieldOff className="size-3.5 text-fg-muted/60" aria-hidden />}
+              </span>
+            ) : null}
           </span>
           {score !== null ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-surface/85 px-2.5 py-1 text-[13px] font-semibold tabular-nums shadow-[0_0_0_1px_var(--border)] backdrop-blur" title={scoreLabel}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { streak, streakWithRest } from "@/lib/streak";
+import { restDay, streak, streakWithRest } from "@/lib/streak";
 import { addDays } from "@/lib/dates";
 import { dayClosed, dayScore, newMilestones, nextUp, rings, waterPace, type MilestoneStats } from "@/modules/engagement/rings";
 
@@ -61,6 +61,14 @@ describe("streaks", () => {
     expect(streakWithRest(days(TODAY, [0, 2, 4]), TODAY)).toBe(2);
     // Misses in different weeks are each forgiven (offset 2 = Tue, offset 6 = Fri of the previous week).
     expect(streakWithRest(days(TODAY, [0, 1, 3, 4, 5, 7, 8]), TODAY)).toBe(7);
+  });
+  it("knows whether this week's rest day is still there to protect the streak", () => {
+    // TODAY is a Friday: Mon..Fri are offsets 4..0.
+    expect(restDay(days(TODAY, [0, 1, 2, 3, 4, 5]), TODAY)).toBe("available");
+    expect(restDay(days(TODAY, [0, 1, 3, 4]), TODAY)).toBe("used");
+    // A gap last week doesn't use this week's.
+    expect(restDay(days(TODAY, [0, 1, 2, 3, 4, 6, 7]), TODAY)).toBe("available");
+    expect(restDay(new Set(), TODAY)).toBe("none");
   });
   it("covers yesterday when today isn't logged yet", () => {
     expect(streakWithRest(days(TODAY, [2, 3, 4]), TODAY)).toBe(3);

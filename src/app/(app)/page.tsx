@@ -22,6 +22,7 @@ import { PillIcon } from "@/components/pill-icon";
 import { MEAL_META } from "@/modules/food/meta";
 import { jointWeek, partnerHint } from "@/modules/engagement/us";
 import { activityFor, checkMilestones, recentCheers } from "@/lib/engagement";
+import { restDay } from "@/lib/streak";
 import { dayScore, missedOn, nextUp, withTasks } from "@/modules/engagement/rings";
 import { DayBars, WeekStrip } from "@/components/today/day-views";
 import { NextUp } from "@/components/today/next-up";
@@ -197,7 +198,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </>
         ) : null}
         streak={me.streak}
+        rest={restDay(me.dates, today)}
         streakLabel={t("Day streak (one rest day a week is fine)")}
+        restLabel={{ available: t("Rest day available this week: one missed day won't break the streak"), used: t("This week's rest day is used: log every day to keep the streak") }}
         score={rs.length ? score : null}
         scoreLabel={past ? t("of the day's goals") : t("of today's goals")}
         nav={
