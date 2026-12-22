@@ -288,6 +288,8 @@ export const PHRASES: Record<string, { hi: string; mr: string }> = {
   "Time to weigh in": { hi: "वज़न लेने का समय", mr: "वजन घेण्याची वेळ" },
   "Done: {task}": { hi: "हो गया: {task}", mr: "झाले: {task}" },
   "Mark {task} done": { hi: "{task} पूरा करें", mr: "{task} पूर्ण करा" },
+  "Couldn't undo. Check your connection and try again.": { hi: "पहले जैसा नहीं हो पाया। कनेक्शन देखें और फिर कोशिश करें।", mr: "पूर्ववत करता आले नाही. कनेक्शन तपासा आणि पुन्हा प्रयत्न करा." },
+  "This photo's format isn't supported here. Take it with the camera, or pick a JPEG.": { hi: "यह फ़ोटो फ़ॉर्मेट यहाँ नहीं चलता। कैमरे से लें, या JPEG चुनें।", mr: "हा फोटो फॉरमॅट इथे चालत नाही. कॅमेऱ्याने घ्या, किंवा JPEG निवडा." },
   "Plan and chores": { hi: "योजना और घरेलू काम", mr: "योजना आणि घरकामे" },
   "Steps due or late, a day still to plan and chores due (morning), and a journal prompt in the evening.": { hi: "देय या देर से कदम, योजना बनाने को बचा दिन और बाकी घरेलू काम (सुबह), और शाम को जर्नल का सुझाव।", mr: "देय किंवा उशिरा पावले, आखायचा राहिलेला दिवस आणि बाकी घरकामे (सकाळी), आणि संध्याकाळी जर्नलची आठवण." },
   "Start with one goal that matters. Give it a few steps and it shows up on Today and on your plan.": { hi: "एक ज़रूरी लक्ष्य से शुरू करें। कुछ कदम जोड़ें और वह Today और आपकी योजना में दिखेगा।", mr: "एका महत्त्वाच्या ध्येयाने सुरुवात करा. काही पावले जोडा आणि ते Today आणि तुमच्या योजनेत दिसेल." },

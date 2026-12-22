@@ -66,12 +66,13 @@ export function ChoreItem({ row }: { row: ChoreRow }) {
 /** Remove or stop a chore for good. */
 export function ChoreAdmin({ id, name }: { id: string; name: string }) {
   const t = useT();
+  const { toast } = useToast();
   const [, start] = useTransition();
   return (
     <div className="flex items-center gap-3 py-2 text-[14px]">
       <span className="min-w-0 flex-1 truncate">{name}</span>
-      <button onClick={() => start(async () => { await archiveChore(id); })} className="text-[13px] text-fg-muted hover:text-fg">{t("Stop")}</button>
-      <button onClick={() => start(async () => { await deleteChore(id); })} className="text-[13px] text-danger hover:underline">{t("Delete")}</button>
+      <button onClick={() => start(async () => { const r = await archiveChore(id); if (r.error) toast(r.error, { tone: "error" }); })} className="text-[13px] text-fg-muted hover:text-fg">{t("Stop")}</button>
+      <button onClick={() => start(async () => { const r = await deleteChore(id); if (r.error) toast(r.error, { tone: "error" }); })} className="text-[13px] text-danger hover:underline">{t("Delete")}</button>
     </div>
   );
 }

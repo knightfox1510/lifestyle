@@ -198,10 +198,10 @@ export async function restockFromGroceries(groceryIds: string[]): Promise<Action
     if (!error) added += 1;
   }
   // Clear them from the list (soft delete, like "Clear checked").
-  await session.supabase.from("grocery_items").update({ deleted_at: new Date().toISOString() }).eq("household_id", session.household.id).in("id", ids.data);
+  const { error: clearError } = await session.supabase.from("grocery_items").update({ deleted_at: new Date().toISOString() }).eq("household_id", session.household.id).in("id", ids.data);
   refreshModule("/pantry");
   refreshModule("/groceries");
-  return { ok: true, message: `${added} item${added === 1 ? "" : "s"} put in the pantry.` };
+  return { ok: true, message: `${added} item${added === 1 ? "" : "s"} put in the pantry.${clearError ? " They're still on the list: clear them there." : ""}` };
 }
 
 export async function setOpened(id: string, opened: boolean) {

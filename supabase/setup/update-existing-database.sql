@@ -835,7 +835,7 @@ create policy "workout_dismissed: own" on public.workout_dismissed for all to au
   using (owner_id = auth.uid()) with check (owner_id = auth.uid());
 
 -- ============================================================
--- 20261115000001_widgets.sql
+-- 20261115000002_widgets.sql
 -- ============================================================
 
 -- Phone widgets (iPhone WidgetKit, Android Glance). A widget can't use the

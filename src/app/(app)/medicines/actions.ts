@@ -219,10 +219,12 @@ export async function logDose(
   }
 }
 
-export async function undoDose(doseId: string, ownerId: string) {
+export async function undoDose(doseId: string, ownerId: string): Promise<ActionResult> {
   const session = await requireWrite(MODULE, ownerId);
-  await session.supabase.from("medicine_doses").delete().eq("id", doseId);
+  const { data, error } = await session.supabase.from("medicine_doses").delete().eq("id", doseId).select("id");
+  if (error || !data?.length) return { error: "Couldn't undo the dose. It's still logged." };
   refreshModule("/medicines");
+  return { ok: true };
 }
 
 /** Fix a logged dose: taken or skipped, and the time it was taken. */

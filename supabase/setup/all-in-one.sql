@@ -2486,7 +2486,7 @@ revoke all on function public.set_shopping_day(uuid, smallint) from public;
 grant execute on function public.set_shopping_day(uuid, smallint) to authenticated;
 
 -- ============================================================
--- 20261115000001_widgets.sql
+-- 20261115000002_widgets.sql
 -- ============================================================
 
 -- Phone widgets (iPhone WidgetKit, Android Glance). A widget can't use the

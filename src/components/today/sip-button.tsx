@@ -26,7 +26,7 @@ export function SipButton({ date, ownerId }: { date?: string; ownerId?: string }
           const r = await runOrQueue({ kind: "water", label: "+250 ml", args: { ml: 250, day: date, ownerId } }, () => logWater(250, date, ownerId));
           if ("queued" in r) return toast(t("+250 ml saved offline. It syncs when you're back online."), { kind: "water" });
           if (r.error) return toast(r.error, { tone: "error" });
-          toast(r.message ?? "+250 ml", { kind: "water", undo: r.id ? () => undoQuickLog("water", r.id!).then(() => router.refresh()) : undefined });
+          toast(r.message ?? "+250 ml", { kind: "water", undo: r.id ? () => undoQuickLog("water", r.id!).then((res) => { router.refresh(); return res; }) : undefined });
         })
       }
       className={cx("pressable relative z-10 grid size-11 place-items-center rounded-full bg-white text-blue shadow-[0_6px_16px_-8px_rgb(0_0_0/.5)] disabled:opacity-60", pending && "[animation:pop_.4s_ease-out]")}

@@ -20,7 +20,8 @@ export async function saveEntry(input: { date: string; body: string; mood: numbe
     const session = await requireModule("journal");
     if (date > todayIn(session.profile.timezone)) return { error: "You can't write a day that hasn't happened yet" };
     if (!body && mood === null) {
-      await session.supabase.from("journal_entries").delete().eq("owner_id", session.userId).eq("entry_date", date);
+      const { error } = await session.supabase.from("journal_entries").delete().eq("owner_id", session.userId).eq("entry_date", date);
+      if (error) return { error: dbErrorMessage(error, "Couldn't clear the entry.") };
     } else {
       const { error } = await session.supabase.from("journal_entries").upsert({ owner_id: session.userId, entry_date: date, body, mood }, { onConflict: "owner_id,entry_date" });
       if (error) return { error: dbErrorMessage(error, "Couldn't save the entry.") };

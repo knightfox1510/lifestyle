@@ -56,7 +56,8 @@ export async function renameHousehold(_: ActionResult | null, form: FormData): P
   if (!name.success) return { error: "Enter a name (max 80 characters)." };
   const session = await getSession();
   if (session.me.role !== "owner") return { error: "Only the household owner can rename it." };
-  await session.supabase.from("households").update({ name: name.data }).eq("id", session.household.id);
+  const { error } = await session.supabase.from("households").update({ name: name.data }).eq("id", session.household.id);
+  if (error) return { error: "Couldn't rename the household." };
   refreshAll();
   return { ok: true, message: "Renamed." };
 }

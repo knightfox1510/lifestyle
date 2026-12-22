@@ -6,6 +6,7 @@ import { MEDICAL_CATEGORIES, type MedicalCategory, type MedicalEvent } from "@/l
 import { AddEventForm } from "./add-event-form";
 import { endMedicalEvent, setEventIncludeInAi } from "./actions";
 import { EventActions } from "./record-actions";
+import { todayIn } from "@/lib/dates";
 
 export const metadata = { title: "Medical timeline" };
 
@@ -28,7 +29,7 @@ export default async function MedicalTimelinePage({ searchParams }: PageProps<"/
   const events = filter ? all.filter((e) => e.category === filter) : all;
   const byId = new Map(all.map((e) => [e.id, e]));
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(session.profile.timezone);
   const allergies = all.filter((e) => e.category === "allergy");
   const conditions = all.filter((e) => e.category === "condition" && (e.ongoing || !e.end_date));
   const currentMeds = all.filter((e) => e.category === "medication" && (e.ongoing || (e.end_date ?? "") >= today));

@@ -7,6 +7,7 @@ import { extractedEventSchema } from "@/lib/ai/schemas";
 import { labResultSchema } from "@/lib/ai/phase2-schemas";
 import { computeFlag } from "@/modules/medical/labs";
 import { DOC_TYPES, MEDICAL_CATEGORIES, SEVERITIES, type ActionResult } from "@/lib/types";
+import { todayIn } from "@/lib/dates";
 
 const MODULE = "medical_records";
 const optionalText = (max: number) =>
@@ -89,7 +90,7 @@ export async function setEventIncludeInAi(eventId: string, ownerId: string, incl
 
 export async function endMedicalEvent(eventId: string, ownerId: string) {
   const session = await requireWrite(ownerId);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(session.profile.timezone);
   await session.supabase.from("medical_events").update({ ongoing: false, end_date: today }).eq("id", eventId);
   refresh();
 }

@@ -17,7 +17,7 @@ test("food: add by hand, see it in the meal, delete it", async ({ page }) => {
   const name = `E2E poha ${Date.now()}`;
   await page.goto("/food");
   await page.getByRole("tab", { name: "Type it in" }).first().click();
-  await page.getByLabel("Food").first().fill(name);
+  await page.getByLabel("Food", { exact: true }).first().fill(name);
   await page.getByLabel("kcal").first().fill("250");
   await page.getByRole("button", { name: "Add", exact: true }).first().click();
   await expectToast(page, /./);
@@ -67,4 +67,22 @@ test("offline: a tap is kept, then synced when back online", async ({ page, cont
   await context.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expectToast(page, /Synced 1 offline entry/);
+});
+
+test("water: undo really removes it", async ({ page }) => {
+  await page.goto("/food");
+  await page.getByRole("button", { name: "+250 ml" }).first().click();
+  await page.getByRole("status").filter({ hasText: /\+250 ml/ }).getByRole("button", { name: "Undo" }).click();
+  await expectToast(page, /^Undone$/);
+});
+
+test("strength: log sets and see the body map", async ({ page }) => {
+  await page.goto("/body/strength");
+  await page.getByLabel("Exercise", { exact: true }).fill("Bench press");
+  await page.getByLabel("Weight (kg)", { exact: true }).fill("50");
+  await page.getByLabel("Reps", { exact: true }).fill("8");
+  await page.getByLabel("Sets", { exact: true }).fill("2");
+  await page.getByRole("button", { name: "Log sets" }).click();
+  await expectToast(page, /2 sets logged/);
+  await expect(page.getByText("Sets by muscle").first()).toBeVisible();
 });

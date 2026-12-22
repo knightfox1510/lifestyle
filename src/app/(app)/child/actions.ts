@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { errorMessage, refreshModule, requireModule } from "@/lib/guards";
-import { addDays, localInputToIso } from "@/lib/dates";
+import { addDays, localInputToIso, todayIn } from "@/lib/dates";
 import { IAP_SCHEDULE } from "@/modules/child/vaccines";
 import { CHILD_LOG_KINDS, type ActionResult } from "@/lib/types";
 
@@ -29,9 +29,13 @@ export async function addDependent(_: ActionResult | null, form: FormData): Prom
       .single();
     if (error || !data) return { error: "Couldn't add." };
     if (seed_vaccines && values.kind === "child" && values.date_of_birth) {
-      await session.supabase.from("vaccinations").insert(
+      const { error: vErr } = await session.supabase.from("vaccinations").insert(
         IAP_SCHEDULE.map((v) => ({ dependent_id: data.id, household_id: session.household.id, vaccine: v.vaccine, due_on: addDays(values.date_of_birth!, v.ageDays) })),
       );
+      if (vErr) {
+        refreshModule("/child");
+        return { ok: true, message: "Added, but the vaccine schedule didn't save. Add vaccines by hand." };
+      }
     }
   } catch (e) {
     return { error: errorMessage(e) };
@@ -94,7 +98,7 @@ export async function setVaccineGiven(id: string, given: boolean, form: FormData
   const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).safeParse(form.get("given_on"));
   await session.supabase
     .from("vaccinations")
-    .update({ given_on: given ? (date.success ? date.data : new Date().toISOString().slice(0, 10)) : null })
+    .update({ given_on: given ? (date.success ? date.data : todayIn(session.profile.timezone)) : null })
     .eq("id", id)
     .eq("household_id", session.household.id);
   refreshModule("/child");

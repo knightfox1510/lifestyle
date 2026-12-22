@@ -274,7 +274,8 @@ export async function deleteMealTemplate(id: string): Promise<ActionResult> {
 export async function undoFoodEntries(ids: string[]): Promise<ActionResult> {
   if (!z.array(z.uuid()).min(1).max(240).safeParse(ids).success) return { error: "Nothing to undo." };
   const session = await getSession();
-  await session.supabase.from("food_entries").delete().in("id", ids).eq("created_by", session.userId);
+  const { error } = await session.supabase.from("food_entries").delete().in("id", ids).eq("created_by", session.userId);
+  if (error) return { error: "Couldn't undo. Delete the entries by hand." };
   refreshModule("/food");
   return { ok: true };
 }

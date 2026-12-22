@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { Button, Textarea, cx } from "@/components/ui";
 import { useToast, haptic } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
@@ -15,6 +15,8 @@ export function EntryForm({ date, initialBody, initialMood, canWrite, dayIndex }
   const [mood, setMood] = useState<number | null>(initialMood);
   const [saved, setSaved] = useState({ body: initialBody, mood: initialMood });
   const [pending, start] = useTransition();
+  // Typing before the page has loaded its script would be mixed with the saved text when it does, so the box waits.
+  const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   const dirty = body.trim() !== saved.body.trim() || mood !== saved.mood;
   const prompts = [
     t("What went well today?"),
@@ -60,7 +62,7 @@ export function EntryForm({ date, initialBody, initialMood, canWrite, dayIndex }
       <Textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}
-        readOnly={!canWrite}
+        readOnly={!canWrite || !hydrated}
         rows={5}
         maxLength={5000}
         aria-label={t("Your entry")}

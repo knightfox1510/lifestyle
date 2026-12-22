@@ -1,0 +1,14 @@
+# Local Supabase for end-to-end tests (`supabase start`). Production runs on Supabase cloud and
+# is set up with supabase/setup/*.sql; this file only describes the throwaway local stack.
+project_id = "hearth"
+
+[api]
+port = 54321
+
+[db]
+port = 54322
+major_version = 17
+
+[auth]
+site_url = "http://localhost:3100"
+additional_redirect_urls = ["http://localhost:3100/auth/callback"]

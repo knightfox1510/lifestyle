@@ -69,8 +69,11 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
   async function undoAdded(id: number) {
     const item = added.find((x) => x.id === id);
     setAdded((xs) => xs.filter((x) => x.id !== id));
-    await item?.undo?.();
-    toast(t("Undone"));
+    const r = (await item?.undo?.().catch(() => ({ error: t("Couldn't undo. Check your connection and try again.") }))) as { error?: string } | undefined;
+    if (r?.error) {
+      toast(r.error, { tone: "error" });
+      if (item) setAdded((xs) => [...xs, item]);
+    } else toast(t("Undone"));
     getQuickLogData().then(setData);
   }
 

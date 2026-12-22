@@ -14,7 +14,7 @@ const QUICK = [
 export function QuickHealthLog({ ownerId }: { ownerId: string }) {
   const [kind, setKind] = useState<(typeof QUICK)[number]>(QUICK[0]);
   const [state, action] = useActionState(addMedicalEvent, null);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString("en-CA");
 
   return (
     <form action={action} className="space-y-2">

@@ -25,6 +25,50 @@ jobs:
           USE_ALL_IN_ONE=1 npm run test:db
           USE_UPDATE=1 npm run test:db
 
+  # The browser tests against a throwaway local Supabase (all migrations applied) and the built app.
+  # Runs on every push, no secrets needed.
+  e2e-local:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: npm ci && npx playwright install --with-deps chromium
+      - name: Start local Supabase
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,mailpit,postgres-meta
+      - name: Build and start Hearth against it
+        run: |
+          eval "$(supabase status -o env | sed 's/^/export /')"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "APP_ENCRYPTION_KEY=$(head -c 32 /dev/urandom | base64)"
+            echo "CRON_SECRET=ci"
+            echo "NEXT_PUBLIC_SITE_URL=http://localhost:3100"
+            echo "E2E_BASE_URL=http://localhost:3100"
+            echo "E2E_EMAIL=e2e-ci@example.com"
+          } >> "$GITHUB_ENV"
+      - run: npm run build
+      - run: |
+          (npx next start -p 3100 > server.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3100/login && break; sleep 1; done
+      - run: npm run test:e2e -- --trace off
+      - if: failure()
+        run: tail -100 server.log
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-local
+          path: test-results
+
   e2e:
     needs: checks
     runs-on: ubuntu-latest

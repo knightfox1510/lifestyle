@@ -204,7 +204,7 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
                 <span className="text-fg-muted">{t("No calorie goal yet")}</span>
               )}
             </p>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
               {bars.filter((b) => b.label !== "Calories").map((b) => {
                 const pct = b.goal ? Math.min(100, (b.value / b.goal) * 100) : 0;
                 return (

@@ -87,10 +87,12 @@ export async function addSubtask(parentId: string, title: string): Promise<Actio
   }
 }
 
-export async function deleteTask(id: string) {
+export async function deleteTask(id: string): Promise<ActionResult> {
   const session = await requireModule("goals");
-  await session.supabase.from("tasks").delete().eq("id", id);
+  const { data, error } = await session.supabase.from("tasks").delete().eq("id", id).select("id");
+  if (error || !data?.length) return { error: "Couldn't delete the task." };
   refreshModule("/plan");
+  return { ok: true };
 }
 
 /** Give a task a day (and optionally a start time), or take it off the day. */
