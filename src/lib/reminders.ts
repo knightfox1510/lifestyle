@@ -7,7 +7,7 @@ import { usualMealTimes } from "@/modules/food/usual-times";
 import { skipKey } from "@/modules/engagement/day-goals";
 import { refillInfo } from "@/modules/medicines/logic";
 import { retestsDue } from "@/modules/medical/labs";
-import { notifyUser } from "@/lib/push";
+import { notifyUser, type PushMessage } from "@/lib/push";
 import { addDays, dayOfWeek, localDate, localTime, startOfLocalDayIso } from "@/lib/dates";
 import { isScheduledOn } from "@/modules/medicines/logic";
 import { TIMING_LABEL, supplementRepeat, timingTimes } from "@/modules/supplements/meta";
@@ -33,7 +33,7 @@ import type { FitnessClass, Medicine, NotificationPrefs, Profile, Supplement, Wo
 /** When the weekly-goal nudge goes out (local time): early evening, still time for a walk or the gym. */
 const GOAL_NUDGE_MINUTES = 18 * 60 + 30;
 import { makeT, isLang } from "@/lib/i18n/core";
-import { WINDOW_MINUTES, dueWaterSlot, inQuietHours, inWindow, shouldRemind, toMinutes } from "@/modules/notifications/timing";
+import { WINDOW_MINUTES, dueWaterSlot, inQuietHours, inWindow, shouldRemind, toMinutes, usualCloseNudge } from "@/modules/notifications/timing";
 
 const DEFAULT_PREFS: Omit<NotificationPrefs, "user_id"> = {
   medicines: true,
@@ -111,8 +111,8 @@ async function remindUser(
   const result = { sent: 0, digests: 0 };
   // Notification text in the person's app language.
   const tr = makeT(isLang(profile.language) ? profile.language : "en");
-  const send = async (kind: string, refKey: string, title: string, body: string, url: string) => {
-    if ((await notifyUser(admin, profile.id, { kind, refKey, title, body, url })) === "sent") result.sent += 1;
+  const send = async (kind: string, refKey: string, title: string, body: string, url: string, extra?: Pick<PushMessage, "actions" | "data">) => {
+    if ((await notifyUser(admin, profile.id, { kind, refKey, title, body, url, ...extra })) === "sent") result.sent += 1;
   };
 
   // Medicine doses: always (even in quiet hours: they're time-critical).
@@ -130,14 +130,14 @@ async function remindUser(
       isScheduledOn(m, today) ? m.times.filter((t) => inWindow(time, toMinutes(t)) && !(doses ?? []).some((d: { medicine_id: string; scheduled_time: string | null }) => d.medicine_id === m.id && d.scheduled_time === t)).map((t) => ({ m, t })) : [],
     );
     for (const { m, t } of due.filter(({ m, t }) => !skippedToday.has(skipKey.dose(m.id, t)))) {
-      await send("medicine", `med:${m.id}:${today}:${t}`, `💊 ${tr("Time for {name}", { name: m.name })}`, `${m.dose_amount} ${m.dose_unit}${m.instructions ? ` · ${m.instructions}` : ""} (${t})`, "/medicines");
+      await send("medicine", `med:${m.id}:${today}:${t}`, `💊 ${tr("Time for {name}", { name: m.name })}`, `${m.dose_amount} ${m.dose_unit}${m.instructions ? ` · ${m.instructions}` : ""} (${t})`, "/medicines", { actions: [{ action: "dose-taken", title: tr("Taken") }], data: { medicineId: m.id, time: t, date: today } });
     }
     // One follow-up 30 minutes later if it still isn't logged.
     const late = ((meds ?? []) as Medicine[]).flatMap((m) =>
       isScheduledOn(m, today) ? m.times.filter((t) => inWindow(time, toMinutes(t) + 30) && !(doses ?? []).some((d: { medicine_id: string; scheduled_time: string | null }) => d.medicine_id === m.id && d.scheduled_time === t)).map((t) => ({ m, t })) : [],
     );
     for (const { m, t } of late.filter(({ m, t }) => !skippedToday.has(skipKey.dose(m.id, t)))) {
-      await send("medicine", `medlate:${m.id}:${today}:${t}`, `⏰ ${tr("Still to take: {name}", { name: m.name })}`, tr("It was due at {time}. Tap to log it.", { time: t }), "/medicines");
+      await send("medicine", `medlate:${m.id}:${today}:${t}`, `⏰ ${tr("Still to take: {name}", { name: m.name })}`, tr("It was due at {time}. Tap to log it.", { time: t }), "/medicines", { actions: [{ action: "dose-taken", title: tr("Taken") }], data: { medicineId: m.id, time: t, date: today } });
     }
   }
 
@@ -231,12 +231,17 @@ async function remindUser(
       if (!inWindow(time, at + 45)) continue;
       if (rows.some((r) => r.meal === meal && localDate(r.eaten_at, tz) === today)) continue;
       const label = tr(meal === "breakfast" ? "Breakfast" : meal === "lunch" ? "Lunch" : "Dinner");
-      await send("meal", `meal:${meal}:${today}`, `🍛 ${tr("{meal} not logged yet", { meal: label })}`, tr("Say it or snap it: it takes a few seconds."), `/food?meal=${meal}`);
+      await send("meal", `meal:${meal}:${today}`, `🍛 ${tr("{meal} not logged yet", { meal: label })}`, tr("Say it or snap it: it takes a few seconds."), `/food?meal=${meal}`, { actions: [{ action: "say-it", title: tr("🎙 Say it") }] });
     }
   }
 
-  // Evening "close your day": one nudge, only if goals are left.
-  if (prefs.close_day && !closedToday && inWindow(time, toMinutes(prefs.close_day_time.slice(0, 5)))) {
+  // Evening "close your day": one nudge, only if goals are left; at your usual time if it has learned one.
+  let closeAt = toMinutes(prefs.close_day_time.slice(0, 5));
+  if (prefs.close_day && !closedToday && (prefs as { close_day_smart?: boolean }).close_day_smart !== false) {
+    const { data: closes } = await admin.from("day_closes").select("closed_at").eq("owner_id", profile.id).not("closed_at", "is", null).gte("day", addDays(today, -21)).limit(40);
+    closeAt = usualCloseNudge(((closes ?? []) as { closed_at: string }[]).map((c) => toMinutes(localTime(c.closed_at, tz)))) ?? closeAt;
+  }
+  if (prefs.close_day && !closedToday && inWindow(time, closeAt)) {
     const water = await waterSettings(admin, profile.id);
     const day = await loadDays(admin, profile.id, {
       tz,

@@ -6,7 +6,7 @@
  *   when the fresh page arrives it's cached and the open page is told to refresh.
  * - API, auth and Supabase calls are never cached.
  */
-const VERSION = "v7";
+const VERSION = "v8";
 const SHELL_CACHE = `shell-${VERSION}`;
 const PAGE_CACHE = `pages-${VERSION}`;
 // Files shared into the app (Android share sheet), picked up by /dining/share.
@@ -127,7 +127,7 @@ self.addEventListener("push", (event) => {
       badge: "/icons/icon-192.png",
       tag: data.tag,
       actions: Array.isArray(data.actions) ? data.actions.slice(0, 2) : [],
-      data: { url: data.url || "/" },
+      data: { url: data.url || "/", ...(data.data && typeof data.data === "object" ? data.data : {}) },
     }),
   );
 });
@@ -144,10 +144,43 @@ async function logWaterFromNotification(ml) {
   }
 }
 
+// "Taken" on a medicine reminder: log the dose without opening the app.
+async function logDoseFromNotification(d) {
+  try {
+    const res = await fetch("/api/quick/dose", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ medicineId: d.medicineId, time: d.time, date: d.date }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || "failed");
+    await self.registration.showNotification(body.title || "💊 Logged", { body: body.message || "", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: "dose-logged", data: { url: "/medicines" } });
+  } catch {
+    await self.clients.openWindow("/medicines");
+  }
+}
+
+function openUrl(url) {
+  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+    for (const w of wins) {
+      if (w.url.startsWith(self.location.origin) && "focus" in w) {
+        w.navigate(url);
+        return w.focus();
+      }
+    }
+    return self.clients.openWindow(url);
+  });
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   if (event.action === "water-250") {
     event.waitUntil(logWaterFromNotification(250));
+    return;
+  }
+  if (event.action === "dose-taken") {
+    event.waitUntil(logDoseFromNotification(event.notification.data || {}));
+    return;
+  }
+  // "Say it" on a meal reminder: open the quick log, already listening.
+  if (event.action === "say-it") {
+    event.waitUntil(openUrl(new URL("/log?say=1", self.location.origin).href));
     return;
   }
   const url = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;

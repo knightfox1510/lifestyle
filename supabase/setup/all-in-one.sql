@@ -4276,3 +4276,10 @@ create or replace function public.referral_count() returns int language sql stab
 $$;
 revoke all on function public.referral_count() from public, anon;
 grant execute on function public.referral_count() to authenticated;
+
+-- ============================================================
+-- 20270107000001_smart_close.sql
+-- ============================================================
+
+-- The "close your day" nudge can learn your usual time (on by default; off = always the set time).
+alter table public.notification_prefs add column if not exists close_day_smart boolean not null default true;
