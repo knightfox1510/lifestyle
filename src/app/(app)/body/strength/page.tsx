@@ -11,6 +11,9 @@ import { MUSCLES, MUSCLE_LABEL, setsByMuscle, topLifts, weeklyBand, weeklyVolume
 import { deleteSet } from "../strength-actions";
 import { RepeatSessions, SetAgain } from "@/components/body/quick-lifts";
 import { ActionForm } from "@/components/action-form";
+import { RecordMomentHost } from "@/components/body/record-moment";
+import { personalBests, prEvents, recordMuscles, type LiftRow } from "@/modules/body/records";
+import { Trophy } from "lucide-react";
 
 export const metadata = { title: "Strength" };
 
@@ -27,11 +30,19 @@ export default async function StrengthPage() {
   const weekOf = (d: string) => addDays(d, -((dayOfWeek(d) + 6) % 7));
   const from = addDays(today, -27);
   const medicalOn = session.isModuleEnabled("medical_records") && session.accessTo("medical_records", ownerId) !== "none";
-  const [{ data }, { data: mp }] = await Promise.all([
+  const [{ data }, { data: mp }, { data: allTime }] = await Promise.all([
     session.supabase.from("strength_sets").select("id, performed_on, exercise, muscle, weight_kg, reps, created_at").eq("owner_id", ownerId).gte("performed_on", addDays(today, -84)).order("performed_on", { ascending: false }).order("created_at", { ascending: false }).limit(2000),
     // Only to pick the body map's figure.
     medicalOn ? session.supabase.from("medical_profiles").select("sex").eq("owner_id", ownerId).maybeSingle() : Promise.resolve({ data: null }),
+    // Every weighted set ever, for personal bests (records are rare, the history isn't big).
+    session.supabase.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps").eq("owner_id", ownerId).not("weight_kg", "is", null).order("performed_on").limit(20000),
   ]);
+  const history = ((allTime ?? []) as LiftRow[]).map((s) => ({ ...s, weight_kg: s.weight_kg === null ? null : Number(s.weight_kg) }));
+  const events = prEvents(history);
+  const bests = personalBests(history).slice(0, 8);
+  const recentFrom = addDays(today, -13);
+  const freshRecords = recordMuscles(events, recentFrom);
+  const recordsThisMonth = events.filter((e) => e.date >= addDays(today, -29)).length;
   const rows = ((data ?? []) as (StrengthSet & { id: string })[]).map((s) => ({ ...s, weight_kg: s.weight_kg === null ? null : Number(s.weight_kg) }));
   const last4 = rows.filter((s) => s.performed_on >= from);
   const byMuscle = setsByMuscle(rows, from);
@@ -56,6 +67,7 @@ export default async function StrengthPage() {
 
   return (
     <div className="space-y-4">
+      <RecordMomentHost />
       <StatChips
         items={[
           { tone: "blue", value: String(last4.length), label: t("sets, 4 weeks") },
@@ -85,6 +97,7 @@ export default async function StrengthPage() {
         </div>
         <BodyMap
           sets={byMuscle}
+          records={freshRecords}
           sex={(mp as { sex: "female" | "male" | "other" | null } | null)?.sex ?? null}
           footer={under.length && rows.length ? <p className="rounded-xl bg-surface-2 px-3 py-2 text-[13px]">{t("Light on: {list}. For fat loss without losing muscle, aim for about 10 hard sets a week for each big muscle.", { list: under.slice(0, 5).map((m) => t(MUSCLE_LABEL[m]).toLowerCase()).join(", ") })}</p> : null}
         />
@@ -107,6 +120,28 @@ export default async function StrengthPage() {
                 <p className="font-display w-16 text-right text-[22px] tabular-nums">{Math.round(l.latest)}</p>
               </li>
             ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      {bests.length ? (
+        <Card tone="yellow" className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="flex items-center gap-1.5 text-[13px] font-semibold"><Trophy className="size-4" aria-hidden /> {t("Personal bests")}</h2>
+            <span className="text-[12px] text-fg-muted">{recordsThisMonth ? t("{n} new in 30 days", { n: recordsThisMonth }) : t("estimated 1RM")}</span>
+          </div>
+          <ul className="grid grid-cols-2 gap-2">
+            {bests.map((b) => {
+              const fresh = b.date >= recentFrom && b.records > 0;
+              return (
+                <li key={b.exercise} className={fresh ? "relative rounded-2xl bg-ink p-3 text-cream" : "relative rounded-2xl bg-surface/80 p-3"}>
+                  {fresh ? <span className="absolute right-2 top-2 rounded-full bg-yellow px-1.5 py-0.5 text-[10px] font-bold uppercase text-ink">{t("New")}</span> : null}
+                  <p className="truncate pr-8 text-[12px] font-semibold opacity-80">{b.exercise}</p>
+                  <p className="font-display text-[24px] leading-tight tabular-nums">{Math.round(b.e1rm)}<span className="text-[13px] font-normal opacity-70"> kg</span></p>
+                  <p className="text-[11px] opacity-70 tabular">{b.weight} × {b.reps} · {new Date(`${b.date}T12:00:00Z`).toLocaleDateString(`${session.profile.language ?? "en"}-IN`, { day: "numeric", month: "short", timeZone: "UTC" })}{b.records ? ` · ${t("beaten {n}×", { n: b.records })}` : ""}</p>
+                </li>
+              );
+            })}
           </ul>
         </Card>
       ) : null}

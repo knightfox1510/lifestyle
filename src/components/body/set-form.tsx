@@ -1,16 +1,19 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Field, Input, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { EXERCISES, MUSCLES, MUSCLE_LABEL, exerciseInfo } from "@/modules/body/muscles";
 import { addSets } from "@/app/(app)/body/strength-actions";
 import { useT } from "@/lib/i18n/client";
+import { celebrateRecord } from "@/components/body/record-moment";
 
 /** Log sets: pick or type the exercise (known lifts fill in the muscle), weight, reps and how many sets. */
 export function SetForm({ ownerId, today, recent }: { ownerId: string; today: string; /** Exercises you logged lately, first in the list. */ recent: string[] }) {
   const t = useT();
   const [state, action] = useActionState(addSets, null);
+  // A new personal best gets its own moment (the page's RecordMomentHost shows it).
+  useEffect(() => celebrateRecord(state?.record), [state]);
   const [exercise, setExercise] = useState(recent[0] ?? "");
   const known = exerciseInfo(exercise);
   const names = [...new Set([...recent, ...EXERCISES.map((e) => e.name)])];
@@ -44,7 +47,8 @@ export function SetForm({ ownerId, today, recent }: { ownerId: string; today: st
         </Field>
         <SubmitButton>{t("Log sets")}</SubmitButton>
       </div>
-      <ActionMessage state={state} />
+      {/* A record has its own moment; the usual "Set logged" toast would sit on top of it. */}
+      <ActionMessage state={state} toast={!state?.record} />
     </form>
   );
 }

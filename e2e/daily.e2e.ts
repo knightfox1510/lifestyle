@@ -100,3 +100,21 @@ test("a quick delete that can't reach the server says so", async ({ page, contex
   await expectToast(page, /didn't work/);
   await context.setOffline(false);
 });
+
+test("strength: beating your best shows a new record", async ({ page }) => {
+  const name = `E2E press ${Date.now()}`;
+  await page.goto("/body/strength");
+  const log = async (kg: string) => {
+    await page.getByLabel("Exercise", { exact: true }).fill(name);
+    await page.locator("select[name=muscle]").selectOption("chest");
+    await page.getByLabel("Weight (kg)", { exact: true }).fill(kg);
+    await page.getByLabel("Reps", { exact: true }).fill("5");
+    await page.getByLabel("Sets", { exact: true }).fill("1");
+    await page.getByRole("button", { name: "Log sets" }).click();
+  };
+  await log("40");
+  await expectToast(page, /Set logged/);
+  await log("45");
+  await expect(page.getByRole("status").filter({ hasText: "New record" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: name })).toBeVisible();
+});

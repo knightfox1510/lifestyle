@@ -70,9 +70,12 @@ export type Body3DColors = { skin: string; muscle: string; line: string; low: st
  * A real 3D figure (three.js, loaded on demand): drag to spin it any way, tap a muscle to pick it.
  * It turns slowly on its own until touched. Calls onReady(false) when WebGL isn't available.
  */
-export function Body3D({ perWeek, selected, onPick, turn, colors, onReady, figure: kind }: { perWeek: Record<Muscle, number>; selected: Muscle | null; onPick: (m: Muscle) => void; turn: number; colors: Body3DColors; onReady: (ok: boolean) => void; figure?: Figure }) {
+export function Body3D({ perWeek, selected, onPick, turn, colors, onReady, figure: kind, records = [] }: { perWeek: Record<Muscle, number>; selected: Muscle | null; onPick: (m: Muscle) => void; turn: number; colors: Body3DColors; onReady: (ok: boolean) => void; figure?: Figure; records?: Muscle[] }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ recolor: (p: Record<Muscle, number>, c: Body3DColors, s: Muscle | null) => void; turn: () => void } | null>(null);
+  // Muscles with a fresh record glow gold, steadily (the picked one pulses).
+  const glow = useRef(new Set<Muscle>(records));
+  useEffect(() => { glow.current = new Set(records); }, [records]);
   const latest = useRef({ onPick, onReady });
   useEffect(() => { latest.current = { onPick, onReady }; });
 
@@ -291,7 +294,12 @@ export function Body3D({ perWeek, selected, onPick, turn, colors, onReady, figur
         figure.rotation.y = rotY;
         figure.rotation.x = tilt;
         const pulse = 0.25 + 0.2 * Math.sin(now / 260);
-        for (const mesh of muscleMeshes) (mesh.material as THREE_NS.MeshToonMaterial).emissiveIntensity = mesh.userData.muscle === sel ? pulse : 0;
+        const shine = 0.4 + 0.12 * Math.sin(now / 700);
+        for (const mesh of muscleMeshes) {
+          const mat = mesh.material as THREE_NS.MeshToonMaterial;
+          const m = mesh.userData.muscle as Muscle;
+          mat.emissiveIntensity = m === sel ? pulse : glow.current.has(m) ? shine : 0;
+        }
         renderer.render(scene, camera);
       };
       raf = requestAnimationFrame(tick);

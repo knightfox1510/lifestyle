@@ -12,6 +12,7 @@ import { EditRecord, type EditField } from "@/components/edit-record";
 import Link from "next/link";
 import { getT } from "@/lib/i18n/server";
 import { Block, StatChips } from "@/components/blocks";
+import { Climb } from "@/components/body/climb";
 import { BodyMap } from "@/components/body/body-map";
 import { composition, goalPace, proteinTarget, readiness, recompVerdict, weeklyRate } from "@/modules/body/recomp";
 import { setsByMuscle, type StrengthSet } from "@/modules/body/muscles";
@@ -177,24 +178,11 @@ export default async function BodyPage() {
             {pace.needKgPerWeek !== null && pace.status !== "reached" ? <li>{t("Needs {need} kg a week; you're at {now}.", { need: signed(pace.needKgPerWeek), now: wRate !== null ? signed(wRate) : "–" })}</li> : null}
             {pace.eta ? <li>{t("At this pace you'd get there around {date}.", { date: longDate(pace.eta) })}</li> : null}
           </ul>
-          {progress !== null ? (
-            <div className="flex items-center gap-2">
-              <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-surface/70" aria-hidden><div className="h-full rounded-full bg-green" style={{ width: `${progress}%` }} /></div>
-              <span className="text-[12px] tabular-nums text-fg-muted">{Math.round(progress)}%</span>
-            </div>
-          ) : null}
-          {goals?.milestones.length ? (
-            <ul className="flex flex-wrap gap-1.5" aria-label={t("Milestones")}>
-              {goals.milestones.map((ms) => {
-                const reached = latest !== null && start !== null && (start > (target ?? 0) ? latest <= ms : latest >= ms);
-                const firstHit = daily.find((d) => (start! > (target ?? 0) ? d.value <= ms : d.value >= ms));
-                return (
-                  <li key={ms} className={cx("rounded-full px-2.5 py-1 text-xs", reached ? "bg-green font-medium text-cream" : "bg-surface/70 text-fg-muted")}>
-                    {reached ? "🏁 " : ""}{ms} kg{reached && firstHit ? ` · ${shortDate(firstHit.date)}` : ""}
-                  </li>
-                );
-              })}
-            </ul>
+          {progress !== null && start !== null && latest !== null && target !== null ? (
+            <>
+              <Climb ownerId={ownerId} start={start} target={target} latest={latest} milestones={goals?.milestones ?? []} />
+              <p className="text-[12px] tabular-nums text-fg-muted">{t("{pct}% of the way up", { pct: Math.round(progress) })}</p>
+            </>
           ) : null}
         </Card>
       ) : canWrite ? (

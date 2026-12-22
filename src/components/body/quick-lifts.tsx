@@ -7,6 +7,7 @@ import { addSetLike, repeatSession } from "@/app/(app)/body/strength-actions";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { buttonClass, cx } from "@/components/ui";
+import { celebrateRecord } from "@/components/body/record-moment";
 
 export type PastSession = { date: string; label: string; summary: string; sets: number };
 
@@ -45,7 +46,7 @@ export function SetAgain({ setId, today, hasWeight }: { setId: string; today: st
   const { toast } = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
-  const go = (add: number) => start(async () => { const r = await addSetLike(setId, today, add); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" as const } : { kind: "workout" as const }); router.refresh(); });
+  const go = (add: number) => start(async () => { const r = await addSetLike(setId, today, add); celebrateRecord(r.record); if (!r.record) toast(r.error ?? r.message ?? "", r.error ? { tone: "error" as const } : { kind: "workout" as const }); router.refresh(); });
   return (
     <span className="flex items-center gap-1">
       <button type="button" disabled={pending} onClick={() => go(0)} aria-label={t("One more set like this")} className="pressable grid h-7 place-items-center rounded-full bg-surface-2 px-2 text-[11px] font-semibold"><Plus className="size-3.5" aria-hidden /></button>
