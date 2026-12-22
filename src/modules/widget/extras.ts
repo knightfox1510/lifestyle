@@ -32,7 +32,16 @@ export type Extras = {
   chores?: ChoresBlock;
   jars?: JarBlock[];
   reading?: ReadingBlock[];
+  body?: BodyBlock;
 };
+
+/** Recomposition at a glance: readiness, today's protein, the weight trend and lifting days this week. Numbers only, no names. */
+export type BodyBlock = { readiness: number | null; call: "hard" | "normal" | "easy" | null; protein: number; proteinGoal: number | null; kgPerWeek: number | null; liftDays: number };
+
+export function buildBody(o: { readiness: number | null; protein: number; proteinGoal: number | null; kgPerWeek: number | null; liftDays: number }): BodyBlock {
+  const call = o.readiness === null ? null : o.readiness >= 70 ? "hard" : o.readiness >= 50 ? "normal" : "easy";
+  return { readiness: o.readiness, call, protein: Math.round(o.protein), proteinGoal: o.proteinGoal, kgPerWeek: o.kgPerWeek, liftDays: o.liftDays };
+}
 
 // ---- planner blocks. Goals, jars and books are not redacted in "private" mode: they hold no health data.
 export type GoalsBlock = { pct: number; active: number; done: number; next: { id: string; title: string; goal: string; area: string; days: number | null }[] };
@@ -42,7 +51,7 @@ export type JarBlock = { id: string; name: string; emoji: string | null; pct: nu
 export type ReadingBlock = { id: string; title: string; kind: string; pct: number | null; page: number; total: number | null };
 
 /** Sections that cost extra queries. Not part of the default call. */
-export const EXTRA_SECTIONS = ["food", "weight", "steps", "cooking", "fitness", "upcoming", "goals", "plan", "chores", "jars", "reading"] as const;
+export const EXTRA_SECTIONS = ["food", "weight", "steps", "cooking", "fitness", "upcoming", "goals", "plan", "chores", "jars", "reading", "body"] as const;
 export type ExtraSection = (typeof EXTRA_SECTIONS)[number];
 
 type Entry = { calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null };
@@ -183,6 +192,7 @@ export function pruneExtras(e: Extras, enabled: Set<string>): Extras {
   if (e.chores && enabled.has("chores")) out.chores = e.chores;
   if (e.jars && enabled.has("jars")) out.jars = e.jars;
   if (e.reading && enabled.has("library")) out.reading = e.reading;
+  if (e.body && enabled.has("body_recomp")) out.body = e.body;
   if (e.upcoming) {
     const kept = e.upcoming.filter((u) => enabled.has(KIND_MODULE[u.kind]));
     if (["maintenance", "documents", "subscriptions", "occasions"].some((m) => enabled.has(m))) out.upcoming = kept;

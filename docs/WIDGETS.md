@@ -76,6 +76,10 @@ The planner sections follow their modules: `goals` and `plan` need Goals & plann
 
 `private` mode only hides medicine names; weight, food, steps, goals, jars and books are shown as they are. Child, lab, bladder and other medical data are never in the widget API.
 
+### Recomp (`?sections=body`)
+
+`body: { readiness, call, protein, proteinGoal, kgPerWeek, liftDays }`: readiness (0–100, from last night's wearable data, else null) with the day's call (`hard`, `normal`, `easy`), protein eaten today against the goal (or 1.6 g per kg of the latest weight), the 4-week weight trend in kg a week, and days with lifts logged this week. Numbers only. Dropped when Body is off. The Android **Recomp** widget draws it.
+
 ### Work calendar (`?sections=calendar`)
 
 Only present when the person has connected an Outlook/Google ICS link in Settings → Work calendar. Shape: `{error, count, busyMin, level: free|light|busy|packed, inProgress, minutesToNext, events: [{title, start, end, allDay, online, tentative}], free: [{start, end}], tips: [string]}`.

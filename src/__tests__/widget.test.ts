@@ -237,3 +237,18 @@ describe("planner blocks", () => {
     expect([...parseSections("goals,plan,chores,jars,reading,nope")].sort()).toEqual(["chores", "goals", "jars", "plan", "reading"]);
   });
 });
+
+describe("body block", () => {
+  it("turns readiness into a call and keeps numbers only", async () => {
+    const { buildBody } = await import("@/modules/widget/extras");
+    expect(buildBody({ readiness: 78, protein: 101.6, proteinGoal: 128, kgPerWeek: -0.4, liftDays: 2 })).toEqual({ readiness: 78, call: "hard", protein: 102, proteinGoal: 128, kgPerWeek: -0.4, liftDays: 2 });
+    expect(buildBody({ readiness: 40, protein: 0, proteinGoal: null, kgPerWeek: null, liftDays: 0 }).call).toBe("easy");
+    expect(buildBody({ readiness: null, protein: 0, proteinGoal: null, kgPerWeek: null, liftDays: 0 }).call).toBeNull();
+  });
+  it("is dropped when Body is switched off", async () => {
+    const { pruneExtras, buildBody } = await import("@/modules/widget/extras");
+    const body = buildBody({ readiness: 60, protein: 50, proteinGoal: 120, kgPerWeek: null, liftDays: 1 });
+    expect(pruneExtras({ body }, new Set(["body_recomp"])).body).toEqual(body);
+    expect(pruneExtras({ body }, new Set()).body).toBeUndefined();
+  });
+});

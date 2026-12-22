@@ -30,6 +30,8 @@
     <string name="widget_plan_desc">Today\'s planned tasks, tick them off from your home screen.</string>
     <string name="widget_chores">Hearth · Chores</string>
     <string name="widget_chores_desc">Chores due today with a Done button and this week\'s points.</string>
+    <string name="widget_recomp">Hearth · Recomp</string>
+    <string name="widget_recomp_desc">Readiness, protein today, your weekly weight trend and lifting days.</string>
     <string name="widget_jars">Hearth · Savings jars</string>
     <string name="widget_jars_desc">How full each savings jar is. View only.</string>
     <string name="widget_reading">Hearth · Reading now</string>
