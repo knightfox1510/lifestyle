@@ -16,7 +16,7 @@
 
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
 
-        <!-- The app: Hearth full-screen (Trusted Web Activity). -->
+        <!-- The app: Daybeat full-screen (Trusted Web Activity). -->
         <activity
             android:name=".HearthActivity"
             android:exported="true"

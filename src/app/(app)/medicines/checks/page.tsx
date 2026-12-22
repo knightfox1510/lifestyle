@@ -17,7 +17,7 @@ export default async function MedicineChecksPage() {
   if (!list.length) {
     return (
       <EmptyState title={t("Nothing to check yet")}>
-        <Link href="/medicines/manage" className="text-accent underline">{t("Add medicines")}</Link> {t("and supplements, and Hearth will check them against each other.")}
+        <Link href="/medicines/manage" className="text-accent underline">{t("Add medicines")}</Link> {t("and supplements, and Daybeat will check them against each other.")}
       </EmptyState>
     );
   }

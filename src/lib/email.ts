@@ -36,7 +36,7 @@ ${o.button ? `<p style="margin:18px 0 0"><a href="${o.button.href}" style="displ
   return { html, text };
 }
 
-/** Send one email through Resend (RESEND_API_KEY, EMAIL_FROM like "Hearth <hello@yourdomain>"). */
+/** Send one email through Resend (RESEND_API_KEY, EMAIL_FROM like "Daybeat <hello@yourdomain>"). */
 export async function sendEmail(to: string, subject: string, body: { html: string; text: string }, userId: string): Promise<boolean> {
   if (!emailReady()) return false;
   const res = await fetch("https://api.resend.com/emails", {

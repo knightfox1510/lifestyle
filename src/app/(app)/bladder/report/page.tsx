@@ -163,7 +163,7 @@ export default async function BladderReportPage({ searchParams }: PageProps<"/bl
               );
             })}
           </section>
-          <p className="text-xs text-fg-muted">Self-recorded diary from the Hearth app. Urgency: 1 = no urgency, 5 = could not wait.</p>
+          <p className="text-xs text-fg-muted">Self-recorded diary from the Daybeat app. Urgency: 1 = no urgency, 5 = could not wait.</p>
         </article>
       )}
       <Card className="print:hidden !py-3 text-xs text-fg-muted">

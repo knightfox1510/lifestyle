@@ -95,7 +95,7 @@ export function BulkImport({ savedNames, initialFiles, onDone, defaultOpen = fal
       <ul className="list-disc space-y-0.5 pl-5 text-xs text-fg-muted">
         <li><strong>Swiggy:</strong> Account → Orders. <strong>Zomato:</strong> Profile → Your orders. Scroll and take a few screenshots (up to {MAX_FILES}).</li>
         <li>Or paste order confirmation emails, or just type the places you like: &quot;Behrouz Biryani, Burger Singh, Vaishali (FC Road), Malaka Spice&quot;.</li>
-        <li>On Android you can also share screenshots straight from the gallery to Hearth.</li>
+        <li>On Android you can also share screenshots straight from the gallery to Daybeat.</li>
       </ul>
       <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-border p-4 text-center text-sm">
         <span className="text-2xl" aria-hidden>🧾</span>

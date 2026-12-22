@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Hearth: household lifestyle",
-    short_name: "Hearth",
+    name: "Daybeat: household lifestyle",
+    short_name: "Daybeat",
     description: "Track health, food, routines and household life together.",
     start_url: "/",
     scope: "/",
@@ -19,7 +19,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
       { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
-    // Android: share Zomato/Swiggy menu screenshots straight into Hearth.
+    // Android: share Zomato/Swiggy menu screenshots straight into Daybeat.
     share_target: {
       action: "/dining/share",
       method: "POST",

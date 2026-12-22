@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Hearth "Warm blocks" system (the agreed mockup): cream paper + ink, Bricolage display type,
+/* Daybeat "Warm blocks" system (the agreed mockup): cream paper + ink, Bricolage display type,
    and bold colour blocks (blue, yellow, lilac, orange, green) for the things you act on. */
 :root {
   --bg: #f3eee3;

@@ -52,7 +52,7 @@ export function ShareInbox({ places }: { places: { id: string; name: string }[] 
   if (!files.length) {
     return (
       <EmptyState title="Nothing was shared">
-        On Android, select screenshots of a menu or of your Swiggy/Zomato orders in the gallery → Share → Hearth. On iPhone, use “Import menu” on a restaurant in Dining instead.
+        On Android, select screenshots of a menu or of your Swiggy/Zomato orders in the gallery → Share → Daybeat. On iPhone, use “Import menu” on a restaurant in Dining instead.
       </EmptyState>
     );
   }

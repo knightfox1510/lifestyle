@@ -26,7 +26,7 @@ export async function sendCheer(toUser: string, emoji: string): Promise<ActionRe
     const admin = createAdminClient();
     const { data: prof } = await admin.from("profiles").select("language").eq("id", to.user_id).maybeSingle();
     const tr = makeT(isLang(prof?.language) ? prof!.language : "en");
-    await notifyUser(admin, to.user_id, { kind: "cheer", refKey: `cheer:${data.id}`, title: `${p.data.emoji} ${tr("{name} cheered you on", { name: session.me.display_name })}`, body: tr("Open Hearth to see your day."), url: "/" });
+    await notifyUser(admin, to.user_id, { kind: "cheer", refKey: `cheer:${data.id}`, title: `${p.data.emoji} ${tr("{name} cheered you on", { name: session.me.display_name })}`, body: tr("Open Daybeat to see your day."), url: "/" });
   } catch {
     // Push is best effort; the cheer still shows on their Home.
   }

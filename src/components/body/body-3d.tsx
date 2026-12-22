@@ -51,7 +51,7 @@ const MUSCLE_MID: [Muscle, Part][] = [
   ["lower_back", { kind: "ellipsoid", at: [0, 2.06, -0.12], size: [0.17, 0.2, 0.11] }],
 ];
 
-/** Anatomy models (glTF, one mesh per muscle). Names map to the muscles Hearth tracks. */
+/** Anatomy models (glTF, one mesh per muscle). Names map to the muscles Daybeat tracks. */
 export type Figure = "male" | "female";
 const MODEL_URL: Record<Figure, string> = { male: "/models/body-male.v1.glb", female: "/models/body-female.v1.glb" };
 const MODEL_MUSCLE: [RegExp, Muscle][] = [
@@ -118,7 +118,7 @@ export function Body3D({ perWeek, selected, onPick, turn, colors, onReady, figur
       rim.position.set(4, 3, -5);
       scene.add(rim);
 
-      // Cel shading: three tones, like the rest of Hearth's illustrations.
+      // Cel shading: three tones, like the rest of Daybeat's illustrations.
       const ramp = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 180, 180, 180, 255, 255, 255, 255, 255]), 3, 1);
       ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
       ramp.needsUpdate = true;

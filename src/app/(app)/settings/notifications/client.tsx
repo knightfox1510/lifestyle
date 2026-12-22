@@ -72,7 +72,7 @@ export function PushToggle({ vapidKey }: { vapidKey: string }) {
   return (
     <div className="space-y-2">
       {state === "ios-install" ? (
-        <Notice>On iPhone/iPad, notifications only work once Hearth is installed: tap Share → Add to Home Screen, open it from the Home Screen, then come back here.</Notice>
+        <Notice>On iPhone/iPad, notifications only work once Daybeat is installed: tap Share → Add to Home Screen, open it from the Home Screen, then come back here.</Notice>
       ) : state === "unsupported" ? (
         <Notice>This browser doesn&apos;t support web notifications.</Notice>
       ) : state === "denied" ? (
@@ -140,8 +140,8 @@ export function PrefsForm({ prefs, waterGoal }: { prefs: NotificationPrefs | nul
       </div>
       <fieldset className="space-y-3 rounded-2xl bg-surface-2/60 p-4">
         <Checkbox name="body_habits" defaultChecked={p.body_habits !== false} label="Body habits" hint="Weigh in on Mondays and Thursdays, a monthly progress photo, and protein still to go at 6:30 pm." />
-        <Checkbox name="news" defaultChecked={(p as { news?: boolean }).news !== false} label="News from Hearth" hint="Now and then: new features and important changes. Never ads." />
-        <Checkbox name="emails" defaultChecked={(p as { emails?: boolean }).emails !== false} label="Emails from Hearth" hint="A welcome, a note after a few quiet days, and a monthly recap if you don't open the app much." />
+        <Checkbox name="news" defaultChecked={(p as { news?: boolean }).news !== false} label="News from Daybeat" hint="Now and then: new features and important changes. Never ads." />
+        <Checkbox name="emails" defaultChecked={(p as { emails?: boolean }).emails !== false} label="Emails from Daybeat" hint="A welcome, a note after a few quiet days, and a monthly recap if you don't open the app much." />
         <Checkbox name="planner" defaultChecked={p.planner} label="Plan and chores" hint="Steps due or late, a day still to plan chores due and jar top-ups (morning), and a journal prompt in the evening." />
         <Checkbox name="close_day" defaultChecked={p.close_day} label="Close your day" hint="One evening nudge, only if something is left: missed doses, water, meals or the check-in." />
         <div className="grid gap-3 sm:grid-cols-3">

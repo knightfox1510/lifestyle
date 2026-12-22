@@ -16,7 +16,7 @@ export default async function CalendarSettings() {
 
   return (
     <>
-      <PageHeader title="Work calendar" subtitle="Let Hearth see your meetings so it can plan water, meals, doses and workouts around them." />
+      <PageHeader title="Work calendar" subtitle="Let Daybeat see your meetings so it can plan water, meals, doses and workouts around them." />
       <div className="space-y-4">
         <Card className="space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -44,7 +44,7 @@ export default async function CalendarSettings() {
         <Card className="space-y-1 text-sm text-fg-muted">
           <h2 className="font-semibold text-fg">What happens to your meetings</h2>
           <ul className="list-disc space-y-1 pl-5">
-            <li>The link is encrypted before it is saved, and only Hearth&apos;s server reads it.</li>
+            <li>The link is encrypted before it is saved, and only Daybeat&apos;s server reads it.</li>
             <li>Meetings aren&apos;t stored. They&apos;re fetched when needed and held in memory for a few minutes.</li>
             <li>Only you see them. Your partner and household members never do.</li>
             <li>On phone widgets, meeting titles are hidden unless you chose to show names for that phone.</li>

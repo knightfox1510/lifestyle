@@ -42,7 +42,7 @@ describe("focus timer", () => {
   it("offers both themes, the lengths, and starts nothing by itself", () => {
     const html = renderToStaticMarkup(<FocusTimer running={null} goals={goals} tasks={tasks} defaultTheme="fire" todayMinutes={50} />);
     expect(html).toContain("Summit climb");
-    expect(html).toContain("Hearth fire");
+    expect(html).toContain("Campfire");
     expect(html).toContain("Light the fire"); // default theme is fire
     expect(html).toContain("50 min focused today");
     for (const m of ["15 min", "25 min", "45 min", "60 min"]) expect(html).toContain(m);

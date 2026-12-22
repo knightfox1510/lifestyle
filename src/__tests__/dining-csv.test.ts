@@ -29,7 +29,7 @@ describe("menu CSV", () => {
   });
 });
 
-describe("Copy menu to Hearth bookmark", () => {
+describe("Copy menu to Daybeat bookmark", () => {
   it("is valid JavaScript for this origin, and guesses the place from the page title", async () => {
     const { bookmarkletHref, placeFromTitle } = await import("@/modules/dining/bookmarklet");
     const href = bookmarkletHref("https://hearth.example.app");

@@ -69,7 +69,7 @@ export default async function HouseholdSettingsPage() {
           <InviteCreator />
           {isOwner && session.members.length === 1 ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2 px-3 py-2 text-sm">
-              <span className="text-fg-muted">{session.household.solo ? "Using Hearth on your own: no prompts to invite a partner." : "On your own? Hide the prompts to invite a partner."}</span>
+              <span className="text-fg-muted">{session.household.solo ? "Using Daybeat on your own: no prompts to invite a partner." : "On your own? Hide the prompts to invite a partner."}</span>
               <SoloButton solo={Boolean(session.household.solo)} />
             </div>
           ) : null}

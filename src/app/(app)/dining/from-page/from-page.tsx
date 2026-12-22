@@ -16,7 +16,7 @@ function isGrabbed(d: unknown): d is Grabbed & { type: string } {
 }
 
 /**
- * Receives a restaurant page copied with the "Copy menu to Hearth" bookmark
+ * Receives a restaurant page copied with the "Copy menu to Daybeat" bookmark
  * (or its downloaded hearth-menu.json), then reads it like pasted menu text.
  */
 export function FromPage({ places }: { places: { id: string; name: string }[] }) {
@@ -100,13 +100,13 @@ export function FromPage({ places }: { places: { id: string; name: string }[] })
                     if (!isGrabbed(d)) throw new Error();
                     receive(d);
                   } catch {
-                    setError("That isn't a file from the Copy menu to Hearth button.");
+                    setError("That isn't a file from the Copy menu to Daybeat button.");
                   }
                 }}
               />
             </label>
             {error ? <Notice tone="danger">{error}</Notice> : null}
-            <p className="text-xs text-fg-muted">Opened this page by hand? Use the “Copy menu to Hearth” bookmark on a restaurant page (see Dining → Copy whole menus).</p>
+            <p className="text-xs text-fg-muted">Opened this page by hand? Use the “Copy menu to Daybeat” bookmark on a restaurant page (see Dining → Copy whole menus).</p>
           </>
         ) : null}
       </Card>

@@ -42,7 +42,7 @@ export function PairPhone({ origin, suggested }: { origin: string; suggested: "i
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {token ? (
         <Notice tone="accent">
-          <p className="font-medium">Paste this into the Hearth widget app. It won&apos;t be shown again.</p>
+          <p className="font-medium">Paste this into the Daybeat widget app. It won&apos;t be shown again.</p>
           <code className="mt-1 block break-all rounded bg-surface px-2 py-1 font-mono text-xs">{token}</code>
           <code className="mt-1 block break-all rounded bg-surface px-2 py-1 font-mono text-xs">{origin}</code>
           <div className="mt-2 flex gap-2">

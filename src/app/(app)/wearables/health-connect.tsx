@@ -10,9 +10,9 @@ export type SyncStatus = { last_run_at: string | null; last_status: string | nul
 
 /** The Google Apps Script that runs in the person's own Google account every morning. */
 function appsScript(origin: string, token: string) {
-  return `// Hearth: daily Health Connect import.
+  return `// Daybeat: daily Health Connect import.
 // Finds the newest Health Connect export (.zip) in your Google Drive and
-// sends it to Hearth once a day. Runs in your own Google account.
+// sends it to Daybeat once a day. Runs in your own Google account.
 const HEARTH = "${origin}";
 const TOKEN = "${token}";
 const NAME_CONTAINS = "Health Connect"; // change if your export file is named differently
@@ -27,7 +27,7 @@ function syncHealthConnect() {
   }
   if (!newest) { console.log("No Health Connect export found in Drive."); return; }
   // Only the file's id and a short-lived Google token are sent, not the file
-  // (exports are too big for Apps Script). Hearth reads just the part it needs
+  // (exports are too big for Apps Script). Daybeat reads just the part it needs
   // from Drive with that token; the token expires within an hour.
   const res = UrlFetchApp.fetch(HEARTH + "/api/ingest/health-connect/process", {
     method: "post",

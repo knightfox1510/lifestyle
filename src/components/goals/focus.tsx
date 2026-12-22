@@ -172,7 +172,7 @@ export function FocusTimer({
                 className={cx("pressable flex items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-[15px]", theme === k ? "border-transparent bg-fg font-medium text-bg" : "border-border text-fg-muted")}
               >
                 {k === "climb" ? <Mountain className="size-4" aria-hidden /> : <Flame className="size-4" aria-hidden />}
-                {k === "climb" ? t("Summit climb") : t("Hearth fire")}
+                {k === "climb" ? t("Summit climb") : t("Campfire")}
               </button>
             ))}
           </div>

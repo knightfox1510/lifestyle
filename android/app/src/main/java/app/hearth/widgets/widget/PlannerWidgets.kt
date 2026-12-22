@@ -44,7 +44,7 @@ class GoalsWidget : HearthWidget() {
             Spacer(GlanceModifier.height(6.dp))
             Bar(ctx, g.pct / 100.0, RingColor.of("meds"), 220)
             Spacer(GlanceModifier.height(4.dp))
-            if (g.next.isEmpty()) Empty(if (g.active == 0) "Add a goal in Hearth" else "No open steps")
+            if (g.next.isEmpty()) Empty(if (g.active == 0) "Add a goal in Daybeat" else "No open steps")
             g.next.take(2).forEach { n ->
                 Row(modifier = GlanceModifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = GlanceModifier.defaultWeight().clickable(openHearth(ctx, "/plan"))) {
@@ -68,7 +68,7 @@ class PlanWidget : HearthWidget() {
             if (p == null) { Empty("Planner is off"); return@Column }
             Title("Today's plan", if (p.total == 0) "Nothing planned" else "${p.done} of ${p.total} done" + if (p.focusMin > 0) " · ${p.focusMin} min focused" else "")
             Spacer(GlanceModifier.height(4.dp))
-            if (p.total == 0) Empty("Plan your day in Hearth")
+            if (p.total == 0) Empty("Plan your day in Daybeat")
             // Open tasks first so a long list never hides what is still to do.
             (p.tasks.filter { !it.done } + p.tasks.filter { it.done }).take(4).forEach { t ->
                 Row(modifier = GlanceModifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -111,7 +111,7 @@ class ChoresWidget : HearthWidget() {
 class ChoresWidgetReceiver : HearthReceiver() { override val glanceAppWidget = ChoresWidget() }
 
 // --------------------------------------------------------------------- Jars --
-/** View only: a tap opens Hearth. Nothing here moves money. */
+/** View only: a tap opens Daybeat. Nothing here moves money. */
 class JarsWidget : HearthWidget() {
     @Composable
     override fun Body(ctx: Context, s: Summary) {
@@ -120,7 +120,7 @@ class JarsWidget : HearthWidget() {
             if (jars == null) { Empty("Jars are off"); return@Column }
             Title("Savings jars", if (jars.isEmpty()) "No jars yet" else "${jars.size} filling")
             Spacer(GlanceModifier.height(6.dp))
-            if (jars.isEmpty()) Empty("Start a jar in Hearth")
+            if (jars.isEmpty()) Empty("Start a jar in Daybeat")
             jars.take(3).forEach { j ->
                 Column(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 6.dp)) {
                     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

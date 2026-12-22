@@ -29,7 +29,7 @@ export default async function ConfirmPage({ searchParams }: PageProps<"/auth/con
           <input type="hidden" name="token_hash" value={tokenHash} />
           <input type="hidden" name="type" value={type} />
           <input type="hidden" name="next" value={next} />
-          <button className={buttonClass("accent") + " h-12 w-full text-[16px]"}>{t("Sign in to Hearth")}</button>
+          <button className={buttonClass("accent") + " h-12 w-full text-[16px]"}>{t("Sign in to Daybeat")}</button>
         </form>
       ) : (
         <p className="text-sm text-danger">{t("This link is incomplete. Go back to the sign-in page and use the 6-digit code from the email.")}</p>

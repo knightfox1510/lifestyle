@@ -28,5 +28,5 @@ export async function sendFeedback(input: unknown): Promise<ActionResult> {
   const admin = createAdminClient();
   const ids = await adminUserIds();
   await Promise.allSettled(ids.map((id) => notifyUser(admin, id, { kind: "feedback", refKey: `feedback:${id}`, title: `💬 ${f.kind === "problem" ? "Problem" : f.kind === "idea" ? "Idea" : "Feedback"} from ${session.me.display_name}`, body: f.message.slice(0, 140), url: "/admin#feedback" })));
-  return { ok: true, message: "Thanks! It went straight to the people who make Hearth." };
+  return { ok: true, message: "Thanks! It went straight to the people who make Daybeat." };
 }

@@ -141,7 +141,7 @@ test("admin: the page opens for an admin, and an announcement shows as a banner"
 
 test("plus: the Plus page opens and offers your own key", async ({ page }) => {
   await page.goto("/settings/plus");
-  await expect(page.getByRole("heading", { name: /Hearth Plus/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Daybeat Plus/ })).toBeVisible();
   await expect(page.getByText("Prefer your own key?")).toBeVisible();
 });
 

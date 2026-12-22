@@ -276,7 +276,7 @@ class MeetingsWidget : HearthWidget() {
     override fun Body(ctx: Context, s: Summary) {
         val c = s.calendar
         Column(modifier = GlanceModifier.fillMaxSize().padding(14.dp).clickable(openHearth(ctx))) {
-            if (c == null) { Empty("Connect your work calendar in Hearth → Settings"); return@Column }
+            if (c == null) { Empty("Connect your work calendar in Daybeat → Settings"); return@Column }
             val sub = when {
                 c.count == 0 -> "No meetings today"
                 c.busyMin == 0 -> "${c.count} all-day"

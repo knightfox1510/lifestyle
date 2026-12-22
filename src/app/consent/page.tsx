@@ -8,7 +8,7 @@ import { safeNext } from "./safe-next";
 
 export const metadata = { title: "Before you start" };
 
-/** Once per person (and again if the wording changes): what Hearth does with your data, and your consent. */
+/** Once per person (and again if the wording changes): what Daybeat does with your data, and your consent. */
 export default async function ConsentPage({ searchParams }: PageProps<"/consent">) {
   const { profile } = await getUser();
   const next = safeNext((await searchParams).next);

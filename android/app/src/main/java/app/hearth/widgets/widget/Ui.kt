@@ -35,7 +35,7 @@ import androidx.glance.unit.ColorProvider
 import app.hearth.widgets.MainActivity
 import app.hearth.widgets.data.Store
 
-/** Hearth's "Quiet" palette (light) and its dark tokens, switched by the phone's theme. */
+/** Daybeat's "Quiet" palette (light) and its dark tokens, switched by the phone's theme. */
 object Pal {
     private fun cp(day: Long, night: Long) = ColorProvider(day = Color(day), night = Color(night))
     val surface = cp(0xFFFFFFFF, 0xFF1D2A26)
@@ -119,7 +119,7 @@ fun IconButton(res: Int, label: String, bg: ColorProvider, tint: ColorProvider, 
     }
 }
 
-/** Opens a Hearth page inside the app (full-screen), not in a browser tab. */
+/** Opens a Daybeat page inside the app (full-screen), not in a browser tab. */
 fun hearthUrl(ctx: Context, path: String = "/"): Intent =
     Intent(ctx, app.hearth.widgets.HearthActivity::class.java)
         .putExtra(app.hearth.widgets.HearthActivity.EXTRA_PATH, path)
@@ -137,7 +137,7 @@ fun StateMessage(ctx: Context, repair: Boolean, paired: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            if (!paired) "Pair Hearth widgets" else if (repair) "Pair again" else "Loading…",
+            if (!paired) "Pair Daybeat widgets" else if (repair) "Pair again" else "Loading…",
             style = TextStyle(color = Pal.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold),
         )
         Text(

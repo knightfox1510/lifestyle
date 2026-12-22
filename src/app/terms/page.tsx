@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: `Terms · ${BRAND.name}` };
 export default function Terms() {
   return (
     <LegalPage title="Terms of use" updated="22 December 2026">
-      <p>By using {BRAND.name} you agree to these terms. They’re short on purpose.</p>
+      <p>{BRAND.name} is made and run by {BRAND.company}{BRAND.legalName && BRAND.legalName !== BRAND.company ? ` (${BRAND.legalName})` : ""} (“we”, “us”). By using {BRAND.name} you agree to these terms. They’re short on purpose.</p>
 
       <h2>Not medical advice</h2>
       <p>{BRAND.name} helps you keep records and spot patterns. It is not a doctor and doesn’t diagnose or treat anything. Numbers like BMI, protein targets, calorie estimates and AI suggestions are general guides. Talk to a qualified professional about your health, and in an emergency call your local emergency number.</p>

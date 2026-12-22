@@ -41,7 +41,7 @@ export function InviteCreator() {
               className="text-xs font-medium underline"
               onClick={async () => {
                 try {
-                  if (navigator.share) await navigator.share({ title: "Join our household on Hearth", url: link });
+                  if (navigator.share) await navigator.share({ title: "Join our household on Daybeat", url: link });
                   else {
                     await navigator.clipboard.writeText(link);
                     setCopied(true);

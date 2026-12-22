@@ -61,10 +61,10 @@ export function InstallPrompt({ compact = false }: { compact?: boolean }) {
       <p className="text-sm">
         {ios ? (
           <>
-            📲 Install Hearth: tap <strong>Share</strong> then <strong>Add to Home Screen</strong>. Needed for reminders on iPhone.
+            📲 Install Daybeat: tap <strong>Share</strong> then <strong>Add to Home Screen</strong>. Needed for reminders on iPhone.
           </>
         ) : (
-          <>📲 Install Hearth on this device for quick access and offline use.</>
+          <>📲 Install Daybeat on this device for quick access and offline use.</>
         )}
       </p>
       <div className="flex gap-2">

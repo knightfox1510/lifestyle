@@ -33,7 +33,7 @@ export type HcSummary = { days: HcDay[]; weights: HcWeight[]; sessions: HcSessio
 
 export type HcWorkoutKind = "gym" | "yoga" | "pilates" | "swim" | "run" | "walk" | "cycle" | "dance" | "sport" | "class" | "other";
 
-/** Health Connect's ExerciseSessionRecord exercise types → Hearth workout kinds. */
+/** Health Connect's ExerciseSessionRecord exercise types → Daybeat workout kinds. */
 const EXERCISE_KIND: Record<number, HcWorkoutKind> = {
   10: "gym", 13: "gym", 25: "gym", 36: "gym", 54: "gym", 68: "gym", 69: "gym", 70: "gym", 81: "gym",
   83: "yoga", 71: "yoga",

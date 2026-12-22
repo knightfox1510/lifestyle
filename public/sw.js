@@ -1,4 +1,4 @@
-/* Hearth service worker: app shell + offline fallback.
+/* Daybeat service worker: app shell + offline fallback.
  * - Static build assets, icons and 3D models: cache-first (hashed or versioned names).
  * - Page navigations: network-first, falling back to the last cached copy,
  *   then to /offline. Pages are cached per device and wiped on sign-out.
@@ -118,10 +118,10 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "Hearth", body: event.data ? event.data.text() : "" };
+    data = { title: "Daybeat", body: event.data ? event.data.text() : "" };
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || "Hearth", {
+    self.registration.showNotification(data.title || "Daybeat", {
       body: data.body || "",
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",

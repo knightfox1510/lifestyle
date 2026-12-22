@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const t = setTimeout(() => ctrl.abort(), 6000);
   try {
     const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,serving_size,serving_quantity,nutriments,ingredients_text`, {
-      headers: { "User-Agent": "Hearth household app (https://github.com/knightfox1510/lifestyle)" },
+      headers: { "User-Agent": "Daybeat household app (https://github.com/knightfox1510/lifestyle)" },
       signal: ctrl.signal,
       next: { revalidate: 86400 },
     });

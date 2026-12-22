@@ -105,7 +105,7 @@ export default async function TasksPage() {
           {later.map((x) => <TaskItem key={x.id} row={row(x)} canWrite={canWrite} />)}
         </div>
       ) : tasks.length === 0 ? (
-        <EmptyState title={t("No tasks yet")}>{t("Add what needs doing, say how long it takes, and Hearth fits it into the gaps between your meetings.")}</EmptyState>
+        <EmptyState title={t("No tasks yet")}>{t("Add what needs doing, say how long it takes, and Daybeat fits it into the gaps between your meetings.")}</EmptyState>
       ) : null}
 
       {doneToday.length ? (

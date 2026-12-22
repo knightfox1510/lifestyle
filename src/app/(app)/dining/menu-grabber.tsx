@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
 import { bookmarkletHref } from "@/modules/dining/bookmarklet";
 
-/** How to install and use the "Copy menu to Hearth" bookmark. */
+/** How to install and use the "Copy menu to Daybeat" bookmark. */
 export function MenuGrabber() {
   const link = useRef<HTMLAnchorElement>(null);
   const [code, setCode] = useState("");
@@ -26,12 +26,12 @@ export function MenuGrabber() {
           <li>
             Drag this button to your browser&apos;s bookmarks bar (show it with Ctrl+Shift+B, or ⌘+Shift+B on a Mac):{" "}
             <a ref={link} onClick={(e) => e.preventDefault()} draggable className="ml-1 inline-flex cursor-grab items-center rounded-full bg-accent px-3 py-1 text-xs font-medium text-white no-underline">
-              📋 Copy menu to Hearth
+              📋 Copy menu to Daybeat
             </a>
           </li>
           <li>Open a restaurant&apos;s page on swiggy.com or zomato.com, as you normally would.</li>
-          <li>Click the bookmark. It opens every menu section, copies the whole menu and opens Hearth in a new tab.</li>
-          <li>In Hearth: pick or name the restaurant, tap <strong>Read menu</strong> (long menus are read in parts), check the dishes and save. You can also download the menu as a CSV there.</li>
+          <li>Click the bookmark. It opens every menu section, copies the whole menu and opens Daybeat in a new tab.</li>
+          <li>In Daybeat: pick or name the restaurant, tap <strong>Read menu</strong> (long menus are read in parts), check the dishes and save. You can also download the menu as a CSV there.</li>
         </ol>
         <p className="text-xs text-fg-muted">It only reads the page you have open, like copying it by hand: it doesn&apos;t log in, crawl other pages or send anything to Swiggy or Zomato. Do one restaurant at a time.</p>
         <p className="text-xs text-fg-muted">

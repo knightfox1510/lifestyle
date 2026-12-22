@@ -295,7 +295,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-accent-soft p-4 [animation:toast-in_.3s_ease-out]">
           <span className="text-2xl" aria-hidden>👋</span>
           <div className="min-w-0 flex-1">
-            <p className="font-semibold">{t("Welcome to Hearth")}</p>
+            <p className="font-semibold">{t("Welcome to Daybeat")}</p>
             <p className="text-[13px] text-fg-muted">{session.household.solo && !session.partner ? t("Two quick steps: pick your features, then put the app on your home screen.") : t("Three quick steps: pick your features, share with {name}, put the app on your home screen.", { name: session.partner?.display_name ?? t("your partner") })}</p>
           </div>
           <div className="flex items-center gap-2">

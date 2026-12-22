@@ -35,6 +35,6 @@ export async function setupChecklist(session: AppSession, t: (k: string) => stri
   add(!session.household.solo || session.members.length > 1, "partner", t("Invite your partner"), "/settings/household", session.members.length > 1);
   add(Boolean(session.partner), "sharing", t("Choose what your partner can see"), "/settings/sharing", (shares.count ?? 0) > 0);
   add(shown("goals"), "first_goal", t("One goal for the year"), "/plan", (goals.count ?? 0) > 0);
-  add(true, "widget", t("A Hearth widget on your phone"), "/settings/widgets", (widget.count ?? 0) > 0);
+  add(true, "widget", t("A Daybeat widget on your phone"), "/settings/widgets", (widget.count ?? 0) > 0);
   return items;
 }
