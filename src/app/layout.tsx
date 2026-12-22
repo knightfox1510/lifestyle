@@ -51,8 +51,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full font-sans">
         {children}
         <ServiceWorker />
-        {/* Real load times from your own phone (Vercel Speed Insights; no personal data). */}
-        {process.env.VERCEL ? <SpeedInsights /> : null}
+        <SpeedInsights />
       </body>
     </html>
   );
