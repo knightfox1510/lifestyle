@@ -100,6 +100,8 @@ export async function loadDays(
     /** Meals logged today, plus ones skipped on purpose (so they aren't suggested). */
     mealsToday: [...new Set([...foods.filter((f) => localDate(f.eaten_at, tz) === today).map((f) => f.meal), ...MAIN_MEALS.filter((m) => skippedToday.has(skipKey.meal(m)))])],
     checkinToday: checkins.some((c) => c.checkin_date === today) || skippedToday.has(skipKey.check),
+    /** Today's check-in mood (1–5), for the sky's weather; null without a check-in. */
+    moodToday: checkins.find((c) => c.checkin_date === today)?.mood ?? null,
     /** The day's close record (note, skipped items), if any. */
     close: closes.get(today) ?? null,
     /** The first things on tomorrow's schedule, for the "after closing" view. */

@@ -1,3 +1,4 @@
+import { addDays } from "@/lib/dates";
 /** Pure rules for the daily goals ("rings"), day closing, next-up and milestones. */
 
 export type RingKey = "water" | "food" | "meds" | "check";
@@ -154,4 +155,17 @@ export const MILESTONES: { key: string; title: string; detail: string; test: (s:
 
 export function newMilestones(stats: MilestoneStats, achieved: Set<string>) {
   return MILESTONES.filter((m) => !achieved.has(m.key) && m.test(stats));
+}
+
+/**
+ * A week (Mon–Sun) with every day closed, shown on its Sunday or the Monday after: returns that
+ * Sunday's date (the moment's key), or null.
+ */
+export function perfectWeek(statuses: { date: string; closed: boolean }[], today: string): string | null {
+  const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
+  const sunday = dow === 0 ? today : dow === 1 ? addDays(today, -1) : null;
+  if (!sunday) return null;
+  const week = Array.from({ length: 7 }, (_, i) => addDays(sunday, i - 6));
+  const by = new Map(statuses.map((s) => [s.date, s.closed]));
+  return week.every((d) => by.get(d) === true) ? sunday : null;
 }

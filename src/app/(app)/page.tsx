@@ -23,6 +23,8 @@ import { MEAL_META } from "@/modules/food/meta";
 import { jointWeek, partnerHint } from "@/modules/engagement/us";
 import { activityFor, checkMilestones, recentCheers } from "@/lib/engagement";
 import { restDay } from "@/lib/streak";
+import { RingWatch } from "@/components/today/ring-watch";
+import { perfectWeek } from "@/modules/engagement/rings";
 import { dayScore, missedOn, nextUp, withTasks } from "@/modules/engagement/rings";
 import { DayBars, WeekStrip } from "@/components/today/day-views";
 import { NextUp } from "@/components/today/next-up";
@@ -203,6 +205,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         restLabel={{ available: t("Rest day available this week: one missed day won't break the streak"), used: t("This week's rest day is used: log every day to keep the streak") }}
         score={rs.length ? score : null}
         scoreLabel={past ? t("of the day's goals") : t("of today's goals")}
+        closed={rs.length > 0 && left === 0}
+        mood={day.moodToday}
         nav={
           <div className="-ml-3 flex items-center gap-0.5 text-[13px] font-medium text-fg/70">
             <Link href={`/?date=${addDays(viewDate, -1)}`} scroll={false} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface/50" aria-label={t("Previous day")}>
@@ -223,6 +227,14 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </div>
         }
       />
+      {isSelf && !past ? (
+        <RingWatch
+          date={today}
+          done={rs.filter((r) => r.pct >= 1).map((r) => r.key)}
+          labels={{ water: t("Water"), food: t("Meals"), meds: t("Meds & supplements"), check: t("Check-in") }}
+          perfectWeek={perfectWeek(day.statuses, today)}
+        />
+      ) : null}
       {isSelf ? (
         <DayStrip
           meetings={meetings.map((m) => ({ start: m.startDate < viewDate ? 0 : hhmmToMin(m.start), end: m.endDate > viewDate ? 1440 : hhmmToMin(m.end), title: m.title }))}

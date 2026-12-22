@@ -6,7 +6,7 @@ import { Flame, Shield, ShieldOff } from "lucide-react";
  * the greeting, the date set big ("Mon. 21"), and the day's load on the right.
  * Colours come from the theme (--sky-*, --hill-*), so dark mode gets the dusk version.
  */
-export function TodaySky({ hour, kicker, weekday, day, status, side, streak, streakLabel, rest = "none", restLabel, score, scoreLabel, nav }: {
+export function TodaySky({ hour, kicker, weekday, day, status, side, streak, streakLabel, rest = "none", restLabel, score, scoreLabel, nav, closed = false, mood = null }: {
   hour: number;
   /** "Good morning", or whose day it is. */
   kicker: string;
@@ -23,7 +23,14 @@ export function TodaySky({ hour, kicker, weekday, day, status, side, streak, str
   score: number | null;
   scoreLabel: string;
   nav: ReactNode;
+  /** Every goal done: a rainbow and twinkling stars. */
+  closed?: boolean;
+  /** Today's check-in mood (1–5) sets the weather: clouds on a rough day, clear on a good one. */
+  mood?: number | null;
 }) {
+  // The day's progress warms the sky: a golden glow around the sun grows with the score.
+  const warmth = score === null ? 0 : Math.min(1, score / 100);
+  const clouds = mood === null ? 0 : mood <= 2 ? 3 : mood === 3 ? 1 : 0;
   // The sun climbs in the morning and sets in the evening; at night it is the moon (theme colour).
   const sunY = hour < 6 || hour >= 20 ? 128 : 160 - Math.round(36 * Math.sin((Math.min(Math.max(hour, 6), 20) - 6) / 14 * Math.PI));
   return (
@@ -33,6 +40,24 @@ export function TodaySky({ hour, kicker, weekday, day, status, side, streak, str
           <circle cx="318" cy={sunY} r="40" fill="var(--sky-sun)" opacity=".28" className="[animation:glow_5s_ease-in-out_infinite]" />
           <circle cx="318" cy={sunY} r="24" fill="var(--sky-sun)" />
         </g>
+        <circle cx="318" cy={sunY} r={70 + 60 * warmth} fill="var(--yellow)" opacity={0.08 + 0.22 * warmth} style={{ transition: "r 1s, opacity 1s" }} />
+        {closed ? (
+          <g opacity=".55" className="[animation:rise-in_1.2s_ease-out_both]">
+            {["var(--orange)", "var(--yellow)", "var(--green)", "var(--blue)", "var(--lilac)"].map((c, i) => (
+              <path key={c} d={`M${40 + i * 7} 236 A ${150 - i * 7} ${120 - i * 7} 0 0 1 ${340 - i * 7} 236`} fill="none" stroke={c} strokeWidth="6" />
+            ))}
+          </g>
+        ) : null}
+        {closed
+          ? [[60, 40], [120, 22], [196, 48], [250, 18], [372, 60], [30, 92]].map(([x, y], i) => (
+              <path key={i} d={`M${x} ${y - 6} L${x + 1.6} ${y - 1.6} L${x + 6} ${y} L${x + 1.6} ${y + 1.6} L${x} ${y + 6} L${x - 1.6} ${y + 1.6} L${x - 6} ${y} L${x - 1.6} ${y - 1.6}Z`} fill="var(--yellow)" className="[animation:star-twinkle_2.4s_ease-in-out_infinite]" style={{ animationDelay: `${i * 0.35}s`, transformOrigin: `${x}px ${y}px` }} />
+            ))
+          : null}
+        {Array.from({ length: clouds }, (_, i) => (
+          <g key={i} className="[animation:cloud-drift_14s_ease-in-out_infinite_alternate]" style={{ animationDelay: `${-i * 8}s` }} opacity={0.75}>
+            <path d={`M${40 + i * 110} ${70 + (i % 2) * 26} a14 14 0 0 1 26 -6 a18 18 0 0 1 32 6 a12 12 0 0 1 0 24 h-58 a12 12 0 0 1 0 -24z`} fill="var(--surface)" />
+          </g>
+        ))}
         <path d="M0 190 C70 150 130 160 200 182 C260 200 320 160 390 176 L390 250 L0 250Z" fill="var(--hill-far)" />
         <path d="M0 214 C80 184 150 204 230 214 C300 222 350 196 390 204 L390 250 L0 250Z" fill="var(--hill-near)" />
       </svg>
