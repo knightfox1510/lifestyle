@@ -4,7 +4,7 @@ import { getT } from "@/lib/i18n/server";
 import { todayIn } from "@/lib/dates";
 import { Card, EmptyState } from "@/components/ui";
 import { PhotoUpload } from "@/components/body/photo-upload";
-import { PhotoCompare } from "@/components/body/photo-compare";
+import { PhotoComparer } from "@/components/body/photo-compare";
 import { deleteProgressPhoto } from "../photo-actions";
 
 export const metadata = { title: "Progress photos" };
@@ -30,8 +30,8 @@ export default async function PhotosPage() {
   const label = (p: Photo) => `${fmt(p.taken_on)}${p.weight_kg ? ` · ${Number(p.weight_kg)} kg` : ""}`;
   const pairs = (["front", "side", "back"] as const).map((pose) => {
     const list = photos.filter((p) => p.pose === pose && url.has(p.path));
-    return list.length >= 2 ? { pose, before: list.at(-1)!, after: list[0] } : null;
-  }).filter(Boolean) as { pose: "front" | "side" | "back"; before: Photo; after: Photo }[];
+    return list.length >= 2 ? { pose, shots: list.map((p) => ({ id: p.id, url: url.get(p.path)!, label: label(p), date: p.taken_on, weight: p.weight_kg != null ? Number(p.weight_kg) : null })) } : null;
+  }).filter(Boolean) as { pose: "front" | "side" | "back"; shots: { id: string; url: string; label: string; date: string; weight: number | null }[] }[];
   const months = [...new Set(photos.map((p) => p.taken_on.slice(0, 7)))];
   const monthName = (m: string) => new Intl.DateTimeFormat(lang, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-15T12:00:00Z`));
   const POSE = { front: t("Front"), side: t("Side"), back: t("Back") };
@@ -47,8 +47,8 @@ export default async function PhotosPage() {
 
       {pairs.map((p) => (
         <Card key={p.pose} className="space-y-2">
-          <h2 className="text-[13px] font-semibold">{t("{pose}: first and latest", { pose: POSE[p.pose] })}</h2>
-          <PhotoCompare before={{ url: url.get(p.before.path)!, label: label(p.before) }} after={{ url: url.get(p.after.path)!, label: label(p.after) }} />
+          <h2 className="text-[13px] font-semibold">{t("Compare {pose}", { pose: POSE[p.pose].toLowerCase() })}</h2>
+          <PhotoComparer shots={p.shots} />
         </Card>
       ))}
 

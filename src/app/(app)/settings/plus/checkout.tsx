@@ -22,17 +22,18 @@ function loadCheckout(): Promise<RzCheckout> {
 }
 
 /** Subscribe: Razorpay's checkout (UPI, cards, netbanking), then the payment is verified on the server. */
-export function SubscribeButton({ price }: { price: string }) {
+export function SubscribeButton({ price, period = "month", variant = "primary" }: { price: string; period?: "month" | "year"; variant?: "primary" | "secondary" }) {
   const router = useRouter();
   const { toast } = useToast();
   const [pending, start] = useTransition();
   return (
     <Button
+      variant={variant}
       className="w-full !h-12 text-[16px]"
       pending={pending}
       onClick={() =>
         start(async () => {
-          const r = await startPlus();
+          const r = await startPlus(period);
           if (r.error || !r.subscriptionId) return void toast(r.error ?? "Couldn't start checkout.", { tone: "error" });
           try {
             const Razorpay = await loadCheckout();
@@ -57,7 +58,7 @@ export function SubscribeButton({ price }: { price: string }) {
         })
       }
     >
-      Get Plus · {price}
+      {period === "year" ? `Yearly · ${price}` : `Get Plus · ${price}`}
     </Button>
   );
 }

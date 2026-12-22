@@ -8,13 +8,14 @@ import { razorpayReady } from "@/lib/plus";
 import type { ActionResult } from "@/lib/types";
 
 /** Start a Plus subscription: Razorpay makes it, the browser's checkout takes the first payment. */
-export async function startPlus(): Promise<ActionResult & { subscriptionId?: string; key?: string; email?: string | null; name?: string }> {
+export async function startPlus(period: "month" | "year" = "month"): Promise<ActionResult & { subscriptionId?: string; key?: string; email?: string | null; name?: string }> {
   if (!razorpayReady()) return { error: "Payments aren't set up yet." };
   const session = await getSession();
+  const yearly = period === "year" && Boolean(process.env.RAZORPAY_PLAN_ID_YEARLY);
   try {
     const sub = await razorpay<RzSubscription>("/subscriptions", {
       method: "POST",
-      body: { plan_id: process.env.RAZORPAY_PLAN_ID, total_count: 120, customer_notify: 1, notes: { household_id: session.household.id, user_id: session.userId } },
+      body: { plan_id: yearly ? process.env.RAZORPAY_PLAN_ID_YEARLY : process.env.RAZORPAY_PLAN_ID, total_count: yearly ? 10 : 120, customer_notify: 1, notes: { household_id: session.household.id, user_id: session.userId } },
     });
     await createAdminClient().from("households").update({ razorpay_subscription_id: sub.id, razorpay_status: sub.status }).eq("id", session.household.id);
     return { ok: true, subscriptionId: sub.id, key: process.env.RAZORPAY_KEY_ID, email: session.email, name: session.me.display_name };

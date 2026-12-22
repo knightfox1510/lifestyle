@@ -24,4 +24,7 @@ export async function canUseAppAi(session: Pick<AppSession, "supabase" | "househ
 }
 
 export const PLUS_PRICE = process.env.NEXT_PUBLIC_PLUS_PRICE ?? "₹149 a month";
+/** A yearly plan, when RAZORPAY_PLAN_ID_YEARLY is set. */
+export const PLUS_PRICE_YEARLY = process.env.NEXT_PUBLIC_PLUS_PRICE_YEARLY ?? "₹1,490 a year";
+export const yearlyReady = () => Boolean(process.env.RAZORPAY_PLAN_ID_YEARLY);
 export const razorpayReady = () => Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET && process.env.RAZORPAY_PLAN_ID);

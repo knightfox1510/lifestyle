@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getSession } from "@/lib/session";
 import { Card } from "@/components/ui";
 import { ScreenHero } from "@/components/blocks";
-import { PLUS_PRICE, aiAccessMode, isPlus, razorpayReady } from "@/lib/plus";
+import { PLUS_PRICE, PLUS_PRICE_YEARLY, aiAccessMode, isPlus, razorpayReady, yearlyReady } from "@/lib/plus";
 import { CancelButton, SubscribeButton } from "./checkout";
 import { ShareLink } from "./share-link";
 import { BRAND } from "@/lib/brand";
@@ -46,13 +46,14 @@ export default async function PlusPage() {
         ))}
       </ul>
       {on && (h.plus_source === "trial" || h.plus_source === "referral") && razorpayReady() ? (
-        <SubscribeButton price={PLUS_PRICE} />
+        <div className="space-y-2"><SubscribeButton price={PLUS_PRICE} />{yearlyReady() ? <SubscribeButton price={PLUS_PRICE_YEARLY} period="year" variant="secondary" /> : null}</div>
       ) : null}
       {!on ? (
         razorpayReady() ? (
           <div className="space-y-2">
             <SubscribeButton price={PLUS_PRICE} />
-            <p className="text-center text-[12px] text-fg-muted">UPI, cards or netbanking through Razorpay. Cancel any time; it stays on until the period ends. <Link href="/terms" className="underline">Terms</Link></p>
+            {yearlyReady() ? <SubscribeButton price={PLUS_PRICE_YEARLY} period="year" variant="secondary" /> : null}
+            <p className="text-center text-[12px] text-fg-muted">UPI, cards or netbanking through Razorpay. Cancel any time; it stays on until the period ends. Razorpay emails a receipt for every payment. <Link href="/terms" className="underline">Terms</Link></p>
           </div>
         ) : (
           <p className="rounded-2xl bg-surface-2 p-4 text-[14px]">Subscriptions open soon.</p>

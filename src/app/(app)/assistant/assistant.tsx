@@ -6,6 +6,9 @@ import { Button, Card, Checkbox, Field, Notice, Select, Textarea } from "@/compo
 type Person = { id: string; name: string };
 
 const SUGGESTIONS = [
+  "How did my sleep affect my lifts over the last two months?",
+  "On which days do I hit my protein target, and what's different about them?",
+  "Is my weight trending the way I want? What changed in the weeks it stalled?",
   "Suggest a high-protein vegetarian dinner under 600 kcal.",
   "I have a cold. What should I eat and avoid at the gym this week?",
   "Plan a gentle 20-minute yoga routine for today.",
@@ -25,8 +28,9 @@ export function Assistant({
   const [subjectId, setSubjectId] = useState(people.some((p) => p.id === defaultSubject) ? defaultSubject : people[0]?.id);
   const [useMedical, setUseMedical] = useState(defaultUseMedical);
   const [thinkHarder, setThinkHarder] = useState(false);
+  const [useLogs, setUseLogs] = useState(true);
   const [prompt, setPrompt] = useState(defaultPrompt);
-  const [answer, setAnswer] = useState<{ text: string; usedMedical: boolean } | null>(null);
+  const [answer, setAnswer] = useState<{ text: string; usedMedical: boolean; logDays: number } | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -38,12 +42,12 @@ export function Assistant({
       const res = await fetch("/api/ai/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: prompt || "preview", subjectId, useMedicalHistory: useMedical, previewOnly, thinkHarder }),
+        body: JSON.stringify({ prompt: prompt || "preview", subjectId, useMedicalHistory: useMedical, useLogs: useLogs && subjectId === people[0]?.id, previewOnly, thinkHarder }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Request failed");
       if (previewOnly) setPreview(body.context);
-      else setAnswer({ text: body.answer, usedMedical: body.usedMedical });
+      else setAnswer({ text: body.answer, usedMedical: body.usedMedical, logDays: body.logDays ?? 0 });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -88,6 +92,14 @@ export function Assistant({
               hint="Medical history, medicines, supplements, diaries and check-ins. Override for this question only; change the default in Settings or hide single entries."
             />
           )}
+          {subjectId === people[0]?.id ? (
+            <Checkbox
+              checked={useLogs}
+              onChange={(e) => setUseLogs(e.target.checked)}
+              label="Use my daily logs (last 60 days)"
+              hint="One line a day of numbers: weight, sleep, steps, calories, protein, water, lifts and check-in scores. Never your journal, private log, notes or photos."
+            />
+          ) : null}
           <Checkbox
             checked={thinkHarder}
             onChange={(e) => setThinkHarder(e.target.checked)}
@@ -117,7 +129,7 @@ export function Assistant({
       {answer ? (
         <Card>
           <p className="mb-2 text-xs text-fg-muted">
-            {answer.usedMedical ? "✓ Considered health data" : "Health data not used"}
+            {answer.usedMedical ? "✓ Considered health data" : "Health data not used"}{answer.logDays ? ` · ✓ ${answer.logDays} days of your logs` : ""}
           </p>
           <div className="whitespace-pre-wrap text-sm leading-relaxed">{answer.text}</div>
         </Card>

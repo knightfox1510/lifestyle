@@ -8,7 +8,8 @@ export default async function AssistantPage({ searchParams }: PageProps<"/assist
   const session = await getSession();
   const { q } = await searchParams;
   // A partner's suggestions only use the data they've shared with you.
-  const people = session.members.map((m) => ({
+  // You first: the assistant treats the first person as "me" (your own daily logs).
+  const people = [...session.members].sort((a, b) => Number(b.user_id === session.userId) - Number(a.user_id === session.userId)).map((m) => ({
     id: m.user_id,
     name: m.user_id === session.userId ? `${m.display_name} (me)` : `${m.display_name} (uses what they share)`,
   }));
