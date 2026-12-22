@@ -20,6 +20,8 @@ export type Household = {
   created_by: string | null;
   ai_daily_limit: number;
   has_custom_ai_key: boolean;
+  /** "Just me for now": no partner prompts (missing before the update). */
+  solo?: boolean;
   /** standard = Flash, best = Pro (missing on databases not yet updated). */
   ai_model?: "standard" | "best";
   /** Monthly AI spend cap in ₹ (estimate) and web searches a day; null = none (missing before the update). */

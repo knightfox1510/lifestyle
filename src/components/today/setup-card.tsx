@@ -6,6 +6,7 @@ import { Check, ChevronRight, X } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { cx } from "@/components/ui";
 import type { SetupItem } from "@/lib/setup-checklist";
+import { SoloButton } from "@/components/solo-toggle";
 
 const KEY = "hearth:setup:dismissed";
 const listeners = new Set<() => void>();
@@ -35,12 +36,13 @@ export function SetupCard({ items }: { items: SetupItem[] }) {
       </div>
       <ul className="mt-3 divide-y divide-border">
         {items.map((i) => (
-          <li key={i.key}>
-            <Link href={i.href} className={cx("flex items-center gap-3 py-2.5 text-[14px]", i.done && "pointer-events-none text-fg-muted line-through")}>
+          <li key={i.key} className="flex items-center gap-2">
+            <Link href={i.href} className={cx("flex min-w-0 flex-1 items-center gap-3 py-2.5 text-[14px]", i.done && "pointer-events-none text-fg-muted line-through")}>
               <span className={cx("grid size-5 shrink-0 place-items-center rounded-full", i.done ? "bg-green text-cream" : "shadow-[inset_0_0_0_1.5px_var(--border)]")} aria-hidden>{i.done ? <Check className="size-3.5" /> : null}</span>
               <span className="flex-1">{i.label}</span>
-              {!i.done ? <ChevronRight className="size-4 text-fg-muted" aria-hidden /> : null}
+              {!i.done && i.key !== "partner" ? <ChevronRight className="size-4 text-fg-muted" aria-hidden /> : null}
             </Link>
+            {i.key === "partner" && !i.done ? <SoloButton solo={false} variant="ghost" /> : null}
           </li>
         ))}
       </ul>

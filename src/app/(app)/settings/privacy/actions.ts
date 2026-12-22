@@ -17,12 +17,14 @@ export async function deleteAccount(_: ActionResult | null, form: FormData): Pro
   if (prepError) return { error: "Couldn't prepare the deletion. Try again." };
 
   const admin = createAdminClient();
-  // Remove uploaded files under the user's folder (paged).
-  for (let i = 0; i < 20; i++) {
-    const { data: files } = await admin.storage.from("medical-documents").list(session.userId, { limit: 100 });
-    if (!files?.length) break;
-    await admin.storage.from("medical-documents").remove(files.map((f) => `${session.userId}/${f.name}`));
-    if (files.length < 100) break;
+  // Remove uploaded files under the user's folder in every bucket (paged): medical files, progress and meal photos.
+  for (const bucket of ["medical-documents", "body-photos", "food-photos"]) {
+    for (let i = 0; i < 50; i++) {
+      const { data: files } = await admin.storage.from(bucket).list(session.userId, { limit: 100 });
+      if (!files?.length) break;
+      await admin.storage.from(bucket).remove(files.map((f) => `${session.userId}/${f.name}`));
+      if (files.length < 100) break;
+    }
   }
   const { error } = await admin.auth.admin.deleteUser(session.userId);
   if (error) return { error: "Couldn't delete the account. Contact support." };

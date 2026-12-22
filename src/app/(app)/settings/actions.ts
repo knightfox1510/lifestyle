@@ -63,6 +63,16 @@ export async function renameHousehold(_: ActionResult | null, form: FormData): P
   return { ok: true, message: "Renamed." };
 }
 
+/** "Just me for now": hide the prompts to invite a partner (an invite still works any time). */
+export async function setSolo(solo: boolean): Promise<ActionResult> {
+  const session = await getSession();
+  if (session.me.role !== "owner") return { error: "Only the household owner can change this." };
+  const { error } = await session.supabase.from("households").update({ solo }).eq("id", session.household.id);
+  if (error) return { error: "Couldn't save. Run the latest database update in Supabase if this keeps happening." };
+  refreshAll();
+  return { ok: true, message: solo ? "Got it: just you for now. You can invite someone any time." : "Partner prompts are back." };
+}
+
 export async function createInvite(): Promise<ActionResult & { code?: string }> {
   const session = await getSession();
   const { data, error } = await session.supabase.rpc("create_invite", { hid: session.household.id });

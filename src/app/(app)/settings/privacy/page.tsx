@@ -24,8 +24,11 @@ export default async function PrivacyPage() {
 
         <Card className="space-y-2">
           <h2 className="font-semibold">⬇️ Download my data</h2>
-          <p className="text-sm text-fg-muted">A JSON file with everything you&apos;ve recorded, your household&apos;s shared lists, and 24-hour download links for your uploaded medical files.</p>
-          <a href="/api/export" className={buttonClass("secondary")}>Download export</a>
+          <p className="text-sm text-fg-muted">Everything you&apos;ve recorded and your household&apos;s shared lists, with 24-hour download links for your medical files and progress photos. Spreadsheets open in Excel, Google Sheets or Numbers; JSON is for moving to another app.</p>
+          <div className="flex flex-wrap gap-2">
+            <a href="/api/export?format=csv" className={buttonClass("primary")}>Download spreadsheets (.zip)</a>
+            <a href="/api/export" className={buttonClass("secondary")}>Download JSON</a>
+          </div>
         </Card>
 
         <Card className="space-y-2">

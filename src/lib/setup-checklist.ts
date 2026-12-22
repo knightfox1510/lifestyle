@@ -32,7 +32,7 @@ export async function setupChecklist(session: AppSession, t: (k: string) => stri
   const water = (wp.data as { water_target_ml: number | null } | null)?.water_target_ml ?? (ng.data as { water_ml: number | null } | null)?.water_ml ?? null;
   add(true, "water", t("Your daily water target"), "/targets#water", water !== null);
   add(true, "reminders", t("Reminders on this phone"), "/settings/notifications", (push.count ?? 0) > 0);
-  add(true, "partner", t("Invite your partner"), "/settings/household", session.members.length > 1);
+  add(!session.household.solo || session.members.length > 1, "partner", t("Invite your partner"), "/settings/household", session.members.length > 1);
   add(Boolean(session.partner), "sharing", t("Choose what your partner can see"), "/settings/sharing", (shares.count ?? 0) > 0);
   add(shown("goals"), "first_goal", t("One goal for the year"), "/plan", (goals.count ?? 0) > 0);
   add(true, "widget", t("A Hearth widget on your phone"), "/settings/widgets", (widget.count ?? 0) > 0);

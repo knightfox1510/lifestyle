@@ -3,6 +3,7 @@ import { getSession } from "@/lib/session";
 import { Badge, Card, PageHeader, buttonClass } from "@/components/ui";
 import { MODULES } from "@/modules/registry";
 import { InviteCreator } from "./invite-creator";
+import { SoloButton } from "@/components/solo-toggle";
 import { AiSettings, RenameHousehold } from "./forms";
 import Link from "next/link";
 import { leaveHousehold, removeMember, revokeInvite, setModuleEnabled, switchHousehold } from "../actions";
@@ -66,6 +67,12 @@ export default async function HouseholdSettingsPage() {
             ))}
           </ul>
           <InviteCreator />
+          {isOwner && session.members.length === 1 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2 px-3 py-2 text-sm">
+              <span className="text-fg-muted">{session.household.solo ? "Using Hearth on your own: no prompts to invite a partner." : "On your own? Hide the prompts to invite a partner."}</span>
+              <SoloButton solo={Boolean(session.household.solo)} />
+            </div>
+          ) : null}
           {invites && invites.length ? (
             <div className="space-y-1">
               <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Open invites</p>

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { isAdmin } from "@/lib/admin";
 import { adminStats } from "@/lib/admin-stats";
-import { todayIn, shortDate } from "@/lib/dates";
+import { addDays, todayIn, shortDate } from "@/lib/dates";
 import { Card } from "@/components/ui";
 import { ScreenHero, StatChips } from "@/components/blocks";
 import { MODULE_BY_KEY } from "@/modules/registry";
@@ -18,11 +18,18 @@ export default async function AdminPage() {
   const session = await getSession();
   if (!isAdmin(session.email)) notFound();
   const today = todayIn(session.profile.timezone);
-  const [s, { data: past }, mode] = await Promise.all([
+  const db = createAdminClient();
+  const [s, { data: past }, mode, { data: fb }, { data: errs }, { count: errWeek }] = await Promise.all([
     adminStats(today),
     createAdminClient().from("announcements").select("id, title, pushed, created_at").order("created_at", { ascending: false }).limit(5),
     aiAccessMode({ supabase: createAdminClient() }),
+    db.from("feedback").select("id, kind, message, path, app_version, created_at, user_id").order("created_at", { ascending: false }).limit(20),
+    db.from("app_errors").select("id, created_at, source, path, message").order("created_at", { ascending: false }).limit(10),
+    db.from("app_errors").select("id", { count: "exact", head: true }).gte("created_at", `${addDays(today, -6)}T00:00:00Z`),
   ]);
+  const feedback = (fb ?? []) as { id: string; kind: string; message: string; path: string | null; app_version: string | null; created_at: string; user_id: string | null }[];
+  const nameOf = new Map(s.recent.map((u) => [u.id, u.name || u.email || ""]));
+  const errors = (errs ?? []) as { id: number; created_at: string; source: string; path: string | null; message: string }[];
   const peak = Math.max(1, ...s.signups.map((x) => x.n));
   return (
     <div className="space-y-4">
@@ -67,6 +74,33 @@ export default async function AdminPage() {
             {(past as { id: string; title: string; pushed: boolean; created_at: string }[]).map((a) => <li key={a.id}>{shortDate(a.created_at.slice(0, 10))} · {a.title}{a.pushed ? " · sent" : ""}</li>)}
           </ul>
         ) : null}
+      </Card>
+      <Card id="feedback" className="space-y-2">
+        <h2 className="text-[13px] font-semibold">Feedback</h2>
+        {feedback.length ? (
+          <ul className="divide-y divide-border text-[14px]">
+            {feedback.map((f) => (
+              <li key={f.id} className="py-2">
+                <p className="text-[12px] text-fg-muted">{f.kind} · {shortDate(f.created_at.slice(0, 10))} · {(f.user_id && nameOf.get(f.user_id)) || "someone"} · {f.path ?? ""} · {f.app_version ?? ""}</p>
+                <p className="whitespace-pre-wrap">{f.message}</p>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-[13px] text-fg-muted">None yet. People send it from Family → You → Help & feedback.</p>}
+      </Card>
+      <Card id="errors" className="space-y-2">
+        <h2 className="text-[13px] font-semibold">Problems the app ran into · {errWeek ?? 0} in 7 days</h2>
+        {errors.length ? (
+          <ul className="divide-y divide-border text-[13px]">
+            {errors.map((e) => (
+              <li key={e.id} className="py-1.5">
+                <span className="text-fg-muted">{new Date(e.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })} · {e.path ?? "?"} · {e.source}</span>
+                <span className="block truncate font-mono text-[12px]">{e.message}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-[13px] text-fg-muted">✓ None.</p>}
+        <p className="text-[12px] text-fg-muted">You get a notification when something breaks (at most one an hour), if notifications are on for your phone.</p>
       </Card>
       <Card className="space-y-2">
         <h2 className="text-[13px] font-semibold">Newest people</h2>

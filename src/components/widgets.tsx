@@ -126,7 +126,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
           <p className="text-xs text-fg-muted">
             {session.partner
               ? `You share ${sharedOut} feature${sharedOut === 1 ? "" : "s"}; ${session.partner.display_name} shares ${sharedIn} with you.`
-              : "Invite your partner to share and see each other's updates."}
+              : session.household.solo ? "Just you for now. Invite someone any time from here." : "Invite your partner to share and see each other's updates."}
           </p>
         </WidgetFrame>
       );

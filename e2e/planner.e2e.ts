@@ -143,3 +143,23 @@ test("plus: the Plus page opens and offers your own key", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /Hearth Plus/ })).toBeVisible();
   await expect(page.getByText("Prefer your own key?")).toBeVisible();
 });
+
+test("help: send feedback, and the admin sees it", async ({ page }) => {
+  await page.goto("/help");
+  await expect(page.getByRole("heading", { name: /^Help/ })).toBeVisible();
+  const msg = `E2E feedback ${Date.now()}`;
+  await page.getByRole("radio", { name: /Something's wrong/ }).click();
+  await page.getByLabel("Message").fill(msg);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expectToast(page, /Thanks!/);
+  await page.goto("/admin");
+  await expect(page.getByText(msg)).toBeVisible();
+});
+
+test("export: spreadsheets download as a zip", async ({ page }) => {
+  const res = await page.request.get("/api/export?format=csv");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("application/zip");
+  const bytes = await res.body();
+  expect(bytes.subarray(0, 2).toString()).toBe("PK");
+});

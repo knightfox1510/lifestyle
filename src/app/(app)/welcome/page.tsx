@@ -11,6 +11,7 @@ import { WelcomeSteps } from "./steps";
 import { FirstGoal } from "./first-goal";
 import { PackPicker } from "@/components/pack-picker";
 import { PACKS, currentPacks } from "@/modules/packs";
+import { SoloButton } from "@/components/solo-toggle";
 
 export const metadata = { title: "Welcome" };
 
@@ -64,7 +65,7 @@ export default async function WelcomePage() {
           ...(session.isShown("goals")
             ? [{ title: t("What do you want this year?"), intro: t("Start with one goal that matters. Give it a few steps and it shows up on Today and on your plan."), body: <FirstGoal /> }]
             : []),
-          {
+          ...(partner || !session.household.solo ? [{
             title: partner ? t("Share with {name}", { name: partner.display_name }) : t("Share with your partner"),
             intro: partner
               ? t("Your health data is private until you share it. “Can view” shows it on their phone; “Can edit” also lets them log for you (a meal you shared, a medicine they gave you).")
@@ -82,9 +83,12 @@ export default async function WelcomePage() {
                 <p className="px-4 pb-3 pt-1 text-xs text-fg-muted">{t("Sensitive things (bladder diary, cycle, medical records) are in")} <Link href="/settings/sharing" className="text-accent underline">{t("Settings → Sharing")}</Link>.</p>
               </Card>
             ) : (
-              <Link href="/settings/household" className="text-sm text-accent underline">{t("Invite your partner")}</Link>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href="/settings/household" className="text-sm text-accent underline">{t("Invite your partner")}</Link>
+                <SoloButton solo={false} variant="ghost" />
+              </div>
             ),
-          },
+          }] : []),
           {
             title: t("Put Hearth on your home screen"),
             intro: t("Installed, it opens like an app and can remind you about medicines, water and the evening check-in."),
