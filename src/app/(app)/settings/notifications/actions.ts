@@ -107,3 +107,14 @@ export async function saveNotificationPrefs(_: ActionResult | null, form: FormDa
   revalidatePath("/settings/notifications");
   return { ok: true, message: "Saved." };
 }
+
+/** Just the daily water target (My targets); the other reminder settings stay as they are. */
+export async function setWaterTarget(ml: number): Promise<ActionResult> {
+  const v = z.number().int().min(500).max(6000).safeParse(Math.round(ml / 50) * 50);
+  if (!v.success) return { error: "Pick between 500 and 6,000 ml." };
+  const session = await getSession();
+  const { error } = await session.supabase.from("notification_prefs").upsert({ user_id: session.userId, water_target_ml: v.data }, { onConflict: "user_id" });
+  if (error) return { error: "Couldn't save." };
+  revalidatePath("/", "layout");
+  return { ok: true, message: `Water target: ${(v.data / 1000).toLocaleString("en-IN")} L a day.` };
+}
