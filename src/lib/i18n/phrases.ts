@@ -286,6 +286,8 @@ export const PHRASES: Record<string, { hi: string; mr: string }> = {
   "Same time, same scale: {n} days since the last one.": { hi: "वही समय, वही तराज़ू: पिछली बार से {n} दिन।", mr: "तीच वेळ, तोच काटा: मागच्या वेळेपासून {n} दिवस." },
   "Start your before photo: front, side and back. Only you can see them.": { hi: "अपनी 'पहले' वाली फ़ोटो लें: सामने, बगल और पीछे से। सिर्फ़ आप देख सकते हैं।", mr: "तुमचा 'आधीचा' फोटो घ्या: समोरून, बाजूने आणि मागून. फक्त तुम्ही पाहू शकता." },
   "Time to weigh in": { hi: "वज़न लेने का समय", mr: "वजन घेण्याची वेळ" },
+  "Done: {task}": { hi: "हो गया: {task}", mr: "झाले: {task}" },
+  "Mark {task} done": { hi: "{task} पूरा करें", mr: "{task} पूर्ण करा" },
   "Plan and chores": { hi: "योजना और घरेलू काम", mr: "योजना आणि घरकामे" },
   "Steps due or late, a day still to plan and chores due (morning), and a journal prompt in the evening.": { hi: "देय या देर से कदम, योजना बनाने को बचा दिन और बाकी घरेलू काम (सुबह), और शाम को जर्नल का सुझाव।", mr: "देय किंवा उशिरा पावले, आखायचा राहिलेला दिवस आणि बाकी घरकामे (सकाळी), आणि संध्याकाळी जर्नलची आठवण." },
   "Start with one goal that matters. Give it a few steps and it shows up on Today and on your plan.": { hi: "एक ज़रूरी लक्ष्य से शुरू करें। कुछ कदम जोड़ें और वह Today और आपकी योजना में दिखेगा।", mr: "एका महत्त्वाच्या ध्येयाने सुरुवात करा. काही पावले जोडा आणि ते Today आणि तुमच्या योजनेत दिसेल." },

@@ -22,7 +22,7 @@ import { PillIcon } from "@/components/pill-icon";
 import { MEAL_META } from "@/modules/food/meta";
 import { jointWeek, partnerHint } from "@/modules/engagement/us";
 import { activityFor, checkMilestones, recentCheers } from "@/lib/engagement";
-import { dayScore, missedOn, nextUp } from "@/modules/engagement/rings";
+import { dayScore, missedOn, nextUp, withTasks } from "@/modules/engagement/rings";
 import { DayBars, WeekStrip } from "@/components/today/day-views";
 import { NextUp } from "@/components/today/next-up";
 import { PartnerCard } from "@/components/today/partner-card";
@@ -104,7 +104,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const [yearGoals, yearTasks, yearFocus] = showYear
     ? await Promise.all([
         loadGoals(session),
-        session.supabase.from("tasks").select("id, done_at").eq("owner_id", session.userId).eq("planned_date", today),
+        session.supabase.from("tasks").select("id, done_at, title, planned_start, est_minutes, goal_id, parent_id").eq("owner_id", session.userId).eq("planned_date", today),
         session.supabase.from("focus_sessions").select("*").eq("owner_id", session.userId).gte("started_at", startOfLocalDayIso(addDays(today, -1))),
       ])
     : [[], { data: [] }, { data: [] }];
@@ -129,7 +129,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const focusToday = focusRows.filter((f) => f.ended_at && localDate(f.started_at, tz) === today);
   const yearOverall = overallProgress(yearGoals);
   const yearNext = nextMilestones(yearGoals, today, 1)[0];
-  const yearTaskRows = (yearTasks.data ?? []) as Pick<Task, "id" | "done_at">[];
+  const yearTaskRows = ((yearTasks.data ?? []) as Pick<Task, "id" | "done_at" | "title" | "planned_start" | "est_minutes" | "goal_id" | "parent_id">[]).filter((r) => !r.parent_id);
+  // Today's planned tasks, woven into Next up so the day is one list.
+  const goalTitle = new Map(yearGoals.map((g) => [g.goal.id, g.goal.title]));
+  const todaysTasks = yearTaskRows.filter((r) => !r.done_at).map((r) => ({ id: r.id, title: r.title, start: r.planned_start ? r.planned_start.slice(0, 5) : null, minutes: r.est_minutes, goal: r.goal_id ? (goalTitle.get(r.goal_id) ?? null) : null }));
 
   const rs = day.today.rings;
   const score = dayScore(rs);
@@ -150,14 +153,14 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const tomorrowMeals = ((planRows ?? []) as { id: string; meal: "breakfast" | "lunch" | "dinner" | "snack"; title: string; for_user: string | null }[])
     .filter((m) => !m.for_user || m.for_user === session.userId)
     .sort((a, b) => ["breakfast", "lunch", "snack", "dinner"].indexOf(a.meal) - ["breakfast", "lunch", "snack", "dinner"].indexOf(b.meal));
-  const items = !isSelf ? [] : past ? missedOn(missed) : nextUp({
+  const items = !isSelf ? [] : past ? missedOn(missed) : withTasks(nextUp({
         now,
         dueDoses: day.dueDoses,
         dueSupplements: day.dueSupplements,
         water: { ml: day.waterMl, target: water.target, start: water.start, end: water.end },
         mealsLogged: can("food_diary") ? day.mealsToday : null,
         checkinDone: can("checkin") ? day.checkinToday : null,
-      });
+      }), todaysTasks, now);
   const view = session.profile.home_view ?? "arc";
   const hour = Number(now.slice(0, 2));
   const greeting = t(hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening");
