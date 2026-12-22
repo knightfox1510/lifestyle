@@ -3,14 +3,20 @@ import "server-only";
 import type { AppSession } from "@/lib/session";
 import { addDays, localDate, startOfLocalDayIso } from "@/lib/dates";
 import { streakWithRest } from "@/lib/streak";
+import { quietDates, quietOn, quietPeriods } from "@/lib/quiet";
 import { newMilestones, type MilestoneStats } from "@/modules/engagement/rings";
 import type { DayData } from "@/lib/today";
 
 /** Streak (with one forgiven rest day a week) and whether they logged today. Works for a household member too: only dates are revealed. */
 export async function activityFor(session: AppSession, userId: string, today: string) {
-  const { data } = await session.supabase.rpc("activity_days", { target: userId, since: addDays(today, -400) });
+  const [{ data }, periods] = await Promise.all([
+    session.supabase.rpc("activity_days", { target: userId, since: addDays(today, -400) }),
+    quietPeriods(session.supabase, userId, addDays(today, -400)),
+  ]);
   const dates = new Set(((data ?? []) as string[]).map((d) => String(d).slice(0, 10)));
-  return { streak: streakWithRest(dates, today), loggedToday: dates.has(today), dates };
+  // Quiet mode days are skipped: they neither count nor break the streak.
+  const quiet = quietDates(periods.map((p) => ({ ...p, until_date: p.until_date > today ? today : p.until_date })));
+  return { streak: streakWithRest(dates, today, 400, quiet), loggedToday: dates.has(today), dates, quiet, pausedNow: quietOn(periods, today) };
 }
 
 /** Checks milestones for the signed-in person; records and returns any reached for the first time. */

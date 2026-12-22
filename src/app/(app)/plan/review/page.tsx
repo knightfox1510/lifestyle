@@ -10,6 +10,9 @@ import { ReflectionForm } from "@/components/goals/review";
 import { AREA_BY_KEY } from "@/modules/goals/logic";
 import { MOODS, addDays, journalDays, reviewWeek, weekDays, weekStart } from "@/modules/goals/review";
 import type { FocusSession, JournalEntry, Task, WeeklyReflection } from "@/lib/types";
+import { weekHealth } from "@/lib/week-health";
+import { nextWeekPlan } from "@/modules/planner/next-week";
+import { PlanNextWeek } from "@/components/goals/plan-next-week";
 
 export const metadata = { title: "Weekly review" };
 
@@ -49,6 +52,9 @@ export default async function ReviewPage({ searchParams }: PageProps<"/plan/revi
     days: journalDays((entryRows ?? []) as Pick<JournalEntry, "entry_date" | "body" | "mood">[], (moodRows ?? []) as { checkin_date: string; mood: number | null }[]),
   });
   const reflection = (refl ?? null) as WeeklyReflection | null;
+  // Body and health for the week (yours only), and tick-box targets for the next one.
+  const health = isSelf ? await weekHealth(session, start, today).catch(() => null) : null;
+  const plan = health && start === thisWeek ? nextWeekPlan(health) : [];
   const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...o }).format(new Date(`${d}T12:00:00Z`));
   const range = `${fmt(start, { day: "numeric", month: "short" })} – ${fmt(end, { day: "numeric", month: "short" })}`;
   const headline = r.tone === "strong" ? t("A big week") : r.tone === "steady" ? t("A steady week") : t("A quiet week");
@@ -151,6 +157,33 @@ export default async function ReviewPage({ searchParams }: PageProps<"/plan/revi
         <span>{t("Your {year} in review", { year: today.slice(0, 4) })}</span>
         <ChevronRight className="size-4 text-fg-muted" aria-hidden />
       </Link>
+
+      {health ? (
+        <Card className="space-y-2">
+          <h2 className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Body and health")}</h2>
+          <dl className="grid grid-cols-3 gap-2 text-center">
+            {[
+              [t("lifting days"), health.liftDays],
+              [t("workouts"), health.workouts],
+              [t("protein days"), health.proteinDays],
+              [t("water days"), health.waterDays],
+              [t("days closed"), health.closedDays],
+              [t("kg this week"), health.weightChange === null ? null : `${health.weightChange > 0 ? "+" : ""}${health.weightChange}`],
+            ].filter(([, v]) => v !== null).map(([label, v]) => (
+              <div key={String(label)} className="rounded-xl bg-surface-2 px-2 py-2">
+                <dd className="font-display text-[22px] leading-none tabular-nums">{v}</dd>
+                <dt className="mt-1 text-[11px] text-fg-muted">{label}</dt>
+              </div>
+            ))}
+          </dl>
+        </Card>
+      ) : null}
+
+      {plan.length && session.isModuleEnabled("goals") ? (
+        <InkCard kicker={t("Plan next week")}>
+          <PlanNextWeek week={start} items={plan} />
+        </InkCard>
+      ) : null}
 
       <ReflectionForm key={start} week={start} win={reflection?.win ?? ""} nextFocus={reflection?.next_focus ?? ""} canWrite={isSelf} />
       <p className="sr-only">{weekDays(start).join(", ")}</p>

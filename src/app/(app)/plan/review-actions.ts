@@ -33,3 +33,20 @@ export async function saveReflection(_: ActionResult | null, form: FormData): Pr
     return { error: errorMessage(e) };
   }
 }
+
+/** "Plan next week": each ticked line becomes a task on next Monday, so it shows on Today. */
+export async function planNextWeek(week: string, items: string[]): Promise<ActionResult> {
+  const lines = z.array(z.string().trim().min(1).max(160)).min(1, "Tick at least one").max(8).safeParse(items);
+  if (!lines.success) return { error: lines.error.issues[0].message };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(week) || weekStart(week) !== week) return { error: "That isn't the start of a week" };
+  const monday = new Date(Date.parse(`${week}T12:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+  try {
+    const session = await requireModule("goals");
+    const { error } = await session.supabase.from("tasks").insert(lines.data.map((title) => ({ title, household_id: session.household.id, est_minutes: 5, planned_date: monday })));
+    if (error) return { error: dbErrorMessage(error, "Couldn't add them.") };
+    refreshModule("/plan");
+    return { ok: true, message: `${lines.data.length} for next week. They'll be on Today on Monday.` };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+}

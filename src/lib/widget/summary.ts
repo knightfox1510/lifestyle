@@ -7,6 +7,7 @@ import { extraSections, shapeSummary, type WidgetSection, type WidgetSummary } f
 import { loadExtras } from "./extras";
 import { loadMeetings, type MeetingsResult } from "@/lib/calendar/feed";
 import type { WidgetCtx } from "./auth";
+import { quietDates, quietPeriods } from "@/lib/quiet";
 
 /** Modules the person's household has switched on. Also proves the person is still a member. */
 export async function enabledModules(ctx: WidgetCtx) {
@@ -32,12 +33,13 @@ export async function loadWidgetSummary(ctx: WidgetCtx, sections: Set<WidgetSect
   const extraWanted = extraSections(sections);
   const wantCalendar = sections.has("calendar");
   const wantTasks = sections.has("tasks");
-  const [enabled, water, day, activity, grocery, extras, cal, taskRows] = await Promise.all([
+  const [enabled, water, day, activity, quietRows, grocery, extras, cal, taskRows] = await Promise.all([
     enabledModules(ctx),
     waterSettings(ctx.db, ctx.userId),
     // Only today is needed. All goals are loaded, then filtered by what the household has on.
     loadDays(ctx.db, ctx.userId, { tz: ctx.tz, today, days: 1, enabled: { medicines: true, food: true, checkin: true }, waterTarget: 1 }),
     wantRings ? ctx.db.rpc("activity_days_core", { target: ctx.userId, since: addDays(today, -400) }) : Promise.resolve({ data: null }),
+    wantRings ? quietPeriods(ctx.db, ctx.userId, addDays(today, -400)) : Promise.resolve([]),
     wantGroceries
       ? ctx.db.from("grocery_items").select("id, name, quantity").eq("household_id", ctx.householdId).eq("checked", false).is("deleted_at", null).order("created_at").limit(40)
       : Promise.resolve({ data: null }),
@@ -70,7 +72,7 @@ export async function loadWidgetSummary(ctx: WidgetCtx, sections: Set<WidgetSect
     enabled: { medicines: enabled.has("medicines"), food: enabled.has("food_diary"), checkin: enabled.has("checkin"), groceries: enabled.has("groceries") },
     water,
     day: { ...day, rings: day.today.rings },
-    streak: dates ? streakWithRest(dates, today) : null,
+    streak: dates ? streakWithRest(dates, today, 400, quietDates(quietRows)) : null,
     groceries: (grocery.data ?? undefined) as { id: string; name: string; quantity: string | null }[] | undefined,
     extras,
     calendar: cal && cal.connected ? { meetings: cal.meetings, error: Boolean(cal.error) } : null,

@@ -60,6 +60,11 @@ class SummaryTest {
         assertEquals(withBody, SummaryJson.parse(SummaryJson.toJson(withBody)))
         val none = SummaryJson.parse(org.json.JSONObject(SAMPLE).apply { put("body", org.json.JSONObject("""{"readiness": null, "call": null, "protein": 0, "proteinGoal": null, "kgPerWeek": null, "liftDays": 0}""")) }.toString())
         assertNull(none.recomp?.readiness)
+        assertNull(none.recomp?.climb)
+        val climbing = SummaryJson.parse(org.json.JSONObject(SAMPLE).apply { put("body", org.json.JSONObject("""{"readiness": null, "call": null, "protein": 0, "proteinGoal": null, "kgPerWeek": null, "liftDays": 0, "climb": {"pct": 33, "target": 76, "nextCamp": 79}}""")) }.toString())
+        assertEquals(33, climbing.recomp?.climb?.pct)
+        assertEquals(79.0, climbing.recomp?.climb?.nextCamp ?: 0.0, 0.001)
+        assertEquals(climbing, SummaryJson.parse(SummaryJson.toJson(climbing)))
     }
 
     @Test fun tasksInNextUpParseAndTickOff() {

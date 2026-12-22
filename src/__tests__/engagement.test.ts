@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { restDay, streak, streakWithRest } from "@/lib/streak";
+import { quietDates, restDay, streak, streakWithRest } from "@/lib/streak";
 import { addDays } from "@/lib/dates";
 import { dayClosed, dayScore, newMilestones, nextUp, perfectWeek, rings, waterPace, type MilestoneStats } from "@/modules/engagement/rings";
 
@@ -69,6 +69,14 @@ describe("streaks", () => {
     // A gap last week doesn't use this week's.
     expect(restDay(days(TODAY, [0, 1, 2, 3, 4, 6, 7]), TODAY)).toBe("available");
     expect(restDay(new Set(), TODAY)).toBe("none");
+  });
+  it("doesn't break during quiet mode (holiday, sick days)", () => {
+    // Logged today and 5..7 days ago; 1..4 days ago were a holiday.
+    const quiet = quietDates([{ from_date: addDays(TODAY, -4), until_date: addDays(TODAY, -1) }]);
+    expect(quiet.size).toBe(4);
+    expect(streakWithRest(days(TODAY, [0, 5, 6, 7]), TODAY)).toBe(1);
+    expect(streakWithRest(days(TODAY, [0, 5, 6, 7]), TODAY, 400, quiet)).toBe(4);
+    expect(restDay(days(TODAY, [0, 5, 6, 7]), TODAY, quiet)).toBe("available");
   });
   it("covers yesterday when today isn't logged yet", () => {
     expect(streakWithRest(days(TODAY, [2, 3, 4]), TODAY)).toBe(3);

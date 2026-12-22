@@ -38,7 +38,9 @@ data class ChoreItem(val id: String, val name: String, val emoji: String?, val p
 data class Chores(val due: List<ChoreItem>, val weekYou: Int, val weekThem: Int)
 data class JarItem(val id: String, val name: String, val emoji: String?, val pct: Int, val saved: Double, val target: Double, val currency: String, val shared: Boolean)
 data class Book(val id: String, val title: String, val kind: String, val pct: Int?, val page: Int, val total: Int?)
-data class Recomp(val readiness: Int?, val call: String?, val protein: Int, val proteinGoal: Int?, val kgPerWeek: Double?, val liftDays: Int)
+data class Recomp(val readiness: Int?, val call: String?, val protein: Int, val proteinGoal: Int?, val kgPerWeek: Double?, val liftDays: Int, val climb: Climb? = null)
+/** The weight goal as a climb: how far up (0–100), the summit, and the next camp. */
+data class Climb(val pct: Int, val target: Double, val nextCamp: Double?)
 data class Grocery(val id: String, val name: String, val qty: String?)
 
 data class Summary(
@@ -140,7 +142,7 @@ object SummaryJson {
                 Chores(c.optJSONArray("due").mapObjects { ChoreItem(it.getString("id"), it.getString("name"), it.str("emoji"), it.optInt("points", 1), it.optInt("days"), it.optString("turn", "none")) }, c.optInt("weekYou"), c.optInt("weekThem"))
             },
             jars = o.optJSONArray("jars")?.mapObjects { JarItem(it.getString("id"), it.getString("name"), it.str("emoji"), it.optInt("pct"), it.optDouble("saved"), it.optDouble("target"), it.optString("currency", "INR"), it.optBoolean("shared")) },
-            recomp = o.optJSONObject("body")?.let { b -> Recomp(b.intOrNull("readiness"), b.str("call"), b.optInt("protein"), b.intOrNull("proteinGoal"), b.dblOrNull("kgPerWeek"), b.optInt("liftDays")) },
+            recomp = o.optJSONObject("body")?.let { b -> Recomp(b.intOrNull("readiness"), b.str("call"), b.optInt("protein"), b.intOrNull("proteinGoal"), b.dblOrNull("kgPerWeek"), b.optInt("liftDays"), b.optJSONObject("climb")?.let { c -> Climb(c.optInt("pct"), c.optDouble("target"), c.dblOrNull("nextCamp")) }) },
             reading = o.optJSONArray("reading")?.mapObjects { Book(it.getString("id"), it.getString("title"), it.optString("kind", "book"), it.intOrNull("pct"), it.optInt("page"), it.intOrNull("total")) },
             calendar = o.optJSONObject("calendar")?.let { c ->
                 Calendar(
@@ -195,7 +197,7 @@ object SummaryJson {
         s.chores?.let { c -> put("chores", JSONObject().put("weekYou", c.weekYou).put("weekThem", c.weekThem).put("due", JSONArray(c.due.map { JSONObject().put("id", it.id).put("name", it.name).put("emoji", it.emoji ?: JSONObject.NULL).put("points", it.points).put("days", it.days).put("turn", it.turn) }))) }
         s.jars?.let { list -> put("jars", JSONArray(list.map { JSONObject().put("id", it.id).put("name", it.name).put("emoji", it.emoji ?: JSONObject.NULL).put("pct", it.pct).put("saved", it.saved).put("target", it.target).put("currency", it.currency).put("shared", it.shared) })) }
         s.reading?.let { list -> put("reading", JSONArray(list.map { JSONObject().put("id", it.id).put("title", it.title).put("kind", it.kind).put("pct", it.pct ?: JSONObject.NULL).put("page", it.page).put("total", it.total ?: JSONObject.NULL) })) }
-        s.recomp?.let { b -> put("body", JSONObject().put("readiness", b.readiness ?: JSONObject.NULL).put("call", b.call ?: JSONObject.NULL).put("protein", b.protein).put("proteinGoal", b.proteinGoal ?: JSONObject.NULL).put("kgPerWeek", b.kgPerWeek ?: JSONObject.NULL).put("liftDays", b.liftDays)) }
+        s.recomp?.let { b -> put("body", JSONObject().put("readiness", b.readiness ?: JSONObject.NULL).put("call", b.call ?: JSONObject.NULL).put("protein", b.protein).put("proteinGoal", b.proteinGoal ?: JSONObject.NULL).put("kgPerWeek", b.kgPerWeek ?: JSONObject.NULL).put("liftDays", b.liftDays).put("climb", b.climb?.let { c -> JSONObject().put("pct", c.pct).put("target", c.target).put("nextCamp", c.nextCamp ?: JSONObject.NULL) } ?: JSONObject.NULL)) }
         s.upcoming?.let { list -> put("upcoming", JSONArray(list.map { JSONObject().put("kind", it.kind).put("label", it.label).put("days", it.days) })) }
         s.groceries?.let { items ->
             put("groceries", JSONObject().put("open", s.groceryOpen ?: items.size).put("items", JSONArray(items.map { JSONObject().put("id", it.id).put("name", it.name).put("qty", it.qty ?: JSONObject.NULL) })))

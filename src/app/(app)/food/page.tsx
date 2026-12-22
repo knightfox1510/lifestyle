@@ -26,6 +26,7 @@ import { mealBudgets } from "@/modules/food/meal-budget";
 import { foodEmoji } from "@/modules/food/emoji";
 import { RestaurantPicker } from "./restaurant-picker";
 import { FoodEntryRow } from "./entry-row";
+import { proteinIdeas, type Diet } from "@/modules/nutrition/protein-ideas";
 
 export const metadata = { title: "Food diary" };
 
@@ -145,6 +146,15 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
     fitOn ? session.supabase.from("workout_logs").select("id", { count: "exact", head: true }).eq("owner_id", ownerId).eq("performed_on", date).eq("status", "done") : Promise.resolve({ count: 0 }),
   ]);
   const proteinGoal = goals?.protein_g ?? (lastW?.weight_kg ? proteinTarget(Number(lastW.weight_kg)) : null);
+  // Short on protein today, past noon: three ideas, from your own repeat foods first.
+  const gapNow = proteinGoal && date === today && localTime(new Date(), session.profile.timezone) >= "12:00" ? Math.round(proteinGoal - tot.protein_g) : 0;
+  const ideas = gapNow >= 10
+    ? proteinIdeas(
+        (((await session.supabase.from("food_entries").select("description, protein_g, calories").eq("owner_id", ownerId).gte("eaten_at", startOfLocalDayIso(addDays(today, -60))).gte("protein_g", 8).limit(2000)).data ?? []) as { description: string; protein_g: number | null; calories: number | null }[]),
+        gapNow,
+        (goals?.diet_type ?? "any") as Diet,
+      )
+    : [];
   const trainingDay = (liftsToday ?? 0) + (workoutsToday ?? 0) > 0;
   const fuel = [
     { key: "kcal", label: t("Calories"), value: tot.calories, goal: goals?.calories ?? null, color: "var(--orange)" },
@@ -222,6 +232,20 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
             </div>
           </div>
         </div>
+        {ideas.length ? (
+          <div className="rounded-[18px] bg-green/10 p-3">
+            <p className="text-[13px] font-semibold">{t("{n} g to go? Ideas:", { n: gapNow })}</p>
+            <ul className="mt-1.5 space-y-1">
+              {ideas.map((x) => (
+                <li key={x.name} className="flex items-baseline justify-between gap-2 text-[14px]">
+                  <span className="min-w-0 truncate">{x.yours ? "★ " : ""}{x.name}</span>
+                  <span className="shrink-0 tabular-nums text-fg-muted">{x.protein} g · {x.calories} kcal</span>
+                </li>
+              ))}
+            </ul>
+            {ideas.some((x) => x.yours) ? <p className="mt-1 text-[11px] text-fg-muted">{t("★ ones you often eat")}</p> : null}
+          </div>
+        ) : null}
         {isOwner && date === today ? <WaterButtons /> : null}
         {!goals?.calories ? (
           <p className="text-xs text-fg-muted">
