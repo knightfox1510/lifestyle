@@ -99,3 +99,15 @@ test("my targets: one page for every target", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /My targets/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Save water target" })).toBeVisible();
 });
+
+test("quiet mode: start a pause, see it on Today, end it", async ({ page }) => {
+  await page.goto("/quiet");
+  await page.getByRole("button", { name: /Just today/ }).click();
+  await expectToast(page, /Quiet mode for today/);
+  await page.goto("/");
+  const banner = page.getByRole("region", { name: "Quiet mode" });
+  await expect(banner).toBeVisible();
+  await banner.getByRole("button", { name: "End it" }).click();
+  await expectToast(page, /Quiet mode is off/);
+  await expect(page.getByRole("region", { name: "Quiet mode" })).toHaveCount(0);
+});

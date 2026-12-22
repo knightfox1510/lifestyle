@@ -25,6 +25,8 @@ export default async function UsPage({ searchParams }: { searchParams: Promise<R
   const acts = await Promise.all(r.people.map((p) => activityFor(session, p.id, r.today)));
   const plants = r.people.map((p, i) => plant(p.name, acts[i].dates, r.today));
   const flutter = acts.length >= 2 ? butterflies(acts[0].dates, acts[1].dates, r.today) : 0;
+  // Quiet mode on any day of the week pauses the challenge for both.
+  const pausedNames = r.people.filter((p, i) => [...acts[i].quiet].some((d) => d >= r.week.start && d <= r.week.end)).map((p) => p.name);
   const challenge = weeklyChallenge(r.people.map((p) => ({ name: p.name, closedDays: p.closedDays, workouts: p.workouts?.sessions ?? null, steps: p.steps })), r.week.start);
 
   return (
@@ -35,7 +37,13 @@ export default async function UsPage({ searchParams }: { searchParams: Promise<R
         <Link href="/us?week=last" className={cx("pressable rounded-full px-4 py-2", r.week.last ? "bg-ink text-cream" : "bg-surface-2 text-fg-muted")}>{t("Last week")}</Link>
       </div>
 
-      {challenge ? (
+      {challenge && pausedNames.length ? (
+        <section className="rounded-[22px] bg-lilac p-4 text-ink">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.06em] opacity-80">{t("This week's challenge")}</p>
+          <p className="font-display mt-1 text-[22px] leading-tight">{t("Paused: {names} taking a break", { names: pausedNames.join(" & ") })}</p>
+          <p className="mt-1 text-[13px] opacity-80">{t("It picks up again next week.")}</p>
+        </section>
+      ) : challenge ? (
         <ChallengeCard c={challenge} t={t} last={r.week.last} />
       ) : !solo ? (
         <Link href="/settings/sharing" className="pressable block rounded-[22px] border-[1.5px] border-dashed border-border px-4 py-3 text-[14px]">

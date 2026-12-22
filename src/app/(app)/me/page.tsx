@@ -34,6 +34,7 @@ export default async function MeHub() {
           { href: "/digest/wrap", name: t("Your week"), hint: t("Streaks, doses, water and cheers") },
           { href: "/targets", name: t("My targets"), hint: t("Weight, food, workouts and water, in one place") },
           { href: "/badges", name: t("Badges"), hint: t("What you've earned, and what's next") },
+          { href: "/quiet", name: t("Quiet mode"), hint: t("Holiday or sick days: pause streaks and reminders") },
           ...(session.members.length > 1 ? [{ href: "/us", name: t("Our week together"), hint: t("Both of you side by side: days closed, workouts, shows") }] : []),
           { href: "/assistant", name: t("Ask AI"), hint: t("Suggestions that use your health data") },
           { href: "/settings", name: t("Settings"), hint: t("Language, Home view, profile") },

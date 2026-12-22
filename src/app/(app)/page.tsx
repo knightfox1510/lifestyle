@@ -28,6 +28,7 @@ import { SetupCard } from "@/components/today/setup-card";
 import { setupChecklist } from "@/lib/setup-checklist";
 import { loadTidy } from "@/lib/tidy";
 import { TidyCard } from "@/components/today/tidy-card";
+import { QuietBanner } from "@/components/quiet-controls";
 import { perfectWeek } from "@/modules/engagement/rings";
 import { dayScore, missedOn, nextUp, withTasks } from "@/modules/engagement/rings";
 import { DayBars, WeekStrip } from "@/components/today/day-views";
@@ -46,6 +47,12 @@ import { loadGoals } from "@/lib/goals";
 import { AREA_BY_KEY, dueLabel, nextMilestones, overallProgress } from "@/modules/goals/logic";
 import { minutesOn } from "@/modules/goals/plan";
 import type { FocusSession, Task } from "@/lib/types";
+
+/** Sunday from 5 pm, or Monday morning: time for the weekly review. */
+function reviewTime(today: string, hour: number) {
+  const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
+  return (dow === 0 && hour >= 17) || (dow === 1 && hour < 12);
+}
 
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const session = await getSession();
@@ -206,7 +213,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </>
         ) : null}
         streak={me.streak}
-        rest={restDay(me.dates, today)}
+        rest={me.pausedNow ? "none" : restDay(me.dates, today, me.quiet)}
         streakLabel={t("Day streak (one rest day a week is fine)")}
         restLabel={{ available: t("Rest day available this week: one missed day won't break the streak"), used: t("This week's rest day is used: log every day to keep the streak") }}
         score={rs.length ? score : null}
@@ -240,6 +247,14 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           labels={{ water: t("Water"), food: t("Meals"), meds: t("Meds & supplements"), check: t("Check-in") }}
           perfectWeek={perfectWeek(day.statuses, today)}
         />
+      ) : null}
+      {isSelf && !past && me.pausedNow ? <QuietBanner until={new Date(`${me.pausedNow.until_date}T12:00:00Z`).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })} /> : null}
+      {isSelf && !past && session.isShown("goals") && reviewTime(today, hour) ? (
+        <Link href="/plan/review" className="pressable flex items-center gap-3 rounded-[22px] bg-ink px-4 py-3.5 text-cream">
+          <span className="text-[22px]" aria-hidden>🗓️</span>
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{t("Your week in two minutes")}</span><span className="block text-[12px] opacity-70">{t("See how it went and tick a plan for next week.")}</span></span>
+          <ChevronRight className="size-4 opacity-70" aria-hidden />
+        </Link>
       ) : null}
       {setup.length ? <SetupCard items={setup} /> : null}
       {tidy ? <TidyCard features={tidy.shown} suggestion={tidy.suggestion} /> : null}

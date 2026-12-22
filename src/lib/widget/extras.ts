@@ -126,12 +126,13 @@ async function loadPlanner(ctx: WidgetCtx, want: Set<ExtraSection>, today: strin
 async function loadBody(ctx: WidgetCtx, today: string) {
   const { db, userId, tz } = ctx;
   const monday = addDays(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
-  const [{ data: wear }, { data: food }, { data: ng }, { data: weights }, { data: lifts }] = await Promise.all([
+  const [{ data: wear }, { data: food }, { data: ng }, { data: weights }, { data: lifts }, { data: goal }] = await Promise.all([
     db.from("wearable_daily").select("day, hrv_ms, resting_hr, sleep_minutes").eq("owner_id", userId).gte("day", addDays(today, -70)).order("day"),
     db.from("food_entries").select("eaten_at, protein_g").eq("owner_id", userId).gte("eaten_at", startOfLocalDayIso(today)),
     db.from("nutrition_goals").select("protein_g").eq("owner_id", userId).maybeSingle(),
     db.from("body_metrics").select("measured_at, weight_kg").eq("owner_id", userId).not("weight_kg", "is", null).gte("measured_at", startOfLocalDayIso(addDays(today, -28))).order("measured_at"),
     db.from("strength_sets").select("performed_on").eq("owner_id", userId).gte("performed_on", monday),
+    db.from("body_goals").select("start_weight_kg, target_weight_kg, milestones").eq("owner_id", userId).maybeSingle(),
   ]);
   const w = (wear ?? []) as { day: string; hrv_ms: number | null; resting_hr: number | null; sleep_minutes: number | null }[];
   const fresh = w.at(-1) && w.at(-1)!.day >= addDays(today, -1);
@@ -144,5 +145,9 @@ async function loadBody(ctx: WidgetCtx, today: string) {
     proteinGoal: (ng as { protein_g: number | null } | null)?.protein_g ?? (latest !== null ? proteinTarget(latest) : null),
     kgPerWeek: weeklyRate(pts),
     liftDays: new Set(((lifts ?? []) as { performed_on: string }[]).map((r) => r.performed_on)).size,
+    goal: (() => {
+      const g = goal as { start_weight_kg: number | null; target_weight_kg: number | null; milestones: number[] | null } | null;
+      return g?.start_weight_kg != null && g.target_weight_kg != null && latest !== null ? { start: Number(g.start_weight_kg), target: Number(g.target_weight_kg), latest, milestones: (g.milestones ?? []).map(Number) } : null;
+    })(),
   });
 }

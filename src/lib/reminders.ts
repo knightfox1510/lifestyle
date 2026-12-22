@@ -142,6 +142,9 @@ async function remindUser(
   }
 
   if (quiet) return result;
+  // Quiet mode (holiday, sick days): only medicines, above, still come through.
+  const { count: paused, error: pauseErr } = await admin.from("quiet_periods").select("id", { count: "exact", head: true }).eq("owner_id", profile.id).lte("from_date", today).gte("until_date", today);
+  if (!pauseErr && (paused ?? 0) > 0) return result;
 
   // Supplements: one nudge per time of day ("Morning supplements: D3, B12"), at the person's own times.
   if (prefs.medicines && on("supplements") && !closedToday) {
@@ -298,6 +301,10 @@ async function remindUser(
       const steps = ((ms ?? []) as { goal_id: string; title: string; due_date: string }[]).flatMap((m) => (seen.has(m.goal_id) ? [] : (seen.add(m.goal_id), [{ title: m.title, goal: titles.get(m.goal_id) ?? "", days: dayNum(m.due_date) - dayNum(today) }])));
       const n = morningNudge({ steps, openTasks: openTasks?.length ?? 0, plannedToday: planned?.length ?? 0 }, tr);
       if (n) await send("planner", `plan:${today}`, n.title, n.body, n.url);
+    }
+    // Sunday evening: the week in two minutes, and a plan for the next one.
+    if (on("goals") && dayOfWeek(today) === 0 && inWindow(time, 19 * 60)) {
+      await send("planner", `review:${today}`, `🗓️ ${tr("Your week in two minutes")}`, tr("See how it went and tick a plan for next week."), "/plan/review");
     }
     if (dailyNow && on("chores")) {
       const { data } = await admin.from("chores").select("name, next_due_on, assigned_to").eq("household_id", hid).is("archived_at", null).lte("next_due_on", today);

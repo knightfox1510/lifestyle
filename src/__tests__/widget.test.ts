@@ -241,7 +241,9 @@ describe("planner blocks", () => {
 describe("body block", () => {
   it("turns readiness into a call and keeps numbers only", async () => {
     const { buildBody } = await import("@/modules/widget/extras");
-    expect(buildBody({ readiness: 78, protein: 101.6, proteinGoal: 128, kgPerWeek: -0.4, liftDays: 2 })).toEqual({ readiness: 78, call: "hard", protein: 102, proteinGoal: 128, kgPerWeek: -0.4, liftDays: 2 });
+    expect(buildBody({ readiness: 78, protein: 101.6, proteinGoal: 128, kgPerWeek: -0.4, liftDays: 2 })).toEqual({ readiness: 78, call: "hard", protein: 102, proteinGoal: 128, kgPerWeek: -0.4, liftDays: 2, climb: null });
+    // The goal as a climb: a third of the way from 82 to 76, next camp at 79.
+    expect(buildBody({ readiness: null, protein: 0, proteinGoal: null, kgPerWeek: null, liftDays: 0, goal: { start: 82, target: 76, latest: 80, milestones: [] } }).climb).toEqual({ pct: 33, target: 76, nextCamp: 79 });
     expect(buildBody({ readiness: 40, protein: 0, proteinGoal: null, kgPerWeek: null, liftDays: 0 }).call).toBe("easy");
     expect(buildBody({ readiness: null, protein: 0, proteinGoal: null, kgPerWeek: null, liftDays: 0 }).call).toBeNull();
   });

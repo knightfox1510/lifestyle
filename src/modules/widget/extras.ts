@@ -12,6 +12,7 @@ import { readPct } from "@/modules/library/logic";
 import { classesOn } from "@/modules/fitness/meta";
 import { occasionInfo } from "@/modules/occasions/logic";
 import { daysUntil } from "@/modules/pantry/match";
+import { camps, climbAt } from "@/modules/body/climb";
 
 export type FoodBlock = { kcal: number; goal: number | null; protein: number; proteinGoal: number | null; carbs: number; fat: number };
 export type WeightBlock = { kg: number | null; target: number | null };
@@ -36,11 +37,17 @@ export type Extras = {
 };
 
 /** Recomposition at a glance: readiness, today's protein, the weight trend and lifting days this week. Numbers only, no names. */
-export type BodyBlock = { readiness: number | null; call: "hard" | "normal" | "easy" | null; protein: number; proteinGoal: number | null; kgPerWeek: number | null; liftDays: number };
+export type BodyBlock = {
+  readiness: number | null; call: "hard" | "normal" | "easy" | null; protein: number; proteinGoal: number | null; kgPerWeek: number | null; liftDays: number;
+  /** The goal as a climb: how far up (0–100), the summit and the next camp. Null without a goal. */
+  climb: { pct: number; target: number; nextCamp: number | null } | null;
+};
 
-export function buildBody(o: { readiness: number | null; protein: number; proteinGoal: number | null; kgPerWeek: number | null; liftDays: number }): BodyBlock {
+export function buildBody(o: { readiness: number | null; protein: number; proteinGoal: number | null; kgPerWeek: number | null; liftDays: number; goal?: { start: number; target: number; latest: number; milestones: number[] } | null }): BodyBlock {
   const call = o.readiness === null ? null : o.readiness >= 70 ? "hard" : o.readiness >= 50 ? "normal" : "easy";
-  return { readiness: o.readiness, call, protein: Math.round(o.protein), proteinGoal: o.proteinGoal, kgPerWeek: o.kgPerWeek, liftDays: o.liftDays };
+  const g = o.goal && o.goal.start !== o.goal.target ? o.goal : null;
+  const climb = g ? { pct: Math.round(climbAt(g.start, g.target, g.latest) * 100), target: g.target, nextCamp: camps(g.start, g.target, g.latest, g.milestones).find((c) => !c.reached)?.kg ?? null } : null;
+  return { readiness: o.readiness, call, protein: Math.round(o.protein), proteinGoal: o.proteinGoal, kgPerWeek: o.kgPerWeek, liftDays: o.liftDays, climb };
 }
 
 // ---- planner blocks. Goals, jars and books are not redacted in "private" mode: they hold no health data.

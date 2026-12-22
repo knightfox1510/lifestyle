@@ -188,6 +188,12 @@ class RecompWidget : HearthWidget() {
             Spacer(GlanceModifier.height(6.dp))
             Line("Protein", b.proteinGoal?.let { "${b.protein} / $it g" } ?: "${b.protein} g")
             if (b.proteinGoal != null && b.proteinGoal > 0) Bar(ctx, (b.protein.toDouble() / b.proteinGoal).coerceAtMost(1.0), RingColor.of("meds"), 220)
+            b.climb?.let { c ->
+                Spacer(GlanceModifier.height(4.dp))
+                val kg = { v: Double -> if (v % 1.0 == 0.0) v.toInt().toString() else "%.1f".format(v) }
+                Line("To ${kg(c.target)} kg", "${c.pct}%" + (c.nextCamp?.let { " · next ${kg(it)}" } ?: ""))
+                Bar(ctx, c.pct / 100.0, RingColor.of("water"), 220)
+            }
         }
     }
 }
