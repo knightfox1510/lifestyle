@@ -19,7 +19,7 @@ export async function adminStats(today: string) {
   const monthStart = `${today.slice(0, 7)}-01`;
   const [profiles, households, members, modules, push, widgets, ai] = await Promise.all([
     db.from("profiles").select("id, display_name, last_seen_on, active_household_id"),
-    db.from("households").select("id, name, created_at"),
+    db.from("households").select("id, name, created_at, plus_until"),
     db.from("household_members").select("household_id, user_id"),
     db.from("household_modules").select("module_key").eq("enabled", true),
     db.from("push_subscriptions").select("user_id"),
@@ -28,7 +28,7 @@ export async function adminStats(today: string) {
   ]);
   const prof = (profiles.data ?? []) as { id: string; display_name: string; last_seen_on: string | null; active_household_id: string | null }[];
   const seenWithin = (days: number) => prof.filter((p) => p.last_seen_on && p.last_seen_on >= addDays(today, -(days - 1))).length;
-  const hh = (households.data ?? []) as { id: string; name: string; created_at: string }[];
+  const hh = (households.data ?? []) as { id: string; name: string; created_at: string; plus_until: string | null }[];
   const mem = (members.data ?? []) as { household_id: string; user_id: string }[];
   const size = new Map<string, number>();
   for (const m of mem) size.set(m.household_id, (size.get(m.household_id) ?? 0) + 1);
@@ -45,6 +45,8 @@ export async function adminStats(today: string) {
     users: users.length,
     active: { today: seenWithin(1), week: seenWithin(7), month: seenWithin(30) },
     households: hh.length,
+    householdList: hh.map((h) => ({ id: h.id, name: h.name, plusUntil: h.plus_until && Date.parse(h.plus_until) > Date.now() ? h.plus_until.slice(0, 10) : null })).sort((a, b) => a.name.localeCompare(b.name)),
+    plusHouseholds: hh.filter((h) => h.plus_until && Date.parse(h.plus_until) > Date.now()).length,
     couples: [...size.values()].filter((n) => n >= 2).length,
     signups,
     modules: [...moduleCounts.entries()].sort((a, b) => b[1] - a[1]),

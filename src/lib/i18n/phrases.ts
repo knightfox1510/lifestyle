@@ -619,6 +619,8 @@ export const PHRASES: Record<string, { hi: string; mr: string }> = {
   "A new version of the Android app is out ({v}).": { hi: "Android ऐप का नया वर्ज़न आया है ({v})।", mr: "Android ॲपची नवी आवृत्ती आली आहे ({v})." },
   "Take a look": { hi: "देखें", mr: "पाहा" },
   "Users, usage, announcements and Plus": { hi: "उपयोगकर्ता, उपयोग, घोषणाएँ और Plus", mr: "वापरकर्ते, वापर, घोषणा आणि Plus" },
+  "Hearth Plus": { hi: "Hearth Plus", mr: "Hearth Plus" },
+  "The AI features: subscribe, or bring your own key": { hi: "AI सुविधाएँ: सदस्यता लें, या अपनी key लाएँ", mr: "AI सुविधा: सदस्यता घ्या, किंवा स्वतःची key आणा" },
   "Plan and chores": { hi: "योजना और घरेलू काम", mr: "योजना आणि घरकामे" },
   "Steps due or late, a day still to plan and chores due (morning), and a journal prompt in the evening.": { hi: "देय या देर से कदम, योजना बनाने को बचा दिन और बाकी घरेलू काम (सुबह), और शाम को जर्नल का सुझाव।", mr: "देय किंवा उशिरा पावले, आखायचा राहिलेला दिवस आणि बाकी घरकामे (सकाळी), आणि संध्याकाळी जर्नलची आठवण." },
   "Start with one goal that matters. Give it a few steps and it shows up on Today and on your plan.": { hi: "एक ज़रूरी लक्ष्य से शुरू करें। कुछ कदम जोड़ें और वह Today और आपकी योजना में दिखेगा।", mr: "एका महत्त्वाच्या ध्येयाने सुरुवात करा. काही पावले जोडा आणि ते Today आणि तुमच्या योजनेत दिसेल." },

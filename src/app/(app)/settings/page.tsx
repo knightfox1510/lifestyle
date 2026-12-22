@@ -24,6 +24,7 @@ export default async function SettingsPage() {
         <HubList
           title={t("Household & sharing")}
           items={[
+            { href: "/settings/plus", name: t("Hearth Plus"), hint: t("The AI features: subscribe, or bring your own key"), icon: <Sparkles />, tint: "var(--yellow)" },
             { href: "/settings/household", name: t("Household"), hint: t("Members, invites, features on/off, AI key and limits."), icon: <Home />, tint: "var(--accent)" },
             { href: "/settings/sharing", name: t("Sharing"), hint: t("Choose what your partner can see or edit, and who viewed it."), icon: <Users />, tint: "var(--cat-water)" },
           ]}

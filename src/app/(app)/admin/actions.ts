@@ -41,3 +41,26 @@ export async function postAnnouncement(input: unknown): Promise<ActionResult & {
   revalidatePath("/", "layout");
   return { ok: true, message: push ? `Posted, and sent to ${sent} ${sent === 1 ? "person" : "people"}.` : "Posted as a banner.", sent };
 }
+
+/** App-wide: AI for everyone, or only for Plus households (and households with their own key). */
+export async function setAiAccess(mode: "everyone" | "plus"): Promise<ActionResult> {
+  const session = await getSession();
+  if (!isAdmin(session.email)) return { error: "Only admins can do that." };
+  if (mode !== "everyone" && mode !== "plus") return { error: "Pick everyone or Plus." };
+  const { error } = await createAdminClient().from("app_settings").upsert({ key: "ai_access", value: mode, updated_at: new Date().toISOString() });
+  if (error) return { error: "Couldn't save. Run the latest database update in Supabase if this keeps happening." };
+  revalidatePath("/admin");
+  return { ok: true, message: mode === "plus" ? "AI is now for Plus households only." : "AI is now on for everyone." };
+}
+
+/** Give a household Plus for some days (0 ends it now). */
+export async function grantPlus(householdId: string, days: number): Promise<ActionResult> {
+  const session = await getSession();
+  if (!isAdmin(session.email)) return { error: "Only admins can do that." };
+  if (!z.uuid().safeParse(householdId).success || !Number.isInteger(days) || days < 0 || days > 3660) return { error: "Pick a household and a number of days." };
+  const until = days === 0 ? new Date().toISOString() : new Date(Date.now() + days * 86_400_000).toISOString();
+  const { error } = await createAdminClient().from("households").update({ plus_until: until, plus_source: "admin" }).eq("id", householdId);
+  if (error) return { error: "Couldn't save it." };
+  revalidatePath("/admin");
+  return { ok: true, message: days === 0 ? "Plus ended." : `Plus on for ${days} days.` };
+}

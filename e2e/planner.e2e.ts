@@ -137,3 +137,9 @@ test("admin: the page opens for an admin, and an announcement shows as a banner"
   await banner.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("status").filter({ hasText: title })).toHaveCount(0);
 });
+
+test("plus: the Plus page opens and offers your own key", async ({ page }) => {
+  await page.goto("/settings/plus");
+  await expect(page.getByRole("heading", { name: /Hearth Plus/ })).toBeVisible();
+  await expect(page.getByText("Prefer your own key?")).toBeVisible();
+});
