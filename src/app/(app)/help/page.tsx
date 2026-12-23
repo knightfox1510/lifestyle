@@ -1,3 +1,4 @@
+import { ANATOMY_CREDIT } from "@/components/body/anatomy-map";
 import Link from "next/link";
 import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
@@ -40,6 +41,10 @@ export default async function HelpPage({ searchParams }: PageProps<"/help">) {
       <Card id="feedback" className="space-y-3">
         <h2 className="font-semibold">{t("Send feedback")}</h2>
         <FeedbackForm from={typeof from === "string" ? from : undefined} />
+      </Card>
+      <Card className="space-y-1.5 text-[13px]">
+        <h2 className="font-semibold">{t("Credits")}</h2>
+        <p className="text-fg-muted">{t("The 3D muscle figure:")} {ANATOMY_CREDIT}</p>
       </Card>
       {BRAND.contact ? <p className="text-center text-[13px] text-fg-muted">{t("Or write to")} <a className="underline" href={`mailto:${BRAND.contact}`}>{BRAND.contact}</a></p> : null}
     </div>
