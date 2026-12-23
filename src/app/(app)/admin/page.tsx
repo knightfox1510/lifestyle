@@ -8,6 +8,7 @@ import { ScreenHero, StatChips } from "@/components/blocks";
 import { MODULE_BY_KEY } from "@/modules/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AnnounceForm } from "./announce-form";
+import { AdminNav } from "./admin-nav";
 import { AiAccessSwitch, GrantPlus, TrialDays } from "./plus-controls";
 import { aiAccessMode } from "@/lib/plus";
 
@@ -36,6 +37,7 @@ export default async function AdminPage() {
   return (
     <div className="space-y-4">
       <ScreenHero title="Admin" subtitle="People, usage and announcements. Counts and account details only: nobody's entries." />
+      <AdminNav at="overview" />
       <StatChips items={[{ tone: "blue", value: String(s.users), label: "people" }, { tone: "green", value: String(s.active.week), label: "active this week" }, { tone: "yellow", value: String(s.households), label: "households" }, { tone: "lilac", value: String(s.couples), label: "couples" }]} />
       <div className="grid gap-3 sm:grid-cols-2">
         <Card className="space-y-2">
