@@ -207,3 +207,12 @@ test("consent: without it the app asks first, and agreeing carries on to the app
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL((u) => u.pathname === "/");
 });
+
+test("admin: the health check and AI cost pages open", async ({ page }) => {
+  await page.goto("/admin/health");
+  await expect(page.getByRole("heading", { name: /Health check/ })).toBeVisible();
+  await expect(page.getByText("Database updates")).toBeVisible();
+  await page.getByRole("link", { name: "AI use & cost" }).click();
+  await expect(page.getByRole("heading", { name: /AI use & cost/ })).toBeVisible();
+  await expect(page.getByText("By person")).toBeVisible();
+});

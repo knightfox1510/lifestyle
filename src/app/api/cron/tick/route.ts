@@ -23,6 +23,8 @@ function authorised(request: NextRequest) {
 async function handle(request: NextRequest) {
   if (!authorised(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const now = new Date();
+  // A heartbeat for /admin/health: when the job last ran.
+  await createAdminClient().from("app_settings").upsert({ key: "last_tick", value: now.toISOString(), updated_at: now.toISOString() }).then(() => null, () => null);
   const summary = await runReminders(now);
   // Once a night (around 03:00–03:35 UTC, which the daily Vercel cron and the 5-minute job both hit): tidy unused meal photos.
   let photosRemoved = 0;
