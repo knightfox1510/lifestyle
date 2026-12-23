@@ -10,7 +10,7 @@ import { computeItem, type CalcItem } from "@/modules/nutrition/compute";
 import { cleanIrritants } from "@/modules/nutrition/irritants";
 import type { Nutrients } from "@/modules/nutrition/nutrients";
 import { mealForHour } from "@/modules/food/meta";
-import { localMeal } from "@/modules/nutrition/local-meal";
+import { catalogMatch, catalogServings, localMeal } from "@/modules/nutrition/local-meal";
 import { STAPLE_BY_KEY } from "@/modules/nutrition/staples";
 import { catalogPerServing, loadCatalog } from "@/lib/nutrition/catalog";
 import { mealParts } from "@/modules/food/known";
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
 
     // Typed meals made only of known dishes and foods with clear amounts: worked out from Daybeat's own food
     // data, no AI (free and instant). Your own recipes and saved foods still go the AI route, so they win.
-    const catalog = !photo ? await loadCatalog() : [];
+    const catalog = await loadCatalog();
     const local = !photo ? localMeal(text, catalog) : null;
     const yours = new Set([...hh.recipes.map((r) => r.title.toLowerCase()), ...hh.foods.map((f) => f.name.toLowerCase())]);
     if (local && !mealParts(text).some((p) => [...yours].some((y) => y && p.includes(y)))) {
@@ -83,7 +83,13 @@ export async function POST(request: Request) {
       result.items.map(async (it) => {
         const recipe = it.recipe_title ? hh.recipes.find((r) => r.title.toLowerCase() === it.recipe_title!.toLowerCase()) : undefined;
         const dish = !recipe && it.dish_key ? DISH_BY_KEY[it.dish_key] : undefined;
-        const components = recipe || dish
+        // Something from Daybeat's verified food list (a branded snack, a chain's pizza, a mithai): its checked
+        // values, sized from the AI's portion, if the AI's own estimate is in the same range. Free: no AI.
+        const listed = !recipe && !dish ? catalogMatch(it.description, catalog) : null;
+        const aiGrams = it.components.reduce((a, c) => a + (c.grams > 0 ? c.grams : 0), 0) || null;
+        const listedServings = listed ? catalogServings(listed, { grams: aiGrams, calories: it.estimate.calories }) : null;
+        const useListed = listed && listedServings ? listed : null;
+        const components = recipe || dish || useListed
           ? []
           : await Promise.all(
               it.components.map(async (c) => {
@@ -106,7 +112,9 @@ export async function POST(request: Request) {
                 }
               : dish
                 ? { id: dish.key, title: dish.name, servings: it.dish_servings ?? 1, perServing: dishNutrition(dish), servingG: dish.servingG, kind: "dish" }
-                : null,
+                : useListed
+                  ? { id: `cat:${useListed.key}`, title: useListed.name, servings: listedServings!, perServing: catalogPerServing(useListed), servingG: useListed.servingG, kind: "dish" }
+                  : null,
           components,
           estimate: it.estimate,
           irritants: [...new Set([...cleanIrritants(it.irritants), ...cleanIrritants(recipe?.irritants), ...(dish?.irritants ?? []), ...components.flatMap((c) => c.irritants)])],

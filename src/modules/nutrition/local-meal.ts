@@ -164,3 +164,46 @@ function est(n: { calories?: number; protein_g?: number; carbs_g?: number; fat_g
   const r = (v: number | undefined) => Math.round((v ?? 0) * factor * 10) / 10;
   return { calories: r(n.calories), protein_g: r(n.protein_g), carbs_g: r(n.carbs_g), fat_g: r(n.fat_g), fiber_g: r(n.fiber_g) };
 }
+
+/**
+ * The food-list entry an AI-named item refers to ("Lay's Classic Salted chips" → Lay's Classic Salted), or
+ * null. An entry matches when its whole name or one of its aliases appears in the description; the longest
+ * such match must be the only one of its length (so "Lay's chips" can't pick a flavour at random).
+ */
+export function catalogMatch(description: string, catalog: CatalogEntry[]): CatalogEntry | null {
+  const words = norm(description).split(" ").filter((w) => !FILLER.has(w));
+  if (!words.length || !catalog.length) return null;
+  const singular = words.map((w) => w.replace(/s$/, ""));
+  let best: { e: CatalogEntry; len: number }[] = [];
+  for (const e of catalog) {
+    let len = 0;
+    for (const n of [e.name, ...e.aliases]) {
+      const run = norm(n).split(" ").filter(Boolean);
+      // A one-word name must be distinctive (not "tea", "chips"): at least 5 letters.
+      if (!run.length || (run.length === 1 && run[0].length < 5)) continue;
+      const runS = run.map((w) => w.replace(/s$/, ""));
+      if (containsRun(words, run) || containsRun(singular, runS)) len = Math.max(len, run.length);
+    }
+    if (!len) continue;
+    if (!best.length || len > best[0].len) best = [{ e, len }];
+    else if (len === best[0].len) best.push({ e, len });
+  }
+  return best.length === 1 ? best[0].e : null;
+}
+
+/**
+ * Servings of a food-list entry for an AI-described item: from the grams it estimated, else from its calorie
+ * estimate. Null when the AI's estimate and the entry are too far apart to be the same thing.
+ */
+export function catalogServings(e: CatalogEntry, ai: { grams: number | null; calories: number | null }): number | null {
+  const perServingKcal = ((e.per100.calories ?? 0) * e.servingG) / 100;
+  let servings = ai.grams && ai.grams > 0 ? ai.grams / e.servingG : ai.calories && perServingKcal ? ai.calories / perServingKcal : 1;
+  servings = Math.round(servings * 4) / 4 || 0.25;
+  if (servings < 0.1 || servings > 20) return null;
+  // Same food? The AI's own calories should be within 2.5× of the list's for that amount.
+  if (ai.calories && perServingKcal) {
+    const listed = perServingKcal * servings;
+    if (ai.calories > listed * 2.5 || ai.calories < listed / 2.5) return null;
+  }
+  return servings;
+}
