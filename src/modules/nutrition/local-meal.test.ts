@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localMeal, matchFood, parsePart } from "./local-meal";
+import { catalogMatch, catalogServings, localMeal, matchFood, parsePart } from "./local-meal";
 import { EVAL_MEALS as MEALS } from "./eval-meals";
 
 
@@ -56,5 +56,27 @@ describe("localMeal with the verified food list", () => {
   it("the hand-checked built-in dishes win a tie", () => {
     const dup = [{ ...catalog[0], key: "samosa_x", name: "Samosa", aliases: [] }];
     expect(localMeal("1 samosa", dup)?.[0].dish_key).toBe("samosa");
+  });
+});
+
+describe("catalogMatch (AI-named items, e.g. from a photo)", () => {
+  const catalog = [
+    { key: "lays_classic", name: "Lay's Classic Salted", aliases: ["lays classic"], category: "chips", brand: "Lay's", servingLabel: "1 small pack (26 g)", servingG: 26, per100: { calories: 536, protein_g: 7, carbs_g: 53, fat_g: 34 } },
+    { key: "lays_magic", name: "Lay's India's Magic Masala", aliases: ["lays magic masala"], category: "chips", brand: "Lay's", servingLabel: "1 small pack (26 g)", servingG: 26, per100: { calories: 544, protein_g: 6.9, carbs_g: 52, fat_g: 34.5 } },
+    { key: "farmhouse_reg", name: "Domino's Farmhouse Pizza (regular)", aliases: ["farmhouse pizza"], category: "fast_food", brand: "Domino's", servingLabel: "1 regular pizza", servingG: 360, per100: { calories: 230, protein_g: 9, carbs_g: 30, fat_g: 8 } },
+    { key: "tea", name: "Tea", aliases: [], category: "drink", brand: null, servingLabel: "1 cup", servingG: 150, per100: { calories: 40, protein_g: 1, carbs_g: 6, fat_g: 1 } },
+  ];
+  it("finds the entry inside a longer description", () => {
+    expect(catalogMatch("Lay's Classic Salted potato chips", catalog)?.key).toBe("lays_classic");
+    expect(catalogMatch("2 slices of farmhouse pizza", catalog)?.key).toBe("farmhouse_reg");
+  });
+  it("won't guess between look-alikes or match generic words", () => {
+    expect(catalogMatch("Lay's chips", catalog)).toBeNull();
+    expect(catalogMatch("masala tea", catalog)).toBeNull();
+  });
+  it("sizes it from the AI's grams, and refuses a mismatch", () => {
+    expect(catalogServings(catalog[2], { grams: 180, calories: 420 })).toBe(0.5);
+    expect(catalogServings(catalog[0], { grams: null, calories: 140 })).toBe(1);
+    expect(catalogServings(catalog[0], { grams: 26, calories: 900 })).toBeNull();
   });
 });
