@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 import { Card, Checkbox, Field, Input, Select, Textarea } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { CATEGORY_META } from "@/modules/medical/meta";
@@ -21,6 +22,7 @@ export function AddEventForm({
 }) {
   const editing = Boolean(event);
   const [open, setOpen] = useState(editing);
+  const t = useT();
   const [category, setCategory] = useState<MedicalCategory>(event?.category ?? "illness");
   const [ongoing, setOngoing] = useState(event?.ongoing ?? false);
   // React resets uncontrolled fields after a successful action; reset the controlled one here.
@@ -40,7 +42,7 @@ export function AddEventForm({
         onClick={() => setOpen(true)}
         className="w-full rounded-2xl border border-dashed border-border px-4 py-3 text-left text-sm text-fg-muted hover:bg-surface"
       >
-        + Add to timeline: a cold, surgery, medicine taken, allergy, test result…
+        {t("+ Add to timeline: a cold, surgery, medicine taken, allergy, test result…")}
       </button>
     );
   }
@@ -51,43 +53,43 @@ export function AddEventForm({
         <input type="hidden" name="ownerId" value={ownerId} />
         {event ? <input type="hidden" name="id" value={event.id} /> : null}
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Type">
+          <Field label={t("Type")}>
             <Select name="category" value={category} onChange={(e) => setCategory(e.target.value as MedicalCategory)}>
               {MEDICAL_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
-                  {CATEGORY_META[c].icon} {CATEGORY_META[c].label}
+                  {CATEGORY_META[c].icon} {t(CATEGORY_META[c].label)}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label={category === "medication" ? "Medicine name" : "What happened"}>
+          <Field label={category === "medication" ? t("Medicine name") : t("What happened")}>
             <Input
               name="title"
               required
               maxLength={200}
               defaultValue={event?.title}
-              placeholder={category === "medication" ? "e.g. Azithromycin 500mg" : "e.g. Cough and cold"}
+              placeholder={category === "medication" ? t("e.g. Azithromycin 500mg") : t("e.g. Cough and cold")}
             />
           </Field>
-          <Field label="Start date">
+          <Field label={t("Start date")}>
             <Input type="date" name="start_date" required defaultValue={event?.start_date ?? today} max={editing ? undefined : today} />
           </Field>
-          <Field label="End date">
+          <Field label={t("End date")}>
             <Input type="date" name="end_date" disabled={ongoing} defaultValue={event?.end_date ?? ""} />
           </Field>
         </div>
 
         {category === "medication" ? (
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Dose">
-              <Input name="dosage" maxLength={120} placeholder="1 tablet / 5 ml" defaultValue={event?.dosage ?? ""} />
+            <Field label={t("Dose")}>
+              <Input name="dosage" maxLength={120} placeholder={t("1 tablet / 5 ml")} defaultValue={event?.dosage ?? ""} />
             </Field>
-            <Field label="How often">
-              <Input name="frequency" maxLength={120} placeholder="Twice daily after food" defaultValue={event?.frequency ?? ""} />
+            <Field label={t("How often")}>
+              <Input name="frequency" maxLength={120} placeholder={t("Twice daily after food")} defaultValue={event?.frequency ?? ""} />
             </Field>
-            <Field label="Taken for">
+            <Field label={t("Taken for")}>
               <Select name="related_event_id" defaultValue={event?.related_event_id ?? ""}>
-                <option value="">Not linked</option>
+                <option value="">{t("Not linked")}</option>
                 {relatable.filter((r) => r.id !== event?.id).map((r) => (
                   <option key={r.id} value={r.id}>{r.label}</option>
                 ))}
@@ -95,28 +97,28 @@ export function AddEventForm({
             </Field>
           </div>
         ) : (
-          <Field label="Severity">
+          <Field label={t("Severity")}>
             <Select name="severity" defaultValue={event?.severity ?? ""}>
-              <option value="">Not specified</option>
-              <option value="mild">Mild</option>
-              <option value="moderate">Moderate</option>
-              <option value="severe">Severe</option>
+              <option value="">{t("Not specified")}</option>
+              <option value="mild">{t("Mild")}</option>
+              <option value="moderate">{t("Moderate")}</option>
+              <option value="severe">{t("Severe")}</option>
             </Select>
           </Field>
         )}
 
-        <Field label="Notes">
-          <Textarea name="details" maxLength={4000} placeholder="Symptoms, doctor, hospital, what helped…" defaultValue={event?.details ?? ""} />
+        <Field label={t("Notes")}>
+          <Textarea name="details" maxLength={4000} placeholder={t("Symptoms, doctor, hospital, what helped…")} defaultValue={event?.details ?? ""} />
         </Field>
         <div className="flex flex-wrap gap-x-6 gap-y-2">
-          <Checkbox name="ongoing" label="Still ongoing" checked={ongoing} onChange={(e) => setOngoing(e.target.checked)} />
-          <Checkbox name="include_in_ai" label="Use in AI suggestions" defaultChecked={event?.include_in_ai ?? true} />
+          <Checkbox name="ongoing" label={t("Still ongoing")} checked={ongoing} onChange={(e) => setOngoing(e.target.checked)} />
+          <Checkbox name="include_in_ai" label={t("Use in AI suggestions")} defaultChecked={event?.include_in_ai ?? true} />
         </div>
         <ActionMessage state={state} />
         <div className="flex gap-2">
-          <SubmitButton>{editing ? "Save changes" : "Add entry"}</SubmitButton>
+          <SubmitButton>{editing ? t("Save changes") : t("Add entry")}</SubmitButton>
           <button type="button" onClick={() => (editing ? onDone?.() : setOpen(false))} className="rounded-xl px-4 text-sm text-fg-muted hover:bg-surface-2">
-            Close
+            {t("Close")}
           </button>
         </div>
       </form>

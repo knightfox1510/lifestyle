@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { todayIn } from "@/lib/dates";
 import { getSession } from "@/lib/session";
+import { getT } from "@/lib/i18n/server";
 import { Badge, Card, EmptyState, buttonClass, cx } from "@/components/ui";
 import { LineChart } from "@/components/charts";
 import { formatDate } from "@/modules/medical/meta";
@@ -18,6 +19,7 @@ const FLAG_TONE: Record<LabFlag, "danger" | "warn" | "accent" | "neutral"> = { l
 
 export default async function LabsPage({ searchParams }: PageProps<"/medical/labs">) {
   const session = await getSession();
+  const t = await getT(session);
   const ownerId = session.subject.user_id;
   const canWrite = session.accessTo("medical_records", ownerId) === "write";
   const isOwner = ownerId === session.userId;
@@ -43,7 +45,7 @@ export default async function LabsPage({ searchParams }: PageProps<"/medical/lab
     const numeric = selected.filter((r) => r.value !== null);
     return (
       <div className="space-y-4">
-        <Link href="/medical/labs" className="text-sm text-fg-muted hover:text-fg">← All results</Link>
+        <Link href="/medical/labs" className="text-sm text-fg-muted hover:text-fg">← {t("All results")}</Link>
         <Card>
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-lg font-semibold">{latest.marker}</h2>
@@ -52,7 +54,7 @@ export default async function LabsPage({ searchParams }: PageProps<"/medical/lab
           {numeric.length >= 1 ? (
             <LineChart
               title={`${latest.marker}${latest.unit ? ` (${latest.unit})` : ""}`}
-              subtitle={`${numeric.length} result${numeric.length === 1 ? "" : "s"}`}
+              subtitle={numeric.length === 1 ? t("1 result") : t("{n} results", { n: numeric.length })}
               points={numeric.map((r) => ({ date: r.test_date, value: Number(r.value), label: formatDate(r.test_date), tooltip: `${formatDate(r.test_date)}: ${valueLabel(r)}${r.flag ? ` (${r.flag})` : ""}` }))}
               band={latest.ref_low !== null || latest.ref_high !== null ? { low: latest.ref_low, high: latest.ref_high } : undefined}
             />
@@ -64,15 +66,15 @@ export default async function LabsPage({ searchParams }: PageProps<"/medical/lab
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>
                   {formatDate(r.test_date)} · <strong>{valueLabel(r)}</strong>{" "}
-                  {r.flag ? <Badge tone={FLAG_TONE[r.flag]}>{r.flag}</Badge> : null}{" "}
-                  {refLabel(r) ? <span className="text-xs text-fg-muted">ref {refLabel(r)}</span> : null}
-                  {!r.include_in_ai ? <> <Badge>hidden from AI</Badge></> : null}
+                  {r.flag ? <Badge tone={FLAG_TONE[r.flag]}>{t(r.flag)}</Badge> : null}{" "}
+                  {refLabel(r) ? <span className="text-xs text-fg-muted">{t("ref {range}", { range: refLabel(r) })}</span> : null}
+                  {!r.include_in_ai ? <> <Badge>{t("hidden from AI")}</Badge></> : null}
                 </span>
                 <span className="flex flex-wrap items-center justify-end gap-1">
-                  {r.document_id ? <Link href={`/medical/documents#${r.document_id}`} className={buttonClass("ghost", "sm")}>Report</Link> : null}
+                  {r.document_id ? <Link href={`/medical/documents#${r.document_id}`} className={buttonClass("ghost", "sm")}>{t("Report")}</Link> : null}
                   {canWrite ? (
                     <ActionForm action={setLabIncludeInAi.bind(null, r.id, ownerId, !r.include_in_ai)}>
-                      <button className={buttonClass("ghost", "sm")}>{r.include_in_ai ? "Hide from AI" : "Use in AI"}</button>
+                      <button className={buttonClass("ghost", "sm")}>{r.include_in_ai ? t("Hide from AI") : t("Use in AI")}</button>
                     </ActionForm>
                   ) : null}
                   {canWrite ? <LabRowActions result={r} ownerId={ownerId} canDelete={isOwner || r.created_by === session.userId} /> : null}
@@ -87,38 +89,38 @@ export default async function LabsPage({ searchParams }: PageProps<"/medical/lab
 
   return (
     <div data-wide className="space-y-4">
-      <BloodReport results={results} retests={retests} figure={figure} />
+      <BloodReport results={results} retests={retests} figure={figure} t={t} />
       <p className="text-sm text-fg-muted">
-        Upload blood work or other reports under <Link href="/medical/documents" className="text-accent underline">Papers & reports</Link> and use
-        “Read with AI” to pull every value in, or add results by hand.
+        {t("Upload blood work or other reports under")} <Link href="/medical/documents" className="text-accent underline">{t("Papers & reports")}</Link>{" "}
+        {t("and use “Read with AI” to pull every value in, or add results by hand.")}
       </p>
       {retests.length ? (
         <section className="space-y-2 rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
-          <h2 className="font-semibold">🔁 Re-checks to plan</h2>
+          <h2 className="font-semibold">🔁 {t("Re-checks to plan")}</h2>
           <ul className="divide-y divide-border text-sm">
             {retests.map((r) => (
               <li key={r.marker} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0">
                   <Link href={`/medical/labs?marker=${encodeURIComponent(r.marker)}`} className="font-medium hover:underline">{r.marker}</Link>
-                  <span className="block text-xs text-fg-muted">{r.value} ({r.flag}) on {r.lastDate} · usually re-checked after {r.interval}</span>
+                  <span className="block text-xs text-fg-muted">{t("{value} ({flag}) on {date} · usually re-checked after {interval}", { value: r.value, flag: t(r.flag), date: formatDate(r.lastDate), interval: t(r.interval) })}</span>
                 </span>
-                <Badge tone={r.status === "due" ? "danger" : r.status === "soon" ? "warn" : "neutral"}>{r.status === "due" ? `Due since ${r.due}` : `Due ${r.due}`}</Badge>
+                <Badge tone={r.status === "due" ? "danger" : r.status === "soon" ? "warn" : "neutral"}>{r.status === "due" ? t("Due since {date}", { date: formatDate(r.due) }) : t("Due {date}", { date: formatDate(r.due) })}</Badge>
               </li>
             ))}
           </ul>
-          <p className="text-xs text-fg-muted">General timing; follow your doctor&apos;s plan if it&apos;s different. It clears when a newer result is added.</p>
+          <p className="text-xs text-fg-muted">{t("General timing; follow your doctor's plan if it's different. It clears when a newer result is added.")}</p>
         </section>
       ) : null}
 
       {canWrite ? <AddLabForm ownerId={ownerId} /> : null}
 
       {groups.length === 0 ? (
-        <EmptyState title="No lab results yet">HbA1c, Vitamin D, B12, thyroid, lipids, iron… each marker gets its own trend.</EmptyState>
+        <EmptyState title={t("No lab results yet")}>{t("HbA1c, Vitamin D, B12, thyroid, lipids, iron… each marker gets its own trend.")}</EmptyState>
       ) : (
         <>
           {outOfRange.length ? (
             <Card className="border-danger/40">
-              <h2 className="mb-2 text-sm font-semibold">Outside the reference range (latest result)</h2>
+              <h2 className="mb-2 text-sm font-semibold">{t("Outside the reference range (latest result)")}</h2>
               <ul className="flex flex-wrap gap-2">
                 {outOfRange.map((g) => (
                   <li key={g[0].id}>
@@ -133,14 +135,14 @@ export default async function LabsPage({ searchParams }: PageProps<"/medical/lab
 
           {panels.map((panel) => (
             <Card key={panel} className="overflow-x-auto">
-              <h2 className="mb-2 text-sm font-semibold">{panel}</h2>
+              <h2 className="mb-2 text-sm font-semibold">{t(panel)}</h2>
               <table className="w-full min-w-[480px] text-sm">
                 <thead className="text-xs text-fg-muted">
                   <tr>
-                    <th className="text-left font-medium">Test</th>
-                    <th className="text-right font-medium">Latest</th>
-                    <th className="text-right font-medium">Previous</th>
-                    <th className="text-right font-medium">Reference</th>
+                    <th className="text-left font-medium">{t("Test")}</th>
+                    <th className="text-right font-medium">{t("Latest")}</th>
+                    <th className="text-right font-medium">{t("Previous")}</th>
+                    <th className="text-right font-medium">{t("Reference")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -153,10 +155,10 @@ export default async function LabsPage({ searchParams }: PageProps<"/medical/lab
                         <tr key={latest.id} className="border-t border-border">
                           <td className="py-2">
                             <Link href={`/medical/labs?marker=${encodeURIComponent(latest.marker)}`} className="hover:underline">{latest.marker}</Link>
-                            <span className="block text-xs text-fg-muted">{formatDate(latest.test_date)} · {g.length} result{g.length === 1 ? "" : "s"}</span>
+                            <span className="block text-xs text-fg-muted">{formatDate(latest.test_date)} · {g.length === 1 ? t("1 result") : t("{n} results", { n: g.length })}</span>
                           </td>
                           <td className={cx("text-right tabular-nums", latest.flag && latest.flag !== "normal" && "font-semibold text-danger")}>
-                            {valueLabel(latest)} {latest.flag && latest.flag !== "normal" ? <span className="text-xs">({latest.flag})</span> : null}
+                            {valueLabel(latest)} {latest.flag && latest.flag !== "normal" ? <span className="text-xs">({t(latest.flag)})</span> : null}
                           </td>
                           <td className="text-right tabular-nums text-fg-muted">
                             {prev ? valueLabel(prev) : "–"}

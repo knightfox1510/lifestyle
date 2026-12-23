@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { LabResult } from "@/lib/types";
 import { cx } from "@/components/ui";
+import type { T } from "@/lib/i18n/core";
 import { formatDate } from "@/modules/medical/meta";
 import { valueLabel, type Retest } from "@/modules/medical/labs";
 import { bloodReport, type MarkerRow, type Tone } from "@/modules/medical/report";
@@ -58,23 +59,24 @@ function Spark({ row }: { row: MarkerRow }) {
   );
 }
 
-export function BloodReport({ results, retests, figure }: { results: LabResult[]; retests: Retest[]; figure: "male" | "female" }) {
+export function BloodReport({ results, retests, figure, t }: { results: LabResult[]; retests: Retest[]; figure: "male" | "female"; t: T }) {
+  const tone = (x: Tone) => t(TONE_TEXT[x]);
   const rep = bloodReport(results);
   if (!rep.systems.length) return null;
   const spots: Spot[] = rep.systems
     .filter((s) => s.tone)
-    .map((s) => ({ key: s.key, tone: s.tone!, title: `${s.label} · ${s.headline.latest.marker.replace(/\s*\(.*\)$/, "").replace(/ cholesterol$/i, "")}`, sub: `${valueLabel(s.headline.latest)}${s.headline.tone && s.headline.tone !== "good" ? ` · ${TONE_TEXT[s.headline.tone]}` : ""}` }));
+    .map((s) => ({ key: s.key, tone: s.tone!, title: `${t(s.label)} · ${s.headline.latest.marker.replace(/\s*\(.*\)$/, "").replace(/ cholesterol$/i, "")}`, sub: `${valueLabel(s.headline.latest)}${s.headline.tone && s.headline.tone !== "good" ? ` · ${tone(s.headline.tone)}` : ""}` }));
   const reports = new Set(results.map((r) => r.test_date)).size;
   const talk = rep.systems.flatMap((s) => s.rows.filter((r) => r.tone && r.tone !== "good"));
 
   return (
-    <section className="space-y-4" aria-label="Blood report">
+    <section className="space-y-4" aria-label={t("Blood report")}>
       <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
         <div className="relative overflow-hidden rounded-[26px] shadow-[0_0_0_1px_var(--border)]" style={{ background: "var(--br-card)" }}>
           <div className="relative z-10 p-5">
-            <p className="text-[12px] font-semibold uppercase tracking-[.14em] text-fg-muted">Blood report</p>
+            <p className="text-[12px] font-semibold uppercase tracking-[.14em] text-fg-muted">{t("Blood report")}</p>
             <h2 className="mt-1 text-[34px] leading-none tracking-[-0.03em]">{formatDate(rep.latestDate)}<span className="text-orange">.</span></h2>
-            <p className="mt-1 text-[13px] text-fg-muted">{rep.tested} markers · {reports} report{reports === 1 ? "" : "s"}</p>
+            <p className="mt-1 text-[13px] text-fg-muted">{t("{n} markers", { n: rep.tested })} · {reports === 1 ? t("1 report") : t("{n} reports", { n: reports })}</p>
           </div>
           <div className="relative -mt-14 h-[560px] text-fg">
             <BodyGlow spots={spots} figure={figure} />
@@ -85,18 +87,18 @@ export function BloodReport({ results, retests, figure }: { results: LabResult[]
           <div className="flex items-center gap-5 rounded-[26px] bg-surface p-5 shadow-[0_0_0_1px_var(--border)]">
             {rep.percent !== null ? <Ring percent={rep.percent} /> : null}
             <div>
-              <p className="text-[12px] font-semibold uppercase tracking-[.14em] text-fg-muted">In range</p>
+              <p className="text-[12px] font-semibold uppercase tracking-[.14em] text-fg-muted">{t("In range")}</p>
               <p className="mt-1 text-[40px] font-semibold leading-none tracking-[-0.03em]">{rep.inRange}<span className="text-[20px] text-fg-muted">/{rep.inRange + rep.toWatch}</span></p>
               <p className="mt-2 flex flex-wrap gap-x-3 text-[13px]">
-                <span><span className="mr-1 inline-block size-2 rounded-full bg-[#1f9e74]" />{rep.inRange} in range</span>
-                <span><span className="mr-1 inline-block size-2 rounded-full bg-[#e0473a]" />{rep.toWatch} to watch</span>
+                <span><span className="mr-1 inline-block size-2 rounded-full bg-[#1f9e74]" />{t("{n} in range", { n: rep.inRange })}</span>
+                <span><span className="mr-1 inline-block size-2 rounded-full bg-[#e0473a]" />{t("{n} to watch", { n: rep.toWatch })}</span>
               </p>
             </div>
           </div>
 
           {talk.length ? (
             <div className="rounded-[26px] bg-surface p-5 shadow-[0_0_0_1px_var(--border)]">
-              <p className="text-[12px] font-semibold uppercase tracking-[.14em] text-fg-muted">Talk to your doctor about</p>
+              <p className="text-[12px] font-semibold uppercase tracking-[.14em] text-fg-muted">{t("Talk to your doctor about")}</p>
               <ul className="mt-2 divide-y divide-border">
                 {talk.map((r) => {
                   const re = retests.find((x) => x.marker === r.latest.marker);
@@ -104,17 +106,17 @@ export function BloodReport({ results, retests, figure }: { results: LabResult[]
                     <li key={r.latest.id} className="flex items-center justify-between gap-3 py-2.5">
                       <span className="min-w-0">
                         <Link href={href(r.latest.marker)} className="font-semibold hover:underline">{r.latest.marker}</Link>
-                        <span className="block text-[12px] text-fg-muted">{valueLabel(r.latest)}{re ? ` · usually re-checked after ${re.interval}` : ""}</span>
+                        <span className="block text-[12px] text-fg-muted">{valueLabel(r.latest)}{re ? ` · ${t("usually re-checked after {interval}", { interval: t(re.interval) })}` : ""}</span>
                       </span>
-                      <span className={cx("shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold", TONE_CHIP[r.tone!])}>{TONE_TEXT[r.tone!]}</span>
+                      <span className={cx("shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold", TONE_CHIP[r.tone!])}>{tone(r.tone!)}</span>
                     </li>
                   );
                 })}
               </ul>
-              <p className="mt-2 text-[12px] text-fg-muted">Ranges are typical adult ones unless your report printed its own. This isn&apos;t a diagnosis.</p>
+              <p className="mt-2 text-[12px] text-fg-muted">{t("Ranges are typical adult ones unless your report printed its own. This isn't a diagnosis.")}</p>
             </div>
           ) : (
-            <div className="rounded-[26px] bg-surface p-5 text-[15px] font-semibold shadow-[0_0_0_1px_var(--border)]">Everything in range on your latest report. 🎉</div>
+            <div className="rounded-[26px] bg-surface p-5 text-[15px] font-semibold shadow-[0_0_0_1px_var(--border)]">{t("Everything in range on your latest report.")} 🎉</div>
           )}
         </div>
       </div>
@@ -124,10 +126,10 @@ export function BloodReport({ results, retests, figure }: { results: LabResult[]
           <div key={s.key} className="rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h3 className="font-semibold">{s.label}</h3>
-                <p className="text-[12px] text-fg-muted">{s.about}</p>
+                <h3 className="font-semibold">{t(s.label)}</h3>
+                <p className="text-[12px] text-fg-muted">{t(s.about)}</p>
               </div>
-              {s.tone ? <span className={cx("shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold", TONE_CHIP[s.tone])}>{s.tone === "good" ? "All normal" : TONE_TEXT[s.tone]}</span> : null}
+              {s.tone ? <span className={cx("shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold", TONE_CHIP[s.tone])}>{s.tone === "good" ? t("All normal") : tone(s.tone)}</span> : null}
             </div>
             <ul className="mt-3 space-y-3">
               {s.rows.map((r) => (
