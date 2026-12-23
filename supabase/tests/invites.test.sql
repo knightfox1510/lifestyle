@@ -22,13 +22,15 @@ do $$ begin
   assert (select active_household_id from public.profiles where id = auth.uid()) = (select id from public.households where name = 'Invite home'), 'household active again';
 end $$;
 
--- K can't reuse J's invite.
+-- K can't reuse J's invite (even with the exact code), and an unknown code just comes back empty.
 select set_config('request.jwt.claim.sub', :k, false);
+select set_config('t.code', :'code', false);
 do $$ begin
-  perform public.accept_invite((select code from public.invites limit 1));
+  assert public.accept_invite('NOSUCHCD') is null, 'unknown code: empty, no household';
+  perform public.accept_invite(current_setting('t.code'));
   raise exception 'SHOULD_FAIL: reused by someone else';
 exception when others then
-  if sqlerrm not like '%already used%' and sqlerrm not like '%not found%' then raise; end if;
+  if sqlerrm not like '%already used%' then raise; end if;
 end $$;
 
 reset role;
