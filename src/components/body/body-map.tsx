@@ -241,6 +241,11 @@ export function BodyMap({ sets, weeks = 4, footer, sex, records = [] }: { sets: 
           <li key={b} className="flex items-center gap-1.5"><span className="size-2.5 rounded-full ring-1 ring-[var(--bm-line)]/40" style={{ background: BAND_FILL[b] }} aria-hidden />{t(BAND_LABEL[b])} <span className="opacity-70">{b === "low" ? "1–3" : b === "some" ? "4–9" : b === "good" ? "10–20" : "20+"}</span></li>
         ))}
       </ul>
+      {three ? (
+        <p className="text-[10px] leading-snug text-fg-muted/80">
+          {t("3D anatomy:")} <a className="underline" href="https://github.com/robin38n/human-muscle-rig" target="_blank" rel="noreferrer">human-muscle-rig</a> © Robin Neubauer, CC BY 4.0, {t("adapted from")} BodyParts3D © DBCLS.
+        </p>
+      ) : null}
       {footer}
     </div>
   );

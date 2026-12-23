@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type * as THREE_NS from "three";
 import { weeklyBand, type Muscle } from "@/modules/body/muscles";
+import { FEMALE_CELLS, LAYER_CELLS, MALE_CELLS, PALETTE } from "@/components/body/anatomy-map";
 
 type V3 = [number, number, number];
 type Part = { kind: "ellipsoid"; at: V3; size: V3; rot?: V3 } | { kind: "limb"; from: V3; to: V3; r: number } | { kind: "on"; from: V3; to: V3; t: number; size: V3; offset: V3 };
@@ -51,18 +52,15 @@ const MUSCLE_MID: [Muscle, Part][] = [
   ["lower_back", { kind: "ellipsoid", at: [0, 2.06, -0.12], size: [0.17, 0.2, 0.11] }],
 ];
 
-/** Anatomy models (glTF, one mesh per muscle). Names map to the muscles Daybeat tracks. */
+/**
+ * Anatomy models: human-muscle-rig 1.1.0, the lighter version (one surface, ~40k triangles), CC BY 4.0, adapted from BodyParts3D.
+ * Each face points into one palette texture: a cell per structure. Colouring a muscle repaints its cells (anatomy-map.ts).
+ */
 export type Figure = "male" | "female";
-const MODEL_URL: Record<Figure, string> = { male: "/models/body-male.v1.glb", female: "/models/body-female.v1.glb" };
-const MODEL_MUSCLE: [RegExp, Muscle][] = [
-  [/^Pectoral/, "chest"], [/^Deltoid/, "shoulders"], [/^Biceps/, "biceps"], [/^Triceps/, "triceps"], [/^Forearm_Muscles/, "forearms"],
-  [/^Rectus_Abdominis/, "abs"], [/^Oblique/, "obliques"], [/^Quadriceps/, "quads"], [/^Hamstrings/, "hamstrings"], [/^Gluteus/, "glutes"],
-  [/^(Gastrocnemius|Tibialis)/, "calves"], [/^Latissimus/, "lats"], [/^Trapezius/, "traps"], [/^Spinal_Erectors/, "lower_back"],
-];
-// The models are 1.9 units tall; the scene is framed for about 3.5.
-const MODEL_SCALE = 1.8;
-// The models have no rhomboids, so the upper back is two small pads between the shoulder blades (model units).
-const UPPER_BACK: { at: V3; size: V3; rot: V3 } = { at: [0.075, 1.3, -0.152], size: [0.06, 0.075, 0.022], rot: [0.15, -0.25, 0.2] };
+const MODEL_URL: Record<Figure, string> = { male: "/models/anatomy-male.v2.glb", female: "/models/anatomy-female.v2.glb" };
+const CELLS: Record<Figure, Record<Muscle, number[]>> = { male: MALE_CELLS, female: FEMALE_CELLS };
+// The figure stands this tall in scene units; the camera is framed for about 3.5.
+const FIGURE_HEIGHT = 3.42;
 
 export type Body3DColors = { skin: string; muscle: string; line: string; low: string; some: string; good: string; high: string; pick: string };
 
@@ -87,8 +85,10 @@ export function Body3D({ perWeek, selected, onPick, turn, colors, onReady, figur
       const model = kind
         ? await (async () => {
             try {
-              const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
-              return (await new GLTFLoader().loadAsync(MODEL_URL[kind])).scene;
+              const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import("three/addons/loaders/GLTFLoader.js"), import("three/addons/libs/meshopt_decoder.module.js")]);
+              const loader = new GLTFLoader();
+              loader.setMeshoptDecoder(MeshoptDecoder);
+              return (await loader.loadAsync(MODEL_URL[kind])).scene;
             } catch {
               return null; // Offline before it was ever cached, or a bad file: use the drawn shapes.
             }
@@ -163,42 +163,63 @@ export function Body3D({ perWeek, selected, onPick, turn, colors, onReady, figur
         }
         figure.add(mesh);
       };
-      // An outline of even thickness: the shape pushed out along its normals, drawn inside out.
-      const hull = (width: number) => {
-        const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(colors.line), side: THREE.BackSide });
-        const grow = width > 0 ? `transformed += normalize(normal) * ${width.toFixed(4)};` : `transformed *= ${(1 - width).toFixed(3)};`;
-        m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n  ${grow}`); };
-        // Shaders are cached by the hook's source, which is the same for every width: key them apart.
-        m.customProgramCacheKey = () => `hull:${width}`;
-        return m;
-      };
-      const hulls: THREE_NS.MeshBasicMaterial[] = [];
-      // width > 0: push out along normals by that much; width < 0: scale up by -width (for stretched spheres).
-      const addModelMesh = (mesh: THREE_NS.Mesh, muscle: Muscle | null, width = muscle ? 0.0035 : 0.006) => {
-        mesh.geometry.computeVertexNormals();
-        mesh.material = muscle ? toon(colors.muscle) : skinMat;
-        const ink = hull(width);
-        hulls.push(ink);
-        mesh.add(new THREE.Mesh(mesh.geometry, ink));
-        if (muscle) {
-          mesh.userData.muscle = muscle;
-          muscleMeshes.push(mesh);
+      // The anatomy model: one palette texture colours every structure (see anatomy-map.ts).
+      const P = PALETTE;
+      const paletteData = new Uint8Array(P.width * P.height * 4);
+      const palette = new THREE.DataTexture(paletteData, P.width, P.height, THREE.RGBAFormat);
+      palette.colorSpace = THREE.SRGBColorSpace;
+      palette.flipY = false;
+      palette.minFilter = palette.magFilter = THREE.LinearFilter;
+      palette.generateMipmaps = false;
+      const paint = (cell: number, col: THREE_NS.Color) => {
+        // The texture is sRGB; THREE.Color holds linear values.
+        const srgb = col.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
+        const [r, g, b] = [srgb.r, srgb.g, srgb.b].map((x) => Math.round(THREE.MathUtils.clamp(x, 0, 1) * 255));
+        for (let row = 0; row < P.rows; row++) {
+          const f = P.shadeMin + (1 - P.shadeMin) * (row / (P.rows - 1));
+          for (let px = 0; px < P.cellPixels; px++) paletteData.set([Math.round(r * f), Math.round(g * f), Math.round(b * f), 255], (row * P.width + cell * P.cellPixels + px) * 4);
         }
       };
+      const cells = kind ? CELLS[kind] : MALE_CELLS;
+      const cellMuscle = new Map<number, Muscle>();
+      const modelMeshes: THREE_NS.Mesh[] = [];
+      let paintAll: ((p: Record<Muscle, number>, c: Body3DColors) => void) | null = null;
+      const bandColor = new Map<Muscle, THREE_NS.Color>();
       if (model) {
-        const meshes: THREE_NS.Mesh[] = [];
-        model.traverse((o) => { if ((o as THREE_NS.Mesh).isMesh) meshes.push(o as THREE_NS.Mesh); });
-        for (const mesh of meshes) addModelMesh(mesh, MODEL_MUSCLE.find(([re]) => re.test(mesh.name))?.[1] ?? null);
-        for (const sx of [1, -1]) {
-          const pad = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16));
-          pad.position.set(UPPER_BACK.at[0] * sx, UPPER_BACK.at[1], UPPER_BACK.at[2]);
-          pad.scale.set(...UPPER_BACK.size);
-          pad.rotation.set(UPPER_BACK.rot[0], UPPER_BACK.rot[1] * sx, UPPER_BACK.rot[2] * sx);
-          addModelMesh(pad, "upper_back", -0.06);
-          model.add(pad);
-        }
-        model.scale.setScalar(MODEL_SCALE);
+        model.traverse((o) => {
+          const mesh = o as THREE_NS.Mesh;
+          if (!mesh.isMesh) return;
+          mesh.frustumCulled = false;
+          mesh.material = new THREE.MeshStandardMaterial({ map: palette, roughness: 0.62, metalness: 0, side: THREE.DoubleSide });
+          modelMeshes.push(mesh);
+        });
+        // Stand it on the plinth at Daybeat's scale.
+        const box = new THREE.Box3().setFromObject(model);
+        const k = FIGURE_HEIGHT / (box.max.y - box.min.y);
+        model.scale.setScalar(k);
+        const c = box.getCenter(new THREE.Vector3());
+        model.position.set(-c.x * k, -box.min.y * k, -c.z * k);
         figure.add(model);
+        paintAll = (p, c) => {
+          // In dark mode the theme's skin and muscle tones are deep browns; the figure keeps lighter ones to stay readable.
+          const hsl = { h: 0, s: 0, l: 0 };
+          const darkTheme = new THREE.Color(c.skin).getHSL(hsl).l < 0.35;
+          const base = new THREE.Color(darkTheme ? "#9c9182" : c.muscle), light = new THREE.Color(darkTheme ? "#c8bfae" : c.skin);
+          const tendon = base.clone().lerp(light, 0.6);
+          for (const [layer, [a, b]] of Object.entries(LAYER_CELLS)) for (let i = a; i <= b; i++) paint(i, layer === "muscles" ? base : layer === "connective" ? tendon : light);
+          for (let i = 496; i < P.cells; i++) paint(i, base);
+          cellMuscle.clear();
+          bandColor.clear();
+          // Least trained first, so a cell two groups share shows the busier one.
+          const order = (Object.keys(cells) as Muscle[]).sort((x, y) => (p[x] ?? 0) - (p[y] ?? 0));
+          for (const m of order) {
+            const band = weeklyBand(p[m]);
+            const col = band === "none" ? base.clone() : new THREE.Color(({ low: c.low, some: c.some, good: c.good, high: c.high })[band]);
+            bandColor.set(m, col);
+            for (const cell of cells[m]) { paint(cell, col); cellMuscle.set(cell, m); }
+          }
+          palette.needsUpdate = true;
+        };
       } else {
         for (const p of SKIN_MID) place(p, false, skinMat);
         for (const m of [false, true]) for (const p of SKIN_SIDE) place(p, m, skinMat);
@@ -217,6 +238,7 @@ export function Body3D({ perWeek, selected, onPick, turn, colors, onReady, figur
       api.current = {
         recolor(p, c, s) {
           sel = s;
+          if (paintAll) paintAll(p, c);
           const fill = (m: Muscle) => ({ none: c.muscle, low: c.low, some: c.some, good: c.good, high: c.high })[weeklyBand(p[m])];
           for (const mesh of muscleMeshes) {
             const mat = mesh.material as THREE_NS.MeshToonMaterial;
@@ -226,7 +248,6 @@ export function Body3D({ perWeek, selected, onPick, turn, colors, onReady, figur
           }
           skinMat.color.set(c.skin);
           inkMat.color.set(c.line);
-          for (const h of hulls) h.color.set(c.line);
         },
         turn() { target += Math.PI; idleAt = performance.now(); },
       };
@@ -255,8 +276,14 @@ export function Body3D({ perWeek, selected, onPick, turn, colors, onReady, figur
         if (down && !down.moved) {
           const r = canvas.getBoundingClientRect();
           ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-          const hit = ray.intersectObjects(muscleMeshes, false)[0];
-          if (hit) latest.current.onPick(hit.object.userData.muscle as Muscle);
+          if (paintAll) {
+            const hit = ray.intersectObjects(modelMeshes, false)[0];
+            const m = hit?.uv ? cellMuscle.get(Math.floor(hit.uv.x * P.cells)) : undefined;
+            if (m) latest.current.onPick(m);
+          } else {
+            const hit = ray.intersectObjects(muscleMeshes, false)[0];
+            if (hit) latest.current.onPick(hit.object.userData.muscle as Muscle);
+          }
         }
         down = null;
         idleAt = performance.now();
@@ -280,6 +307,8 @@ export function Body3D({ perWeek, selected, onPick, turn, colors, onReady, figur
       const io = new IntersectionObserver(([en]) => (visible = en.isIntersecting));
       io.observe(el);
 
+      const lit = new Set<Muscle>();
+      const pickColor = new THREE.Color(colors.pick);
       let raf = 0;
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick);
@@ -299,6 +328,19 @@ export function Body3D({ perWeek, selected, onPick, turn, colors, onReady, figur
           const mat = mesh.material as THREE_NS.MeshToonMaterial;
           const m = mesh.userData.muscle as Muscle;
           mat.emissiveIntensity = m === sel ? pulse : glow.current.has(m) ? shine : 0;
+        }
+        if (paintAll) {
+          // The picked muscle pulses towards the pick colour; ones with a fresh record shine gold.
+          let dirty = false;
+          for (const [m, col] of bandColor) {
+            const amt = m === sel ? pulse * 1.6 : glow.current.has(m) ? shine * 0.8 : 0;
+            if (!amt && !lit.has(m)) continue;
+            const c2 = amt ? col.clone().lerp(pickColor, Math.min(1, amt)) : col;
+            for (const cell of cells[m]) paint(cell, c2);
+            if (amt) lit.add(m); else lit.delete(m);
+            dirty = true;
+          }
+          if (dirty) palette.needsUpdate = true;
         }
         renderer.render(scene, camera);
       };
