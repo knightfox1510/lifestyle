@@ -70,7 +70,7 @@ function Split({ left, right, a, b }: { left: string; right: string; a: number; 
   const pa = total ? Math.round((a / total) * 100) : 50;
   return (
     <div>
-      <div className="flex justify-between text-[11px] font-semibold"><span>{left} <span className="tabular-nums opacity-70">{Math.round(a)}</span></span><span><span className="tabular-nums opacity-70">{Math.round(b)}</span> {right}</span></div>
+      <div className="flex justify-between text-[12px] font-semibold"><span>{left} <span className="tabular-nums opacity-70">{Math.round(a)}</span></span><span><span className="tabular-nums opacity-70">{Math.round(b)}</span> {right}</span></div>
       <div className="mt-1 flex h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden>
         <span className="block h-full origin-left bg-blue [animation:grow-x_.8s_cubic-bezier(.3,.8,.3,1)_both]" style={{ width: total ? `${pa}%` : "0%" }} />
         <span className="block h-full flex-1 bg-orange" style={{ opacity: total ? 1 : 0 }} />
@@ -185,9 +185,9 @@ export function BodyMap({ sets, weeks = 4, footer, sex, records = [] }: { sets: 
               </div>
             </div>
           </div>
-          <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-surface/85 px-2 py-0.5 text-[11px] font-semibold shadow-[0_0_0_1px_var(--border)]">{three ? t("3D · drag to spin") : back ? t("Back") : t("Front")}</span>
+          <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-surface/85 px-2 py-0.5 text-[12px] font-semibold shadow-[0_0_0_1px_var(--border)]">{three ? t("3D · drag to spin") : back ? t("Back") : t("Front")}</span>
           {three !== false ? (
-            <div role="radiogroup" aria-label={t("Figure")} className="absolute bottom-2 left-1/2 flex -translate-x-1/2 rounded-full bg-surface/85 p-0.5 text-[11px] font-semibold shadow-[0_0_0_1px_var(--border)]">
+            <div role="radiogroup" aria-label={t("Figure")} className="absolute bottom-2 left-1/2 flex -translate-x-1/2 rounded-full bg-surface/85 p-0.5 text-[12px] font-semibold shadow-[0_0_0_1px_var(--border)]">
               {(["male", "female"] as const).map((f) => (
                 <button key={f} type="button" role="radio" aria-checked={figure === f} onClick={() => chooseFigure(f)} className={cx("pressable rounded-full px-2.5 py-0.5", figure === f ? "bg-ink text-cream" : "text-fg-muted")}>
                   {f === "male" ? t("Male") : t("Female")}
@@ -236,13 +236,13 @@ export function BodyMap({ sets, weeks = 4, footer, sex, records = [] }: { sets: 
         <Split left={t("Upper")} right={t("Lower")} a={sum(UPPER)} b={sum(LOWER)} />
       </div>
 
-      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-fg-muted" aria-label={t("Colour key: hard sets a week")}>
+      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-fg-muted" aria-label={t("Colour key: hard sets a week")}>
         {(["low", "some", "good", "high"] as const).map((b) => (
           <li key={b} className="flex items-center gap-1.5"><span className="size-2.5 rounded-full ring-1 ring-[var(--bm-line)]/40" style={{ background: BAND_FILL[b] }} aria-hidden />{t(BAND_LABEL[b])} <span className="opacity-70">{b === "low" ? "1–3" : b === "some" ? "4–9" : b === "good" ? "10–20" : "20+"}</span></li>
         ))}
       </ul>
       {three ? (
-        <p className="text-[10px] leading-snug text-fg-muted/80">
+        <p className="text-[11px] leading-snug text-fg-muted">
           {t("3D anatomy:")} <a className="underline" href="https://github.com/robin38n/human-muscle-rig" target="_blank" rel="noreferrer">human-muscle-rig</a> © Robin Neubauer, CC BY 4.0, {t("adapted from")} BodyParts3D © DBCLS.
         </p>
       ) : null}

@@ -40,7 +40,7 @@ export function StatChips({ items }: { items: { tone: Tone; value: string; label
       {items.map((s, i) => (
         <div key={s.label} className={cx("rounded-[18px] px-3 py-2.5 [animation:rise-in_.4s_cubic-bezier(.2,.8,.2,1)_both]", BLOCK_CLASS[s.tone])} style={{ animationDelay: `${i * 60}ms` }}>
           <p className="font-display truncate text-[19px] leading-none tabular-nums"><TickNumber text={s.value} /></p>
-          <p className="mt-1 truncate text-[11px] font-semibold">{s.label}</p>
+          <p className="mt-1 truncate text-[12px] font-semibold">{s.label}</p>
         </div>
       ))}
     </div>

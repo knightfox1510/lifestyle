@@ -93,7 +93,7 @@ export function Climb({ ownerId, start, target, latest, milestones }: { ownerId:
       </svg>
       {fresh.length ? (
         <button type="button" onClick={() => write(key, reached)} role="status" className="absolute inset-x-3 bottom-3 rounded-2xl bg-ink px-4 py-2.5 text-left text-cream shadow-lg [animation:pop_.5s_cubic-bezier(.3,1.5,.5,1)_both]">
-          <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-yellow">{fresh.includes(target) ? t("Summit") : t("Camp reached")}</span>
+          <span className="block text-[12px] font-semibold uppercase tracking-[0.08em] text-yellow">{fresh.includes(target) ? t("Summit") : t("Camp reached")}</span>
           <span className="font-display block text-[18px] leading-tight">{fresh.includes(target) ? t("You made it to {kg} kg", { kg: target }) : t("{kg} kg flag planted", { kg: topFresh ?? "" })}</span>
         </button>
       ) : null}

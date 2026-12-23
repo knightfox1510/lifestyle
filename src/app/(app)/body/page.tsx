@@ -216,14 +216,14 @@ export default async function BodyPage() {
                     <b>{t("Weeks with {split}", { split: t(x.split) })}</b>
                     <span className="block text-fg-muted">{t("{a} a week, against {b} in other weeks", { a: kgw(x.better), b: kgw(x.worse) })} <span className="text-[12px]">({t("{n} vs {m} weeks", { n: x.weeksBetter, m: x.weeksWorse })})</span></span>
                   </span>
-                  <span className={cx("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", x.helps ? "bg-green text-cream" : "bg-orange text-ink")}>{x.helps ? t("helps") : t("works against")}</span>
+                  <span className={cx("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold", x.helps ? "bg-green text-cream" : "bg-orange text-ink")}>{x.helps ? t("helps") : t("works against")}</span>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="text-[13px] text-fg-muted">{mv.weeks < 6 ? t("After about six weeks of weigh-ins (with sleep, steps, food or lifts logged), Daybeat shows which of your habits line up with your weight moving.") : t("Nothing stands out yet: your weeks look alike. Keep logging and this fills in.")}</p>
           )}
-          <p className="text-[11px] text-fg-muted">{t("From your own weeks, not a rule: they go together, which doesn't prove one causes the other.")}</p>
+          <p className="text-[12px] text-fg-muted">{t("From your own weeks, not a rule: they go together, which doesn't prove one causes the other.")}</p>
         </Card>
       ) : null}
 

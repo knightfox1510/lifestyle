@@ -292,7 +292,7 @@ export function FoodAiAdd({ ownerId, people, day, meal: preset, recent = [] }: {
                               else update(i, { components: [...it.components, { name: f.name, grams: 100, per100, matchName: f.name, source: f.source, ref: f.ref }] });
                             }}
                           />
-                          <p className="text-[11px] text-fg-muted">Picking a food fills the first unmatched ingredient, or adds a new 100 g row.</p>
+                          <p className="text-[12px] text-fg-muted">Picking a food fills the first unmatched ingredient, or adds a new 100 g row.</p>
                         </div>
                       ) : null}
                     </>

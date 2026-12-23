@@ -63,9 +63,9 @@ export default async function PhotosPage() {
                 <li key={p.id} className="relative overflow-hidden rounded-2xl bg-surface-2 [animation:pop_.35s_ease-out_both]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={url.get(p.path)} alt={`${POSE[p.pose]}, ${label(p)}`} className="aspect-[3/4] w-full object-cover" loading="lazy" />
-                  <span className="absolute bottom-1 left-1 rounded-full bg-black/55 px-1.5 text-[10px] font-medium text-white">{POSE[p.pose]} · {p.taken_on.slice(8)}</span>
+                  <span className="absolute bottom-1 left-1 rounded-full bg-black/55 px-1.5 text-[11px] font-medium text-white">{POSE[p.pose]} · {p.taken_on.slice(8)}</span>
                   <form action={deleteProgressPhoto.bind(null, p.id)} className="absolute right-1 top-1">
-                    <button className="grid size-6 place-items-center rounded-full bg-black/55 text-[11px] text-white" aria-label={t("Delete photo")}>✕</button>
+                    <button className="grid size-6 place-items-center rounded-full bg-black/55 text-[12px] text-white" aria-label={t("Delete photo")}>✕</button>
                   </form>
                 </li>
               ))}

@@ -82,7 +82,7 @@ export default async function FocusPage() {
                 {meetingMin[k] ? <span className="block origin-bottom rounded-b-[6px] [animation:bar-grow_.7s_cubic-bezier(.3,.8,.3,1)_both]" style={{ height: `${Math.max(5, (meetingMin[k] / stackPeak) * 72)}px`, background: meetingMin[k] >= 300 ? "var(--orange)" : "var(--blue)", animationDelay: `${k * 50}ms`, borderRadius: d.minutes ? "0 0 6px 6px" : "6px" }} /> : null}
                 {!d.minutes && !meetingMin[k] ? <span className="block h-2 rounded-full bg-surface-2" /> : null}
               </span>
-              <span className={d.date === today ? "text-[11px] font-semibold" : "text-[11px] text-fg-muted"}>{dayName(d.date)}</span>
+              <span className={d.date === today ? "text-[12px] font-semibold" : "text-[12px] text-fg-muted"}>{dayName(d.date)}</span>
             </li>
           ))}
         </ol>

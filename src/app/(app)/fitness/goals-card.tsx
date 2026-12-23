@@ -92,7 +92,7 @@ export function GoalsCard({ ownerId, today, goals, canWrite, isSelf }: { ownerId
               </div>
               <div className="flex gap-1" aria-label={`${p.done} of ${p.target} this week`}>
                 {p.week.map((on, i) => (
-                  <span key={i} className={cx("grid h-6 flex-1 place-items-center rounded-md text-[10px] font-medium", on ? "bg-accent text-accent-fg" : i === dayIndex ? "bg-surface-2 text-fg ring-1 ring-accent/50" : i < dayIndex ? "bg-surface-2/60 text-fg-muted/60" : "bg-surface-2 text-fg-muted")}>
+                  <span key={i} className={cx("grid h-6 flex-1 place-items-center rounded-md text-[11px] font-medium", on ? "bg-accent text-accent-fg" : i === dayIndex ? "bg-surface-2 text-fg ring-1 ring-accent/50" : i < dayIndex ? "bg-surface-2/60 text-fg-muted/60" : "bg-surface-2 text-fg-muted")}>
                     {DAYS[i]}
                   </span>
                 ))}

@@ -52,7 +52,7 @@ export default async function AdminPage() {
             {s.signups.map((w) => (
               <li key={w.week} className="flex h-full flex-1 flex-col justify-end text-center" title={`${shortDate(w.week)}: ${w.n}`}>
                 <span className="block rounded-t-md bg-blue" style={{ height: `${Math.max(3, (w.n / peak) * 64)}px` }} />
-                <span className="mt-1 text-[10px] text-fg-muted">{w.n}</span>
+                <span className="mt-1 text-[11px] text-fg-muted">{w.n}</span>
               </li>
             ))}
           </ol>

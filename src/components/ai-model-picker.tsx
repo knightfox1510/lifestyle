@@ -39,7 +39,7 @@ export function AiModelPicker({ value, save, allowPro = true, disabled = false }
                 <button key={c} type="button" role="radio" aria-checked={on} onClick={() => setV({ ...v, [t]: c })}
                   className={cx("pressable rounded-2xl px-3 py-2 text-left text-[13px]", on ? "bg-ink text-cream" : "bg-surface-2")}>
                   <span className="block font-semibold">{CHOICE_LABEL[c].split(" (")[0]}</span>
-                  <span className={cx("block text-[11px]", on ? "opacity-80" : "text-fg-muted")}>{c === "auto" ? AUTO_HINT[t] : `≈ ₹${PER_100[t][c]} per 100 uses`}</span>
+                  <span className={cx("block text-[12px]", on ? "opacity-80" : "text-fg-muted")}>{c === "auto" ? AUTO_HINT[t] : `≈ ₹${PER_100[t][c]} per 100 uses`}</span>
                 </button>
               );
             })}

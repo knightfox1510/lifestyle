@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Button, Notice, Textarea } from "@/components/ui";
 import { VoiceButton } from "@/components/voice-input";
 import type { QuickLog } from "@/lib/ai/phase2-schemas";
@@ -25,11 +25,13 @@ export function QuickLogBox({ ownerId, compact = false, autoVoice = false }: { o
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
   const [saving, start] = useTransition();
+  const box = useRef<HTMLTextAreaElement>(null);
 
   async function parse(e?: React.FormEvent, said?: string) {
     e?.preventDefault();
     const text = said ?? textNow;
-    if (!text.trim()) return;
+    // Empty: the button stays live and just points at the box, rather than looking switched off.
+    if (!text.trim()) { box.current?.focus(); return; }
     setLoading(true);
     setMsg(null);
     try {
@@ -75,6 +77,7 @@ export function QuickLogBox({ ownerId, compact = false, autoVoice = false }: { o
     <div className="space-y-3">
       <form onSubmit={parse} className="flex gap-2">
         <Textarea
+          ref={box}
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={1000}
@@ -92,7 +95,7 @@ export function QuickLogBox({ ownerId, compact = false, autoVoice = false }: { o
               if (autoVoice) void parse(undefined, next);
             }}
           />
-          <Button type="submit" size="sm" disabled={loading || !text.trim()} aria-label="Read note">{loading ? "…" : "✨"}</Button>
+          <Button type="submit" size="sm" disabled={loading} aria-label="Read note" title="Read it and show what will be logged">{loading ? "…" : "✨"}</Button>
         </div>
       </form>
       {result ? (

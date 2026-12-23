@@ -30,7 +30,7 @@ export function PillLookPicker({ kind, id, ownerId, shape, color, canEdit }: { k
     <span className="relative shrink-0">
       <button type="button" onClick={() => setOpen(!open)} className="pressable grid place-items-center rounded-xl p-0.5 hover:bg-surface-2" aria-label="Set how it looks" aria-expanded={open} title="How it looks">
         {icon}
-        {!look.shape && !look.color ? <span className="absolute -bottom-0.5 -right-0.5 grid size-3.5 place-items-center rounded-full bg-accent text-[9px] font-bold text-accent-fg">+</span> : null}
+        {!look.shape && !look.color ? <span className="absolute -bottom-0.5 -right-0.5 grid size-3.5 place-items-center rounded-full bg-accent text-[11px] font-bold text-accent-fg">+</span> : null}
       </button>
       {open ? (
         <div className="absolute left-0 top-full z-30 mt-1 w-64 space-y-2 rounded-2xl bg-surface p-3 shadow-[0_0_0_1px_var(--border),0_12px_32px_-12px_rgb(0_0_0/0.35)] [animation:toast-in_.18s_ease-out]">

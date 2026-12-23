@@ -87,7 +87,7 @@ export function Button({
 }
 
 const fieldBase =
-  "rounded-xl border-0 bg-surface-2 px-3.5 py-2 text-fg shadow-[inset_0_0_0_1px_var(--border)] placeholder:text-fg-muted/70 focus:outline-none focus:ring-2 focus:ring-accent/50";
+  "rounded-xl border-0 bg-surface-2 px-3.5 py-2 text-fg shadow-[inset_0_0_0_1px_var(--border)] placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-accent/50";
 
 /** Full width unless the caller sets a width (cx only joins classes, so a later w-36 wouldn't beat w-full). */
 const width = (className?: string) => (className && /(^|\s)([a-z0-9]+:)?w-/.test(className) ? null : "w-full");
@@ -116,8 +116,8 @@ export function Field({ label, hint, children, className }: { label: string; hin
 
 export function Checkbox({ label, hint, ...props }: ComponentProps<"input"> & { label: ReactNode; hint?: ReactNode }) {
   return (
-    <label className="flex items-start gap-2.5 text-sm">
-      <input type="checkbox" className="mt-0.5 size-4 accent-[var(--accent)]" {...props} />
+    <label className="flex min-h-10 items-start gap-2.5 py-1 text-sm">
+      <input type="checkbox" className="mt-px size-5 shrink-0 accent-[var(--accent)]" {...props} />
       <span>
         {label}
         {hint ? <span className="block text-xs text-fg-muted">{hint}</span> : null}
@@ -191,7 +191,7 @@ export function StatTile({ label, value, icon, tint = "var(--accent)", hint }: {
         <p className="min-w-0 text-xs leading-tight text-fg-muted">{label}</p>
       </div>
       <p className="mt-1.5 text-2xl font-display tabular-nums tracking-tight">{typeof value === "number" && Number.isInteger(value) && value >= 0 && value < 1e6 ? <CountUp n={value} /> : value}</p>
-      {hint ? <p className="text-[11px] text-fg-muted">{hint}</p> : null}
+      {hint ? <p className="text-[12px] text-fg-muted">{hint}</p> : null}
     </div>
   );
 }

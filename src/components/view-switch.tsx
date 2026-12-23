@@ -13,7 +13,7 @@ function Avatar({ name, active }: { name: string; active: boolean }) {
     <span
       aria-hidden
       className={cx(
-        "flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold uppercase",
+        "flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold uppercase",
         active ? "bg-accent-fg/20 text-accent-fg" : "bg-surface text-fg-muted",
       )}
     >

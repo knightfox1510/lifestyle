@@ -285,7 +285,7 @@ export function MenuImport({ placeId, placeName, initialFiles, initialText, onDo
                         </button>
                         <Input value={r.name} onChange={(e) => update(i, { name: e.target.value })} className="!h-8" aria-label="Dish name" />
                       </div>
-                      {r.section ? <span className="text-[11px] text-fg-muted">{r.section}{r.serves > 1 ? ` · serves ${r.serves} (per person shown)` : ""}</span> : null}
+                      {r.section ? <span className="text-[12px] text-fg-muted">{r.section}{r.serves > 1 ? ` · serves ${r.serves} (per person shown)` : ""}</span> : null}
                     </td>
                     <td className="px-0.5"><Input type="number" min={0} value={r.price ?? ""} onChange={(e) => update(i, { price: num(e.target.value) })} className="!h-8 w-20 text-right" aria-label="Price" /></td>
                     <td className="px-0.5"><Input type="number" min={0} value={r.calories} onChange={(e) => update(i, { calories: num(e.target.value) ?? 0 })} className="!h-8 w-20 text-right" aria-label="Calories" /></td>

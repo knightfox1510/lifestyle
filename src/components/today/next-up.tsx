@@ -84,7 +84,7 @@ export function NextUp({ items, ownerId, date, past = false }: { items: NextUpIt
           <div className="relative flex items-center gap-3">
             {icon(first)}
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] opacity-85">{t("Next up")} · {when}{items.length > 1 ? ` · ${t("{n} more", { n: items.length - 1 })}` : ""}</p>
+              <p className="text-[12px] font-semibold uppercase tracking-[0.06em] opacity-85">{t("Next up")} · {when}{items.length > 1 ? ` · ${t("{n} more", { n: items.length - 1 })}` : ""}</p>
               <div className="flex [&_p]:!text-green-ink [&_p:first-child]:font-display [&_p:first-child]:!whitespace-normal [&_p:first-child]:text-[22px] [&_p:first-child]:leading-[1.1] [&_p:first-child]:tracking-[-0.02em] [&_p:last-child]:opacity-85 [&_span]:!text-green-ink/80">{text(first)}</div>
             </div>
             <div className="relative shrink-0 [&_button]:!bg-yellow [&_button]:!text-yellow-ink [&_a]:!bg-yellow [&_a]:!text-yellow-ink">{action(first)}</div>

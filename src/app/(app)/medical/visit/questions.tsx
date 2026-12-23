@@ -24,7 +24,7 @@ export function VisitQuestions() {
         aria-label={t("My questions and notes")}
       />
       {value ? (
-        <div className="flex justify-between text-[11px] text-fg-muted print:hidden">
+        <div className="flex justify-between text-[12px] text-fg-muted print:hidden">
           <span>{t("Saved on this phone.")}</span>
           <button type="button" className="underline" onClick={() => set("")}>{t("Clear")}</button>
         </div>

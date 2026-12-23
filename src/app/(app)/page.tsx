@@ -364,7 +364,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                 <span key={p.photo_path} className="relative shrink-0" style={{ animation: `pop .4s ${(i * 0.06).toFixed(2)}s ease-out both` }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p.url!} alt={p.description} className="size-16 rounded-2xl object-cover shadow-[0_0_0_1px_var(--border)]" loading="lazy" />
-                  <span className="absolute bottom-1 left-1 rounded-full bg-black/55 px-1.5 text-[10px] font-medium text-white">{localTime(p.eaten_at, tz)}</span>
+                  <span className="absolute bottom-1 left-1 rounded-full bg-black/55 px-1.5 text-[11px] font-medium text-white">{localTime(p.eaten_at, tz)}</span>
                 </span>
               ))}
             </div>

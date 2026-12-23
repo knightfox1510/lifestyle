@@ -111,7 +111,7 @@ export function BloodReport({ results, retests, figure }: { results: LabResult[]
                   );
                 })}
               </ul>
-              <p className="mt-2 text-[11px] text-fg-muted">Ranges are typical adult ones unless your report printed its own. This isn&apos;t a diagnosis.</p>
+              <p className="mt-2 text-[12px] text-fg-muted">Ranges are typical adult ones unless your report printed its own. This isn&apos;t a diagnosis.</p>
             </div>
           ) : (
             <div className="rounded-[26px] bg-surface p-5 text-[15px] font-semibold shadow-[0_0_0_1px_var(--border)]">Everything in range on your latest report. 🎉</div>
@@ -127,7 +127,7 @@ export function BloodReport({ results, retests, figure }: { results: LabResult[]
                 <h3 className="font-semibold">{s.label}</h3>
                 <p className="text-[12px] text-fg-muted">{s.about}</p>
               </div>
-              {s.tone ? <span className={cx("shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold", TONE_CHIP[s.tone])}>{s.tone === "good" ? "All normal" : TONE_TEXT[s.tone]}</span> : null}
+              {s.tone ? <span className={cx("shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold", TONE_CHIP[s.tone])}>{s.tone === "good" ? "All normal" : TONE_TEXT[s.tone]}</span> : null}
             </div>
             <ul className="mt-3 space-y-3">
               {s.rows.map((r) => (

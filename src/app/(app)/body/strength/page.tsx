@@ -135,10 +135,10 @@ export default async function StrengthPage() {
               const fresh = b.date >= recentFrom && b.records > 0;
               return (
                 <li key={b.exercise} className={fresh ? "relative rounded-2xl bg-ink p-3 text-cream" : "relative rounded-2xl bg-surface/80 p-3"}>
-                  {fresh ? <span className="absolute right-2 top-2 rounded-full bg-yellow px-1.5 py-0.5 text-[10px] font-bold uppercase text-ink">{t("New")}</span> : null}
+                  {fresh ? <span className="absolute right-2 top-2 rounded-full bg-yellow px-1.5 py-0.5 text-[11px] font-bold uppercase text-ink">{t("New")}</span> : null}
                   <p className="truncate pr-8 text-[12px] font-semibold opacity-80">{b.exercise}</p>
                   <p className="font-display text-[24px] leading-tight tabular-nums">{Math.round(b.e1rm)}<span className="text-[13px] font-normal opacity-70"> kg</span></p>
-                  <p className="text-[11px] opacity-70 tabular">{b.weight} × {b.reps} · {new Date(`${b.date}T12:00:00Z`).toLocaleDateString(`${session.profile.language ?? "en"}-IN`, { day: "numeric", month: "short", timeZone: "UTC" })}{b.records ? ` · ${t("beaten {n}×", { n: b.records })}` : ""}</p>
+                  <p className="text-[12px] opacity-70 tabular">{b.weight} × {b.reps} · {new Date(`${b.date}T12:00:00Z`).toLocaleDateString(`${session.profile.language ?? "en"}-IN`, { day: "numeric", month: "short", timeZone: "UTC" })}{b.records ? ` · ${t("beaten {n}×", { n: b.records })}` : ""}</p>
                 </li>
               );
             })}

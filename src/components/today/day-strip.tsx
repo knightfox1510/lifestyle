@@ -36,7 +36,7 @@ export function DayStrip({ meetings, focus, events, now, past, t }: {
             <span
               key={`m${i}`}
               title={m.title}
-              className="absolute inset-y-0 flex origin-left items-center overflow-hidden rounded-[8px] bg-blue px-1.5 text-[10px] font-semibold text-blue-ink [animation:grow-x_.6s_cubic-bezier(.3,.8,.3,1)_both]"
+              className="absolute inset-y-0 flex origin-left items-center overflow-hidden rounded-[8px] bg-blue px-1.5 text-[11px] font-semibold text-blue-ink [animation:grow-x_.6s_cubic-bezier(.3,.8,.3,1)_both]"
               style={{ left: pct(m.start), width: `calc(${pct(m.end)} - ${pct(m.start)})`, animationDelay: `${i * 60}ms` }}
             >
               {wide ? <span className="truncate">{m.title}</span> : null}
@@ -48,7 +48,7 @@ export function DayStrip({ meetings, focus, events, now, past, t }: {
         ))}
         {now !== null && now >= FROM && now <= TO ? <span aria-hidden className="absolute -bottom-1.5 -top-1.5 w-[3px] -translate-x-1/2 rounded-full bg-fg" style={{ left: pct(now) }} /> : null}
       </div>
-      <div className="mt-1 flex justify-between text-[10px] text-fg-muted tabular-nums">
+      <div className="mt-1 flex justify-between text-[11px] text-fg-muted tabular-nums">
         {ticks.map((h) => <span key={h}>{h}</span>)}
       </div>
     </section>

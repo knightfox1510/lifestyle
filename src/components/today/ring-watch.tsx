@@ -51,7 +51,7 @@ export function RingWatch({ date, done, labels, perfectWeek }: { date: string; d
     <>
       <Confetti seed={`week${perfectWeek}`} />
       <button type="button" onClick={() => save(wk, "1")} role="status" className="block w-full rounded-[22px] bg-ink px-4 py-3.5 text-left text-cream [animation:pop_.5s_cubic-bezier(.3,1.5,.5,1)_both]">
-        <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-yellow">{t("A perfect week")}</span>
+        <span className="block text-[12px] font-semibold uppercase tracking-[0.08em] text-yellow">{t("A perfect week")}</span>
         <span className="font-display block text-[20px] leading-tight">{t("Seven days, every ring closed.")}</span>
       </button>
     </>

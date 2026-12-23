@@ -53,7 +53,7 @@ export default async function DiningPage() {
                       <p className="font-medium">{pl.favorite ? <span className="text-sun">★ </span> : ""}{pl.name}</p>
                       <p className="text-xs text-fg-muted">{[pl.cuisine, pl.area, pl.mode.replace("_", "-"), pl.order_via].filter(Boolean).join(" · ")}</p>
                       {pl.notes ? <p className="text-xs text-fg-muted">{pl.notes}</p> : null}
-                      <p className="text-[11px] text-fg-muted">{list.length ? `${list.length} dish${list.length === 1 ? "" : "es"} saved` : "No menu yet"}</p>
+                      <p className="text-[12px] text-fg-muted">{list.length ? `${list.length} dish${list.length === 1 ? "" : "es"} saved` : "No menu yet"}</p>
                       </div>
                     </div>
                     <div className="flex flex-wrap justify-end gap-1">

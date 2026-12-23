@@ -264,7 +264,7 @@ export default async function VisitSummaryPage({ searchParams }: PageProps<"/med
         <Section title={`📝 ${t("My questions and notes")}`}>
           <VisitQuestions />
         </Section>
-        <p className="text-[11px] text-fg-muted">{t("Prepared with Daybeat from the patient's own records. Not a medical document; please verify with original reports.")}</p>
+        <p className="text-[12px] text-fg-muted">{t("Prepared with Daybeat from the patient's own records. Not a medical document; please verify with original reports.")}</p>
       </article>
     </div>
   );

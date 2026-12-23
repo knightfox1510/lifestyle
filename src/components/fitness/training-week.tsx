@@ -18,7 +18,7 @@ export function TrainingWeek({ week, today, sessions, meetingMin, dayLabel, t }:
         const isToday = d === today;
         return (
           <div key={d} className={cx("flex min-h-[150px] flex-col gap-1 rounded-2xl p-1.5 [animation:rise-in_.4s_cubic-bezier(.2,.8,.2,1)_both]", isToday ? "bg-yellow/35 ring-2 ring-yellow" : "bg-surface-2/60")} style={{ animationDelay: `${i * 40}ms` }}>
-            <p className={cx("text-center text-[11px]", isToday ? "font-bold" : "text-fg-muted")}>{dayLabel(d)}</p>
+            <p className={cx("text-center text-[12px]", isToday ? "font-bold" : "text-fg-muted")}>{dayLabel(d)}</p>
             <p className="font-display -mt-1 text-center text-[17px] leading-none tabular-nums">{Number(d.slice(8))}</p>
             {meetingMin ? (
               <div className="relative mx-auto h-8 w-2.5 overflow-hidden rounded-full bg-surface" title={meetingMin[i] ? t("{time} in meetings", { time: hm(meetingMin[i]) }) : t("No meetings")}>
@@ -71,7 +71,7 @@ export function SessionGrid({ grid, weeks, weekLabel, t }: { grid: Record<Sessio
       ))}
       <div className="grid grid-cols-[minmax(0,7.5rem)_1fr] gap-2">
         <span />
-        <div className="grid gap-1 text-center text-[10px] text-fg-muted" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
+        <div className="grid gap-1 text-center text-[11px] text-fg-muted" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
           {weeks.map((w, i) => <span key={w}>{i === weeks.length - 1 ? t("now") : weekLabel(w)}</span>)}
         </div>
       </div>

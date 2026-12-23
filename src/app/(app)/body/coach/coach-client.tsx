@@ -150,7 +150,7 @@ export function CoachClient({ storageKey, sources, reports, canApply, person }: 
               {all.length ? <Button variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button> : null}
               {loading ? <span className="text-xs text-fg-muted">This can take up to a minute.</span> : null}
             </div>
-            <p className="text-[11px] text-fg-muted">General guidance from AI, not medical advice. Check big changes, and anything about medicines, with your doctor.</p>
+            <p className="text-[12px] text-fg-muted">General guidance from AI, not medical advice. Check big changes, and anything about medicines, with your doctor.</p>
           </div>
         ) : null}
       </Card>
@@ -208,7 +208,7 @@ function Target({ label, value, unit }: { label: string; value: number | null; u
   if (value == null) return null;
   return (
     <div className="rounded-xl bg-surface-2/60 px-3 py-2">
-      <p className="text-[11px] text-fg-muted">{label}</p>
+      <p className="text-[12px] text-fg-muted">{label}</p>
       <p className="font-semibold tabular-nums">
         {value.toLocaleString("en-IN")}
         <span className="text-xs font-normal text-fg-muted"> {unit}</span>

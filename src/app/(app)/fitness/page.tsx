@@ -84,7 +84,7 @@ export default async function FitnessPage() {
       <Card className="space-y-2.5">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-[13px] font-semibold">{t("Your training week")}</h2>
-          <span className="text-[11px] text-fg-muted">{meetingMin ? t("blue bar: meetings from Outlook") : t("dashed: planned")}</span>
+          <span className="text-[12px] text-fg-muted">{meetingMin ? t("blue bar: meetings from Outlook") : t("dashed: planned")}</span>
         </div>
         <TrainingWeek week={week} today={today} sessions={sessions} meetingMin={meetingMin} dayLabel={dayLetter} t={t} />
       </Card>

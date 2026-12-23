@@ -24,7 +24,7 @@ export function YearPixels({ grid, year, selected, t, locale }: { grid: Pixel[][
       <div className="grid gap-[3px]" style={{ gridTemplateColumns: "1.25rem repeat(12, minmax(0, 1fr))" }} role="grid" aria-label={t("Your {year} in pixels", { year })}>
         <span />
         {grid.map((_, m) => (
-          <span key={m} className="pb-1 text-center text-[11px] text-fg-muted" aria-hidden>{month(m)}</span>
+          <span key={m} className="pb-1 text-center text-[12px] text-fg-muted" aria-hidden>{month(m)}</span>
         ))}
         {Array.from({ length: 31 }, (_, d) => (
           <Row key={d} d={d} grid={grid} selected={selected} year={year} t={t} locale={locale} />
@@ -47,7 +47,7 @@ export function YearPixels({ grid, year, selected, t, locale }: { grid: Pixel[][
 function Row({ d, grid, selected, year, t, locale }: { d: number; grid: Pixel[][]; selected: string; year: number; t: TFn; locale: string }) {
   return (
     <>
-      <span className="pr-1 text-right text-[10px] leading-[1.6rem] text-fg-muted tabular" aria-hidden>{(d + 1) % 5 === 0 || d === 0 ? d + 1 : ""}</span>
+      <span className="pr-1 text-right text-[11px] leading-[1.6rem] text-fg-muted tabular" aria-hidden>{(d + 1) % 5 === 0 || d === 0 ? d + 1 : ""}</span>
       {grid.map((days, m) => {
         const p = days[d];
         if (!p) return <span key={m} aria-hidden />;

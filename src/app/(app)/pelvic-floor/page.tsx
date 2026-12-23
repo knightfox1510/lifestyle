@@ -54,7 +54,7 @@ export default async function PelvicFloorPage() {
         <h2 className="mb-3 text-sm font-semibold">Last 4 weeks</h2>
         <div className="grid grid-cols-7 gap-1.5">
           {days28.slice(0, 7).map((d) => (
-            <span key={`h-${d}`} className="text-center text-[11px] text-fg-muted">{shortDay(d)}</span>
+            <span key={`h-${d}`} className="text-center text-[12px] text-fg-muted">{shortDay(d)}</span>
           ))}
           {days28.map((d) => {
             const n = byDay.get(d) ?? 0;

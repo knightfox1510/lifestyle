@@ -32,7 +32,7 @@ export function Medal({ badge, fresh = false, size = 64 }: { badge: Badge; fresh
         {!badge.earned && pct > 0 ? <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={tone} strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${pct * c} ${c}`} /> : null}
       </svg>
       {badge.earned ? <span className="absolute inset-[18%] rounded-full bg-white/20" aria-hidden /> : null}
-      {badge.earned ? <Icon className="relative text-ink" style={{ width: size * 0.42, height: size * 0.42 }} aria-hidden /> : pct > 0 ? <Icon className="relative text-fg-muted/70" style={{ width: size * 0.36, height: size * 0.36 }} aria-hidden /> : <Lock className="relative text-fg-muted/50" style={{ width: size * 0.3, height: size * 0.3 }} aria-hidden />}
+      {badge.earned ? <Icon className="relative text-ink" style={{ width: size * 0.42, height: size * 0.42 }} aria-hidden /> : pct > 0 ? <Icon className="relative text-fg-muted" style={{ width: size * 0.36, height: size * 0.36 }} aria-hidden /> : <Lock className="relative text-fg-muted/50" style={{ width: size * 0.3, height: size * 0.3 }} aria-hidden />}
       {fresh ? <span className="absolute -inset-2 rounded-full [animation:glow_1.6s_ease-in-out_3]" style={{ boxShadow: `0 0 0 4px ${tone}` }} aria-hidden /> : null}
     </span>
   );
@@ -60,7 +60,7 @@ export function BadgesShelf({ list }: { list: Badge[] }) {
       {fresh.length ? <Confetti seed={`badges${freshKey}`} /> : null}
       {fresh.length ? (
         <p role="status" className="rounded-2xl bg-ink px-4 py-3 text-cream [animation:pop_.5s_cubic-bezier(.3,1.5,.5,1)_both]">
-          <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-yellow">{fresh.length === 1 ? t("New badge") : t("{n} new badges", { n: fresh.length })}</span>
+          <span className="block text-[12px] font-semibold uppercase tracking-[0.08em] text-yellow">{fresh.length === 1 ? t("New badge") : t("{n} new badges", { n: fresh.length })}</span>
           <span className="font-display block text-[18px]">{fresh.map((k) => t(list.find((b) => b.key === k)!.title)).join(" · ")}</span>
         </p>
       ) : null}
@@ -75,7 +75,7 @@ export function BadgesShelf({ list }: { list: Badge[] }) {
                 <li key={b.key} className="flex flex-col items-center text-center" aria-label={`${t(b.title)}: ${b.earned ? t("earned") : t("{v} of {n}", { v: b.value, n: b.target })}`}>
                   <Medal badge={b} fresh={fresh.includes(b.key)} />
                   <p className={cx("mt-1.5 text-[12px] font-semibold leading-tight", !b.earned && "text-fg-muted")}>{t(b.title)}</p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-fg-muted">{b.earned ? t(b.detail) : t("{v} of {n}", { v: b.value, n: b.target })}</p>
+                  <p className="mt-0.5 text-[12px] leading-snug text-fg-muted">{b.earned ? t(b.detail) : t("{v} of {n}", { v: b.value, n: b.target })}</p>
                 </li>
               ))}
             </ul>

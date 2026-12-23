@@ -64,7 +64,7 @@ export default async function AdminAiPage({ searchParams }: PageProps<"/admin/ai
             </li>
           ))}
         </ol>
-        <div className="flex justify-between text-[11px] text-fg-muted"><span>1</span><span>{s.days.length}</span></div>
+        <div className="flex justify-between text-[12px] text-fg-muted"><span>1</span><span>{s.days.length}</span></div>
       </Card>
 
       {s.selected ? (
@@ -94,11 +94,11 @@ export default async function AdminAiPage({ searchParams }: PageProps<"/admin/ai
               <tbody className="divide-y divide-border">
                 {s.users.map((x) => (
                   <tr key={x.id} className={x.id === u ? "bg-surface-2" : ""}>
-                    <td className="py-1.5 pr-3"><Link href={q({ u: x.id })} className="font-medium underline-offset-2 hover:underline">{x.name || x.email || "Deleted account"}</Link><span className="block text-[11px] text-fg-muted">{x.email}{x.household ? ` · ${x.household}` : ""}</span></td>
+                    <td className="py-1.5 pr-3"><Link href={q({ u: x.id })} className="font-medium underline-offset-2 hover:underline">{x.name || x.email || "Deleted account"}</Link><span className="block text-[12px] text-fg-muted">{x.email}{x.household ? ` · ${x.household}` : ""}</span></td>
                     <td className="pr-3 text-fg-muted">{x.features.slice(0, 2).map((f) => f.label.split(":")[0]).join(", ")}</td>
                     <td className="pr-3 text-right tabular-nums">{x.calls}</td>
                     <td className="pr-3 text-right tabular-nums">{k(x.tokens)}</td>
-                    <td className="text-right tabular-nums">{rs(x.inr + x.ownInr)}{x.ownInr && !x.inr ? <span className="block text-[11px] text-fg-muted">own key</span> : null}</td>
+                    <td className="text-right tabular-nums">{rs(x.inr + x.ownInr)}{x.ownInr && !x.inr ? <span className="block text-[12px] text-fg-muted">own key</span> : null}</td>
                   </tr>
                 ))}
               </tbody>

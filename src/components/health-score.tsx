@@ -61,7 +61,7 @@ export function HealthScoreCard({ statuses, t }: { statuses: DayStatus[]; t: T }
           );
         })}
       </ul>
-      <p className="mt-1 text-[11px] text-fg-muted">{t("Each day's goals done, averaged over the week. Lines show the last 14 days.")}</p>
+      <p className="mt-1 text-[12px] text-fg-muted">{t("Each day's goals done, averaged over the week. Lines show the last 14 days.")}</p>
     </section>
   );
 }
