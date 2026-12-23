@@ -1,10 +1,9 @@
-import { monthSpendInr } from "@/lib/ai/budget";
 import { getSession } from "@/lib/session";
 import { Badge, Card, PageHeader, buttonClass } from "@/components/ui";
 import { MODULES } from "@/modules/registry";
 import { InviteCreator } from "./invite-creator";
 import { SoloButton } from "@/components/solo-toggle";
-import { AiSettings, RenameHousehold } from "./forms";
+import { RenameHousehold } from "./forms";
 import Link from "next/link";
 import { leaveHousehold, removeMember, revokeInvite, setModuleEnabled, switchHousehold } from "../actions";
 import { ActionForm } from "@/components/action-form";
@@ -14,12 +13,10 @@ export const metadata = { title: "Household" };
 export default async function HouseholdSettingsPage() {
   const session = await getSession();
   const isOwner = session.me.role === "owner";
-  const start = new Date();
-  start.setUTCHours(0, 0, 0, 0);
 
   const { data: memberships } = await session.supabase.from("household_members").select("household_id, role").eq("user_id", session.userId);
   const { data: myHouseholds } = await session.supabase.from("households").select("id, name").in("id", (memberships ?? []).map((m: { household_id: string }) => m.household_id));
-  const [{ data: invites }, { count: usedToday }] = await Promise.all([
+  const [{ data: invites }] = await Promise.all([
     session.supabase
       .from("invites")
       .select("id, code, expires_at")
@@ -27,11 +24,6 @@ export default async function HouseholdSettingsPage() {
       .is("accepted_at", null)
       .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false }),
-    session.supabase
-      .from("ai_usage")
-      .select("id", { count: "exact", head: true })
-      .eq("household_id", session.household.id)
-      .gte("created_at", start.toISOString()),
   ]);
 
   const enabled = new Map(session.modules.map((m) => [m.module_key, m.enabled]));
@@ -132,17 +124,12 @@ export default async function HouseholdSettingsPage() {
           ))}
         </Card>
 
-        <Card>
-          <AiSettings
-            isOwner={isOwner}
-            hasCustomKey={session.household.has_custom_ai_key}
-            limit={session.household.ai_daily_limit}
-            usedToday={usedToday ?? 0}
-            model={session.household.ai_model ?? "standard"}
-            budget={session.household.ai_monthly_budget_inr ?? null}
-            searchLimit={session.household.ai_search_daily_limit ?? null}
-            spentInr={await monthSpendInr(session)}
-          />
+        <Card className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-semibold">AI</h2>
+            <p className="text-sm text-fg-muted">Plus or your own Gemini key, models, limits and budget.</p>
+          </div>
+          <Link href="/settings/ai" className={buttonClass("secondary", "sm")}>AI settings</Link>
         </Card>
 
         <Card className="space-y-2">
