@@ -346,3 +346,8 @@ input[type="checkbox"]:checked { animation: pop .28s ease-out; }
 :root[data-theme="dark"] { --bm-skin: #3b362f; --bm-muscle: #4d463c; --bm-line: #f3eee3; }
 @keyframes bm-sway { 0%, 100% { transform: rotateY(-12deg); } 50% { transform: rotateY(12deg); } }
 @keyframes bm-pulse { 0%, 100% { filter: none; } 50% { filter: brightness(1.15) drop-shadow(0 0 4px var(--yellow)); } }
+
+/* Blood report: the figure's card and the status colours, in both themes. */
+:root { --br-card: radial-gradient(120% 80% at 50% 10%, #fbeef2 0%, #f3e7f3 45%, #ece6f6 100%); --tone-good: #1b7f5f; --tone-low: #a26f05; --tone-high: #b8362b; }
+:root[data-theme="dark"] { --br-card: radial-gradient(120% 80% at 50% 10%, #2c1f33 0%, #1d1726 55%, #15121c 100%); --tone-good: #5fd3a9; --tone-low: #f3c25a; --tone-high: #ff8a7e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --br-card: radial-gradient(120% 80% at 50% 10%, #2c1f33 0%, #1d1726 55%, #15121c 100%); --tone-good: #5fd3a9; --tone-low: #f3c25a; --tone-high: #ff8a7e; } }
