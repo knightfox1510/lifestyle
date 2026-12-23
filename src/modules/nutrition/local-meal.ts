@@ -14,6 +14,8 @@ export type LocalItem = {
   description: string;
   quantity: string | null;
   dish_key: string | null;
+  /** An item from the verified food list (servings in dish_servings). */
+  catalog_key?: string | null;
   dish_servings: number | null;
   components: { name: string; grams: number; staple_key: string }[];
   estimate: { calories: number; protein_g: number; carbs_g: number; fat_g: number; fiber_g: number };
@@ -30,15 +32,20 @@ const UNIT_WORDS: Record<string, string> = {
   tbsp: "tbsp", tablespoon: "tbsp", tablespoons: "tbsp", tsp: "tsp", teaspoon: "tsp", teaspoons: "tsp",
   plate: "serving", plates: "serving", serving: "serving", servings: "serving", portion: "serving",
   piece: "piece", pieces: "piece", pc: "piece", pcs: "piece", nos: "piece", slice: "piece", slices: "piece",
+  packet: "serving", packets: "serving", pack: "serving", packs: "serving", bottle: "serving", bottles: "serving", can: "serving", cans: "serving", scoop: "serving", scoops: "serving",
 };
 // Words that don't change what the food is.
 const FILLER = new Set(["of", "boiled", "fresh", "ripe", "medium", "homemade", "home", "made", "hot", "warm", "cold", "some", "plain"]);
 
-type Target = { kind: "dish"; dish: Dish } | { kind: "staple"; staple: Staple };
+/** An item from Daybeat's verified food list (loaded by the server). */
+export type CatalogEntry = { key: string; name: string; aliases: string[]; category: string; brand: string | null; servingLabel: string | null; servingG: number; per100: import("@/modules/nutrition/nutrients").Nutrients };
+
+type Target = { kind: "dish"; dish: Dish } | { kind: "staple"; staple: Staple } | { kind: "catalog"; item: CatalogEntry };
+type IndexEntry = { target: Target; names: string[]; aliasWords: string[] };
 
 /** Names a food is known by: its name split on "/" without brackets, and its alias text. */
 const variants = (name: string) => name.split("/").map((p) => norm(p.replace(/\(.*?\)/g, ""))).filter(Boolean);
-const INDEX: { target: Target; names: string[]; aliasWords: string[] }[] = [
+const INDEX: IndexEntry[] = [
   ...DISHES.map((d) => ({ target: { kind: "dish" as const, dish: d }, names: variants(d.name), aliasWords: norm(d.aliases).split(" ") })),
   ...STAPLES.map((s) => ({ target: { kind: "staple" as const, staple: s }, names: variants(s.name.split(",")[0]).concat(variants(s.name)), aliasWords: norm(s.aliases).split(" ") })),
 ];
@@ -48,19 +55,34 @@ const containsRun = (words: string[], run: string[]) => {
   return false;
 };
 
+// Catalog items match only by their name or a whole alias (they have many look-alikes: "Lay's Classic" vs "Lay's Magic Masala").
+const catalogIndex = new WeakMap<CatalogEntry[], IndexEntry[]>();
+const indexFor = (catalog: CatalogEntry[]) => {
+  let idx = catalogIndex.get(catalog);
+  if (!idx) {
+    idx = catalog.map((c) => ({ target: { kind: "catalog" as const, item: c }, names: [norm(c.name), ...c.aliases.map(norm)].filter(Boolean), aliasWords: [] }));
+    catalogIndex.set(catalog, idx);
+  }
+  return idx;
+};
+
 /** The one food this name means, or null if none or more than one fit equally well. */
-export function matchFood(name: string): Target | null {
+export function matchFood(name: string, catalog: CatalogEntry[] = []): Target | null {
   const tries = [name, name.replace(/es$/, ""), name.replace(/s$/, "")].filter((x, i, a) => x && a.indexOf(x) === i);
+  const all = catalog.length ? [...INDEX, ...indexFor(catalog)] : INDEX;
   // Best: the food's own name (any spelling). Then: its alias text. Ties at the best level mean we can't be sure.
-  const levels = [(e: (typeof INDEX)[number], q: string) => e.names.includes(q), (e: (typeof INDEX)[number], q: string) => containsRun(e.aliasWords, q.split(" "))];
+  const levels = [(e: IndexEntry, q: string) => e.names.includes(q), (e: IndexEntry, q: string) => containsRun(e.aliasWords, q.split(" "))];
   for (const level of levels) {
     for (const q of tries) {
-      const hits = INDEX.filter((e) => level(e, q));
+      const hits = all.filter((e) => level(e, q));
       if (hits.length === 1) return hits[0].target;
       if (hits.length > 1) {
-        // A dish and the raw food it's named after (e.g. "samosa"): the dish is what people eat.
+        // A dish and the raw food it's named after (e.g. "samosa"): the dish is what people eat. The built-in
+        // dishes are hand-checked, so they win a tie with the food list.
         const dishes = hits.filter((h) => h.target.kind === "dish");
-        return dishes.length === 1 ? dishes[0].target : null;
+        if (dishes.length === 1) return dishes[0].target;
+        const listed = hits.filter((h) => h.target.kind === "catalog");
+        return !dishes.length && listed.length === 1 && hits.length === 1 ? listed[0].target : null;
       }
     }
   }
@@ -94,7 +116,7 @@ export function parsePart(part: string): { amount: number; unit: string | null; 
 const round = (n: number) => Math.round(n * 10) / 10;
 
 /** The whole meal locally, or null if any part needs the AI. */
-export function localMeal(text: string): LocalItem[] | null {
+export function localMeal(text: string, catalog: CatalogEntry[] = []): LocalItem[] | null {
   if (!text.trim() || text.length > 200 || /\b(no|without|less|extra|half of|leftover|homemade|restaurant|hotel|big|large|small|huge)\b/i.test(text)) return null;
   const parts = mealParts(text);
   if (!parts.length || parts.length > 6) return null;
@@ -104,8 +126,18 @@ export function localMeal(text: string): LocalItem[] | null {
     if (!parsed) return null;
     // In a meal of several things, each needs its own amount ("with sambar" could be a spoon or a bowl).
     if (parts.length > 1 && !parsed.quantityText) return null;
-    const food = matchFood(parsed.name);
+    const food = matchFood(parsed.name, catalog);
     if (!food) return null;
+    if (food.kind === "catalog") {
+      const c = food.item;
+      let servings: number;
+      if (!parsed.unit || parsed.unit === "serving" || parsed.unit === "piece" || parsed.unit === "bowl") servings = parsed.amount;
+      else if (parsed.unit === "g" || parsed.unit === "ml") servings = parsed.amount / c.servingG;
+      else servings = (parsed.amount * VOLUME_ML[parsed.unit as keyof typeof VOLUME_ML]) / c.servingG;
+      if (!(servings > 0) || servings > 20) return null;
+      items.push({ description: c.name, quantity: parsed.quantityText ?? c.servingLabel, dish_key: null, catalog_key: c.key, dish_servings: round(servings), components: [], estimate: est(c.per100, (servings * c.servingG) / 100) });
+      continue;
+    }
     if (food.kind === "dish") {
       const d = food.dish;
       let servings: number;

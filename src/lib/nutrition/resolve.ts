@@ -9,12 +9,14 @@ import { plausibleKcal, rankUsda } from "@/modules/nutrition/usda-rank";
 import { dishKey } from "@/modules/food/plan";
 import { NUTRIENT_KEYS, type Nutrients } from "@/modules/nutrition/nutrients";
 import { cleanIrritants, type Irritant } from "@/modules/nutrition/irritants";
+import { catalogPerServing, loadCatalog, searchCatalog } from "@/lib/nutrition/catalog";
+import type { CatalogEntry } from "@/modules/nutrition/local-meal";
 
 /** A food with nutrition we can compute from. per100 is per 100 g; recipes may only know per serving. */
 export type ResolvedFood = {
   ref: FoodRef;
   name: string;
-  source: "Built-in" | "Your foods" | "USDA" | "Recipe" | "Indian dish" | "Your pick" | "Remembered";
+  source: "Built-in" | "Your foods" | "USDA" | "Recipe" | "Indian dish" | "Daybeat foods" | "Your pick" | "Remembered";
   per100: Nutrients | null;
   perServing?: Nutrients | null;
   servingG?: number | null;
@@ -44,6 +46,10 @@ function fromRecipe(r: Recipe): ResolvedFood | null {
   const servingG = r.total_weight_g ? Number(r.total_weight_g) / r.servings : null;
   const per100 = servingG ? Object.fromEntries(Object.entries(perServing).map(([k, v]) => [k, (Number(v) * 100) / servingG])) : null;
   return { ref: { kind: "recipe", id: r.id }, name: r.title, source: "Recipe", per100: per100 as Nutrients | null, perServing, servingG, irritants: cleanIrritants(r.irritants) };
+}
+
+export function fromCatalog(e: CatalogEntry): ResolvedFood {
+  return { ref: { kind: "catalog", key: e.key }, name: e.name, source: "Daybeat foods", per100: e.per100, perServing: catalogPerServing(e), servingG: e.servingG, irritants: [] };
 }
 
 export function fromDish(d: Dish): ResolvedFood {
@@ -116,6 +122,10 @@ export async function resolveRef(session: AppSession, ref: FoodRef, cache?: Awai
     return d ? fromDish(d) : null;
   }
   if (ref.kind === "usda") return usdaById(ref.id);
+  if (ref.kind === "catalog") {
+    const e = (await loadCatalog()).find((x) => x.key === ref.key);
+    return e ? fromCatalog(e) : null;
+  }
   const hh = cache ?? (await householdFoods(session));
   if (ref.kind === "custom") {
     const f = hh.foods.find((x) => x.id === ref.id);
@@ -133,9 +143,10 @@ export async function searchFoods(session: AppSession, query: string, opts: { us
   const mine = hh.foods.filter((f) => `${f.name} ${f.brand ?? ""}`.toLowerCase().includes(q)).slice(0, 6).map(fromCustom);
   const recipes = hh.recipes.filter((r) => r.title.toLowerCase().includes(q)).slice(0, 4).map(fromRecipe).filter(Boolean) as ResolvedFood[];
   const dishes = searchDishes(q, 5).map(fromDish);
+  const catalog = searchCatalog(await loadCatalog(), q, 6).map(fromCatalog);
   const staples = searchStaples(q, 6).map((s) => ({ ref: { kind: "staple" as const, key: s.key }, name: s.name, source: "Built-in" as const, per100: s.per100, irritants: s.irritants }));
   const usda = opts.usda === false ? [] : await usdaSearch(query, 6);
-  return [...mine, ...recipes, ...dishes, ...staples, ...usda];
+  return [...mine, ...recipes, ...dishes, ...catalog, ...staples, ...usda];
 }
 
 /**

@@ -1,0 +1,161 @@
+import "server-only";
+
+import { GoogleGenAI } from "@google/genai";
+import { z } from "zod";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { clampToSchema, toGeminiSchema } from "@/lib/ai/schemas";
+import { MODELS, cleanGeminiKey } from "@/lib/ai/retry";
+import { thinkingConfig } from "@/lib/ai/gemini";
+import { STAPLES } from "@/modules/nutrition/staples";
+import { DISHES } from "@/modules/nutrition/dishes";
+import { verifyEntry, type Macro } from "@/modules/nutrition/catalog-verify";
+
+/** The groups the list is built from: what Indians eat at home, out, on the go and from a packet. */
+export const BUCKETS: { id: string; label: string; kind: string; count: number }[] = [
+  { id: "maha_home", label: "Maharashtrian home food (bhaji, usal, amti, thalipeeth, pithla, varan bhaat, koshimbir…)", kind: "dish", count: 50 },
+  { id: "maha_snacks", label: "Maharashtrian snacks and street food (misal, sabudana vada, kothimbir vadi, bhel, ragda pattice…)", kind: "fried_snack", count: 40 },
+  { id: "gujarati", label: "Gujarati food and farsan (dhokla, khandvi, thepla, undhiyu, fafda, handvo…)", kind: "dish", count: 45 },
+  { id: "punjabi", label: "Punjabi and North Indian home food (rajma, chole, kadhi, aloo gobi, sarson saag, parathas…)", kind: "dish", count: 55 },
+  { id: "mughlai", label: "Restaurant North Indian and Mughlai (butter chicken, paneer tikka masala, biryanis, kebabs, naans…)", kind: "dish", count: 55 },
+  { id: "south_tiffin", label: "South Indian tiffin (dosas, idlis, uttapam, vada, pongal, appam, puttu, pesarattu…)", kind: "dish", count: 45 },
+  { id: "south_meals", label: "South Indian meals (sambar, rasam, poriyal, kootu, avial, curd rice, lemon rice, bisi bele bath, Chettinad, Kerala curries…)", kind: "dish", count: 55 },
+  { id: "bengali", label: "Bengali, Odia and North-East food (machher jhol, shukto, luchi, aloo posto, momos, thukpa…)", kind: "dish", count: 45 },
+  { id: "rajasthani", label: "Rajasthani and Madhya Pradesh food (dal baati churma, gatte, ker sangri, poha jalebi, bhutte ka kees…)", kind: "dish", count: 30 },
+  { id: "goan_coastal", label: "Goan, Konkan, Malvani and coastal seafood (fish curry, sol kadhi, prawns, surmai fry, xacuti, vindaloo…)", kind: "dish", count: 40 },
+  { id: "hyd_kashmir", label: "Hyderabadi, Kashmiri, Awadhi and Bihari food (haleem, rogan josh, litti chokha, galouti…)", kind: "dish", count: 35 },
+  { id: "eggs_meat", label: "Everyday egg, chicken, mutton and fish dishes cooked at home in India (anda curry, chicken curry, keema, fish fry…)", kind: "dish", count: 45 },
+  { id: "breads_rice", label: "Indian breads and rice dishes (rotis, bhakri, puri, kulcha, naan varieties, pulao, khichdi variations…)", kind: "bread", count: 45 },
+  { id: "dals_sabzis", label: "Everyday dals and dry sabzis (moong, masoor, chana dal, bhindi, baingan bharta, methi, lauki, tinda, mixed veg…)", kind: "dish", count: 55 },
+  { id: "breakfast", label: "Indian breakfasts (poha, upma, sheera, parathas, chilla, besan toast, sandwiches, cornflakes with milk…)", kind: "dish", count: 40 },
+  { id: "street_chaat", label: "Chaat and street food across India (pani puri, sev puri, dahi puri, aloo tikki, kachori, samosa chaat, pav bhaji, frankie…)", kind: "fried_snack", count: 50 },
+  { id: "indo_chinese", label: "Indo-Chinese (hakka noodles, fried rice, manchurian, chilli paneer, spring rolls, schezwan dishes…)", kind: "fast_food", count: 35 },
+  { id: "chains_pizza_burger", label: "Fast-food chains in India with their exact item names (Domino's, Pizza Hut, McDonald's India, Burger King India, KFC India, Subway India, Taco Bell India…)", kind: "fast_food", count: 70 },
+  { id: "cafes", label: "Café and coffee-chain items in India (Starbucks India, Café Coffee Day, Chaayos, Third Wave: drinks and food, by size)", kind: "fast_food", count: 45 },
+  { id: "restaurant_continental", label: "Continental and café food as served in India (pasta, burgers, wraps, sandwiches, salads, momos, shawarma, rolls)", kind: "fast_food", count: 45 },
+  { id: "chips", label: "Packaged chips and crisps sold in India, by brand and flavour (Lay's, Bingo, Pringles, Uncle Chipps, Too Yumm, Balaji, Haldiram's…)", kind: "chips", count: 50 },
+  { id: "namkeen", label: "Packaged namkeen and mixtures (Haldiram's, Bikaji, Balaji: bhujia, aloo bhujia, moong dal, khatta meetha, chana jor…) and Kurkure flavours", kind: "chips", count: 50 },
+  { id: "biscuits", label: "Biscuits and cookies sold in India (Parle-G, Marie, Good Day, Bourbon, Hide & Seek, Oreo, Dark Fantasy, digestive, Monaco, Krackjack…)", kind: "biscuit", count: 55 },
+  { id: "chocolates", label: "Chocolates and candy sold in India (Dairy Milk variants, KitKat, 5 Star, Munch, Perk, Snickers, Kinder, Amul, Gems, Eclairs…)", kind: "chocolate", count: 50 },
+  { id: "ice_cream", label: "Ice creams and frozen desserts sold in India (Amul, Kwality Wall's, Havmor, Baskin Robbins, Naturals, kulfi, cones, cups, sticks)", kind: "ice_cream", count: 45 },
+  { id: "mithai", label: "Indian sweets / mithai (gulab jamun, rasgulla, jalebi, barfi, ladoo varieties, kaju katli, sandesh, halwa, modak, peda…)", kind: "sweet", count: 60 },
+  { id: "bakery", label: "Indian bakery items (khari, toast rusk, puff pastries, nankhatai, cakes and pastries, buns, pav, bread varieties, muffins, brownies)", kind: "bakery", count: 45 },
+  { id: "drinks_cold", label: "Cold drinks, juices and packaged drinks in India (Coca-Cola, Thums Up, Sprite, Maaza, Frooti, Real juices, Paper Boat, energy drinks, sodas) by can/bottle size", kind: "drink", count: 50 },
+  { id: "drinks_hot_dairy", label: "Tea, coffee and dairy drinks in India (cutting chai, filter coffee, cold coffee, lassi, chaas, badam milk, milkshakes, Amul Kool, protein milk)", kind: "drink", count: 40 },
+  { id: "dairy", label: "Dairy products sold in India (Amul and Mother Dairy milk types, paneer, cheese slices, butter, ghee, curd, Greek yogurt, flavoured yogurts, buttermilk)", kind: "dairy", count: 45 },
+  { id: "instant", label: "Instant and ready foods sold in India (Maggi and other noodles, cup noodles, Yippee, ready-to-eat curries, MTR mixes, frozen parathas, frozen snacks)", kind: "packaged_meal", count: 50 },
+  { id: "cereal_bars", label: "Breakfast cereals, muesli, oats products, granola and protein/energy bars sold in India (Kellogg's, Yoga Bar, RiteBite, Whole Truth, Saffola…)", kind: "cereal", count: 45 },
+  { id: "spreads", label: "Spreads, sauces and condiments used in India (peanut butter, Nutella, jams, ketchup, mayonnaise, chutneys, pickles, honey brands)", kind: "condiment", count: 40 },
+  { id: "dry_fruits", label: "Dry fruits, nuts, seeds and trail mixes as eaten in India (by piece or handful), roasted makhana and chana", kind: "fruit_veg", count: 35 },
+  { id: "fasting", label: "Fasting (upvas / vrat) foods (sabudana, rajgira, singhara, sama rice, kuttu, vrat chips and namkeen)", kind: "dish", count: 30 },
+  { id: "festival", label: "Festival and occasion foods (puran poli, modak, karanji, chakli, shankarpali, gujiya, thekua, pitha, payasam variants)", kind: "sweet", count: 40 },
+  { id: "salads_healthy", label: "Healthy and diet foods common in Indian cities (sprouts salad, quinoa bowls, protein shakes, smoothie bowls, millet dishes, grilled chicken, egg-white omelette)", kind: "dish", count: 40 },
+  { id: "alcohol", label: "Alcoholic drinks as served in India (beer bottle/can/pint, wine glass, whisky/rum/vodka pegs, common cocktails, breezers)", kind: "alcohol", count: 30 },
+];
+
+const listSchema = z.object({
+  items: z.array(z.object({
+    name: z.string().min(1).max(120),
+    aliases: z.array(z.string().max(60)).max(10).describe("Other names: Hindi/Marathi/regional spellings, short forms"),
+    brand: z.string().max(60).nullable(),
+    veg: z.boolean().nullable(),
+    serving_label: z.string().max(80).describe("A usual portion, e.g. '1 plate', '1 small pack (26 g)', '1 glass (250 ml)'"),
+    serving_g: z.number().min(1).max(2000).describe("Grams (or ml for drinks) in that portion"),
+  })).max(80),
+});
+
+const macroSchema = z.object({
+  calories: z.number().min(0).max(950), protein_g: z.number().min(0).max(100), carbs_g: z.number().min(0).max(100), fat_g: z.number().min(0).max(100),
+  fiber_g: z.number().min(0).max(60), sugar_g: z.number().min(0).max(100), sodium_mg: z.number().min(0).max(10000), sat_fat_g: z.number().min(0).max(100),
+});
+const detailSchema = z.object({
+  items: z.array(z.object({
+    key: z.string(),
+    per100: macroSchema.describe("Per 100 g (or 100 ml) as eaten"),
+    ingredients: z.array(z.object({ name: z.string().max(60), staple_key: z.string().max(40).nullable(), grams: z.number().min(0).max(2000) })).max(20).describe("Raw ingredients for ONE serving; empty for packaged/branded products"),
+  })),
+});
+const secondSchema = z.object({ items: z.array(z.object({ key: z.string(), per100: macroSchema })) });
+
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+const slug = (s: string) => norm(s).replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, "").slice(0, 60) || `item_${Date.now()}`;
+
+function ai() {
+  const key = cleanGeminiKey(process.env.GEMINI_API_KEY);
+  if (!key) throw new Error("GEMINI_API_KEY isn't set.");
+  return new GoogleGenAI({ apiKey: key });
+}
+
+async function ask<S extends z.ZodType>(schema: S, system: string, prompt: string, adminUserId: string): Promise<z.infer<S>> {
+  const model = MODELS.standard;
+  const r = await ai().models.generateContent({
+    model, contents: prompt,
+    config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: toGeminiSchema(schema), temperature: 0.2, ...thinkingConfig(model, "low"), abortSignal: AbortSignal.timeout(120_000) },
+  });
+  // Count it in AI use (on the admin's household), so the build shows up in the costs.
+  const u = r.usageMetadata ?? {};
+  const db = createAdminClient();
+  const { data: p } = await db.from("profiles").select("active_household_id").eq("id", adminUserId).maybeSingle();
+  if (p?.active_household_id) await db.from("ai_usage").insert({ household_id: p.active_household_id, user_id: adminUserId, feature: "catalog_build", model, input_tokens: u.promptTokenCount ?? 0, output_tokens: u.candidatesTokenCount ?? 0, thinking_tokens: u.thoughtsTokenCount ?? 0 }).then(() => null, () => null);
+  return schema.parse(clampToSchema(JSON.parse(r.text ?? "{}"), schema));
+}
+
+const BUILT_IN = new Set(DISHES.flatMap((d) => [norm(d.name.replace(/\(.*?\)/g, "")), ...d.name.split("/").map((x) => norm(x.replace(/\(.*?\)/g, "")))]));
+
+/** Step 1 for one group: list foods (new names only) as pending entries. */
+export async function listBucket(bucketId: string, adminUserId: string): Promise<{ added: number }> {
+  const b = BUCKETS.find((x) => x.id === bucketId);
+  if (!b) throw new Error("Unknown group.");
+  const db = createAdminClient();
+  const res = await ask(listSchema, "You build a food list for an Indian nutrition app. Be specific and realistic: use the names people actually type, include common Hindi/Marathi/regional spellings as aliases, give the usual portion in grams (ml for drinks). For packaged or chain items give the brand and the product as sold in India today. No duplicates, no vague entries ('snacks', 'curry').", `List about ${b.count} distinct items for: ${b.label}.`, adminUserId);
+  const { data: existing } = await db.from("food_catalog").select("key, name");
+  const have = new Set([...(existing ?? []).map((e: { name: string }) => norm(e.name)), ...BUILT_IN]);
+  const keys = new Set((existing ?? []).map((e: { key: string }) => e.key));
+  const rows = [];
+  for (const it of res.items) {
+    const full = it.brand && !norm(it.name).includes(norm(it.brand)) ? `${it.brand} ${it.name}` : it.name;
+    if (have.has(norm(full)) || have.has(norm(it.name))) continue;
+    let key = slug(full);
+    while (keys.has(key)) key = `${key.slice(0, 55)}_${Math.floor(Math.random() * 1000)}`;
+    keys.add(key);
+    have.add(norm(full));
+    rows.push({ key, name: full, aliases: [...new Set(it.aliases.map((a) => a.trim()).filter(Boolean))].slice(0, 20), category: b.kind, brand: it.brand, veg: it.veg, serving_label: it.serving_label, serving_g: it.serving_g, status: "pending", checks: { bucket: b.id } });
+  }
+  if (rows.length) {
+    const { error } = await db.from("food_catalog").insert(rows);
+    if (error) throw new Error(error.message);
+  }
+  return { added: rows.length };
+}
+
+const STAPLE_LIST = STAPLES.map((s) => `${s.key}=${s.name}`).join("; ");
+
+/** Step 2: nutrition for the next few pending entries, cross-checked, then verified or flagged. */
+export async function detailNext(adminUserId: string, batch = 8): Promise<{ done: number; verified: number; flagged: number; left: number }> {
+  const db = createAdminClient();
+  const { data } = await db.from("food_catalog").select("id, key, name, brand, category, serving_label, serving_g, aliases, checks").eq("status", "pending").order("created_at").limit(batch);
+  const rows = (data ?? []) as { id: string; key: string; name: string; brand: string | null; category: string; serving_label: string | null; serving_g: number; aliases: string[]; checks: Record<string, unknown> | null }[];
+  if (!rows.length) return { done: 0, verified: 0, flagged: 0, left: 0 };
+  const listText = rows.map((r) => `- key ${r.key}: ${r.name}${r.brand ? ` (brand ${r.brand})` : ""}; serving ${r.serving_label ?? ""} = ${r.serving_g} g`).join("\n");
+  const detail = await ask(detailSchema,
+    `You give nutrition for foods as eaten in India. For each item give per 100 g (100 ml for drinks) values. For home-style and restaurant dishes also give the RAW ingredients for ONE serving, in grams, each mapped to one of these staple keys when it fits (else null): ${STAPLE_LIST}. For packaged or branded products give the typical label values and leave ingredients empty. Use realistic Indian recipes and portions; count the oil and ghee actually used.`,
+    `Items:\n${listText}`, adminUserId);
+  // A second, independent estimate for anything without a usable ingredient breakdown.
+  const needSecond = rows.filter((r) => { const d = detail.items.find((x) => x.key === r.key); return !d || d.ingredients.length < 2; });
+  const second = needSecond.length
+    ? await ask(secondSchema, "You are a nutrition database. Give typical values per 100 g (100 ml for drinks) for each product or dish as sold or served in India. Packaged products: the label values for the Indian version.", `Items:\n${needSecond.map((r) => `- key ${r.key}: ${r.name}${r.brand ? ` (brand ${r.brand})` : ""}`).join("\n")}`, adminUserId)
+    : { items: [] };
+  let verified = 0, flagged = 0;
+  for (const r of rows) {
+    const d = detail.items.find((x) => x.key === r.key);
+    if (!d) { await db.from("food_catalog").update({ status: "flagged", checks: { ...(r.checks ?? {}), reasons: ["no answer for this item"] } }).eq("id", r.id); flagged++; continue; }
+    const s = second.items.find((x) => x.key === r.key);
+    const v = verifyEntry({ kind: r.category, servingG: Number(r.serving_g), direct: d.per100 as Macro, ingredients: d.ingredients.length >= 2 ? d.ingredients : null, second: (s?.per100 as Macro) ?? null, alcohol: r.category === "alcohol" });
+    await db.from("food_catalog").update({
+      per100: v.per100, ingredients: d.ingredients.length ? d.ingredients : null, status: v.status, updated_at: new Date().toISOString(),
+      checks: { ...(r.checks ?? {}), method: v.method, reasons: v.reasons, direct: d.per100, second: s?.per100 ?? null },
+    }).eq("id", r.id);
+    if (v.status === "verified") verified++; else flagged++;
+  }
+  const { count } = await db.from("food_catalog").select("id", { count: "exact", head: true }).eq("status", "pending");
+  return { done: rows.length, verified, flagged, left: count ?? 0 };
+}
