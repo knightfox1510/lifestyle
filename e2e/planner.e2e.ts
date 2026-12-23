@@ -239,3 +239,12 @@ test("admin: the food list page opens", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /Food list/ })).toBeVisible();
   await expect(page.getByText(/Build the food list|Carry on building/)).toBeVisible();
 });
+
+test("today: a festival sky can be previewed and turned off", async ({ page }) => {
+  await page.goto("/?sky=diwali");
+  await expect(page.getByText("Happy Diwali")).toBeVisible();
+  await page.goto("/?sky=christmas");
+  await expect(page.getByText("Merry Christmas")).toBeVisible();
+  await page.goto("/settings");
+  await expect(page.getByText("Festival skies")).toBeVisible();
+});

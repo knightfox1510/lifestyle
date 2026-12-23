@@ -5,7 +5,9 @@ import { InstallPrompt } from "@/components/install-prompt";
 import { FeedbackSettings } from "@/components/feedback-settings";
 import { HubList } from "@/components/hub";
 import { ProfileSettingsForm } from "./profile-settings-form";
-import { ThemeChoice } from "@/components/theme-switch";
+import { FestiveChoice, ThemeChoice } from "@/components/theme-switch";
+import { cookies } from "next/headers";
+import { FESTIVE_COOKIE } from "@/modules/today/festival";
 import { getT } from "@/lib/i18n/server";
 import { Bell, CalendarDays, Clock, Home, LayoutGrid, Lock, SlidersHorizontal, Smartphone, Sparkles, Users } from "lucide-react";
 
@@ -25,6 +27,7 @@ export default async function SettingsPage() {
         <Card className="space-y-3">
           <h2 className="font-semibold">{t("Theme")}</h2>
           <ThemeChoice />
+          <FestiveChoice initial={(await cookies()).get(FESTIVE_COOKIE)?.value !== "off"} />
         </Card>
         <HubList
           title={t("Household & sharing")}
