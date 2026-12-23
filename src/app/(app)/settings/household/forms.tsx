@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { Select, Badge, Field, Input } from "@/components/ui";
+import { Badge, Field, Input } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
-import { removeGeminiKey, renameHousehold, saveAiLimit, saveAiModel, saveGeminiKey, testAi } from "../actions";
+import { removeGeminiKey, renameHousehold, saveAiLimit, saveGeminiKey, testAi } from "../actions";
 
 export function RenameHousehold({ name }: { name: string }) {
   const [state, action] = useActionState(renameHousehold, null);
@@ -25,7 +25,6 @@ export function AiSettings({
   hasCustomKey,
   limit,
   usedToday,
-  model,
   budget = null,
   searchLimit = null,
   spentInr = 0,
@@ -34,13 +33,11 @@ export function AiSettings({
   hasCustomKey: boolean;
   limit: number;
   usedToday: number;
-  model: "standard" | "best";
   budget?: number | null;
   searchLimit?: number | null;
   spentInr?: number;
 }) {
   const [limitState, limitAction] = useActionState(saveAiLimit, null);
-  const [modelState, modelAction] = useActionState(saveAiModel, null);
   const [testState, testAction] = useActionState(async () => testAi(), null);
   const [keyState, keyAction] = useActionState(saveGeminiKey, null);
 
@@ -59,18 +56,6 @@ export function AiSettings({
       </form>
       {isOwner ? (
         <>
-          <form action={modelAction} className="flex flex-wrap items-end gap-2">
-            <Field label="AI model" className="min-w-60 flex-1" hint="If the chosen model is busy, Daybeat retries and then falls back to a lighter one automatically.">
-              <Select name="ai_model" defaultValue={model}>
-                <option value="standard">Standard (Flash): faster, more free requests</option>
-                <option value="best">Best (Pro) for health reasoning only (coach, visit summary, medicine checks): about 4× the cost; everything else stays on Flash</option>
-              </Select>
-            </Field>
-            <SubmitButton variant="secondary">Save model</SubmitButton>
-            <div className="basis-full">
-              <ActionMessage state={modelState} />
-            </div>
-          </form>
           <form action={limitAction} className="flex flex-wrap items-end gap-2">
             <Field label="Daily request limit" className="w-40">
               <Input type="number" name="ai_daily_limit" min={0} max={1000} defaultValue={limit} />

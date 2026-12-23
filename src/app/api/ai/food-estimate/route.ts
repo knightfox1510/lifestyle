@@ -10,6 +10,8 @@ import { computeItem, type CalcItem } from "@/modules/nutrition/compute";
 import { cleanIrritants } from "@/modules/nutrition/irritants";
 import type { Nutrients } from "@/modules/nutrition/nutrients";
 import { mealForHour } from "@/modules/food/meta";
+import { localMeal } from "@/modules/nutrition/local-meal";
+import { mealParts } from "@/modules/food/known";
 
 /** Long AI jobs (documents, photos, whole-week plans) can take a while: up to 5 minutes on Vercel. */
 export const maxDuration = 300;
@@ -31,6 +33,31 @@ export async function POST(request: Request) {
     if (!text && !photo) throw new AiError("Describe the food or add a photo.");
 
     const hh = await householdFoods(session);
+
+    // Typed meals made only of known dishes and foods with clear amounts: worked out from Daybeat's own food
+    // data, no AI (free and instant). Your own recipes and saved foods still go the AI route, so they win.
+    const local = !photo ? localMeal(text) : null;
+    const yours = new Set([...hh.recipes.map((r) => r.title.toLowerCase()), ...hh.foods.map((f) => f.name.toLowerCase())]);
+    if (local && !mealParts(text).some((p) => [...yours].some((y) => y && p.includes(y)))) {
+      const items = await Promise.all(local.map(async (it) => {
+        const dish = it.dish_key ? DISH_BY_KEY[it.dish_key] : undefined;
+        const components = dish ? [] : await Promise.all(it.components.map(async (c) => {
+          const m = await matchIngredient(session, { staple_key: c.staple_key, custom_food: null, search: null, name: c.name, kcal_per_100g: 0 }, hh);
+          return { name: c.name, grams: c.grams, per100: m?.per100 ?? null, matchName: m?.name ?? null, source: m?.source ?? null, ref: m?.ref ?? null, irritants: m?.irritants ?? [] };
+        }));
+        const calc: CalcItem = {
+          description: it.description,
+          quantity: it.quantity,
+          recipe: dish ? { id: dish.key, title: dish.name, servings: it.dish_servings ?? 1, perServing: dishNutrition(dish), servingG: dish.servingG, kind: "dish" } : null,
+          components,
+          estimate: it.estimate,
+          irritants: [...new Set([...(dish?.irritants ?? []), ...components.flatMap((c) => c.irritants)])],
+        };
+        return { ...calc, ...computeItem(calc) };
+      }));
+      return { meal: mealForHour(Number(hint.slice(0, 2)) || new Date().getHours()), note: "Worked out from Daybeat’s food data: no AI needed.", items, local: true };
+    }
+
     const system = mealCalcSystemPrompt({ foods: hh.foods.map((f) => f.name), recipes: hh.recipes.map((r) => r.title) }, { text: photo ? undefined : text });
 
     const result = await runJson(session, {

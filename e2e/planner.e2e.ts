@@ -216,3 +216,18 @@ test("admin: the health check and AI cost pages open", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /AI use & cost/ })).toBeVisible();
   await expect(page.getByText("By person")).toBeVisible();
 });
+
+test("food: a meal Daybeat knows is worked out without AI", async ({ page }) => {
+  await page.goto("/food");
+  await page.getByRole("tab", { name: /Describe or photo/ }).first().click();
+  await page.getByPlaceholder(/What did you eat\?/).fill("2 rotis and a katori of toor dal");
+  await page.getByRole("button", { name: /Calculate/ }).click();
+  await expect(page.getByText(/no AI needed/)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Food", exact: true }).first()).toHaveValue(/Roti/);
+});
+
+test("settings: the AI page shows both ways to get AI", async ({ page }) => {
+  await page.goto("/settings/ai");
+  await expect(page.getByRole("heading", { name: "Daybeat Plus" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your own Gemini key" })).toBeVisible();
+});

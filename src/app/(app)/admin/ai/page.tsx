@@ -7,6 +7,14 @@ import { todayIn } from "@/lib/dates";
 import { Card, buttonClass } from "@/components/ui";
 import { ScreenHero, StatChips } from "@/components/blocks";
 import { AdminNav } from "../admin-nav";
+import { FoodLab } from "./lab";
+import { AiModelPicker } from "@/components/ai-model-picker";
+import { setAppTierModels } from "../actions";
+import { cleanTierModels } from "@/lib/ai/tiers";
+import { localLab, type LabRow } from "@/lib/ai/food-lab";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export const maxDuration = 300;
 
 export const metadata = { title: "AI use & cost" };
 
@@ -22,7 +30,11 @@ export default async function AdminAiPage({ searchParams }: PageProps<"/admin/ai
   const thisMonth = todayIn(session.profile.timezone).slice(0, 7);
   const month = typeof sp.m === "string" && /^\d{4}-\d{2}$/.test(sp.m) && sp.m <= thisMonth ? sp.m : thisMonth;
   const u = typeof sp.u === "string" ? sp.u : undefined;
-  const s = await adminAiUsage(month, u);
+  const [s, { data: labRow }, { data: modelsRow }] = await Promise.all([
+    adminAiUsage(month, u),
+    createAdminClient().from("app_settings").select("value").eq("key", "ai_lab").maybeSingle(),
+    createAdminClient().from("app_settings").select("value").eq("key", "ai_models").maybeSingle(),
+  ]);
   const monthName = new Date(`${month}-15T12:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
   const peak = Math.max(0.01, ...s.days.map((d) => d.inr));
   const q = (extra: Record<string, string | undefined>) => { const p = new URLSearchParams(); p.set("m", extra.m ?? month); if (extra.u) p.set("u", extra.u); return `/admin/ai?${p}`; };
@@ -93,6 +105,17 @@ export default async function AdminAiPage({ searchParams }: PageProps<"/admin/ai
             </table>
           </div>
         ) : <p className="text-[13px] text-fg-muted">No AI use this month.</p>}
+      </Card>
+
+      <Card className="space-y-3">
+        <h2 className="text-[13px] font-semibold">Models for Plus and free households</h2>
+        <p className="text-[13px] text-fg-muted">These run on your key. Households with their own key choose their own in Settings → AI.</p>
+        <AiModelPicker value={cleanTierModels(modelsRow?.value)} save={setAppTierModels} />
+      </Card>
+
+      <Card className="space-y-2">
+        <h2 className="text-[13px] font-semibold">AI lab: meal logging accuracy and cost</h2>
+        <FoodLab last={(labRow?.value as { at: string; rows: LabRow[] } | null) ?? null} local={localLab()} />
       </Card>
 
       <Card className="space-y-2">

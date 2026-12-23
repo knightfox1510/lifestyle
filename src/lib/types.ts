@@ -27,6 +27,8 @@ export type Household = {
   solo?: boolean;
   /** standard = Flash, best = Pro (missing on databases not yet updated). */
   ai_model?: "standard" | "best";
+  /** Model per AI tier (everyday, planning, health): "auto", "lite", "flash" or "pro" (missing before the update). */
+  ai_models?: Record<string, string> | null;
   /** Monthly AI spend cap in ₹ (estimate) and web searches a day; null = none (missing before the update). */
   ai_monthly_budget_inr?: number | null;
   ai_search_daily_limit?: number | null;

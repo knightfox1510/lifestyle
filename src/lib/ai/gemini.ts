@@ -10,6 +10,7 @@ import { FAILURE_MESSAGE, MODELS, classifyAiError, cleanGeminiKey, modelChain, w
 import { profileFor, type Thinking } from "@/lib/ai/profile";
 import { budgetBlock } from "@/lib/ai/budget";
 import { canUseAppAi } from "@/lib/plus";
+import { chainFor, cleanTierModels, effectiveChoice, tierFor, type TierModels } from "@/lib/ai/tiers";
 
 /**
  * Models for this household: Settings → Household → AI model, unless
@@ -19,6 +20,24 @@ import { canUseAppAi } from "@/lib/plus";
 export function modelsFor(session: AppSession, deep = true, lite = false) {
   if (lite && !process.env.GEMINI_MODEL?.trim()) return [MODELS.lite, MODELS.standard];
   return modelChain(deep ? session.household.ai_model : "standard", process.env.GEMINI_MODEL);
+}
+
+let appModels: { at: number; value: TierModels } | null = null;
+/** The admin's default models for households on the app's key (cached for a minute). */
+export async function appTierModels(): Promise<TierModels> {
+  if (appModels && Date.now() - appModels.at < 60_000) return appModels.value;
+  const { data } = await createAdminClient().from("app_settings").select("value").eq("key", "ai_models").maybeSingle().then((r) => r, () => ({ data: null }));
+  appModels = { at: Date.now(), value: cleanTierModels(data?.value) };
+  return appModels.value;
+}
+
+/** The models for one feature: its tier's choice (the household's on its own key, the admin's otherwise). */
+export async function modelsForFeature(session: AppSession, feature: string | undefined): Promise<string[]> {
+  const profile = feature ? profileFor(feature) : { deep: true, lite: false };
+  const tier = tierFor(feature ?? "", profile);
+  const ownKey = Boolean(session.household.has_custom_ai_key);
+  const choice = effectiveChoice(tier, { ownKey, household: cleanTierModels((session.household as { ai_models?: unknown }).ai_models), app: ownKey ? {} : await appTierModels() });
+  return chainFor({ choice, profile, legacyBest: session.household.ai_model === "best", override: process.env.GEMINI_MODEL });
 }
 
 export class AiError extends Error {
@@ -39,7 +58,7 @@ async function resolveApiKey(session: AppSession): Promise<string> {
     if (data?.gemini_key_ciphertext) return cleanGeminiKey(decryptSecret(data.gemini_key_ciphertext));
   }
   // The app's own key: for Plus households (or everyone, when AI isn't limited to Plus).
-  if (!(await canUseAppAi(session))) throw new AiError("AI is part of Daybeat Plus. Subscribe in Settings → Plus, or add your own Gemini key in Settings → Household.", 402);
+  if (!(await canUseAppAi(session))) throw new AiError("AI is part of Daybeat Plus. Subscribe, or add your own free Gemini key: Settings → AI.", 402);
   const key = cleanGeminiKey(process.env.GEMINI_API_KEY);
   if (!key) throw new AiError("AI isn't set up yet. Add a Gemini key in Settings → Household.", 503);
   return key;
@@ -143,7 +162,7 @@ export function deadlineFor(maxDurationSeconds: number) {
  * feature's thinking level and photo detail, and the models to try. Shared by
  * live calls and batch jobs, so both behave the same.
  */
-export function prepareRequest(session: AppSession, request: Omit<GenerateContentParameters, "model">, opts: Pick<GenerateOptions, "feature" | "quick"> = {}) {
+export async function prepareRequest(session: AppSession, request: Omit<GenerateContentParameters, "model">, opts: Pick<GenerateOptions, "feature" | "quick"> = {}) {
   const lang = aiLanguageLine(session);
   const sys = request.config?.systemInstruction;
   const base = { ...request.config, systemInstruction: typeof sys === "string" || sys == null ? [sys, lang].filter(Boolean).join("\n\n") || undefined : sys };
@@ -153,7 +172,7 @@ export function prepareRequest(session: AppSession, request: Omit<GenerateConten
   const hasImage = JSON.stringify(request.contents ?? "").includes('"inlineData"');
   const media = profile?.media === "medium" && hasImage ? { mediaResolution: MediaResolution.MEDIA_RESOLUTION_MEDIUM } : {};
   return {
-    models: modelsFor(session, profile?.deep ?? true, profile?.lite),
+    models: await modelsForFeature(session, opts.feature),
     configFor: (model: string) => ({ ...base, ...(base.thinkingConfig ? {} : thinkingConfig(model, level)), ...media }),
   };
 }
@@ -164,7 +183,7 @@ export async function generate(
   opts: GenerateOptions = {},
 ): Promise<GenerateContentResponse & { modelUsed: string; attempts: number }> {
   const ai = await getGemini(session);
-  const prep = prepareRequest(session, request, opts);
+  const prep = await prepareRequest(session, request, opts);
   let attempts = 0;
   try {
     const { result, model } = await withRetry(prep.models, async (model, signal) => {

@@ -18,7 +18,7 @@ export type Notice = { kind: string; refKey: string; title: string; body: string
 export async function submitBatch(admin: SupabaseClient, session: AppSession, feature: string, request: Omit<GenerateContentParameters, "model">, payload: Record<string, unknown>, opts: { usedHealth?: boolean } = {}) {
   await assertQuota(session, feature);
   const ai = await getGemini(session);
-  const prep = prepareRequest(session, request, { feature });
+  const prep = await prepareRequest(session, request, { feature });
   const model = prep.models[0];
   const job = await ai.batches.create({
     model,

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { cleanTierModels } from "@/lib/ai/tiers";
 import { getSession } from "@/lib/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptSecret } from "@/lib/crypto";
@@ -297,4 +298,15 @@ export async function saveSupplementTimes(_: ActionResult | null, form: FormData
   if (error) return { error: "Couldn't save. If you've just updated the app, run the latest database update in Supabase." };
   refreshAll();
   return { ok: true, message: "Times saved." };
+}
+
+/** The Gemini model per AI tier, for a household on its own key (owner only). */
+export async function saveTierModels(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (session.me.role !== "owner") return { error: "Only the household owner can change AI models." };
+  const models = cleanTierModels(input);
+  const { error } = await session.supabase.from("households").update({ ai_models: models }).eq("id", session.household.id);
+  if (error) return { error: "Couldn't save. Run the latest database update in Supabase if this keeps happening." };
+  refreshAll();
+  return { ok: true, message: session.household.has_custom_ai_key ? "Saved: these models now run on your key." : "Saved. They take effect when you add your own Gemini key." };
 }

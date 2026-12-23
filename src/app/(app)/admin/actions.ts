@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { cleanTierModels } from "@/lib/ai/tiers";
+import { runFoodLab, type LabRow } from "@/lib/ai/food-lab";
 import { getSession } from "@/lib/session";
 import { isAdmin } from "@/lib/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -74,4 +76,30 @@ export async function setTrialDays(days: number): Promise<ActionResult> {
   if (error) return { error: "Couldn't save. Run the latest database update in Supabase if this keeps happening." };
   revalidatePath("/admin");
   return { ok: true, message: days ? `New households get ${days} days of Plus.` : "No trial for new households." };
+}
+
+/** Default models per tier for everyone on the app's key (Plus and free). */
+export async function setAppTierModels(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (!isAdmin(session.email)) return { error: "Only admins can do that." };
+  const { error } = await createAdminClient().from("app_settings").upsert({ key: "ai_models", value: cleanTierModels(input), updated_at: new Date().toISOString() });
+  if (error) return { error: "Couldn't save. Run the latest database update in Supabase if this keeps happening." };
+  revalidatePath("/admin/ai");
+  return { ok: true, message: "Saved. It applies within a minute." };
+}
+
+/** Runs the meal-logging accuracy and cost lab on the app's key, and keeps the result. */
+export async function runFoodLabAction(input: unknown): Promise<ActionResult & { rows?: LabRow[] }> {
+  const session = await getSession();
+  if (!isAdmin(session.email)) return { error: "Only admins can do that." };
+  const parsed = z.array(z.object({ model: z.enum(["lite", "flash", "pro"]), thinking: z.enum(["minimal", "low"]) })).min(1).max(5).safeParse(input);
+  if (!parsed.success) return { error: "Pick at least one model." };
+  try {
+    const rows = await runFoodLab(parsed.data);
+    await createAdminClient().from("app_settings").upsert({ key: "ai_lab", value: { at: new Date().toISOString(), rows }, updated_at: new Date().toISOString() });
+    revalidatePath("/admin/ai");
+    return { ok: true, message: "Done.", rows };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
 }
