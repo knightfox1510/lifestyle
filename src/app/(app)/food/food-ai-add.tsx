@@ -235,7 +235,7 @@ export function FoodAiAdd({ ownerId, people, day, meal: preset, recent = [] }: {
                   ) : null}
                   {it.recipe ? (
                     <div className="mt-1 flex items-center gap-2 text-xs">
-                      {it.recipe.kind === "dish" ? "Indian dish" : "From your recipe"} <strong>{it.recipe.title}</strong> ·
+                      {it.recipe.id.startsWith("cat:") ? t("From Daybeat’s food list") : it.recipe.kind === "dish" ? "Indian dish" : "From your recipe"} <strong>{it.recipe.title}</strong> ·
                       <Input
                         type="number"
                         min={0.25}

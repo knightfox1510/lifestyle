@@ -2,8 +2,8 @@ import Link from "next/link";
 import { cx } from "@/components/ui";
 
 /** Overview · Health check · AI use. */
-export function AdminNav({ at }: { at: "overview" | "health" | "ai" }) {
-  const items = [["overview", "/admin", "Overview"], ["health", "/admin/health", "Health check"], ["ai", "/admin/ai", "AI use & cost"]] as const;
+export function AdminNav({ at }: { at: "overview" | "health" | "ai" | "catalog" }) {
+  const items = [["overview", "/admin", "Overview"], ["health", "/admin/health", "Health check"], ["ai", "/admin/ai", "AI use & cost"], ["catalog", "/admin/catalog", "Food list"]] as const;
   return (
     <nav className="flex gap-1.5 overflow-x-auto" aria-label="Admin">
       {items.map(([k, href, label]) => (

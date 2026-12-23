@@ -224,10 +224,18 @@ test("food: a meal Daybeat knows is worked out without AI", async ({ page }) => 
   await page.getByRole("button", { name: /Calculate/ }).click();
   await expect(page.getByText(/no AI needed/)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Food", exact: true }).first()).toHaveValue(/Roti/);
+  // Every part counted from food data, none as a rough estimate.
+  await expect(page.getByText("~ estimate")).toHaveCount(0);
 });
 
 test("settings: the AI page shows both ways to get AI", async ({ page }) => {
   await page.goto("/settings/ai");
   await expect(page.getByRole("heading", { name: "Daybeat Plus" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your own Gemini key" })).toBeVisible();
+});
+
+test("admin: the food list page opens", async ({ page }) => {
+  await page.goto("/admin/catalog");
+  await expect(page.getByRole("heading", { name: /Food list/ })).toBeVisible();
+  await expect(page.getByText(/Build the food list|Carry on building/)).toBeVisible();
 });
