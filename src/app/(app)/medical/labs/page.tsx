@@ -10,6 +10,7 @@ import { AddLabForm } from "./add-lab-form";
 import { setLabIncludeInAi } from "../actions";
 import { LabRowActions } from "./lab-row-actions";
 import { ActionForm } from "@/components/action-form";
+import { BloodReport } from "@/components/medical/blood-report";
 
 export const metadata = { title: "Blood work & lab results" };
 
@@ -28,6 +29,9 @@ export default async function LabsPage({ searchParams }: PageProps<"/medical/lab
     .order("test_date", { ascending: false })
     .limit(2000);
   const results = (data ?? []) as LabResult[];
+  // The figure in the blood report follows the person's sex from their medical profile (female when not set).
+  const { data: mp } = await session.supabase.from("medical_profiles").select("sex").eq("owner_id", ownerId).maybeSingle();
+  const figure = mp?.sex === "male" ? "male" : "female";
   const groups = byMarker(results);
   const selected = typeof markerParam === "string" ? groups.find((g) => g[0].marker.toLowerCase() === markerParam.toLowerCase()) : undefined;
   const outOfRange = groups.filter((g) => g[0].flag && g[0].flag !== "normal");
@@ -82,7 +86,8 @@ export default async function LabsPage({ searchParams }: PageProps<"/medical/lab
   }
 
   return (
-    <div className="space-y-4">
+    <div data-wide className="space-y-4">
+      <BloodReport results={results} retests={retests} figure={figure} />
       <p className="text-sm text-fg-muted">
         Upload blood work or other reports under <Link href="/medical/documents" className="text-accent underline">Papers & reports</Link> and use
         “Read with AI” to pull every value in, or add results by hand.
