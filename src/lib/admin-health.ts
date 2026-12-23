@@ -58,11 +58,11 @@ export async function runHealthChecks(adminUserId: string): Promise<Check[]> {
   const db = createAdminClient();
 
   // Database updates.
-  const probes = await Promise.all(SCHEMA.map((s) => db.from(s.table).select(s.column, { head: true, count: "exact" }).limit(1).then((r) => r.error, () => ({ message: "unreachable" }))));
+  const probes = await Promise.all(SCHEMA.map((s) => db.from(s.table).select(s.column).limit(1).then((r) => r.error, () => ({ message: "unreachable" }))));
   SCHEMA.forEach((s, i) => {
     const err = probes[i];
     out.push(err
-      ? { group: "Database updates", label: s.label, status: "fail", detail: `Not applied (${String((err as { message?: string }).message ?? "error").slice(0, 80)}).`, fix: "Run the matching block from supabase/setup/update-existing-database.sql in the Supabase SQL Editor." }
+      ? { group: "Database updates", label: s.label, status: "fail", detail: `Not applied: ${s.table}.${s.column} is missing${(err as { message?: string }).message ? ` (${String((err as { message?: string }).message).slice(0, 80)})` : ""}.`, fix: "Run the matching block from supabase/setup/update-existing-database.sql in the Supabase SQL Editor (it's safe to run again)." }
       : { group: "Database updates", label: s.label, status: "ok", detail: "Applied." });
   });
   const { data: bucket } = await db.storage.getBucket("downloads").then((r) => r, () => ({ data: null }));

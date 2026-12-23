@@ -141,11 +141,20 @@ jobs:
           if [ -z "$SB_URL" ] || [ -z "$SB_KEY" ]; then echo "No PROD_SUPABASE_* secrets: skipping publish"; exit 0; fi
           CODE=$((GITHUB_RUN_NUMBER + 100))
           APK=android/app/build/outputs/apk/release/app-release.apk
-          NAME="hearth-$CODE.apk"
-          curl -sf -X POST "$SB_URL/storage/v1/object/downloads/$NAME" -H "Authorization: Bearer $SB_KEY" -H "x-upsert: true" -H "Content-Type: application/vnd.android.package-archive" --data-binary "@$APK" > /dev/null
+          NAME="daybeat-$CODE.apk"
+          SB_URL="${SB_URL%/}"
+          # Newer Supabase secret keys (sb_secret_…) go in the apikey header; older JWT keys also as Bearer.
+          AUTH=(-H "apikey: $SB_KEY")
+          case "$SB_KEY" in eyJ*) AUTH+=(-H "Authorization: Bearer $SB_KEY") ;; esac
+          upload() { # path, content type, file: prints Supabase's own error when it refuses
+            local out; out=$(curl -sS -w '\n%{http_code}' -X POST "$SB_URL/storage/v1/object/downloads/$1" "${AUTH[@]}" -H "x-upsert: true" -H "Content-Type: $2" ${4:+-H "$4"} --data-binary "@$3")
+            local code="${out##*$'\n'}"
+            if [ "$code" -ge 300 ]; then echo "::error::Upload of $1 refused ($code): ${out%$'\n'*}"; echo "If it says 'Bucket not found', run the downloads block of supabase/setup/update-existing-database.sql in Supabase."; return 1; fi
+          }
+          upload "$NAME" application/vnd.android.package-archive "$APK"
           SIZE=$(stat -c %s "$APK")
           FIRST_LINE=$(printf '%s' "$NOTES" | head -n1 | cut -c1-200)
           jq -n --argjson code "$CODE" --arg name "2.0.$GITHUB_RUN_NUMBER" --arg url "$SB_URL/storage/v1/object/public/downloads/$NAME" --argjson size "$SIZE" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg notes "$FIRST_LINE" \
             '{versionCode: $code, versionName: $name, url: $url, size: $size, publishedAt: $at, notes: $notes}' > latest.json
-          curl -sf -X POST "$SB_URL/storage/v1/object/downloads/latest.json" -H "Authorization: Bearer $SB_KEY" -H "x-upsert: true" -H "Content-Type: application/json" -H "Cache-Control: max-age=60" --data-binary @latest.json > /dev/null
+          upload latest.json application/json latest.json "Cache-Control: max-age=60"
           echo "Published $NAME"
