@@ -145,9 +145,35 @@ export type GenerateOptions = {
 };
 
 /** Thinking setting for a model: Gemini 3 takes a level (Pro has no "minimal"); older models a token budget. */
+/**
+ * Models that refused the "minimal" thinking level (Google moves the -latest aliases to models that don't all take it).
+ * Once one says no, it gets "low" for the rest of the process.
+ */
+const refusesMinimal = new Set<string>();
+
+/** Google's 400 for a thinking setting a model doesn't take ("Thinking level MINIMAL is not supported for this model"). */
+export function isThinkingRefusal(e: unknown) {
+  const s = `${(e as { status?: number })?.status ?? ""} ${String((e as Error)?.message ?? e)}`;
+  return /thinking.?(level|budget)/i.test(s) && /not supported|invalid|INVALID_ARGUMENT|400/i.test(s);
+}
+
+/**
+ * Runs a call with the thinking setting for its model; if the model refuses that setting, remembers it and runs once more
+ * with the next level up. The call gets the config to send.
+ */
+export async function withThinkingFallback<T>(model: string, level: Thinking, call: (thinking: ReturnType<typeof thinkingConfig>) => Promise<T>): Promise<T> {
+  try {
+    return await call(thinkingConfig(model, level));
+  } catch (e) {
+    if (!isThinkingRefusal(e) || level !== "minimal" || refusesMinimal.has(model)) throw e;
+    refusesMinimal.add(model);
+    return call(thinkingConfig(model, level));
+  }
+}
+
 export function thinkingConfig(model: string, level: Thinking) {
   if (level === "high") return {};
-  if (takesThinkingLevel(model)) return { thinkingConfig: { thinkingLevel: level === "minimal" && !/pro/.test(model) ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW } };
+  if (takesThinkingLevel(model)) return { thinkingConfig: { thinkingLevel: level === "minimal" && !/pro/.test(model) && !refusesMinimal.has(model) ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW } };
   if (/2\.5/.test(model)) return { thinkingConfig: { thinkingBudget: level === "minimal" ? (/pro/.test(model) ? 128 : 0) : 1024 } };
   return {};
 }
@@ -174,6 +200,8 @@ export async function prepareRequest(session: AppSession, request: Omit<Generate
   return {
     models: await modelsForFeature(session, opts.feature),
     configFor: (model: string) => ({ ...base, ...(base.thinkingConfig ? {} : thinkingConfig(model, level)), ...media }),
+    level,
+    ownThinking: Boolean(base.thinkingConfig),
   };
 }
 
@@ -188,7 +216,9 @@ export async function generate(
   try {
     const { result, model } = await withRetry(prep.models, async (model, signal) => {
       attempts++;
-      const res = await ai.models.generateContent({ ...request, model, config: { ...prep.configFor(model), ...(signal ? { abortSignal: signal } : {}) } });
+      const send = () => ai.models.generateContent({ ...request, model, config: { ...prep.configFor(model), ...(signal ? { abortSignal: signal } : {}) } });
+      // A model that refuses the thinking level gets one more try at the next level (configFor reads what was learned).
+      const res = prep.ownThinking ? await send() : await withThinkingFallback(model, prep.level, () => send());
       if (!res.text?.trim()) throw Object.assign(new Error("Empty response"), { name: "EmptyResponse" });
       return res;
     }, { deadline: opts.deadline ?? deadlineFor(60) });
