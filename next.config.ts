@@ -5,6 +5,9 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
+  // No plugins, no <base> hijacking, forms only post to this site, never framed. (Scripts aren't restricted:
+  // Razorpay checkout and Next's own scripts need more care than a header can safely give.)
+  { key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" },
 ];
 
 const nextConfig: NextConfig = {

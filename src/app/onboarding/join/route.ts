@@ -19,11 +19,13 @@ export async function POST(request: NextRequest) {
   const { supabase, userId } = await getUser();
 
   await supabase.from("profiles").update({ display_name: parsed.data.displayName }).eq("id", userId);
-  const { error } = await supabase.rpc("accept_invite", { invite_code: parsed.data.code });
+  const { data: joined, error } = await supabase.rpc("accept_invite", { invite_code: parsed.data.code });
   if (error) {
     console.error("accept_invite failed", error.message);
     return back(inviteErrorMessage(error.message));
   }
+  // An unknown code comes back empty (so the wrong guess counts towards the hourly limit).
+  if (!joined) return back(inviteErrorMessage("not found"));
   return NextResponse.redirect(`${origin}/`, 303);
 }
 
