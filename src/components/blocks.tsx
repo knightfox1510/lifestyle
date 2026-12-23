@@ -50,7 +50,7 @@ export function StatChips({ items }: { items: { tone: Tone; value: string; label
 /** Hills and an optional climbing path with flags, drawn in theme colours. */
 function Scene({ variant }: { variant: "hills" | "peaks" }) {
   return (
-    <svg aria-hidden viewBox="0 10 390 160" preserveAspectRatio="xMidYMax slice" className="pointer-events-none absolute inset-x-0 bottom-0 h-[118px] w-full">
+    <svg aria-hidden viewBox="0 10 390 160" preserveAspectRatio="xMidYMax slice" className={cx("pointer-events-none absolute inset-x-0 bottom-0 w-full", variant === "peaks" ? "h-[118px]" : "h-[118px] md:h-[88px]")}>
       {variant === "peaks" ? (
         <>
           <path d="M0 150 L70 84 L110 112 L180 52 L260 120 L320 92 L390 130 L390 170 L0 170Z" fill="var(--hill-far)" opacity=".55" />
@@ -80,19 +80,20 @@ function Scene({ variant }: { variant: "hills" | "peaks" }) {
 export function ScreenHero({ kicker, title, subtitle, scene = "hills", children, height = 150, inline = false }: { kicker?: string; title: ReactNode; subtitle?: ReactNode; scene?: "hills" | "peaks"; children?: ReactNode; height?: number; /** A card inside the page instead of the screen top. */ inline?: boolean }) {
   const Tag = inline ? "section" : "header";
   return (
-    <Tag className={cx("relative overflow-hidden px-5 pt-5", inline ? "rounded-[22px] shadow-[0_0_0_1px_var(--border)]" : "-mx-4 -mt-6 mb-4 md:mx-0 md:mt-0 md:rounded-[26px]")} style={{ minHeight: height, background: "linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 60%, var(--bg) 100%)" }}>
-      <svg aria-hidden width="80" height="80" viewBox="0 0 80 80" className="pointer-events-none absolute right-4 top-3">
+    <Tag className={cx("relative overflow-hidden px-5 pt-5", inline ? "rounded-[22px] shadow-[0_0_0_1px_var(--border)]" : "-mx-4 -mt-6 mb-4 max-sm:pt-4 sm:min-h-[var(--hero-h)] md:mx-0 md:mt-0 md:rounded-[26px]")} style={{ minHeight: inline ? height : undefined, ["--hero-h" as string]: `${height}px`, background: "linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 60%, var(--bg) 100%)" }}>
+      <svg aria-hidden width="80" height="80" viewBox="0 0 80 80" className={cx("pointer-events-none absolute right-4 top-3", !inline && "max-sm:right-2 max-sm:top-2 max-sm:size-14")}>
         <circle cx="40" cy="40" r="32" fill="var(--sky-sun)" opacity=".3" className="[animation:glow_5s_ease-in-out_infinite]" />
         <circle cx="40" cy="40" r="18" fill="var(--sky-sun)" />
       </svg>
       <Scene variant={scene} />
       {/* The title keeps clear of the sun (top right); long titles wrap instead of running under it. */}
-      <div className={cx("relative", scene === "peaks" ? "pb-28" : "pb-16")}>
+      {/* On phones the scene is shorter, so the page's own content starts higher; full size from sm up. */}
+      <div className={cx("relative", scene === "peaks" ? (inline ? "pb-28" : "pb-16 sm:pb-28") : inline ? "pb-16" : "pb-9 sm:pb-16 md:pb-24")}>
         {kicker ? <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-fg/70">{kicker}</p> : null}
         {inline ? (
           <h2 className="pr-[72px] font-display text-[32px] leading-[0.95]">{title}<span className="text-orange">.</span></h2>
         ) : (
-          <h1 className="pr-[72px] text-[40px] leading-[0.95] tracking-[-0.04em]">{title}<span className="text-orange">.</span></h1>
+          <h1 className="pr-[60px] text-[34px] leading-[0.95] tracking-[-0.04em] sm:pr-[72px] sm:text-[40px]">{title}<span className="text-orange">.</span></h1>
         )}
         {subtitle ? <p className="mt-2 max-w-[36ch] pr-[72px] text-[13px] text-fg/75 sm:pr-0">{subtitle}</p> : null}
         {children}
