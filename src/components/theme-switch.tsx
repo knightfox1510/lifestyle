@@ -1,10 +1,12 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { cx } from "@/components/ui";
 import { THEME_COOKIE, isTheme, type Theme } from "@/lib/theme";
+import { FESTIVE_COOKIE } from "@/modules/today/festival";
 
 const listeners = new Set<() => void>();
 const subscribe = (f: () => void) => { listeners.add(f); return () => listeners.delete(f); };
@@ -48,5 +50,30 @@ export function ThemeChoice() {
         </button>
       ))}
     </div>
+  );
+}
+
+/** Festival skies on Today (Christmas, Diwali): on unless turned off. Kept in a cookie, like the theme. */
+export function FestiveChoice({ initial }: { initial: boolean }) {
+  const t = useT();
+  const router = useRouter();
+  const [on, setOn] = useState(initial);
+  return (
+    <label className="flex items-center justify-between gap-3 rounded-2xl bg-surface-2 px-3.5 py-3 text-[14px]">
+      <span>
+        <span className="block font-medium">{t("Festival skies")}</span>
+        <span className="block text-[13px] text-fg-muted">{t("Lights and snow at Christmas, diyas and lanterns at Diwali, on Today.")}</span>
+      </span>
+      <input
+        type="checkbox"
+        className="size-5 shrink-0 accent-[var(--accent)]"
+        checked={on}
+        onChange={(e) => {
+          setOn(e.target.checked);
+          document.cookie = `${FESTIVE_COOKIE}=${e.target.checked ? "on" : "off"}; path=/; max-age=${60 * 60 * 24 * 400}; samesite=lax`;
+          router.refresh();
+        }}
+      />
+    </label>
   );
 }

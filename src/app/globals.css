@@ -333,6 +333,9 @@ input[type="checkbox"]:checked { animation: pop .28s ease-out; }
 @keyframes spark { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(var(--dx, 6px), -64px); opacity: 0; } }
 @keyframes sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(3deg); } }
 @keyframes glow { 0%, 100% { opacity: .55; } 50% { opacity: .9; } }
+/* Festival skies: snow drifting down, fireworks bursting. */
+@keyframes snow-fall { from { transform: translate(0, -8px); } 50% { transform: translate(10px, 170px); } to { transform: translate(-6px, 340px); } }
+@keyframes firework { 0% { opacity: 0; transform: scale(.15); } 12% { opacity: 1; } 55% { opacity: .9; transform: scale(1); } 80%, 100% { opacity: 0; transform: scale(1.12); } }
 
 /* Text inside the dark ink card: muted text and borders lighten so they read on ink. */
 .ink-card { --fg: var(--cream); --fg-muted: color-mix(in oklab, var(--cream) 62%, transparent); --border: color-mix(in oklab, var(--cream) 14%, transparent); --surface: #24211d; --surface-2: #2a2823; }

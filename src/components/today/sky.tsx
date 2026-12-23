@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
 import { Flame, Shield, ShieldOff } from "lucide-react";
+import type { Festival } from "@/modules/today/festival";
+import { FestiveAir, FestiveGround, FestiveTop } from "@/components/today/festive";
 
 /**
  * Today's header, as in the agreed mockup: a sky with hills and the sun (the moon after dark),
  * the greeting, the date set big ("Mon. 21"), and the day's load on the right.
  * Colours come from the theme (--sky-*, --hill-*), so dark mode gets the dusk version.
  */
-export function TodaySky({ hour, kicker, weekday, day, status, side, streak, streakLabel, rest = "none", restLabel, score, scoreLabel, nav, closed = false, mood = null }: {
+export function TodaySky({ hour, kicker, weekday, day, status, side, streak, streakLabel, rest = "none", restLabel, score, scoreLabel, nav, closed = false, mood = null, festival = null, festivalLabel }: {
   hour: number;
   /** "Good morning", or whose day it is. */
   kicker: string;
@@ -27,6 +29,9 @@ export function TodaySky({ hour, kicker, weekday, day, status, side, streak, str
   closed?: boolean;
   /** Today's check-in mood (1–5) sets the weather: clouds on a rough day, clear on a good one. */
   mood?: number | null;
+  /** Christmas or Diwali: lights, snow or lanterns, a village on the hill. */
+  festival?: Festival | null;
+  festivalLabel?: string;
 }) {
   // The day's progress warms the sky: a golden glow around the sun grows with the score.
   const warmth = score === null ? 0 : Math.min(1, score / 100);
@@ -59,8 +64,12 @@ export function TodaySky({ hour, kicker, weekday, day, status, side, streak, str
           </g>
         ))}
         <path d="M0 190 C70 150 130 160 200 182 C260 200 320 160 390 176 L390 250 L0 250Z" fill="var(--hill-far)" />
+        {festival ? <FestiveGround festival={festival} layer="far" /> : null}
         <path d="M0 214 C80 184 150 204 230 214 C300 222 350 196 390 204 L390 250 L0 250Z" fill="var(--hill-near)" />
+        {festival ? <FestiveGround festival={festival} layer="near" /> : null}
       </svg>
+      {festival ? <FestiveAir festival={festival} /> : null}
+      {festival ? <FestiveTop festival={festival} /> : null}
       <div className="relative">
         <div className="-ml-2 flex items-center justify-between gap-2">{nav}</div>
         <div className="mt-1 flex items-start justify-between gap-3">
@@ -83,6 +92,12 @@ export function TodaySky({ hour, kicker, weekday, day, status, side, streak, str
               </span>
             ) : null}
           </span>
+          {festival && festivalLabel ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-surface/85 px-2.5 py-1 text-[13px] font-semibold shadow-[0_0_0_1px_var(--border)] backdrop-blur">
+              <span aria-hidden>{festival === "christmas" ? "🎄" : "🪔"}</span>
+              {festivalLabel}
+            </span>
+          ) : null}
           {score !== null ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-surface/85 px-2.5 py-1 text-[13px] font-semibold tabular-nums shadow-[0_0_0_1px_var(--border)] backdrop-blur" title={scoreLabel}>
               <span className="relative block h-1.5 w-10 overflow-hidden rounded-full bg-arc-track" aria-hidden><span className="block h-full rounded-full bg-green" style={{ width: `${score}%` }} /></span>

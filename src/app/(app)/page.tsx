@@ -38,7 +38,9 @@ import { DayBars, WeekStrip } from "@/components/today/day-views";
 import { NextUp } from "@/components/today/next-up";
 import { PartnerCard } from "@/components/today/partner-card";
 import { Celebrate } from "@/components/today/celebrate";
+import { cookies } from "next/headers";
 import { TodaySky } from "@/components/today/sky";
+import { FESTIVE_COOKIE, festivalOn, isFestival } from "@/modules/today/festival";
 import { DayStrip } from "@/components/today/day-strip";
 import { DayBlocks, blocksFor } from "@/components/today/blocks";
 import { SipButton } from "@/components/today/sip-button";
@@ -65,10 +67,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const tz = session.profile.timezone;
   const today = todayIn(tz);
   // ?date= shows an earlier day (up to a year back) to look at and catch up on.
-  const { date: dParam } = await searchParams;
+  const { date: dParam, sky: skyParam } = await searchParams;
   const asked = typeof dParam === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dParam) ? dParam : today;
   const viewDate = asked > today ? today : asked < addDays(today, -365) ? addDays(today, -365) : asked;
   const past = viewDate < today;
+  // Festival skies (on unless turned off in Settings). ?sky=diwali or ?sky=christmas previews one any day.
+  const festiveOff = (await cookies()).get(FESTIVE_COOKIE)?.value === "off";
+  const festival = isFestival(skyParam) ? skyParam : festiveOff ? null : festivalOn(viewDate);
   const now = past ? "23:59" : localTime(new Date(), tz);
   const locale = `${session.profile.language ?? "en"}-IN`;
   const can = (m: string) => session.isShown(m) && session.accessTo(m, subject.user_id) !== "none";
@@ -229,6 +234,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         scoreLabel={past ? t("of the day's goals") : t("of today's goals")}
         closed={rs.length > 0 && left === 0}
         mood={day.moodToday}
+        festival={festival}
+        festivalLabel={festival === "christmas" ? (viewDate.slice(5) >= "12-28" || viewDate.slice(5) === "01-01" ? t("Happy New Year") : t("Merry Christmas")) : festival === "diwali" ? t("Happy Diwali") : undefined}
         nav={
           <div className="-ml-3 flex items-center gap-0.5 text-[13px] font-medium text-fg/70">
             <Link href={`/?date=${addDays(viewDate, -1)}`} scroll={false} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface/50" aria-label={t("Previous day")}>
