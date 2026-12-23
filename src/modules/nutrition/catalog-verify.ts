@@ -88,3 +88,43 @@ export function verifyEntry(e: { kind: string; servingG: number; direct: Macro; 
   if (!(e.servingG > 0 && e.servingG <= 2000)) reasons.push("serving size missing or unrealistic");
   return { status: reasons.length ? "flagged" : "verified", per100: chosen, reasons, method };
 }
+
+/** A product from Open Food Facts (crowd-sourced labels). */
+export type OffProduct = { product_name?: string; brands?: string; nutriments?: Record<string, number | string | undefined> };
+
+const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 1);
+const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && v.trim() && !isNaN(Number(v)) ? Number(v) : undefined);
+
+/**
+ * Real label values for a packaged product from Open Food Facts entries: only entries of the same brand whose
+ * name shares most words with ours, with values that pass the energy and plausibility checks (crowd-sourced
+ * data has slips, like per-serving numbers typed as per 100 g); then the ones that agree with the middle.
+ * `count` ≥ 2 means two separate labels agree.
+ */
+export function offConsensus(products: OffProduct[], item: { name: string; brand: string | null; kind: string }): { per100: Nutrients; count: number; names: string[] } | null {
+  const brandWords = words(item.brand ?? "");
+  const nameWords = words(item.name).filter((w) => !brandWords.includes(w));
+  const [lo, hi] = KCAL_BOUNDS[item.kind] ?? KCAL_BOUNDS.other;
+  const ok = products.flatMap((p) => {
+    const pw = new Set([...words(p.product_name ?? ""), ...words(p.brands ?? "")]);
+    if (brandWords.length && !brandWords.every((w) => pw.has(w) || [...pw].some((x) => x.startsWith(w) || w.startsWith(x)))) return [];
+    const shared = nameWords.filter((w) => pw.has(w) || pw.has(w.replace(/s$/, "")) || pw.has(`${w}s`)).length;
+    if (nameWords.length && shared / nameWords.length < 0.6) return [];
+    const n = p.nutriments ?? {};
+    const kcal = num(n["energy-kcal_100g"]) ?? (num(n["energy_100g"]) !== undefined ? num(n["energy_100g"])! / 4.184 : undefined);
+    const m = { calories: kcal ?? 0, protein_g: num(n["proteins_100g"]) ?? 0, carbs_g: num(n["carbohydrates_100g"]) ?? 0, fat_g: num(n["fat_100g"]) ?? 0, fiber_g: num(n["fiber_100g"]) ?? 0 };
+    if (!kcal || kcal < lo || kcal > hi || !energyAddsUp(m)) return [];
+    const sodium = num(n["sodium_100g"]);
+    return [{ name: `${p.brands ?? ""} ${p.product_name ?? ""}`.trim(), per100: { ...m, sugar_g: num(n["sugars_100g"]), sat_fat_g: num(n["saturated-fat_100g"]), sodium_mg: sodium !== undefined ? Math.round(sodium * 1000) : undefined } as Nutrients }];
+  });
+  if (!ok.length) return null;
+  const sorted = [...ok].sort((a, b) => a.per100.calories! - b.per100.calories!);
+  const mid = sorted[Math.floor(sorted.length / 2)].per100.calories!;
+  const near = ok.filter((x) => Math.abs(x.per100.calories! - mid) <= 0.12 * mid);
+  const avg = (k: keyof Nutrients) => {
+    const vs = near.map((x) => x.per100[k]).filter((v): v is number => typeof v === "number");
+    return vs.length ? Math.round((vs.reduce((a, b) => a + b, 0) / vs.length) * 10) / 10 : undefined;
+  };
+  const per100 = Object.fromEntries((["calories", "protein_g", "carbs_g", "fat_g", "fiber_g", "sugar_g", "sat_fat_g", "sodium_mg"] as const).map((k) => [k, avg(k)]).filter(([, v]) => v !== undefined)) as Nutrients;
+  return { per100, count: near.length, names: near.map((x) => x.name).slice(0, 3) };
+}

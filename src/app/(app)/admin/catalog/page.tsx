@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { isAdmin } from "@/lib/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { BUCKETS } from "@/lib/ai/catalog-build";
+import { BUCKETS, usingBuildKey } from "@/lib/ai/catalog-build";
 import { Card, cx } from "@/components/ui";
 import { ScreenHero, StatChips } from "@/components/blocks";
 import { AdminNav } from "../admin-nav";
@@ -38,8 +38,8 @@ export default async function CatalogPage({ searchParams }: PageProps<"/admin/ca
       <StatChips items={[{ tone: "green", value: String(counts.verified + counts.approved), label: "live" }, { tone: "yellow", value: String(counts.flagged), label: "to review" }, { tone: "blue", value: String(counts.pending), label: "still to check" }, { tone: "lilac", value: String(counts.rejected), label: "rejected" }]} />
       <Card className="space-y-2">
         <h2 className="text-[13px] font-semibold">Build</h2>
-        <p className="text-[13px] text-fg-muted">For each of {BUCKETS.length} groups, Gemini lists the foods people eat. Then each food gets its nutrition twice: from an ingredient breakdown (using Daybeat’s food data), or for packaged foods from two separate estimates. It goes live only if the two agree, protein, carbs and fat add up to the calories, and the values are plausible for that kind of food. The rest wait for you below.</p>
-        <BuildButton total={total} label={anything ? "Carry on building" : "Build the food list"} />
+        <p className="text-[13px] text-fg-muted">For each of {BUCKETS.length} groups, Gemini lists the foods people eat. Then each food gets its nutrition twice: packaged foods from real product labels on Open Food Facts (two agreeing labels need no AI at all), dishes from an ingredient breakdown checked against Daybeat’s food data, anything else from two separate estimates. It goes live only if the two agree, protein, carbs and fat add up to the calories, and the values are plausible for that kind of food. The rest wait for you below.</p>
+        <BuildButton total={total} label={anything ? "Carry on building" : "Build the food list"} freeKey={usingBuildKey()} />
       </Card>
       <nav className="flex gap-1.5">
         {[["flagged", `To review (${counts.flagged})`], ["live", `Live (${counts.verified + counts.approved})`], ["rejected", `Rejected (${counts.rejected})`]].map(([k, label]) => (

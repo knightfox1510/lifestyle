@@ -7,7 +7,7 @@ import { useToast } from "@/components/toaster";
 import { catalogReview, catalogStep } from "./actions";
 
 /** Runs the build step by step (each step is one short AI call) until everything is listed and checked. */
-export function BuildButton({ total, label }: { total: number; label: string }) {
+export function BuildButton({ total, label, freeKey }: { total: number; label: string; freeKey: boolean }) {
   const router = useRouter();
   const { toast } = useToast();
   const [running, setRunning] = useState(false);
@@ -18,7 +18,14 @@ export function BuildButton({ total, label }: { total: number; label: string }) 
     stop.current = false;
     let fails = 0;
     while (!stop.current) {
-      const r = await catalogStep().catch((e) => ({ error: String(e) } as { error: string }));
+      const r = await catalogStep().catch((e) => ({ error: String(e) } as { error: string; quota?: "minute" | "day" }));
+      // Google's free tier: wait out a per-minute limit; stop for the day at the daily one.
+      if ("quota" in r && r.quota === "day") { setLog((l) => ["⏸ Google's daily limit for this key is used up. Press the button again tomorrow: it carries on where it stopped.", ...l]); break; }
+      if ("quota" in r && r.quota === "minute") {
+        setLog((l) => ["⏳ Google's per-minute limit: waiting a minute…", ...l].slice(0, 30));
+        for (let s = 0; s < 65 && !stop.current; s++) await new Promise((res) => setTimeout(res, 1000));
+        continue;
+      }
       if ("error" in r && r.error) {
         fails++;
         setLog((l) => [`⚠️ ${r.error}`, ...l].slice(0, 30));
@@ -41,7 +48,7 @@ export function BuildButton({ total, label }: { total: number; label: string }) 
         <Button onClick={run} pending={running} disabled={running}>{label}</Button>
         {running ? <Button variant="ghost" onClick={() => { stop.current = true; }}>Stop after this step</Button> : null}
       </div>
-      <p className="text-[12px] text-fg-muted">Keep this page open while it runs. You can stop and carry on later: it picks up where it left off. About {total} foods; roughly ₹300–500 on your Gemini key in all (see AI use &amp; cost).</p>
+      <p className="text-[12px] text-fg-muted">Keep this page open while it runs; you can stop and carry on later, it picks up where it left off. About {total} foods. {freeKey ? "Using GEMINI_BUILD_KEY: on Google’s free tier this costs nothing, but Google’s daily limits spread it over a few days (it pauses and tells you)." : "Using your main Gemini key: roughly ₹100 in all, shown under AI use as “catalog_build”. To pay nothing, add a free key as GEMINI_BUILD_KEY in Vercel (only food names are sent)."} Packaged foods use real labels from Open Food Facts where they agree, with no AI.</p>
       {log.length ? <ol className="max-h-48 space-y-0.5 overflow-y-auto rounded-xl bg-surface-2 p-2 font-mono text-[11px]">{log.map((x, i) => <li key={i}>{x}</li>)}</ol> : null}
     </div>
   );

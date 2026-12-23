@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getSession } from "@/lib/session";
 import { isAdmin } from "@/lib/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { BUCKETS, detailNext, listBucket } from "@/lib/ai/catalog-build";
+import { BUCKETS, QuotaError, detailNext, listBucket } from "@/lib/ai/catalog-build";
 import { resetCatalogCache } from "@/lib/nutrition/catalog";
 import { energyAddsUp } from "@/modules/nutrition/catalog-verify";
 import type { ActionResult } from "@/lib/types";
@@ -23,7 +23,7 @@ async function listedBuckets(): Promise<string[]> {
 }
 
 /** One step of the build: list the next group, or detail the next few items. The page calls it until done. */
-export async function catalogStep(): Promise<ActionResult & { phase?: "list" | "detail" | "done"; note?: string; left?: number }> {
+export async function catalogStep(): Promise<ActionResult & { phase?: "list" | "detail" | "done"; note?: string; left?: number; quota?: "minute" | "day" }> {
   try {
     const session = await admin();
     const done = await listedBuckets();
@@ -36,8 +36,9 @@ export async function catalogStep(): Promise<ActionResult & { phase?: "list" | "
     }
     const r = await detailNext(session.userId);
     if (!r.done) { resetCatalogCache(); revalidatePath("/admin/catalog"); return { ok: true, phase: "done", note: "All done.", left: 0 }; }
-    return { ok: true, phase: "detail", note: `Checked ${r.done}: ${r.verified} verified, ${r.flagged} to review. ${r.left} left.`, left: r.left };
+    return { ok: true, phase: "detail", note: `Checked ${r.done}: ${r.verified} verified${r.labels ? ` (${r.labels} from real labels, no AI)` : ""}, ${r.flagged} to review. ${r.left} left.`, left: r.left };
   } catch (e) {
+    if (e instanceof QuotaError) return { error: e.message, quota: e.scope };
     return { error: (e as Error).message };
   }
 }
