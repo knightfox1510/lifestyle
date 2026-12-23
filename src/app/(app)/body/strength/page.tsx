@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/reveal";
 import Link from "next/link";
 import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
@@ -84,10 +85,13 @@ export default async function StrengthPage() {
       ) : null}
 
       {access === "write" ? (
-        <Card tone="orange">
-          <h2 className="mb-2.5 text-[13px] font-semibold">{t("Log sets")}</h2>
-          <SetForm ownerId={ownerId} today={today} recent={recentNames} />
-        </Card>
+        // With past sessions, "Do it again" is the quick way; a new set is one tap away.
+        <Reveal label={t("Log new sets")} defaultOpen={!past.length}>
+          <Card tone="orange">
+            <h2 className="mb-2.5 text-[13px] font-semibold">{t("Log sets")}</h2>
+            <SetForm ownerId={ownerId} today={today} recent={recentNames} />
+          </Card>
+        </Reveal>
       ) : null}
 
       <Card className="space-y-2">

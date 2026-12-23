@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectToast, ready, signIn } from "./helpers";
+import { expectToast, openSetForm, ready, signIn } from "./helpers";
 
 test.skip(!ready, "Set E2E_BASE_URL, NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and E2E_EMAIL to run these.");
 
@@ -78,6 +78,7 @@ test("water: undo really removes it", async ({ page }) => {
 
 test("strength: log sets and see the body map", async ({ page }) => {
   await page.goto("/body/strength");
+  await openSetForm(page);
   await page.getByLabel("Exercise", { exact: true }).fill("Bench press");
   await page.getByLabel("Weight (kg)", { exact: true }).fill("50");
   await page.getByLabel("Reps", { exact: true }).fill("8");
@@ -89,6 +90,7 @@ test("strength: log sets and see the body map", async ({ page }) => {
 
 test("a quick delete that can't reach the server says so", async ({ page, context }) => {
   await page.goto("/body/strength");
+  await openSetForm(page);
   await page.getByLabel("Exercise", { exact: true }).fill("Plank");
   await page.getByLabel("Reps", { exact: true }).fill("1");
   await page.getByLabel("Sets", { exact: true }).fill("1");
@@ -104,6 +106,7 @@ test("a quick delete that can't reach the server says so", async ({ page, contex
 test("strength: beating your best shows a new record", async ({ page }) => {
   const name = `E2E press ${Date.now()}`;
   await page.goto("/body/strength");
+  await openSetForm(page);
   const log = async (kg: string) => {
     await page.getByLabel("Exercise", { exact: true }).fill(name);
     await page.locator("select[name=muscle]").selectOption("chest");

@@ -38,3 +38,9 @@ export async function signIn(page: Page) {
 export async function expectToast(page: Page, text: string | RegExp) {
   await expect(page.getByRole("status").filter({ hasText: text }).first()).toBeVisible();
 }
+
+/** Strength: the set form sits behind "Log new sets" once there are past sessions. */
+export async function openSetForm(page: Page) {
+  const reveal = page.getByRole("button", { name: "Log new sets" });
+  if (await reveal.isVisible().catch(() => false)) await reveal.click();
+}
