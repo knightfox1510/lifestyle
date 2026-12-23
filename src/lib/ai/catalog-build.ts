@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { clampToSchema, toGeminiSchema } from "@/lib/ai/schemas";
 import { MODELS, cleanGeminiKey } from "@/lib/ai/retry";
-import { thinkingConfig } from "@/lib/ai/gemini";
+import { withThinkingFallback } from "@/lib/ai/gemini";
 import { STAPLES } from "@/modules/nutrition/staples";
 import { DISHES } from "@/modules/nutrition/dishes";
 import { offConsensus, verifyEntry, type Macro, type OffProduct } from "@/modules/nutrition/catalog-verify";
@@ -107,10 +107,10 @@ async function ask<S extends z.ZodType>(schema: S, system: string, prompt: strin
   const model = tier === "lite" ? MODELS.lite : MODELS.standard;
   let r;
   try {
-    r = await ai().models.generateContent({
+    r = await withThinkingFallback(model, "minimal", (thinking) => ai().models.generateContent({
       model, contents: prompt,
-      config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: toGeminiSchema(schema), temperature: 0.2, ...thinkingConfig(model, "minimal"), abortSignal: AbortSignal.timeout(150_000) },
-    });
+      config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: toGeminiSchema(schema), temperature: 0.2, ...thinking, abortSignal: AbortSignal.timeout(150_000) },
+    }));
   } catch (e) {
     const q = quotaScope(e);
     if (q) throw new QuotaError(q);

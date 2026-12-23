@@ -11,7 +11,7 @@ import { plausibleKcal } from "@/modules/nutrition/usda-rank";
 import { EVAL_MEALS } from "@/modules/nutrition/eval-meals";
 import { localMeal } from "@/modules/nutrition/local-meal";
 import { MODELS, cleanGeminiKey } from "@/lib/ai/retry";
-import { thinkingConfig } from "@/lib/ai/gemini";
+import { withThinkingFallback } from "@/lib/ai/gemini";
 import { estimateUsd } from "@/lib/ai/profile";
 import { USD_INR } from "@/lib/ai/budget";
 
@@ -43,11 +43,11 @@ async function runConfig(ai: GoogleGenAI, config: LabConfig): Promise<LabRow> {
   const rows = await Promise.all(EVAL_MEALS.map(async ([text, min, max]) => {
     const t0 = Date.now();
     try {
-      const r = await ai.models.generateContent({
+      const r = await withThinkingFallback(model, config.thinking, (thinking) => ai.models.generateContent({
         model,
         contents: `Local time: 13:00.\nWhat I ate: ${text}`,
-        config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: toGeminiSchema(mealCalcSchema), temperature: 0.1, ...thinkingConfig(model, config.thinking), abortSignal: AbortSignal.timeout(90_000) },
-      });
+        config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: toGeminiSchema(mealCalcSchema), temperature: 0.1, ...thinking, abortSignal: AbortSignal.timeout(90_000) },
+      }));
       const parsed = mealCalcSchema.parse(clampToSchema(JSON.parse(r.text!), mealCalcSchema));
       let kcal = 0;
       for (const it of parsed.items) {
