@@ -44,7 +44,7 @@ export default async function HelpPage({ searchParams }: PageProps<"/help">) {
       </Card>
       <Card className="space-y-1.5 text-[13px]">
         <h2 className="font-semibold">{t("Credits")}</h2>
-        <p className="text-fg-muted">{t("The 3D muscle figure:")} {ANATOMY_CREDIT}</p>
+        <p className="text-fg-muted">{t("The 3D muscle figure and the exercise pictures:")} {ANATOMY_CREDIT}</p>
       </Card>
       {BRAND.contact ? <p className="text-center text-[13px] text-fg-muted">{t("Or write to")} <a className="underline" href={`mailto:${BRAND.contact}`}>{BRAND.contact}</a></p> : null}
     </div>

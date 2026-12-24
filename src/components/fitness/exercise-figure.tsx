@@ -1,4 +1,8 @@
 import { FALLBACK, POSES, type Frame, type Pose } from "@/components/fitness/figure-poses";
+import { EXERCISE_FRAMES } from "@/components/fitness/exercise-images";
+
+/** Rendered from the anatomy model (public/exercises): the target muscle red, helpers orange. */
+const src = (id: string, frame: number) => `/exercises/${id}-${frame}.webp`;
 
 function FrameSvg({ pose, frame, label, className }: { pose: Pose; frame: Frame; label: string; className?: string }) {
   return (
@@ -11,14 +15,32 @@ function FrameSvg({ pose, frame, label, className }: { pose: Pose; frame: Frame;
   );
 }
 
-/** One exercise as a line figure (the start of the movement). Follows the app's colours, so every look and dark mode. */
-export function ExerciseFigure({ pose: key, label, className = "h-12 w-[72px]" }: { pose: string; label: string; className?: string }) {
+/** One exercise: its rendered picture (the start of the movement), or a line figure when there's none. */
+export function ExerciseFigure({ id, pose: key, label, className = "h-12 w-[72px]" }: { id?: string; pose: string; label: string; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  if (id && EXERCISE_FRAMES[id]) return <img src={src(id, 0)} alt={label} loading="lazy" decoding="async" className={`${className} object-contain`} />;
   const pose = POSES[key] ?? FALLBACK;
   return <FrameSvg pose={pose} frame={pose} label={label} className={className} />;
 }
 
 /** Start → finish, where the pose has a finish; otherwise the one figure. */
-export function ExerciseMotion({ pose: key, label, startLabel, endLabel }: { pose: string; label: string; startLabel: string; endLabel: string }) {
+export function ExerciseMotion({ id, pose: key, label, startLabel, endLabel }: { id?: string; pose: string; label: string; startLabel: string; endLabel: string }) {
+  const frames = id ? EXERCISE_FRAMES[id] : undefined;
+  if (id && frames) {
+    // eslint-disable-next-line @next/next/no-img-element
+    if (frames === 1) return <img src={src(id, 0)} alt={label} className="mx-auto h-52 w-full max-w-sm object-contain" />;
+    return (
+      <div className="grid grid-cols-2 gap-1">
+        {[0, 1].map((f) => (
+          <figure key={f} className="m-0 text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src(id, f)} alt={`${label}: ${f ? endLabel : startLabel}`} className="mx-auto h-40 w-full object-contain sm:h-48" />
+            <figcaption className="text-[12px] text-fg-muted">{f ? endLabel : startLabel}</figcaption>
+          </figure>
+        ))}
+      </div>
+    );
+  }
   const pose = POSES[key] ?? FALLBACK;
   if (!pose.end) return <div className="flex justify-center"><FrameSvg pose={pose} frame={pose} label={label} className="h-28 w-44" /></div>;
   return (

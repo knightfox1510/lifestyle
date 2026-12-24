@@ -1,0 +1,147 @@
+<!doctype html><html><head><style>html,body{margin:0;background:transparent}</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script></head>
+<body><script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+const W = 640, H = 440;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(2); renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9a948a, 1.6));
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(2, 3, 4); scene.add(key);
+const rim = new THREE.DirectionalLight(0xffffff, 0.6); rim.position.set(-3, 2, -2); scene.add(rim);
+const camera = new THREE.PerspectiveCamera(24, W / H, 0.1, 100);
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+const gltf = await loader.loadAsync("/model.glb");
+const model = gltf.scene;
+const P = window.PALETTE, CELLS = window.CELLS, LAYERS = window.LAYERS;
+const data = new Uint8Array(P.width * P.height * 4);
+const tex = new THREE.DataTexture(data, P.width, P.height, THREE.RGBAFormat);
+tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+const hex = (h) => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+function paint(cell, h) { const [r,g,b] = hex(h); for (let row = 0; row < P.rows; row++) { const f = P.shadeMin + (1 - P.shadeMin) * (row / (P.rows - 1)); for (let px = 0; px < P.cellPixels; px++) data.set([Math.round(r*f),Math.round(g*f),Math.round(b*f),255], (row*P.width + cell*P.cellPixels + px)*4); } }
+model.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.material = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0, side: THREE.DoubleSide }); } });
+scene.add(model);
+const bones = {}; model.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+{ const bb = new THREE.Box3().setFromObject(model, true); window.HB = bb.max.y - bb.min.y; }
+const bind = {}; for (const [n, b] of Object.entries(bones)) bind[n] = b.quaternion.clone();
+const mixer = new THREE.AnimationMixer(model);
+const props = new THREE.Group(); scene.add(props);
+const gearMat = new THREE.MeshStandardMaterial({ color: 0x4b4f56, roughness: 0.4, metalness: 0.5 });
+const padMat = new THREE.MeshStandardMaterial({ color: 0x2b2d31, roughness: 0.8 });
+window.ready = true;
+window.render = ({ main, helpers, clip, t, pose, gear, view, colors }) => {
+  const C = Object.assign({ base: "#dcd6cd", light: "#ece8e1", main: "#e0442c", helper: "#f2a07a" }, colors || {});
+  for (const [layer, [a, b]] of Object.entries(LAYERS)) for (let i = a; i <= b; i++) paint(i, layer === "muscles" ? C.base : C.light);
+  for (let i = 496; i < P.cells; i++) paint(i, C.base);
+  for (const m of helpers || []) for (const c of CELLS[m] || []) paint(c, C.helper);
+  for (const c of CELLS[main] || []) paint(c, C.main);
+  tex.needsUpdate = true;
+  for (const [n, q] of Object.entries(bind)) bones[n].quaternion.copy(q);
+  mixer.stopAllAction();
+  model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); model.updateMatrixWorld(true);
+  if (clip) { const c = gltf.animations.find((a) => a.name === clip); const act = mixer.clipAction(c); act.reset().play(); mixer.setTime(t * c.duration); }
+  if (pose && pose.root) { model.rotation.set(...pose.root.map((d) => d * Math.PI / 180)); model.updateMatrixWorld(true); }
+  if (pose && pose.aim) {
+    // Directions in the body's own frame (it faces +z; its right side is -x; up is +y), applied root to tip.
+    const AIM = [["spine_01", "neck_01", "torso"], ["neck_01", "head", "neck"],
+      ["upper_arm_r", "forearm_r", "armR0"], ["forearm_r", "hand_r", "armR1"], ["hand_r", "middle_01_r", "handR"],
+      ["upper_arm_l", "forearm_l", "armL0"], ["forearm_l", "hand_l", "armL1"], ["hand_l", "middle_01_l", "handL"],
+      ["thigh_r", "shin_r", "legR0"], ["shin_r", "foot_r", "legR1"], ["foot_r", "toes_r", "footR"],
+      ["thigh_l", "shin_l", "legL0"], ["shin_l", "foot_l", "legL1"], ["foot_l", "toes_l", "footL"]];
+    const a = pose.aim;
+    const want = {};
+    const mir = (v) => v && [-v[0], v[1], v[2]];
+    const put = (k, v) => { if (v) want[k] = v; };
+    put("torso", a.torso); put("neck", a.neck);
+    if (a.arms) { put("armR0", a.arms[0]); put("armR1", a.arms[1]); put("armL0", mir(a.arms[0])); put("armL1", mir(a.arms[1])); }
+    if (a.legs) { put("legR0", a.legs[0]); put("legR1", a.legs[1]); put("legL0", mir(a.legs[0])); put("legL1", mir(a.legs[1])); }
+    if (a.armR) { put("armR0", a.armR[0]); put("armR1", a.armR[1]); }
+    if (a.armL) { put("armL0", a.armL[0]); put("armL1", a.armL[1]); }
+    if (a.legR) { put("legR0", a.legR[0]); put("legR1", a.legR[1]); }
+    if (a.legL) { put("legL0", a.legL[0]); put("legL1", a.legL[1]); }
+    if (a.feet) { put("footR", a.feet); put("footL", mir(a.feet)); }
+    const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+    for (const [bn, cn, key] of AIM) {
+      const d = want[key]; if (!d) continue;
+      const b = bones[bn], c = bones[cn]; if (!b || !c) continue;
+      model.updateMatrixWorld(true);
+      const cur = c.getWorldPosition(tmp).sub(b.getWorldPosition(tmp2)).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(cur, new THREE.Vector3(...d).normalize());
+      const wq = b.getWorldQuaternion(new THREE.Quaternion());
+      const pq = b.parent.getWorldQuaternion(new THREE.Quaternion());
+      b.quaternion.copy(pq.invert().multiply(q.multiply(wq)));
+    }
+  }
+  if (pose && !pose.aim && pose.bones) {
+    for (const [n, e] of Object.entries(pose.bones || {})) { const b = bones[n]; if (!b) continue; const dq = new THREE.Quaternion().setFromEuler(new THREE.Euler(...e.map((d) => d * Math.PI / 180), "XYZ")); b.quaternion.copy(bind[n]).multiply(dq); }
+    if (pose.root) { model.rotation.set(...pose.root.map((d) => d * Math.PI / 180)); }
+  }
+  model.updateMatrixWorld(true);
+  // Feet (or whatever is lowest) on the floor.
+  const fb = new THREE.Box3().setFromObject(model, true);
+  model.position.y -= fb.min.y - (pose?.floor ?? 0) * window.HB;
+  model.updateMatrixWorld(true);
+  props.clear();
+  const Hb = window.HB;
+  const u = Hb / 1.75; // metres → model units
+  const wp = (n) => bones[n].getWorldPosition(new THREE.Vector3());
+  const add = (geo, mat, pos, quat) => { const m = new THREE.Mesh(geo, mat); m.position.copy(pos); if (quat) m.quaternion.copy(quat); props.add(m); return m; };
+  const cyl = (r, len, mat, a, b) => { const dir = b.clone().sub(a); const m = add(new THREE.CylinderGeometry(r, r, dir.length(), 16), mat, a.clone().add(b).multiplyScalar(0.5)); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()); return m; };
+  const box = (cx, cy, cz, w, h2, d, mat = padMat) => add(new THREE.BoxGeometry(w, h2, d), mat, new THREE.Vector3(cx, cy, cz));
+  const hl = wp("hand_l"), hr = wp("hand_r"), hm = hl.clone().add(hr).multiplyScalar(0.5);
+  for (const g of gear || []) {
+    if (g === "barbell" || g === "ezbar") {
+      // Bars lie across the body (along x), centred between the hands.
+      const dir = new THREE.Vector3(1, 0, 0), half = g === "ezbar" ? 0.6 : 1.05, at = g === "ezbar" ? 0.48 : 0.8, r = g === "ezbar" ? 0.11 : 0.2;
+      cyl(0.014 * u, 0, gearMat, hm.clone().addScaledVector(dir, -half * u), hm.clone().addScaledVector(dir, half * u));
+      for (const s2 of [-at, at]) { const c = hm.clone().addScaledVector(dir, s2 * u); cyl(r * u, 0, padMat, c.clone().addScaledVector(dir, -0.03 * u), c.clone().addScaledVector(dir, 0.03 * u)); }
+    }
+    if (g === "bar_back" || g === "bar_front") {
+      // On the upper back (back squat, good morning) or across the collarbones (front squat).
+      const n = wp("neck_01"), sp = wp("spine_04"), fwd = n.clone().sub(sp).cross(new THREE.Vector3(1, 0, 0)).normalize();
+      const c = n.clone().lerp(sp, 0.35).addScaledVector(fwd, (g === "bar_back" ? 0.07 : -0.09) * u);
+      const dir = new THREE.Vector3(1, 0, 0);
+      cyl(0.014 * u, 0, gearMat, c.clone().addScaledVector(dir, -1.05 * u), c.clone().addScaledVector(dir, 1.05 * u));
+      for (const s2 of [-0.8, 0.8]) { const cc = c.clone().addScaledVector(dir, s2 * u); cyl(0.2 * u, 0, padMat, cc.clone().addScaledVector(dir, -0.03 * u), cc.clone().addScaledVector(dir, 0.03 * u)); }
+    }
+    if (g === "thrust_bench") { const sh = wp("spine_04"); box(0, sh.y - 0.16 * u, sh.z, 1.2 * u, 0.08 * u, 0.32 * u); for (const x of [-0.5, 0.5]) box(x * u, (sh.y - 0.2 * u) / 2, sh.z, 0.06 * u, sh.y - 0.2 * u, 0.06 * u, gearMat); }
+    if (g === "dumbbells" || g === "dumbbell1") for (const c of g === "dumbbell1" ? [hm] : [hl, hr]) { const dir = new THREE.Vector3(1, 0, 0); cyl(0.016 * u, 0, gearMat, c.clone().addScaledVector(dir, -0.1 * u), c.clone().addScaledVector(dir, 0.1 * u)); for (const s2 of [-0.1, 0.1]) { const cc = c.clone().addScaledVector(dir, s2 * u); cyl(0.065 * u, 0, padMat, cc.clone().addScaledVector(dir, -0.03 * u), cc.clone().addScaledVector(dir, 0.03 * u)); } }
+    if (g === "kettlebell") { add(new THREE.SphereGeometry(0.09 * u, 24, 16), padMat, hm.clone().add(new THREE.Vector3(0, -0.11 * u, 0))); }
+    if (g === "bench") { const a = wp("head"), b = wp("pelvis"); const top = Math.min(wp("spine_03").y, b.y) - 0.1 * u; const z0 = Math.min(a.z, b.z) - 0.1 * u, z1 = Math.max(a.z, b.z) + 0.15 * u; box(0, top - 0.04 * u, (z0 + z1) / 2, 0.3 * u, 0.08 * u, z1 - z0); for (const z of [z0 + 0.1 * u, z1 - 0.1 * u]) box(0, top / 2 - 0.04 * u, z, 0.06 * u, top - 0.08 * u, 0.06 * u, gearMat); }
+    if (g === "incline") { const a = wp("neck_01"), b = wp("pelvis"); const back = a.clone().sub(b); const off = new THREE.Vector3(0, -0.11 * u, -0.11 * u); const m = cyl(0.001, 0, padMat, b, a); props.remove(m); const pad = add(new THREE.BoxGeometry(0.3 * u, back.length() + 0.25 * u, 0.06 * u), padMat, b.clone().add(a).multiplyScalar(0.5).add(off)); pad.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), back.clone().normalize()); box(0, b.y - 0.13 * u, b.z + 0.05 * u, 0.32 * u, 0.06 * u, 0.32 * u); box(0, (b.y - 0.16 * u) / 2, b.z, 0.06 * u, b.y - 0.16 * u, 0.06 * u, gearMat); }
+    if (g === "seat") { const b = wp("pelvis"); const top = b.y - 0.11 * u; box(0, top - 0.03 * u, b.z + 0.08 * u, 0.36 * u, 0.06 * u, 0.4 * u); box(0, top / 2 - 0.03 * u, b.z + 0.08 * u, 0.07 * u, top - 0.06 * u, 0.07 * u, gearMat); }
+    if (g === "backrest") { const b = wp("pelvis"), n2 = wp("neck_01"); box(0, (b.y + n2.y) / 2, Math.min(b.z, n2.z) - 0.14 * u, 0.36 * u, n2.y - b.y + 0.2 * u, 0.06 * u); }
+    if (g === "pullbar") { const y = Math.max(hl.y, hr.y) + 0.02 * u; cyl(0.016 * u, 0, gearMat, new THREE.Vector3(-0.7 * u, y, hm.z), new THREE.Vector3(0.7 * u, y, hm.z)); for (const x of [-0.7, 0.7]) cyl(0.025 * u, 0, gearMat, new THREE.Vector3(x * u, 0, hm.z), new THREE.Vector3(x * u, y, hm.z)); }
+    if (g === "bars") { for (const h of [hl, hr]) cyl(0.02 * u, 0, gearMat, new THREE.Vector3(h.x, h.y - 0.02 * u, h.z - 0.4 * u), new THREE.Vector3(h.x, h.y - 0.02 * u, h.z + 0.4 * u)); for (const h of [hl, hr]) for (const dz of [-0.35, 0.35]) cyl(0.025 * u, 0, gearMat, new THREE.Vector3(h.x, 0, h.z + dz * u), new THREE.Vector3(h.x, h.y - 0.02 * u, h.z + dz * u)); }
+    if (g === "cable") { const post = new THREE.Vector3(0, 0, hm.z + 0.9 * u); cyl(0.04 * u, 0, gearMat, post, post.clone().setY(2.1 * u)); const anchor = post.clone().setY(THREE.MathUtils.clamp(hm.y, 0.2 * u, 2 * u)); cyl(0.005 * u, 0, gearMat, hm, anchor); }
+    if (g === "cable_low") { const post = new THREE.Vector3(0, 0, hm.z + 0.9 * u); cyl(0.04 * u, 0, gearMat, post, post.clone().setY(1.2 * u)); cyl(0.005 * u, 0, gearMat, hm, post.clone().setY(0.25 * u)); }
+    if (g === "cable_high") { const post = new THREE.Vector3(0, 0, hm.z + 0.5 * u); cyl(0.04 * u, 0, gearMat, post, post.clone().setY(2.3 * u)); cyl(0.005 * u, 0, gearMat, hm, post.clone().setY(2.2 * u)); }
+    if (g === "cable_sides") { for (const x of [-0.9, 0.9]) { const post = new THREE.Vector3(x * u, 0, 0); cyl(0.04 * u, 0, gearMat, post, post.clone().setY(2.1 * u)); cyl(0.005 * u, 0, gearMat, x < 0 ? hr : hl, post.clone().setY(1.8 * u)); } }
+    if (g === "box") { const f = wp("foot_r"); box(f.x + 0.12 * u, 0.22 * u, f.z, 0.5 * u, 0.44 * u, 0.4 * u); }
+    if (g === "box_front") { box(0, 0.25 * u, 0.6 * u, 0.6 * u, 0.5 * u, 0.5 * u); }
+    if (g === "step") { box(0, 0.05 * u, wp("foot_r").z, 0.7 * u, 0.1 * u, 0.3 * u); }
+    if (g === "bench_back") { const k = wp("hand_r"); box(0, 0.22 * u, k.z, 0.9 * u, 0.06 * u, 0.3 * u); box(0, 0.1 * u, k.z, 0.06 * u, 0.2 * u, 0.06 * u, gearMat); }
+    if (g === "bench_hand") { const k = wp("hand_l"); box(k.x, k.y - 0.24 * u, k.z, 0.3 * u, 0.06 * u, 0.9 * u); }
+    if (g === "bench_foot") { const k = wp("foot_l"); box(0, k.y - 0.05 * u, k.z, 0.4 * u, 0.06 * u, 0.4 * u); }
+    if (g === "wall") { const b = wp("pelvis"); box(0, 1.1 * u, b.z - 0.18 * u, 1.4 * u, 2.2 * u, 0.04 * u, new THREE.MeshStandardMaterial({ color: 0xd9d4cc })); }
+    if (g === "wheel") { add(new THREE.TorusGeometry(0.08 * u, 0.025 * u, 12, 24), padMat, hm.clone().setY(0.08 * u)).rotation.y = Math.PI / 2; }
+    if (g === "mat") { const bb = new THREE.Box3().setFromObject(model, true); box((bb.min.x + bb.max.x) / 2, 0.005 * u, (bb.min.z + bb.max.z) / 2, Math.max(0.7 * u, bb.max.x - bb.min.x + 0.2 * u), 0.01 * u, Math.max(1.9 * u, bb.max.z - bb.min.z + 0.3 * u), new THREE.MeshStandardMaterial({ color: 0x6f9d8c, roughness: 0.9 })); }
+    if (g === "bike") { const b = wp("pelvis"); for (const dz of [-0.45, 0.55]) add(new THREE.TorusGeometry(0.33 * u, 0.025 * u, 10, 32), padMat, new THREE.Vector3(0, 0.34 * u, b.z + dz * u)).rotation.y = Math.PI / 2; cyl(0.025 * u, 0, gearMat, new THREE.Vector3(0, 0.34 * u, b.z - 0.45 * u), new THREE.Vector3(0, b.y - 0.08 * u, b.z)); cyl(0.025 * u, 0, gearMat, new THREE.Vector3(0, b.y - 0.08 * u, b.z), new THREE.Vector3(0, hm.y - 0.03 * u, hm.z)); cyl(0.025 * u, 0, gearMat, new THREE.Vector3(0, 0.34 * u, b.z + 0.55 * u), new THREE.Vector3(0, hm.y - 0.03 * u, hm.z)); }
+    if (g === "rower") { box(0, 0.08 * u, wp("pelvis").z + 0.3 * u, 0.2 * u, 0.06 * u, 1.9 * u, gearMat); box(0, 0.35 * u, wp("pelvis").z + 1.15 * u, 0.3 * u, 0.5 * u, 0.3 * u); }
+    if (g === "water") { const bb = new THREE.Box3().setFromObject(model, true); add(new THREE.BoxGeometry(2.6 * u, 0.02 * u, 3 * u), new THREE.MeshStandardMaterial({ color: 0x7cc4d4, transparent: true, opacity: 0.55 }), new THREE.Vector3(0, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2)); }
+  }
+  const all = new THREE.Box3().setFromObject(model, true); if (props.children.length) all.union(new THREE.Box3().setFromObject(props));
+  const size = all.getSize(new THREE.Vector3()), center = all.getCenter(new THREE.Vector3());
+  const v = view || [1, 0.25, 0.75];
+  const dist = Math.max(size.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))), size.x / camera.aspect / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))), size.z / camera.aspect / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))) * 1.18;
+  camera.position.copy(center.clone().add(new THREE.Vector3(...v).normalize().multiplyScalar(dist + size.z / 2)));
+  camera.lookAt(center);
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL("image/png");
+};
+window.info = () => ({ anims: gltf.animations.map((a) => [a.name, a.duration]), bones: Object.keys(bones) });
+</script></body></html>
