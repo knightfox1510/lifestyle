@@ -83,6 +83,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     checkin: session.isModuleEnabled("checkin") && !session.isHiddenFor("checkin", session.userId),
     food: session.isModuleEnabled("food_diary") && !session.isHiddenFor("food_diary", session.userId),
     fitness: session.isModuleEnabled("fitness") && !session.isHiddenFor("fitness", session.userId),
+    // Drinks go to the private log: only when it's on for you.
+    drinks: session.isModuleEnabled("private_log") && !session.isHiddenFor("private_log", session.userId),
     goals: session.isModuleEnabled("goals") && !session.isHiddenFor("goals", session.userId),
     groceries: session.isModuleEnabled("groceries") && !session.isHiddenFor("groceries", session.userId),
     habits: session.isModuleEnabled("habits") && !session.isHiddenFor("habits", session.userId),

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { refreshModule } from "@/lib/guards";
 import { getSession } from "@/lib/session";
+import { todayIn } from "@/lib/dates";
 import type { ActionResult } from "@/lib/types";
 import { PRIVATE_KINDS } from "@/modules/private-log/meta";
 import { DRINK_BY_ID, MIXERS, drinkTotals, kcalForAbv } from "@/modules/alcohol/drinks";
@@ -59,6 +60,16 @@ export async function deletePrivateEntry(id: string): Promise<ActionResult> {
   refreshModule("/private");
   refreshModule("/food");
   return { ok: true };
+}
+
+/** For Log → Drinks: today and your recent drinks (one serving each), newest first. */
+export async function getDrinkPickerData(): Promise<{ today: string; recent: { detail: string; ml: number }[] } | null> {
+  const session = await getSession();
+  if (!session.isModuleEnabled("private_log")) return null;
+  const today = todayIn(session.profile.timezone);
+  const { data } = await session.supabase.from("private_logs").select("detail, volume_ml").eq("owner_id", session.userId).eq("kind", "alcohol").not("volume_ml", "is", null).order("created_at", { ascending: false }).limit(40);
+  const recent = ((data ?? []) as { detail: string | null; volume_ml: number }[]).filter((r) => r.detail).map((r) => ({ detail: r.detail!, ml: Number(r.volume_ml) })).filter((r, i, a) => a.findIndex((x) => x.detail === r.detail) === i).slice(0, 4);
+  return { today, recent };
 }
 
 /** Lets the AI coach count drinks (alcohol matters for fat loss and sleep). Nothing else from the log is ever sent. */
