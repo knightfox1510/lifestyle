@@ -102,7 +102,7 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
     { key: "bladder" as const, on: config.bladder, label: t("Bladder"), Icon: Toilet, tint: "text-fg" },
     { key: "weight" as const, on: config.body, label: t("Weight"), Icon: Scale, tint: "text-fg" },
     { key: "check" as const, on: config.checkin, label: t("Check-in"), Icon: Smile, tint: "text-cat-check" },
-    { key: "lift" as const, on: Boolean(config.fitness), label: t("Lift"), Icon: Dumbbell, tint: "text-blue" },
+    { key: "lift" as const, on: Boolean(config.fitness), label: t("Exercise"), Icon: Dumbbell, tint: "text-blue" },
     { key: "workout" as const, on: Boolean(config.fitness), label: t("Workout"), Icon: Footprints, tint: "text-sun" },
     { key: "task" as const, on: Boolean(config.goals), label: t("Task"), Icon: ListTodo, tint: "text-fg" },
     { key: "grocery" as const, on: Boolean(config.groceries), label: t("Grocery"), Icon: ShoppingBasket, tint: "text-accent" },

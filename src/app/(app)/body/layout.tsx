@@ -12,7 +12,6 @@ export default async function BodyLayout({ children }: LayoutProps<"/body">) {
       subtitle="Weight, measurements and vitals over time, against your target and the calories you eat."
       tabs={[
         { href: "/body", label: "Progress" },
-        { href: "/body/strength", label: "Strength" },
         { href: "/body/photos", label: "Photos" },
         { href: "/body/recap", label: "Monthly" },
         { href: "/body/vitals", label: "Vitals" },

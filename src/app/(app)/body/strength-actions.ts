@@ -59,6 +59,7 @@ export async function addSets(_: LiftResult | null, form: FormData): Promise<Lif
     return { error: errorMessage(e) };
   }
   refreshModule("/body");
+  refreshModule("/fitness");
   return { ok: true, message: sets === 1 ? "Set logged." : `${sets} sets logged.`, record };
 }
 
@@ -67,6 +68,7 @@ export async function deleteSet(id: string): Promise<ActionResult> {
   const { data: rows, error } = await session.supabase.from("strength_sets").delete().eq("id", id).eq("owner_id", session.userId).select("id");
   if (error || !rows?.length) return { error: "Couldn't delete it. It may already be gone: refresh the page." };
   refreshModule("/body");
+  refreshModule("/fitness");
   return { ok: true };
 }
 
@@ -83,6 +85,7 @@ export async function repeatSession(ownerId: string, fromDate: string, onDate: s
     const { error } = await session.supabase.from("strength_sets").insert(rows.map((r) => ({ exercise: r.exercise, muscle: r.muscle, weight_kg: r.weight_kg, reps: r.reps, rpe: r.rpe, performed_on: onDate, owner_id: ownerId, household_id: session.household.id })));
     if (error) return { error: "Couldn't save the sets." };
     refreshModule("/body");
+  refreshModule("/fitness");
     return { ok: true, message: `${rows.length} sets logged.` };
   } catch (e) {
     return { error: errorMessage(e) };
@@ -103,6 +106,7 @@ export async function addSetLike(setId: string, onDate: string, addKg = 0): Prom
     const { error } = await session.supabase.from("strength_sets").insert({ exercise: r.exercise, muscle: r.muscle, weight_kg: kg, reps: r.reps, performed_on: onDate, owner_id: r.owner_id, household_id: session.household.id });
     if (error) return { error: "Couldn't save the set." };
     refreshModule("/body");
+  refreshModule("/fitness");
     return { ok: true, message: `${r.exercise}${kg ? ` ${kg} kg` : ""} × ${r.reps} logged.`, record: recordOf(prev, r.exercise, r.muscle as Muscle, kg, r.reps) };
   } catch (e) {
     return { error: errorMessage(e) };

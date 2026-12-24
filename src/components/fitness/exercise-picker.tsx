@@ -26,10 +26,29 @@ const EQUIPMENT: Equipment[] = ["barbell", "dumbbell", "kettlebell", "machine", 
 const STATUS_TONE: Record<Recency[Muscle]["status"], string> = { recovering: "bg-lilac text-lilac-ink", ready: "bg-accent-soft text-fg", due: "bg-yellow text-yellow-ink", never: "bg-surface-2 text-fg-muted" };
 const PAGE = 48;
 
-/** "Log new sets": opens the exercise library (browse, by muscle, one exercise with its variations) in a sheet. */
-export function ExercisePicker({ ownerId, today, recent, recency, history, label }: { ownerId: string; today: string; recent: string[]; recency: Recency; history: History; label: string }) {
+export type ExerciseContext = { recent: string[]; recency: Recency; history: History };
+
+/** "Log new sets": the exercise library in a sheet. */
+export function ExercisePicker({ ownerId, today, recent, recency, history, label }: { ownerId: string; today: string; label: string } & ExerciseContext) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [key, setKey] = useState(0);
+  return (
+    <>
+      <AddButton label={label} onClick={() => { setKey((k) => k + 1); setOpen(true); }} />
+      <Sheet open={open} onClose={() => setOpen(false)} title={t("Log an exercise")}>
+        <ExerciseBrowser key={key} ownerId={ownerId} today={today} recent={recent} recency={recency} history={history} />
+      </Sheet>
+    </>
+  );
+}
+
+/**
+ * The exercise library: browse (search, where, muscle, equipment), by muscle (last trained, sets this week,
+ * recovering / ready / due), and one exercise with its variations and logging. In the Strength sheet and in Log.
+ */
+export function ExerciseBrowser({ ownerId, today, recent, recency, history }: { ownerId: string; today: string } & ExerciseContext) {
+  const t = useT();
   const [view, setView] = useState<"browse" | "muscles" | "custom" | string>("browse");
   const [q, setQ] = useState("");
   const [setting, setSetting] = useState<Setting | null>(null);
@@ -64,8 +83,6 @@ export function ExercisePicker({ ownerId, today, recent, recency, history, label
 
   return (
     <>
-      <AddButton label={label} onClick={() => { reset(); setOpen(true); }} />
-      <Sheet open={open} onClose={() => setOpen(false)} title={detail ? t("Log an exercise") : view === "custom" ? t("Your own exercise") : t("Pick an exercise")}>
         {detail ? (
           <ExerciseDetail key={detail.id} e={detail} ownerId={ownerId} today={today} history={hist(detail)} recency={recency} onBack={reset} onPick={(id) => setView(id)} />
         ) : view === "custom" ? (
@@ -162,7 +179,6 @@ export function ExercisePicker({ ownerId, today, recent, recency, history, label
             <button type="button" onClick={() => setView("custom")} className="w-full rounded-2xl border border-dashed border-border px-4 py-3 text-left text-[14px] text-fg-muted hover:bg-surface">{t("Not in the list? Add your own exercise")}</button>
           </div>
         )}
-      </Sheet>
     </>
   );
 }

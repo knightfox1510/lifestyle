@@ -77,7 +77,7 @@ test("water: undo really removes it", async ({ page }) => {
 });
 
 test("strength: log sets and see the body map", async ({ page }) => {
-  await page.goto("/body/strength");
+  await page.goto("/fitness/strength");
   await openSetForm(page);
   await page.getByLabel("Exercise", { exact: true }).fill("Bench press");
   await page.getByLabel("Weight (kg)", { exact: true }).fill("50");
@@ -89,7 +89,7 @@ test("strength: log sets and see the body map", async ({ page }) => {
 });
 
 test("a quick delete that can't reach the server says so", async ({ page, context }) => {
-  await page.goto("/body/strength");
+  await page.goto("/fitness/strength");
   await openSetForm(page);
   await page.getByLabel("Exercise", { exact: true }).fill("Plank");
   await page.getByLabel("Reps", { exact: true }).fill("1");
@@ -105,7 +105,7 @@ test("a quick delete that can't reach the server says so", async ({ page, contex
 
 test("strength: beating your best shows a new record", async ({ page }) => {
   const name = `E2E press ${Date.now()}`;
-  await page.goto("/body/strength");
+  await page.goto("/fitness/strength");
   await openSetForm(page);
   const log = async (kg: string) => {
     await page.getByLabel("Exercise", { exact: true }).fill(name);
@@ -156,7 +156,7 @@ test("shortcuts: the voice log page and the weigh-in anchor open", async ({ page
 
 // The exercise library: find a lift by its nickname, see its variations, log it, and the muscle shows as just trained.
 test("strength: pick from the exercise library and log it", async ({ page }) => {
-  await page.goto("/body/strength");
+  await page.goto("/fitness/strength");
   await expect(async () => {
     await page.getByRole("button", { name: "Log new sets" }).click();
     await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1000 });
@@ -174,4 +174,23 @@ test("strength: pick from the exercise library and log it", async ({ page }) => 
   await sheet.getByRole("button", { name: "All exercises" }).click();
   await sheet.getByRole("tab", { name: "By muscle" }).click();
   await expect(sheet.getByRole("button", { name: /Shoulders.*Recovering/ })).toBeVisible();
+});
+
+// Log → Exercise is the same library as Workouts → Strength, and Body's old Strength link lands there.
+test("log: Exercise opens the exercise library; the old Strength address goes to Workouts", async ({ page }) => {
+  await page.goto("/body/strength");
+  await expect(page).toHaveURL(/\/fitness\/strength$/);
+  await page.goto("/");
+  await expect(async () => {
+    await page.getByRole("button", { name: "Log", exact: true }).first().click();
+    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15000 });
+  const sheet = page.getByRole("dialog");
+  const more = sheet.getByRole("button", { name: /^More/ });
+  if (await more.isVisible()) await more.click();
+  await sheet.getByRole("button", { name: /^Exercise/ }).first().click();
+  await sheet.getByLabel("Search exercises").fill("deadlift");
+  await sheet.getByRole("button", { name: /^Romanian deadlift/ }).click();
+  await expect(sheet.getByRole("img", { name: /Romanian deadlift: Start/ })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Log sets" })).toBeVisible();
 });
