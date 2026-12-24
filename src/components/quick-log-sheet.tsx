@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Droplet, Pill, Scale, Smile, Utensils, X, Toilet, Dumbbell, Footprints, ListTodo, ShoppingBasket, Sparkles, Brush, PiggyBank, StickyNote, Camera, ChevronDown } from "lucide-react";
+import { ArrowLeft, Check, Droplet, Pill, Scale, Smile, Utensils, X, Toilet, Dumbbell, Footprints, Wine, ListTodo, ShoppingBasket, Sparkles, Brush, PiggyBank, StickyNote, Camera, ChevronDown } from "lucide-react";
 import { ExtraStepView, type ExtraStep } from "@/components/quick-extras";
 import { RecordMomentHost } from "@/components/body/record-moment";
 import { rankTiles, recordUse, type Usage } from "@/modules/quick";
@@ -22,7 +22,7 @@ import { inferDetail, inferKind } from "@/lib/feedback-kind";
 
 export type QuickLogConfig = {
   ownerId: string; medicines: boolean; supplements?: boolean; bladder: boolean; body: boolean; checkin: boolean; food: boolean;
-  fitness?: boolean; goals?: boolean; groceries?: boolean; habits?: boolean; chores?: boolean; jars?: boolean;
+  fitness?: boolean; drinks?: boolean; goals?: boolean; groceries?: boolean; habits?: boolean; chores?: boolean; jars?: boolean;
 };
 type Step = null | "dose" | "water" | "food" | "bladder" | "weight" | "check" | ExtraStep;
 
@@ -104,6 +104,7 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
     { key: "check" as const, on: config.checkin, label: t("Check-in"), Icon: Smile, tint: "text-cat-check" },
     { key: "lift" as const, on: Boolean(config.fitness), label: t("Exercise"), Icon: Dumbbell, tint: "text-blue" },
     { key: "workout" as const, on: Boolean(config.fitness), label: t("Workout"), Icon: Footprints, tint: "text-sun" },
+    { key: "drinks" as const, on: Boolean(config.drinks), label: t("Drinks"), Icon: Wine, tint: "text-cat-food" },
     { key: "task" as const, on: Boolean(config.goals), label: t("Task"), Icon: ListTodo, tint: "text-fg" },
     { key: "grocery" as const, on: Boolean(config.groceries), label: t("Grocery"), Icon: ShoppingBasket, tint: "text-accent" },
     { key: "habit" as const, on: Boolean(config.habits), label: t("Habit"), Icon: Sparkles, tint: "text-cat-check" },
@@ -298,7 +299,7 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
           </div>
         ) : null}
 
-        {step === "lift" || step === "workout" || step === "task" || step === "grocery" || step === "habit" || step === "chore" || step === "jar" || step === "note" ? (
+        {step === "lift" || step === "workout" || step === "drinks" || step === "task" || step === "grocery" || step === "habit" || step === "chore" || step === "jar" || step === "note" ? (
           <ExtraStepView step={step} ownerId={config.ownerId} done={(m) => done(m)} />
         ) : null}
         <RecordMomentHost />

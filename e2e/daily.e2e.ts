@@ -238,3 +238,28 @@ test("drinks: private log → empty calories in Food; a drink in Food shows in t
     await page.waitForTimeout(300);
   }
 });
+
+// Log → Drinks saves to the private log (and the calories reach Food).
+test("log: Drinks tile logs a drink to the private log", async ({ page }) => {
+  await page.goto("/");
+  await expect(async () => {
+    await page.getByRole("button", { name: "Log", exact: true }).first().click();
+    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15000 });
+  const sheet = page.getByRole("dialog");
+  const more = sheet.getByRole("button", { name: /^More/ });
+  if (await more.isVisible()) await more.click();
+  await sheet.getByRole("button", { name: /^Drinks/ }).first().click();
+  await sheet.getByLabel("Search drinks").fill("kingfisher ultra");
+  await sheet.getByRole("button", { name: /^Kingfisher Ultra\b/ }).first().click();
+  await sheet.getByRole("button", { name: "Log drink" }).click();
+  await expect(sheet.getByText(/Drink logged/)).toBeVisible();
+  await page.goto("/private");
+  await expect(page.getByText("Kingfisher Ultra").first()).toBeVisible();
+  const del = page.getByRole("button", { name: "Delete entry" });
+  while (await del.count()) {
+    await del.first().click();
+    await expectToast(page, /Deleted/);
+    await page.waitForTimeout(300);
+  }
+});

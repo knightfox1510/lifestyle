@@ -17,7 +17,7 @@ export type RecentDrink = { detail: string; ml: number };
  * Pick a drink (196 types and brands, Indian and international), the measure and how many: shows grams of alcohol,
  * standard drinks and the empty calories before saving. The calories show in Food as one "Empty calories" line.
  */
-export function DrinkPicker({ date, today, recent, onDone }: { date: string; today: string; recent: RecentDrink[]; onDone: () => void }) {
+export function DrinkPicker({ date, today, recent, onDone, quiet }: { date: string; today: string; recent: RecentDrink[]; onDone: (message: string) => void; quiet?: boolean }) {
   const { toast } = useToast();
   const [pending, start] = useTransition();
   const [q, setQ] = useState("");
@@ -49,12 +49,14 @@ export function DrinkPicker({ date, today, recent, onDone }: { date: string; tod
     start(async () => {
       const r = await addPrivateEntry({ kind: "alcohol", detail: drink?.id ?? custom?.name.trim() ?? null, amount: null, occurred_on: date, notes, ml, count, mixer, abv: drink ? null : abv });
       if (r.error) return toast(r.error, { tone: "error" });
+      const summary = `${totals.standardDrinks} standard drink${totals.standardDrinks === 1 ? "" : "s"} · ${totals.kcal} kcal in Food`;
+      if (quiet) return onDone(`Drink logged · ${summary}`);
       toast(`Logged${date === today ? "" : date === addDays(today, -1) ? " for yesterday" : ` for ${date}`}`, {
         kind: "save",
         detail: `${totals.standardDrinks} standard drink${totals.standardDrinks === 1 ? "" : "s"} · ${totals.kcal} kcal in Food`,
         undo: r.id ? () => deletePrivateEntry(r.id!) : undefined,
       });
-      onDone();
+      onDone(summary);
     });
   }
 

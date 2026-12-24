@@ -8,6 +8,8 @@ import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { getExerciseContext, getQuickExtras } from "@/lib/quick-actions";
 import { ExerciseBrowser } from "@/components/fitness/exercise-picker";
+import { DrinkPicker } from "@/app/(app)/private/drink-picker";
+import { getDrinkPickerData } from "@/app/(app)/private/actions";
 import { repeatSession } from "@/app/(app)/body/strength-actions";
 import { logGoalSession } from "@/app/(app)/fitness/actions";
 import { addTask } from "@/app/(app)/plan/tasks-actions";
@@ -19,7 +21,7 @@ import { setDayNote } from "@/app/(app)/close/actions";
 import { KIND_META } from "@/modules/fitness/meta";
 import { addDays } from "@/lib/dates";
 
-export type ExtraStep = "lift" | "workout" | "task" | "grocery" | "habit" | "chore" | "jar" | "note";
+export type ExtraStep = "lift" | "workout" | "drinks" | "task" | "grocery" | "habit" | "chore" | "jar" | "note";
 type Extras = Awaited<ReturnType<typeof getQuickExtras>>;
 type Done = (message: string) => void;
 
@@ -31,14 +33,15 @@ export function ExtraStepView({ step, ownerId, done }: { step: ExtraStep; ownerI
   const [x, setX] = useState<Extras | null>(null);
   useEffect(() => {
     let alive = true;
-    if (step !== "grocery" && step !== "task" && step !== "note") getQuickExtras().then((d) => alive && setX(d));
+    if (step !== "grocery" && step !== "task" && step !== "note" && step !== "drinks") getQuickExtras().then((d) => alive && setX(d));
     return () => { alive = false; };
   }, [step]);
-  const needsData = step !== "grocery" && step !== "task" && step !== "note" && step !== "workout";
+  const needsData = step !== "grocery" && step !== "task" && step !== "note" && step !== "workout" && step !== "drinks";
   if (needsData && !x) return <div className="space-y-2"><Skeleton className="h-14" /><Skeleton className="h-14" /></div>;
   switch (step) {
     case "lift": return <Lift x={x!} ownerId={ownerId} done={done} />;
     case "workout": return <Workout ownerId={ownerId} done={done} />;
+    case "drinks": return <Drinks done={done} />;
     case "task": return <TaskStep done={done} />;
     case "grocery": return <Grocery done={done} />;
     case "habit": return <Habits x={x!} ownerId={ownerId} done={done} />;
@@ -80,6 +83,15 @@ function Lift({ x, ownerId, done }: { x: Extras; ownerId: string; done: Done }) 
       {ctx === undefined ? <Skeleton className="h-64" /> : ctx ? <ExerciseBrowser ownerId={ctx.ownerId} today={ctx.today} recent={ctx.recent} recency={ctx.recency} history={ctx.history} /> : null}
     </div>
   );
+}
+
+/** Drinks: the private log's drink picker (brands, measures, mixers). Saved to the private log; calories show in Food. */
+function Drinks({ done }: { done: Done }) {
+  const [d, setD] = useState<Awaited<ReturnType<typeof getDrinkPickerData>> | undefined>(undefined);
+  useEffect(() => { let alive = true; getDrinkPickerData().then((x) => alive && setD(x)); return () => { alive = false; }; }, []);
+  if (d === undefined) return <Skeleton className="h-64" />;
+  if (!d) return null;
+  return <DrinkPicker date={d.today} today={d.today} recent={d.recent} onDone={done} quiet />;
 }
 
 const WORKOUT_KINDS = ["walk", "run", "yoga", "cycle", "gym", "swim", "dance", "sport"] as const;
