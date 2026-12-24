@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getSession } from "@/lib/session";
 import { isAdmin } from "@/lib/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { BUCKETS, QuotaError, detailNext, listBucket } from "@/lib/ai/catalog-build";
+import { BUCKETS, QuotaError, buildKeysAvailable, detailNext, isBuildKey, listBucket, type BuildKey } from "@/lib/ai/catalog-build";
 import { resetCatalogCache } from "@/lib/nutrition/catalog";
 import { energyAddsUp } from "@/modules/nutrition/catalog-verify";
 import type { ActionResult } from "@/lib/types";
@@ -22,19 +22,33 @@ async function listedBuckets(): Promise<string[]> {
   return Array.isArray(data?.value) ? (data!.value as string[]) : [];
 }
 
-/** One step of the build: list the next group, or detail the next few items. The page calls it until done. */
-export async function catalogStep(): Promise<ActionResult & { phase?: "list" | "detail" | "done"; note?: string; left?: number; quota?: "minute" | "day" }> {
+/** The key the build uses (chosen on the page, remembered for next time). */
+export async function setCatalogKey(key: string): Promise<ActionResult> {
   try {
     const session = await admin();
+    if (!isBuildKey(key)) return { error: "Pick a key." };
+    if (!(await buildKeysAvailable(session.userId))[key]) return { error: "That key isn't set up." };
+    await createAdminClient().from("app_settings").upsert({ key: "catalog_key", value: key, updated_at: new Date().toISOString() });
+    return { ok: true };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+/** One step of the build: list the next group, or detail the next few items. The page calls it until done. */
+export async function catalogStep(source: BuildKey): Promise<ActionResult & { phase?: "list" | "detail" | "done"; note?: string; left?: number; quota?: "minute" | "day" }> {
+  try {
+    const session = await admin();
+    if (!isBuildKey(source)) return { error: "Pick a key." };
     const done = await listedBuckets();
     const next = BUCKETS.find((b) => !done.includes(b.id));
     const db = createAdminClient();
     if (next) {
-      const r = await listBucket(next.id, session.userId);
+      const r = await listBucket(next.id, session.userId, source);
       await db.from("app_settings").upsert({ key: "catalog_lists", value: [...done, next.id], updated_at: new Date().toISOString() });
       return { ok: true, phase: "list", note: `${next.label.split(" (")[0]}: ${r.added} new foods listed (${done.length + 1} of ${BUCKETS.length} groups)` };
     }
-    const r = await detailNext(session.userId);
+    const r = await detailNext(session.userId, source);
     if (!r.done) { resetCatalogCache(); revalidatePath("/admin/catalog"); return { ok: true, phase: "done", note: "All done.", left: 0 }; }
     return { ok: true, phase: "detail", note: `Checked ${r.done}: ${r.verified} verified${r.labels ? ` (${r.labels} from real labels, no AI)` : ""}, ${r.flagged} to review. ${r.left} left.`, left: r.left };
   } catch (e) {

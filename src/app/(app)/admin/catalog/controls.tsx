@@ -4,10 +4,19 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input } from "@/components/ui";
 import { useToast } from "@/components/toaster";
-import { catalogReview, catalogStep } from "./actions";
+import { catalogReview, catalogStep, setCatalogKey } from "./actions";
+import { cx } from "@/components/ui";
+import type { BuildKey } from "@/lib/ai/catalog-build";
+
+const KEY_INFO: Record<BuildKey, { name: string; what: string; missing: string }> = {
+  free: { name: "Free key", what: "GEMINI_BUILD_KEY on Google’s free tier: costs nothing, but Google’s daily limits spread the build over a few days (it pauses and tells you).", missing: "Add a free key as GEMINI_BUILD_KEY in Vercel to use this." },
+  app: { name: "App key", what: "GEMINI_API_KEY, the app’s main key: done in one go, roughly ₹100 in all, shown under AI use as “catalog_build”.", missing: "GEMINI_API_KEY isn’t set." },
+  own: { name: "My own key", what: "Your household’s own Gemini key from Settings → AI: done in one go, on your own Google bill, shown under AI use.", missing: "Add your own key in Settings → AI to use this." },
+};
 
 /** Runs the build step by step (each step is one short AI call) until everything is listed and checked. */
-export function BuildButton({ total, label, freeKey }: { total: number; label: string; freeKey: boolean }) {
+export function BuildButton({ total, label, keys, initialKey }: { total: number; label: string; keys: Record<BuildKey, boolean>; initialKey: BuildKey }) {
+  const [source, setSource] = useState<BuildKey>(initialKey);
   const router = useRouter();
   const { toast } = useToast();
   const [running, setRunning] = useState(false);
@@ -18,9 +27,9 @@ export function BuildButton({ total, label, freeKey }: { total: number; label: s
     stop.current = false;
     let fails = 0;
     while (!stop.current) {
-      const r = await catalogStep().catch((e) => ({ error: String(e) } as { error: string; quota?: "minute" | "day" }));
+      const r = await catalogStep(source).catch((e) => ({ error: String(e) } as { error: string; quota?: "minute" | "day" }));
       // Google's free tier: wait out a per-minute limit; stop for the day at the daily one.
-      if ("quota" in r && r.quota === "day") { setLog((l) => ["⏸ Google's daily limit for this key is used up. Press the button again tomorrow: it carries on where it stopped.", ...l]); break; }
+      if ("quota" in r && r.quota === "day") { setLog((l) => ["⏸ Google's daily limit for this key is used up. Press the button again tomorrow, or pick another key above and carry on now: it picks up where it stopped.", ...l]); break; }
       if ("quota" in r && r.quota === "minute") {
         setLog((l) => ["⏳ Google's per-minute limit: waiting a minute…", ...l].slice(0, 30));
         for (let s = 0; s < 65 && !stop.current; s++) await new Promise((res) => setTimeout(res, 1000));
@@ -42,13 +51,36 @@ export function BuildButton({ total, label, freeKey }: { total: number; label: s
     setRunning(false);
     router.refresh();
   }
+  const choose = async (k: BuildKey) => {
+    const before = source;
+    setSource(k);
+    const r = await setCatalogKey(k);
+    if (r.error) { toast(r.error, { tone: "error" }); setSource(before); }
+  };
   return (
     <div className="space-y-2">
+      {/* Which key pays: switch any time (between steps too); the build carries on where it was. */}
+      <div role="radiogroup" aria-label="Key for the build" className="grid gap-2 sm:grid-cols-3">
+        {(["free", "app", "own"] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={source === k}
+            disabled={!keys[k] || running}
+            onClick={() => choose(k)}
+            className={cx("rounded-2xl p-3 text-left text-[13px] shadow-[0_0_0_1px_var(--border)] disabled:opacity-50", source === k ? "bg-accent-soft shadow-[0_0_0_2px_var(--accent)]" : "bg-surface")}
+          >
+            <span className="block text-[14px] font-semibold">{KEY_INFO[k].name}</span>
+            <span className="mt-0.5 block text-fg-muted">{keys[k] ? KEY_INFO[k].what : KEY_INFO[k].missing}</span>
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={run} pending={running} disabled={running}>{label}</Button>
+        <Button onClick={run} pending={running} disabled={running || !keys[source]}>{label}</Button>
         {running ? <Button variant="ghost" onClick={() => { stop.current = true; }}>Stop after this step</Button> : null}
       </div>
-      <p className="text-[12px] text-fg-muted">Keep this page open while it runs; you can stop and carry on later, it picks up where it left off. About {total} foods. {freeKey ? "Using GEMINI_BUILD_KEY: on Google’s free tier this costs nothing, but Google’s daily limits spread it over a few days (it pauses and tells you)." : "Using your main Gemini key: roughly ₹100 in all, shown under AI use as “catalog_build”. To pay nothing, add a free key as GEMINI_BUILD_KEY in Vercel (only food names are sent)."} Packaged foods use real labels from Open Food Facts where they agree, with no AI.</p>
+      <p className="text-[12px] text-fg-muted">Keep this page open while it runs; you can stop and carry on later, it picks up where it left off. About {total} foods. Only food names are sent, never anyone’s data. Packaged foods use real labels from Open Food Facts where they agree, with no AI.</p>
       {log.length ? <ol className="max-h-48 space-y-0.5 overflow-y-auto rounded-xl bg-surface-2 p-2 font-mono text-[12px]">{log.map((x, i) => <li key={i}>{x}</li>)}</ol> : null}
     </div>
   );

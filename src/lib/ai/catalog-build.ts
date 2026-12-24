@@ -11,6 +11,7 @@ import { DISHES } from "@/modules/nutrition/dishes";
 import { offConsensus, verifyEntry, type Macro, type OffProduct } from "@/modules/nutrition/catalog-verify";
 import type { Nutrients } from "@/modules/nutrition/nutrients";
 import { BRAND } from "@/lib/brand";
+import { decryptSecret } from "@/lib/crypto";
 
 /** The groups the list is built from: what Indians eat at home, out, on the go and from a packet. */
 export const BUCKETS: { id: string; label: string; kind: string; count: number }[] = [
@@ -82,13 +83,38 @@ const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").re
 const slug = (s: string) => norm(s).replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, "").slice(0, 60) || `item_${Date.now()}`;
 
 /**
- * The key for the build: GEMINI_BUILD_KEY if set (a free-tier key is fine here: only food names are sent,
- * never anyone's data), else the app's key.
+ * Which Gemini key pays for the build, chosen on /admin/catalog:
+ * - "free": GEMINI_BUILD_KEY, a free-tier key (only food names are sent, never anyone's data); slower, Google's daily limits.
+ * - "app": GEMINI_API_KEY, the app's main key; fast, counted in AI use.
+ * - "own": your household's own key from Settings → AI; fast, on your own Google bill, counted in AI use.
  */
-export const usingBuildKey = () => Boolean(cleanGeminiKey(process.env.GEMINI_BUILD_KEY));
-function ai() {
-  const key = cleanGeminiKey(process.env.GEMINI_BUILD_KEY) || cleanGeminiKey(process.env.GEMINI_API_KEY);
-  if (!key) throw new Error("Neither GEMINI_BUILD_KEY nor GEMINI_API_KEY is set.");
+export const BUILD_KEYS = ["free", "app", "own"] as const;
+export type BuildKey = (typeof BUILD_KEYS)[number];
+export const isBuildKey = (v: unknown): v is BuildKey => typeof v === "string" && (BUILD_KEYS as readonly string[]).includes(v);
+
+async function householdKey(adminUserId: string): Promise<string> {
+  const db = createAdminClient();
+  const { data: p } = await db.from("profiles").select("active_household_id").eq("id", adminUserId).maybeSingle();
+  if (!p?.active_household_id) return "";
+  const { data } = await db.from("household_secrets").select("gemini_key_ciphertext").eq("household_id", p.active_household_id).maybeSingle();
+  return data?.gemini_key_ciphertext ? cleanGeminiKey(decryptSecret(data.gemini_key_ciphertext)) : "";
+}
+
+/** Which keys are set up, so the page only offers those. */
+export async function buildKeysAvailable(adminUserId: string): Promise<Record<BuildKey, boolean>> {
+  return {
+    free: Boolean(cleanGeminiKey(process.env.GEMINI_BUILD_KEY)),
+    app: Boolean(cleanGeminiKey(process.env.GEMINI_API_KEY)),
+    own: Boolean(await householdKey(adminUserId).catch(() => "")),
+  };
+}
+
+/** The default when nothing was chosen: the free key if there is one (it costs nothing), else the app's. */
+export const defaultBuildKey = (a: Record<BuildKey, boolean>): BuildKey => (a.free ? "free" : a.app ? "app" : "own");
+
+async function ai(source: BuildKey, adminUserId: string) {
+  const key = source === "free" ? cleanGeminiKey(process.env.GEMINI_BUILD_KEY) : source === "app" ? cleanGeminiKey(process.env.GEMINI_API_KEY) : await householdKey(adminUserId);
+  if (!key) throw new Error(source === "free" ? "No free key: add GEMINI_BUILD_KEY in Vercel, or pick another key." : source === "app" ? "GEMINI_API_KEY isn't set." : "Your household has no own key: add one in Settings → AI, or pick another key.");
   return new GoogleGenAI({ apiKey: key });
 }
 
@@ -103,11 +129,12 @@ export function quotaScope(e: unknown): "minute" | "day" | null {
 }
 
 /** One AI call. Lists and second estimates use Flash-Lite; ingredient breakdowns use Flash. Minimal thinking. */
-async function ask<S extends z.ZodType>(schema: S, system: string, prompt: string, adminUserId: string, tier: "lite" | "flash" = "lite"): Promise<z.infer<S>> {
+async function ask<S extends z.ZodType>(schema: S, system: string, prompt: string, adminUserId: string, tier: "lite" | "flash" = "lite", source: BuildKey = "free"): Promise<z.infer<S>> {
   const model = tier === "lite" ? MODELS.lite : MODELS.standard;
   let r;
+  const client = await ai(source, adminUserId);
   try {
-    r = await withThinkingFallback(model, "minimal", (thinking) => ai().models.generateContent({
+    r = await withThinkingFallback(model, "minimal", (thinking) => client.models.generateContent({
       model, contents: prompt,
       config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: toGeminiSchema(schema), temperature: 0.2, ...thinking, abortSignal: AbortSignal.timeout(150_000) },
     }));
@@ -116,9 +143,8 @@ async function ask<S extends z.ZodType>(schema: S, system: string, prompt: strin
     if (q) throw new QuotaError(q);
     throw e;
   }
-  // Count it in AI use (on the admin's household), so the build shows up in the costs. A separate build key
-  // isn't your bill, so it isn't counted.
-  if (usingBuildKey()) return schema.parse(clampToSchema(JSON.parse(r.text ?? "{}"), schema));
+  // Count it in AI use (on the admin's household), so the build shows up in the costs. The free key isn't a bill.
+  if (source === "free") return schema.parse(clampToSchema(JSON.parse(r.text ?? "{}"), schema));
   const u = r.usageMetadata ?? {};
   const db = createAdminClient();
   const { data: p } = await db.from("profiles").select("active_household_id").eq("id", adminUserId).maybeSingle();
@@ -129,11 +155,11 @@ async function ask<S extends z.ZodType>(schema: S, system: string, prompt: strin
 const BUILT_IN = new Set(DISHES.flatMap((d) => [norm(d.name.replace(/\(.*?\)/g, "")), ...d.name.split("/").map((x) => norm(x.replace(/\(.*?\)/g, "")))]));
 
 /** Step 1 for one group: list foods (new names only) as pending entries. */
-export async function listBucket(bucketId: string, adminUserId: string): Promise<{ added: number }> {
+export async function listBucket(bucketId: string, adminUserId: string, source: BuildKey): Promise<{ added: number }> {
   const b = BUCKETS.find((x) => x.id === bucketId);
   if (!b) throw new Error("Unknown group.");
   const db = createAdminClient();
-  const res = await ask(listSchema, "You build a food list for an Indian nutrition app. Be specific and realistic: use the names people actually type, include common Hindi/Marathi/regional spellings as aliases, give the usual portion in grams (ml for drinks). For packaged or chain items give the brand and the product as sold in India today. No duplicates, no vague entries ('snacks', 'curry').", `List about ${b.count} distinct items for: ${b.label}.`, adminUserId, "lite");
+  const res = await ask(listSchema, "You build a food list for an Indian nutrition app. Be specific and realistic: use the names people actually type, include common Hindi/Marathi/regional spellings as aliases, give the usual portion in grams (ml for drinks). For packaged or chain items give the brand and the product as sold in India today. No duplicates, no vague entries ('snacks', 'curry').", `List about ${b.count} distinct items for: ${b.label}.`, adminUserId, "lite", source);
   const { data: existing } = await db.from("food_catalog").select("key, name");
   const have = new Set([...(existing ?? []).map((e: { name: string }) => norm(e.name)), ...BUILT_IN]);
   const keys = new Set((existing ?? []).map((e: { key: string }) => e.key));
@@ -193,7 +219,7 @@ type Pending = { id: string; key: string; name: string; brand: string | null; ca
  *  - Dishes: one Flash call for an ingredient breakdown (checked against Daybeat's food data).
  *  - Anything still without a cross-check: one Flash-Lite call for a second, independent estimate.
  */
-export async function detailNext(adminUserId: string): Promise<{ done: number; verified: number; flagged: number; left: number; labels: number }> {
+export async function detailNext(adminUserId: string, source: BuildKey): Promise<{ done: number; verified: number; flagged: number; left: number; labels: number }> {
   const db = createAdminClient();
   const { data } = await db.from("food_catalog").select("id, key, name, brand, category, serving_label, serving_g, aliases, checks").eq("status", "pending").order("created_at").limit(20);
   let rows = (data ?? []) as Pending[];
@@ -231,12 +257,12 @@ export async function detailNext(adminUserId: string): Promise<{ done: number; v
   const listText = left.map((r) => `- key ${r.key}: ${r.name}${r.brand ? ` (brand ${r.brand})` : ""}; serving ${r.serving_label ?? ""} = ${r.serving_g} g`).join("\n");
   const detail = await ask(detailSchema,
     `You give nutrition for foods as eaten in India. For each item give per 100 g (100 ml for drinks) values. For home-style and restaurant dishes also give the RAW ingredients for ONE serving, in grams, each mapped to one of these staple keys when it fits (else null): ${STAPLE_LIST}. For packaged or branded products give the typical label values and leave ingredients empty. Use realistic Indian recipes and portions; count the oil and ghee actually used.`,
-    `Items:\n${listText}`, adminUserId, left.some((r) => !PACKAGED.has(r.category)) ? "flash" : "lite");
+    `Items:\n${listText}`, adminUserId, left.some((r) => !PACKAGED.has(r.category)) ? "flash" : "lite", source);
 
   // 3. A second, independent estimate only where there's no ingredient breakdown and no label.
   const needSecond = left.filter((r) => { const d = detail.items.find((x) => x.key === r.key); return (!d || d.ingredients.length < 2) && !oneLabel.has(r.key); });
   const second = needSecond.length
-    ? await ask(secondSchema, "You are a nutrition database. Give typical values per 100 g (100 ml for drinks) for each product or dish as sold or served in India. Packaged products: the label values for the Indian version.", `Items:\n${needSecond.map((r) => `- key ${r.key}: ${r.name}${r.brand ? ` (brand ${r.brand})` : ""}`).join("\n")}`, adminUserId, "lite")
+    ? await ask(secondSchema, "You are a nutrition database. Give typical values per 100 g (100 ml for drinks) for each product or dish as sold or served in India. Packaged products: the label values for the Indian version.", `Items:\n${needSecond.map((r) => `- key ${r.key}: ${r.name}${r.brand ? ` (brand ${r.brand})` : ""}`).join("\n")}`, adminUserId, "lite", source)
     : { items: [] };
 
   for (const r of left) {
