@@ -67,3 +67,15 @@ describe("muscle recency", () => {
     expect(sessionLabel(Array.from({ length: 8 }, () => ({ weight_kg: 50, reps: 8 })))).toBe("50 kg × 8, 8, 8, 8, 8 +3");
   });
 });
+
+describe("exercise pictures", () => {
+  it("every exercise has a rendered picture, and the files are there", async () => {
+    const { EXERCISE_FRAMES } = await import("@/components/fitness/exercise-images");
+    const fs = await import("node:fs");
+    for (const e of LIBRARY) {
+      const n = EXERCISE_FRAMES[e.id];
+      expect(n, e.name).toBeGreaterThanOrEqual(1);
+      for (let f = 0; f < n; f++) expect(fs.existsSync(`public/exercises/${e.id}-${f}.webp`), `${e.id}-${f}`).toBe(true);
+    }
+  });
+});
