@@ -1,4 +1,6 @@
-import { Reveal } from "@/components/reveal";
+import { ExercisePicker, type History } from "@/components/fitness/exercise-picker";
+import { exerciseHistory, muscleRecency, sessionLabel } from "@/modules/fitness/recency";
+import { findExercise } from "@/modules/fitness/library";
 import Link from "next/link";
 import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
@@ -6,7 +8,6 @@ import { addDays, dayOfWeek, todayIn } from "@/lib/dates";
 import { Card, EmptyState } from "@/components/ui";
 import { StatChips } from "@/components/blocks";
 import { BodyMap } from "@/components/body/body-map";
-import { SetForm } from "@/components/body/set-form";
 import { Spark } from "@/components/body/spark";
 import { MUSCLES, MUSCLE_LABEL, setsByMuscle, topLifts, weeklyBand, weeklyVolume, type StrengthSet } from "@/modules/body/muscles";
 import { deleteSet } from "../strength-actions";
@@ -54,6 +55,18 @@ export default async function StrengthPage() {
   const days = new Set(last4.map((s) => s.performed_on)).size;
   const under = MUSCLES.filter((m) => ["none", "low"].includes(weeklyBand(byMuscle[m] / 4)));
   const recentNames = [...new Set(rows.map((s) => s.exercise))].slice(0, 8);
+  // Per muscle: last trained, sets this week, recovering / ready / due. Per exercise: last session and best.
+  const recency = muscleRecency(rows, today);
+  const exHistory: History = {};
+  const ago = (d: string) => { const n = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${d}T12:00:00Z`)) / 86_400_000); return n === 0 ? t("today") : n === 1 ? t("yesterday") : t("{n} days ago", { n }); };
+  for (const name of new Set(rows.map((s) => s.exercise))) {
+    const h = exerciseHistory(rows, name);
+    if (!h) continue;
+    const key = findExercise(name)?.id ?? name.toLowerCase();
+    if (exHistory[key]) continue;
+    const top = h.lastSets[0];
+    exHistory[key] = { when: ago(h.lastDate), last: sessionLabel(h.lastSets), best: h.bestWeight ? `${h.bestWeight} kg` : `${h.bestReps} reps`, weight: top?.weight_kg ?? null, reps: top?.reps ?? 8 };
+  }
   const kg = (n: number) => `${Math.round(n).toLocaleString("en-IN")} kg`;
   const lastDay = rows[0]?.performed_on;
   const lastSession = lastDay ? rows.filter((s) => s.performed_on === lastDay) : [];
@@ -85,13 +98,8 @@ export default async function StrengthPage() {
       ) : null}
 
       {access === "write" ? (
-        // With past sessions, "Do it again" is the quick way; a new set is one tap away.
-        <Reveal label={t("Log new sets")} defaultOpen={!past.length}>
-          <Card tone="orange">
-            <h2 className="mb-2.5 text-[13px] font-semibold">{t("Log sets")}</h2>
-            <SetForm ownerId={ownerId} today={today} recent={recentNames} />
-          </Card>
-        </Reveal>
+        // The exercise library: browse or start from a muscle, then one exercise with its variations, and log.
+        <ExercisePicker ownerId={ownerId} today={today} recent={recentNames} recency={recency} history={exHistory} label={t("Log new sets")} />
       ) : null}
 
       <Card className="space-y-2">

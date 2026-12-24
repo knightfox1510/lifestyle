@@ -1,4 +1,5 @@
-/** Muscles, an exercise library and strength maths (sets per muscle, estimated 1RM, volume). Pure. */
+/** Muscles and strength maths (sets per muscle, estimated 1RM, volume). The lifts come from the exercise library. Pure. */
+import { LIBRARY, findExercise } from "@/modules/fitness/library";
 
 export const MUSCLES = ["chest", "shoulders", "biceps", "triceps", "forearms", "abs", "obliques", "quads", "hamstrings", "glutes", "calves", "lats", "upper_back", "lower_back", "traps"] as const;
 export type Muscle = (typeof MUSCLES)[number];
@@ -9,48 +10,13 @@ export const MUSCLE_LABEL: Record<Muscle, string> = {
   quads: "Quads", hamstrings: "Hamstrings", glutes: "Glutes", calves: "Calves", lats: "Lats", upper_back: "Upper back", lower_back: "Lower back", traps: "Traps",
 };
 
-/** Common lifts: the main muscle and the ones that help (counted as half a set). */
-export const EXERCISES: { name: string; muscle: Muscle; helpers: Muscle[] }[] = [
-  { name: "Back squat", muscle: "quads", helpers: ["glutes", "hamstrings", "lower_back"] },
-  { name: "Front squat", muscle: "quads", helpers: ["glutes", "abs"] },
-  { name: "Goblet squat", muscle: "quads", helpers: ["glutes"] },
-  { name: "Leg press", muscle: "quads", helpers: ["glutes"] },
-  { name: "Lunge", muscle: "quads", helpers: ["glutes", "hamstrings"] },
-  { name: "Bulgarian split squat", muscle: "quads", helpers: ["glutes"] },
-  { name: "Leg extension", muscle: "quads", helpers: [] },
-  { name: "Deadlift", muscle: "hamstrings", helpers: ["glutes", "lower_back", "traps", "forearms"] },
-  { name: "Romanian deadlift", muscle: "hamstrings", helpers: ["glutes", "lower_back"] },
-  { name: "Leg curl", muscle: "hamstrings", helpers: [] },
-  { name: "Hip thrust", muscle: "glutes", helpers: ["hamstrings"] },
-  { name: "Glute bridge", muscle: "glutes", helpers: ["hamstrings"] },
-  { name: "Calf raise", muscle: "calves", helpers: [] },
-  { name: "Bench press", muscle: "chest", helpers: ["triceps", "shoulders"] },
-  { name: "Incline dumbbell press", muscle: "chest", helpers: ["shoulders", "triceps"] },
-  { name: "Push-up", muscle: "chest", helpers: ["triceps", "shoulders", "abs"] },
-  { name: "Chest fly", muscle: "chest", helpers: [] },
-  { name: "Dip", muscle: "triceps", helpers: ["chest", "shoulders"] },
-  { name: "Overhead press", muscle: "shoulders", helpers: ["triceps", "traps"] },
-  { name: "Lateral raise", muscle: "shoulders", helpers: [] },
-  { name: "Face pull", muscle: "shoulders", helpers: ["upper_back", "traps"] },
-  { name: "Pull-up", muscle: "lats", helpers: ["biceps", "upper_back", "forearms"] },
-  { name: "Lat pulldown", muscle: "lats", helpers: ["biceps", "upper_back"] },
-  { name: "Barbell row", muscle: "upper_back", helpers: ["lats", "biceps", "lower_back"] },
-  { name: "Seated cable row", muscle: "upper_back", helpers: ["lats", "biceps"] },
-  { name: "Dumbbell row", muscle: "lats", helpers: ["upper_back", "biceps"] },
-  { name: "Shrug", muscle: "traps", helpers: ["forearms"] },
-  { name: "Back extension", muscle: "lower_back", helpers: ["glutes", "hamstrings"] },
-  { name: "Bicep curl", muscle: "biceps", helpers: ["forearms"] },
-  { name: "Hammer curl", muscle: "biceps", helpers: ["forearms"] },
-  { name: "Tricep pushdown", muscle: "triceps", helpers: [] },
-  { name: "Skull crusher", muscle: "triceps", helpers: [] },
-  { name: "Plank", muscle: "abs", helpers: ["obliques"] },
-  { name: "Hanging leg raise", muscle: "abs", helpers: ["obliques", "forearms"] },
-  { name: "Cable crunch", muscle: "abs", helpers: [] },
-  { name: "Russian twist", muscle: "obliques", helpers: ["abs"] },
-  { name: "Farmer carry", muscle: "forearms", helpers: ["traps", "abs"] },
-];
-const BY_NAME = new Map(EXERCISES.map((e) => [e.name.toLowerCase(), e]));
-export const exerciseInfo = (name: string) => BY_NAME.get(name.trim().toLowerCase()) ?? null;
+/** Every lift in the exercise library (sets of reps): the main muscle and the ones that help (counted as half a set). */
+export const EXERCISES: { name: string; muscle: Muscle; helpers: Muscle[] }[] = LIBRARY.filter((e) => e.unit === "reps").map((e) => ({ name: e.name, muscle: e.muscle, helpers: e.helpers }));
+/** The lift for a typed or logged name: the library's name or any alias (OHP, RDL, Pushup…). */
+export const exerciseInfo = (name: string) => {
+  const e = findExercise(name);
+  return e ? { name: e.name, muscle: e.muscle, helpers: e.helpers } : null;
+};
 
 export type StrengthSet = { performed_on: string; exercise: string; muscle: Muscle; weight_kg: number | null; reps: number };
 
