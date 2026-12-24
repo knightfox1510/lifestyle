@@ -1,4 +1,5 @@
 import { addDays } from "@/lib/dates";
+import { DRINK_BY_ID, KIND_ICON, alcoholFromCalories, drinkInText } from "@/modules/alcohol/drinks";
 
 export const PRIVATE_KINDS = ["alcohol", "intimacy", "solo", "smoking", "cannabis", "other"] as const;
 export type PrivateKind = (typeof PRIVATE_KINDS)[number];
@@ -12,6 +13,14 @@ export type PrivateLog = {
   occurred_on: string;
   notes: string | null;
   created_at: string;
+  /** Measured drinks: total volume, strength, grams of alcohol, empty kcal and mixer. Older entries have none. */
+  volume_ml?: number | null;
+  abv?: number | null;
+  alcohol_g?: number | null;
+  kcal?: number | null;
+  mixer?: string | null;
+  /** A drink logged in Food (not saved here): counted in the log, marked "From Food". */
+  fromFood?: boolean;
 };
 
 /**
@@ -49,7 +58,30 @@ export const PRIVATE_META: Record<PrivateKind, { label: string; icon: string; de
   other: { label: "Other", icon: "📝", details: [] },
 };
 
-export const detailLabel = (kind: PrivateKind, detail: string | null) => (detail ? PRIVATE_META[kind].details.find((d) => d.key === detail)?.label ?? detail : null);
+export const detailLabel = (kind: PrivateKind, detail: string | null) =>
+  detail ? (kind === "alcohol" ? DRINK_BY_ID.get(detail)?.name : undefined) ?? PRIVATE_META[kind].details.find((d) => d.key === detail)?.label ?? detail : null;
+
+/** The icon for an entry: a drink's own (🍺, 🥃…) when it's one from the drinks list. */
+export const entryIcon = (l: Pick<PrivateLog, "kind" | "detail">) => (l.kind === "alcohol" && l.detail && DRINK_BY_ID.get(l.detail) ? KIND_ICON[DRINK_BY_ID.get(l.detail)!.kind] : PRIVATE_META[l.kind].icon);
+
+/** Grams of alcohol in an entry: measured, else 10 g per standard drink. */
+export const alcoholGramsOf = (l: Pick<PrivateLog, "kind" | "detail" | "amount" | "alcohol_g">) => (l.kind !== "alcohol" ? 0 : l.alcohol_g != null ? Number(l.alcohol_g) : drinksOf(l) * 10);
+
+/**
+ * Drinks logged in Food ("2 Kingfisher Strong", "glass of red wine"): counted in the private log too, from their
+ * calories, so someone who tracks drinks in Food still sees standard drinks and alcohol-free days here.
+ */
+export function drinksFromFood(entries: { id: string; description: string; calories: number | null; day: string; created_at: string }[], ownerId: string): PrivateLog[] {
+  const out: PrivateLog[] = [];
+  for (const e of entries) {
+    const d = drinkInText(e.description);
+    if (!d || !e.calories || d.abv < 1) continue;
+    const g = alcoholFromCalories(d, e.calories);
+    if (g <= 0) continue;
+    out.push({ id: `food-${e.id}`, owner_id: ownerId, kind: "alcohol", detail: d.id, amount: Math.max(0.1, Math.round(g) / 10), occurred_on: e.day, notes: e.description, created_at: e.created_at, alcohol_g: g, kcal: e.calories, fromFood: true });
+  }
+  return out;
+}
 
 /** Standard drinks for a logged drink: the amount if given, else the serving's usual count. */
 export const drinksOf = (l: Pick<PrivateLog, "kind" | "detail" | "amount">) =>

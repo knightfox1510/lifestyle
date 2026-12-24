@@ -1,8 +1,10 @@
 import { getSession } from "@/lib/session";
 import { addDays, shortDate, shortDay, todayIn } from "@/lib/dates";
-import { Card, EmptyState } from "@/components/ui";
+import { Card, EmptyState, cx } from "@/components/ui";
 import { ColumnChart } from "@/components/charts";
-import { PRIVATE_META, detailLabel, drinksOf, drinksPerWeek, summarise, type PrivateLog } from "@/modules/private-log/meta";
+import { PRIVATE_META, alcoholGramsOf, detailLabel, drinksFromFood, drinksOf, drinksPerWeek, entryIcon, summarise, type PrivateLog } from "@/modules/private-log/meta";
+import { alcoholEffects, weekBand } from "@/modules/alcohol/effects";
+import { localDate } from "@/lib/dates";
 import { weekStartOf } from "@/modules/fitness/goals";
 import { AlcoholAiToggle, DeleteEntry, QuickLog } from "./quick-log";
 import { Badge } from "@/components/ui";
@@ -44,7 +46,7 @@ export default async function PrivatePage() {
   const monday = weekStartOf(today);
   const { data, error } = await session.supabase
     .from("private_logs")
-    .select("id, owner_id, kind, detail, amount, occurred_on, notes, created_at")
+    .select("id, owner_id, kind, detail, amount, occurred_on, notes, created_at, volume_ml, abv, alcohol_g, kcal, mixer")
     .eq("owner_id", ownerId)
     .gte("occurred_on", addDays(monday, -77))
     .order("occurred_on", { ascending: false })
@@ -52,7 +54,39 @@ export default async function PrivatePage() {
   if (error) {
     return <Card><p className="text-sm">The private log needs the latest database update: run <code>supabase/setup/update-existing-database.sql</code> in the Supabase SQL Editor.</p></Card>;
   }
-  const logs = (data ?? []) as PrivateLog[];
+  const tz = session.profile.timezone;
+  const can = (m: string) => session.isModuleEnabled(m) && session.accessTo(m, ownerId) !== "none";
+  const none = Promise.resolve({ data: null });
+  const [food, weight, meds, lifts, workouts] = await Promise.all([
+    // Drinks logged in Food count here too (marked "From Food"); only with access to that food diary.
+    can("food_diary") ? session.supabase.from("food_entries").select("id, description, calories, eaten_at, created_at").eq("owner_id", ownerId).gte("eaten_at", `${addDays(monday, -78)}T00:00:00Z`).order("eaten_at", { ascending: false }).limit(3000) : none,
+    isSelf && can("body_recomp") ? session.supabase.from("body_metrics").select("weight_kg").eq("owner_id", ownerId).not("weight_kg", "is", null).order("measured_at", { ascending: false }).limit(1).maybeSingle() : none,
+    isSelf && can("medicines") ? session.supabase.from("medicines").select("name").eq("owner_id", ownerId).eq("active", true) : none,
+    isSelf && can("fitness") ? session.supabase.from("strength_sets").select("performed_on").eq("owner_id", ownerId).gte("performed_on", addDays(today, -1)).limit(1) : none,
+    isSelf && can("fitness") ? session.supabase.from("workout_logs").select("performed_on").eq("owner_id", ownerId).gte("performed_on", addDays(today, -1)).limit(1) : none,
+  ]);
+  const fromFood = drinksFromFood(((food.data ?? []) as { id: string; description: string; calories: number | null; eaten_at: string; created_at: string }[]).map((f) => ({ ...f, day: localDate(f.eaten_at, tz) })).filter((f) => f.day >= addDays(monday, -77)), ownerId);
+  const logs = [...((data ?? []) as PrivateLog[]), ...fromFood].sort((a, b) => (a.occurred_on === b.occurred_on ? b.created_at.localeCompare(a.created_at) : b.occurred_on.localeCompare(a.occurred_on)));
+  // Today's drinks and what they mean for the rest of the day; the week against low-risk guidance.
+  const drinksOn = (d: string) => logs.filter((l) => l.kind === "alcohol" && l.occurred_on === d);
+  const todayG = Math.round(drinksOn(today).reduce((a, l) => a + alcoholGramsOf(l), 0));
+  const todayKcal = drinksOn(today).filter((l) => !l.fromFood).reduce((a, l) => a + Number(l.kcal ?? 0), 0);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).filter((d) => d <= today);
+  const dayG = weekDays.map((d) => drinksOn(d).reduce((a, l) => a + alcoholGramsOf(l), 0));
+  const weekG = Math.round(dayG.reduce((a, g) => a + g, 0));
+  const band = weekBand(weekG, Math.max(0, ...dayG));
+  const weekKcal = logs.filter((l) => l.kind === "alcohol" && l.occurred_on >= monday).reduce((a, l) => a + Number(l.kcal ?? 0), 0);
+  const effects = isSelf ? alcoholEffects({
+    todayG,
+    todayKcal,
+    weightKg: (weight.data as { weight_kg: number } | null)?.weight_kg ?? null,
+    medicines: ((meds.data ?? []) as { name: string }[]),
+    trainedRecently: Boolean((lifts.data as unknown[] | null)?.length || (workouts.data as unknown[] | null)?.length),
+    bladderOn: session.isModuleEnabled("bladder_diary"),
+    sleepTracked: session.isModuleEnabled("wearables"),
+  }).filter((n) => n.key !== "food" || todayKcal > 0) : [];
+  const fill = (text: string, vars?: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k) => String(vars?.[k] ?? ""));
+  const recentDrinks = ((data ?? []) as PrivateLog[]).filter((l) => l.kind === "alcohol" && l.detail && l.volume_ml).map((l) => ({ detail: l.detail!, ml: Number(l.volume_ml) })).filter((r, i, a) => a.findIndex((x) => x.detail === r.detail) === i).slice(0, 4);
   const week = summarise(logs, monday, today);
   const month = summarise(logs, addDays(today, -29), today);
   const drinks = drinksPerWeek(logs, monday, 12);
@@ -66,10 +100,29 @@ export default async function PrivatePage() {
     <div className="space-y-4">
       {isSelf ? (
         <Card>
-          <QuickLog today={today} />
+          <QuickLog today={today} recentDrinks={recentDrinks} />
         </Card>
       ) : null}
 
+      {effects.length ? (
+        <Card className="space-y-2 !p-4" aria-label="What today's drinks mean">
+          <p className="text-sm font-semibold">Today: {todayG} g alcohol, about {Math.round(todayG) / 10} standard drinks</p>
+          <ul className="space-y-1.5">
+            {effects.map((n) => (
+              <li key={n.key} className={cx("rounded-xl px-3 py-2 text-sm", n.tone === "danger" ? "bg-danger/10 text-danger" : n.tone === "warn" ? "bg-warn/10" : "bg-surface-2/60")}>{fill(n.text, n.vars)}</li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+      {weekG > 0 ? (
+        <Card className="space-y-1 !p-4">
+          <p className="text-sm font-semibold">This week: {weekG} g alcohol{weekKcal ? ` · ${weekKcal.toLocaleString("en-IN")} empty kcal` : ""}</p>
+          <p className="text-xs text-fg-muted">
+            {band === "over_week" ? "Over 10 standard drinks (100 g) this week: above the low-risk limit. " : band === "over_day" ? "One day went over 4 standard drinks (40 g): heavy drinking days do the most harm. " : "Within low-risk limits (up to 10 standard drinks a week, no more than 4 on any day). "}
+            No amount is risk-free; more alcohol-free days help sleep, weight and blood pressure.
+          </p>
+        </Card>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <Totals title="This week" s={week} />
         <Totals title="Last 30 days" s={month} />
@@ -115,14 +168,15 @@ export default async function PrivatePage() {
               <ul className="space-y-1">
                 {recent.filter((l) => l.occurred_on === d).map((l) => (
                   <li key={l.id} className="flex items-center gap-2 text-sm">
-                    <span aria-hidden>{PRIVATE_META[l.kind].icon}</span>
+                    <span aria-hidden>{entryIcon(l)}</span>
                     <span className="min-w-0 flex-1 truncate">
                       {l.kind === "other" ? l.detail : PRIVATE_META[l.kind].label}
                       {l.kind !== "other" && l.detail ? <span className="text-fg-muted"> · {detailLabel(l.kind, l.detail)}</span> : null}
-                      {l.kind === "alcohol" ? <span className="text-fg-muted"> · {drinksOf(l)} drinks</span> : l.amount ? <span className="text-fg-muted"> · {Number(l.amount)}</span> : null}
+                      {l.kind === "alcohol" ? <span className="text-fg-muted"> · {l.volume_ml ? `${Number(l.volume_ml)} ml · ` : ""}{drinksOf(l)} drinks{l.kcal ? ` · ${l.kcal} kcal` : ""}</span> : l.amount ? <span className="text-fg-muted"> · {Number(l.amount)}</span> : null}
+                      {l.fromFood ? <Badge tone="neutral">From Food</Badge> : null}
                       {l.notes ? <span className="block truncate text-xs text-fg-muted">{l.notes}</span> : null}
                     </span>
-                    {isSelf ? <DeleteEntry id={l.id} /> : null}
+                    {isSelf && !l.fromFood ? <DeleteEntry id={l.id} /> : null}
                   </li>
                 ))}
               </ul>

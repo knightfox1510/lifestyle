@@ -69,6 +69,9 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
     medicalOn ? session.supabase.from("lab_results").select("marker, value, unit, flag, test_date").eq("owner_id", ownerId).neq("flag", "normal").order("test_date", { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
     supplementNutrientsByDay(session, ownerId, date, date),
   ]);
+  // Drinks from the private log: only their calories, as one line with no name or nutrients (the rows stay private).
+  const { data: emptyRows } = await session.supabase.rpc("private_empty_kcal", { p_owner: ownerId, p_from: date, p_to: date });
+  const emptyKcal = Number(((emptyRows ?? []) as { day: string; kcal: number }[])[0]?.kcal ?? 0);
   const templates = (tplRows ?? []) as { id: string; name: string; meal: Meal | null; items: { description: string; quantity: string | null; calories: number | null }[] }[];
   const otherEntries = ((otherRows ?? []) as Pick<FoodEntry, "id" | "owner_id" | "eaten_at" | "meal" | "description" | "quantity" | "calories">[]).filter((x) => localDate(x.eaten_at, tz) === date);
   const restaurantPlaces = (rp.data ?? []) as { id: string; name: string }[];
@@ -84,7 +87,7 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
   const supp = suppByDay[date] ?? {};
   const foodTot = totals(entries);
   // Protein/calories from supplements (e.g. whey) count towards the day too.
-  const tot = { ...foodTot, calories: foodTot.calories + Math.round(supp.calories ?? 0), protein_g: Math.round((foodTot.protein_g + (supp.protein_g ?? 0)) * 10) / 10 };
+  const tot = { ...foodTot, calories: foodTot.calories + Math.round(supp.calories ?? 0) + emptyKcal, protein_g: Math.round((foodTot.protein_g + (supp.protein_g ?? 0)) * 10) / 10 };
   const dayNutrients = sum(entries.map((x) => fromEntry({ ...x, micros: x.micros ?? {} })));
   const targets = dailyTargets((mp as { sex: "female" | "male" | "other" | null } | null)?.sex ?? null, goals?.calories ?? null);
   const labLinks = labNutrientLinks((labRows ?? []) as Pick<LabResult, "marker" | "value" | "unit" | "flag" | "test_date">[]);
@@ -338,6 +341,18 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
           </Card>
         );
       })}
+
+      {emptyKcal > 0 ? (
+        <Card className="flex items-center gap-3 !p-4">
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 text-lg">○</span>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-semibold leading-tight">{t("Empty calories")}</h2>
+            <p className="text-[12px] text-fg-muted">{isOwner ? t("From your private log: energy with no nutrients. Details stay there.") : t("Energy with no nutrients.")}</p>
+          </div>
+          <span className="font-semibold tabular-nums">{emptyKcal.toLocaleString("en-IN")} kcal</span>
+          {isOwner ? <Link href="/private" className="text-[13px] font-medium text-accent">{t("Open")}</Link> : null}
+        </Card>
+      ) : null}
 
       {entries.length || Object.keys(supp).length ? (
         <Card>

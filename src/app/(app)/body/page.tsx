@@ -85,9 +85,12 @@ export default async function BodyPage() {
   const entries = ((food.data ?? []) as Pick<FoodEntry, "eaten_at" | "calories" | "protein_g" | "carbs_g" | "fat_g" | "fiber_g">[]);
   const weekStart = (d: string) => addDays(d, -((dayOfWeek(d) + 6) % 7));
   const weeks = Array.from({ length: 6 }, (_, i) => addDays(weekStart(today), -7 * (5 - i)));
+  // Drinks' empty calories (private log, number only) count towards intake too.
+  const { data: emptyRows } = foodVisible ? await session.supabase.rpc("private_empty_kcal", { p_owner: ownerId, p_from: weeks[0], p_to: today }) : { data: [] };
+  const emptyKcal = new Map(((emptyRows ?? []) as { day: string; kcal: number }[]).map((r) => [r.day, Number(r.kcal)]));
   const weekRows = weeks.map((ws) => {
     const days = lastNDays(addDays(ws, 6), 7).filter((d) => d <= today);
-    const dayTotals = days.map((d) => totals(entries.filter((e) => localDate(e.eaten_at, tz) === d)).calories).filter((c) => c > 0);
+    const dayTotals = days.map((d) => totals(entries.filter((e) => localDate(e.eaten_at, tz) === d)).calories + (emptyKcal.get(d) ?? 0)).filter((c) => c > 0);
     const w = daily.filter((x) => x.date >= ws && x.date <= addDays(ws, 6)).map((x) => x.value);
     return {
       ws,

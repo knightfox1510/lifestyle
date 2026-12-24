@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drinksOf, drinksPerWeek, summarise } from "./meta";
+import { drinksFromFood, drinksOf, drinksPerWeek, summarise } from "./meta";
 
 const row = (occurred_on: string, kind: "alcohol" | "intimacy" | "smoking", detail: string | null = null, amount: number | null = null) => ({ occurred_on, kind, detail, amount });
 
@@ -23,5 +23,19 @@ describe("private log", () => {
   it("totals drinks per week", () => {
     const w = drinksPerWeek([row("2026-10-27", "alcohol", "wine"), row("2026-11-03", "alcohol", "spirits")], "2026-11-02", 2);
     expect(w).toEqual([{ week: "2026-10-26", drinks: 1.5 }, { week: "2026-11-02", drinks: 1 }]);
+  });
+});
+
+describe("drinks from Food", () => {
+  it("counts drinks logged in Food, from their calories, and ignores food", () => {
+    const rows = drinksFromFood([
+      { id: "a", description: "Kingfisher Strong 650 ml", calories: 410, day: "2026-11-02", created_at: "x" },
+      { id: "b", description: "Dal tadka", calories: 220, day: "2026-11-02", created_at: "x" },
+      { id: "c", description: "Heineken 0.0", calories: 70, day: "2026-11-02", created_at: "x" },
+    ], "me");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: "food-a", detail: "kingfisher_strong", fromFood: true });
+    expect(rows[0].alcohol_g).toBeCloseTo(41, 0);
+    expect(drinksOf(rows[0])).toBeCloseTo(4.1, 1);
   });
 });
