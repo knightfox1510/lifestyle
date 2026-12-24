@@ -12,7 +12,7 @@ const BAND_FILL = {
   low: "color-mix(in oklab, var(--lilac) 50%, var(--bm-muscle))",
   some: "var(--lilac)",
   good: "var(--green)",
-  high: "var(--orange)",
+  high: "var(--blue)",
 } as const;
 const BAND_LABEL = { none: "Not trained", low: "A little", some: "Some", good: "Growth zone", high: "A lot" } as const;
 const BODY = outline();
@@ -25,7 +25,7 @@ function readColors(): Body3DColors {
   const mix = (a: string, b: string, t: number) => "#" + hex(a).map((c, i) => Math.round(c * t + hex(b)[i] * (1 - t)).toString(16).padStart(2, "0")).join("");
   const muscle = v("--bm-muscle", "#e2d3b6");
   const lilac = v("--lilac", "#b9a4e4");
-  return { skin: v("--bm-skin", "#f1e6d0"), muscle, line: v("--bm-line", "#14120f"), low: mix(lilac, muscle, 0.5), some: lilac, good: v("--green", "#1f7a63"), high: v("--orange", "#eb6834"), pick: v("--yellow", "#f6c453") };
+  return { skin: v("--bm-skin", "#f1e6d0"), muscle, line: v("--bm-line", "#14120f"), low: mix(lilac, muscle, 0.5), some: lilac, good: v("--green", "#1f7a63"), high: v("--blue", "#2a78d6"), pick: v("--yellow", "#f6c453") };
 }
 const PUSH: Muscle[] = ["chest", "shoulders", "triceps"];
 const PULL: Muscle[] = ["lats", "upper_back", "biceps", "traps"];
@@ -73,7 +73,7 @@ function Split({ left, right, a, b }: { left: string; right: string; a: number; 
       <div className="flex justify-between text-[12px] font-semibold"><span>{left} <span className="tabular-nums opacity-70">{Math.round(a)}</span></span><span><span className="tabular-nums opacity-70">{Math.round(b)}</span> {right}</span></div>
       <div className="mt-1 flex h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden>
         <span className="block h-full origin-left bg-blue [animation:grow-x_.8s_cubic-bezier(.3,.8,.3,1)_both]" style={{ width: total ? `${pa}%` : "0%" }} />
-        <span className="block h-full flex-1 bg-orange" style={{ opacity: total ? 1 : 0 }} />
+        <span className="block h-full flex-1 bg-lilac" style={{ opacity: total ? 1 : 0 }} />
       </div>
     </div>
   );
