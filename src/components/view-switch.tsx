@@ -1,6 +1,7 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { cx } from "@/components/ui";
 import { setViewMode } from "@/app/(app)/view-actions";
@@ -90,6 +91,65 @@ export function PartnerViewBanner({ partnerName }: { partnerName: string }) {
       <button disabled={pending} onClick={() => start(() => setViewMode("me"))} className="shrink-0 font-semibold text-accent underline-offset-2 hover:underline">
         {pending ? "…" : t("Back to mine")}
       </button>
+    </div>
+  );
+}
+
+/**
+ * Phones: one avatar button in place of the two-name switch, so the top bar stays light.
+ * It opens a small menu: your view, your partner's shared view, and sharing settings.
+ */
+export function PersonMenu({ mode, meName, partnerName }: { mode: "me" | "partner"; meName: string; partnerName: string | null }) {
+  const [pending, start] = useTransition();
+  const [open, setOpen] = useState(false);
+  const t = useT();
+  const shown = mode === "partner" && partnerName ? partnerName : meName;
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={partnerName ? t("Whose data to show") : t("You")}
+        className={cx("pressable flex h-10 items-center gap-1 rounded-full border border-border bg-surface-2 pl-1 pr-2", pending && "opacity-60")}
+      >
+        <span className={cx("flex size-8 items-center justify-center rounded-full text-[13px] font-semibold uppercase", mode === "partner" ? "bg-lilac text-fg" : "bg-accent text-accent-fg")}>{firstName(shown).slice(0, 1)}</span>
+        {partnerName ? <span className="max-w-20 truncate text-[13px] font-semibold">{firstName(shown)}</span> : null}
+        <ChevronDown className="size-4 text-fg-muted" aria-hidden />
+      </button>
+      {open ? (
+        <>
+          <button type="button" aria-hidden tabIndex={-1} className="fixed inset-0 z-40 cursor-default" onClick={() => setOpen(false)} />
+          <div role="menu" className="absolute right-0 top-12 z-50 w-60 rounded-2xl bg-surface p-1.5 text-[14px] shadow-[0_0_0_1px_var(--border),0_16px_40px_-12px_rgb(0_0_0/0.3)]">
+            {partnerName ? (
+              <>
+                <p className="px-3 pb-1 pt-2 text-[12px] font-medium uppercase tracking-[0.06em] text-fg-muted">{t("Whose data to show")}</p>
+                {([["me", meName, t("Your own data")], ["partner", partnerName, t("{name}'s shared data", { name: partnerName })]] as const).map(([value, name, hint]) => (
+                  <button
+                    key={value}
+                    role="menuitemradio"
+                    aria-checked={mode === value}
+                    onClick={() => { setOpen(false); if (mode !== value) start(() => setViewMode(value)); }}
+                    className={cx("flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left", mode === value ? "bg-accent-soft" : "hover:bg-surface-2")}
+                  >
+                    <Avatar name={name} active={false} />
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{firstName(name)}</span>
+                      <span className="block text-[12px] text-fg-muted">{hint}</span>
+                    </span>
+                  </button>
+                ))}
+                <div className="my-1 border-t border-border" />
+                <Link role="menuitem" href="/settings/sharing" onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2.5 hover:bg-surface-2">{t("Sharing")}</Link>
+              </>
+            ) : (
+              <Link role="menuitem" href="/settings/household" onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2.5 hover:bg-surface-2">{t("+ Invite partner")}</Link>
+            )}
+            <Link role="menuitem" href="/settings" onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2.5 hover:bg-surface-2">{t("Settings")}</Link>
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }

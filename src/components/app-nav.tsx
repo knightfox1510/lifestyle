@@ -1,13 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { Plus, type LucideIcon } from "lucide-react";
+import { ChevronDown, Plus, type LucideIcon } from "lucide-react";
 import { cx } from "@/components/ui";
 import { Logo } from "@/components/logo";
 import { MODULE_ICONS, NAV_ICONS } from "@/components/icons";
 import { QuickLogSheet, type QuickLogConfig } from "@/components/quick-log-sheet";
+
+/* Sidebar groups you've folded away (desktop), kept on this device. Every group starts open. */
+const FOLD_KEY = "hearth:nav:folded";
+const foldListeners = new Set<() => void>();
+const readFolded = () => { try { return localStorage.getItem(FOLD_KEY) ?? ""; } catch { return ""; } };
+function toggleFold(title: string) {
+  const set = new Set(readFolded().split("|").filter(Boolean));
+  if (set.has(title)) set.delete(title); else set.add(title);
+  try { localStorage.setItem(FOLD_KEY, [...set].join("|")); } catch {}
+  foldListeners.forEach((f) => f());
+}
 
 /** `match`: other path prefixes that count as this tab (e.g. Health stays lit inside Medicines). */
 export type NavItem = { href: string; label: string; icon: string; match?: readonly string[] };
@@ -65,6 +76,11 @@ export function AppNav({
   const activeHref = (href: string, match?: readonly string[]) =>
     clicked && clicked.from === path ? clicked.href === href : isActive(path, href) || Boolean(match?.some((m) => isActive(path, m)));
   const [sheetOpen, setSheetOpen] = useState(false);
+  const foldedTitles = useSyncExternalStore(
+    (f) => { foldListeners.add(f); return () => foldListeners.delete(f); },
+    readFolded,
+    () => "",
+  ).split("|");
   const left = tabs.slice(0, 2);
   const right = tabs.slice(2);
 
@@ -104,10 +120,18 @@ export function AppNav({
         >
           <Plus className="size-5" aria-hidden /> {logLabel}
         </button>
-        {groups.map((g, gi) => (
+        {groups.map((g, gi) => {
+          // A folded group still shows the page you're on, so you never lose your place.
+          const folded = Boolean(g.title) && foldedTitles.includes(g.title!);
+          return (
           <div key={gi} className="mb-3">
-            {g.title ? <p className="mb-1 px-3 text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted">{g.title}</p> : null}
-            {g.items.map((item) => {
+            {g.title ? (
+              <button type="button" onClick={() => toggleFold(g.title!)} aria-expanded={!folded} className="mb-1 flex w-full items-center justify-between rounded-lg px-3 py-0.5 text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted hover:text-fg">
+                {g.title}
+                <ChevronDown className={cx("size-3.5 transition-transform", folded && "-rotate-90")} aria-hidden />
+              </button>
+            ) : null}
+            {g.items.filter((item) => !folded || activeHref(item.href)).map((item) => {
               const Icon = iconFor(item.icon);
               const on = activeHref(item.href);
               return (
@@ -128,7 +152,8 @@ export function AppNav({
               );
             })}
           </div>
-        ))}
+          );
+        })}
       </aside>
 
       <nav

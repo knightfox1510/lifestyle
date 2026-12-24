@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useTransition } from "react";
+import { Fragment, useOptimistic, useTransition } from "react";
 import { cx } from "@/components/ui";
 import type { Habit } from "@/lib/types";
 import { toggleHabit } from "@/app/(app)/habits/actions";
@@ -29,12 +29,14 @@ export function HabitGrid({
     return n;
   });
 
+  // Several days on a phone: the name gets its own line above its row, so it isn't squeezed word by word.
+  const stack = days.length > 1;
   return (
     <table className="w-full text-sm">
       {days.length > 1 ? (
         <thead>
           <tr className="text-xs text-fg-muted">
-            <th />
+            <th className="hidden sm:table-cell" />
             {dayLabels.map((l, i) => (
               <th key={days[i]} className="pb-1 font-normal">{l}</th>
             ))}
@@ -43,8 +45,14 @@ export function HabitGrid({
       ) : null}
       <tbody>
         {habits.map((h) => (
-          <tr key={h.id}>
-            <td className="py-1 pr-2">
+          <Fragment key={h.id}>
+          {stack ? (
+            <tr className="sm:hidden">
+              <td colSpan={days.length} className="pt-2.5 text-[14px] font-medium"><span aria-hidden>{h.icon}</span> {h.name}</td>
+            </tr>
+          ) : null}
+          <tr>
+            <td className={cx("py-1 pr-2", stack && "hidden sm:table-cell")}>
               <span aria-hidden>{h.icon}</span> {h.name}
             </td>
             {days.map((d) => {
@@ -74,6 +82,7 @@ export function HabitGrid({
               );
             })}
           </tr>
+          </Fragment>
         ))}
       </tbody>
     </table>

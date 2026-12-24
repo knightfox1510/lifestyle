@@ -3,6 +3,7 @@ import { AREA_BY_KEY, GOAL_AREAS, goalProgress, roadmapBar, yearFraction } from 
 import type { Goal, GoalMilestone } from "@/lib/types";
 import type { T } from "@/lib/i18n/core";
 import { ScrollToNow } from "@/components/goals/scroll-to-now";
+import { RoadmapView } from "@/components/goals/roadmap-view";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -20,7 +21,42 @@ export function Roadmap({ rows, year, today, t }: { rows: { goal: Goal; mileston
   const pct = (f: number) => `${(f * 100).toFixed(2)}%`;
 
   if (!lanes.length) return <p className="text-sm text-fg-muted">{t("No goals run through {year} yet.", { year })}</p>;
-  return (
+  const list = (
+    <div className="space-y-4">
+      {lanes.map(({ area, goals }) => (
+        <section key={area.key}>
+          <p className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em]" style={{ color: area.color }}>
+            <span aria-hidden className="size-2 rounded-full" style={{ background: area.color }} /> {t(area.label)}
+          </p>
+          <ul className="divide-y divide-border">
+            {goals.map(({ goal, milestones }) => {
+              const pr = goalProgress(goal, milestones);
+              const next = milestones.filter((m) => !m.done_at && m.due_date).sort((a, b) => a.due_date!.localeCompare(b.due_date!))[0];
+              return (
+                <li key={goal.id}>
+                  <Link href={`/plan/${goal.id}`} className="block py-2.5">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 text-[14px] font-medium">{goal.title}</span>
+                      <span className="shrink-0 text-[12px] font-semibold tabular-nums" style={{ color: area.color }}>{pr.pct}%</span>
+                    </span>
+                    <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full" style={{ width: `${pr.pct}%`, background: area.color }} /></span>
+                    {next || goal.due_date ? (
+                      <span className="mt-1 block text-[12px] text-fg-muted">
+                        {next ? t("Next: {step}", { step: next.title }) : null}
+                        {next && goal.due_date ? " · " : null}
+                        {goal.due_date ? t("by {date}", { date: new Date(`${goal.due_date}T12:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) }) : null}
+                      </span>
+                    ) : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+  return <RoadmapView list={list} lanes={(
     <ScrollToNow at={nowAt} className="overflow-x-auto pb-1">
       <div className="relative min-w-[640px]">
         <div className="relative h-5 text-[12px] font-medium text-fg-muted" aria-hidden>
@@ -70,5 +106,5 @@ export function Roadmap({ rows, year, today, t }: { rows: { goal: Goal; mileston
         ))}
       </div>
     </ScrollToNow>
-  );
+  )} />;
 }
