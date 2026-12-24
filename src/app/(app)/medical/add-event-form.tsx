@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { useT } from "@/lib/i18n/client";
 import { Sheet } from "@/components/sheet";
+import { AddButton } from "@/components/reveal";
 import { useToast } from "@/components/toaster";
 import { Card, Checkbox, Field, Input, Select, Textarea } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
@@ -121,12 +122,7 @@ export function AddEventForm({
   // Adding: the button stays on the page; the form opens in a sheet (bottom on phones, centred on wider screens).
   return (
     <>
-      <button
-        onClick={() => setOpen(true)}
-        className="w-full rounded-2xl border border-dashed border-border px-4 py-3 text-left text-sm text-fg-muted hover:bg-surface"
-      >
-        {t("+ Add to timeline: a cold, surgery, medicine taken, allergy, test result…")}
-      </button>
+      <AddButton label={t("Add to timeline: a cold, surgery, medicine taken, allergy, test result…")} onClick={() => setOpen(true)} />
       <Sheet open={open} onClose={() => setOpen(false)} title={t("Add to your timeline")}>{form}</Sheet>
     </>
   );

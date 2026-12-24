@@ -84,7 +84,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastCtx.Provider value={{ toast, stamp }}>
       {children}
       {stampNow ? <FxStamp key={stampNow.id} kind={stampNow.kind} label={stampNow.label} detail={stampNow.detail} /> : null}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+86px)] z-50 flex flex-col items-center gap-2 md:bottom-6">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+86px)] z-[60] flex flex-col items-center gap-2 md:bottom-6">
         {items.map((x) => (
           <div
             key={x.id}
