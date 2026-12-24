@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Button, Textarea, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
+import { useT } from "@/lib/i18n/client";
 import { FLOWS, FLOW_LABEL, SYMPTOMS, SYMPTOM_LABEL, type Flow, type Symptom } from "@/modules/cycle/logic";
 import { periodStarted, saveCycleDay } from "./actions";
 
@@ -11,6 +12,7 @@ const FLOW_DOTS: Record<Flow, string> = { spotting: "•", light: "💧", medium
 /** Flow, symptoms and a note for one day; saves with one tap. */
 export function DayLogger({ ownerId, day, initial }: { ownerId: string; day: string; initial: { flow: Flow | null; symptoms: string[]; notes: string | null } }) {
   const { toast } = useToast();
+  const t = useT();
   const [flow, setFlow] = useState<Flow | null>(initial.flow);
   const [symptoms, setSymptoms] = useState<string[]>(initial.symptoms);
   const [notes, setNotes] = useState(initial.notes ?? "");
@@ -53,7 +55,10 @@ export function DayLogger({ ownerId, day, initial }: { ownerId: string; day: str
         </div>
       </div>
       <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder="Notes (optional)" className="min-h-12" />
-      <Button onClick={save} disabled={pending || !dirty}>{pending ? "Saving…" : "Save day"}</Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={save} disabled={pending || !dirty}>{pending ? "Saving…" : "Save day"}</Button>
+        {!dirty && !pending ? <span className="text-[13px] text-fg-muted">{t("Pick bleeding, a feeling or a note to save.")}</span> : null}
+      </div>
     </div>
   );
 }

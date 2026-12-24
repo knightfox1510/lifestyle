@@ -27,7 +27,7 @@ export function RecapNote({ month }: { month: string }) {
         <button type="button" onClick={ask} disabled={pending} className={cx(buttonClass("primary"), "w-full")}>
           <Sparkles className="size-4" aria-hidden /> {pending ? t("Reading your month…") : t("Ask the coach about this month")}
         </button>
-        <p className="text-center text-[11px] text-fg-muted">{error ?? t("Uses your numbers only, never your photos.")}</p>
+        <p className="text-center text-[12px] text-fg-muted">{error ?? t("Uses your numbers only, never your photos.")}</p>
       </div>
     );
   }

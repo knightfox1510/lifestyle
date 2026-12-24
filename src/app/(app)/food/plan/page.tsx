@@ -89,7 +89,7 @@ export default async function WeekPlanPage({ searchParams }: PageProps<"/food/pl
                 {d === days[0] ? <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">🛒 {t("Shopping day")}</span> : null}
               </p>
               {list.length ? (
-                <p className="-mt-1 mb-2 text-[11px] text-fg-muted">
+                <p className="-mt-1 mb-2 text-[12px] text-fg-muted">
                   {(() => {
                     const tot = planDayTotals(list, memberIds, recipeMacros);
                     return people

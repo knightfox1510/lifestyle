@@ -45,7 +45,7 @@ export function FoodLab({ last, local }: { last: { at: string; rows: LabRow[] } 
             <tbody className="divide-y divide-border">
               {rows.map((r) => (
                 <tr key={name(r.config)} className="align-top">
-                  <td className="py-1.5 pr-3"><b>{name(r.config)}</b><span className="block text-[11px] text-fg-muted">~{r.avgTokens.input} in · {r.avgTokens.output} out · {r.avgTokens.thinking} thinking{r.failed ? ` · ${r.failed} failed` : ""}</span>{r.misses.length ? <details className="text-[11px] text-fg-muted"><summary className="cursor-pointer">{r.misses.length} outside the range</summary>{r.misses.map((m) => <span key={m} className="block">{m}</span>)}</details> : null}</td>
+                  <td className="py-1.5 pr-3"><b>{name(r.config)}</b><span className="block text-[12px] text-fg-muted">~{r.avgTokens.input} in · {r.avgTokens.output} out · {r.avgTokens.thinking} thinking{r.failed ? ` · ${r.failed} failed` : ""}</span>{r.misses.length ? <details className="text-[12px] text-fg-muted"><summary className="cursor-pointer">{r.misses.length} outside the range</summary>{r.misses.map((m) => <span key={m} className="block">{m}</span>)}</details> : null}</td>
                   <td className="pr-3 text-right tabular-nums">{r.inRange}/{r.meals}</td>
                   <td className="pr-3 text-right tabular-nums">{r.avgMissPct}%</td>
                   <td className="pr-3 text-right tabular-nums">₹{r.inrPerMeal.toFixed(3)}</td>

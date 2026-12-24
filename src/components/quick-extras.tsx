@@ -95,9 +95,9 @@ function Lift({ x, ownerId, done }: { x: Extras; ownerId: string; done: Done }) 
       <div className="grid grid-cols-6 gap-2">
         <Input className="col-span-6" list="quick-exercises" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Exercise")} aria-label={t("Exercise")} />
         <datalist id="quick-exercises">{names.map((n) => <option key={n} value={n} />)}</datalist>
-        <span className="col-span-2 -mb-1.5 text-[11px] font-semibold text-fg-muted">{t("Weight (kg)")}</span>
-        <span className="col-span-2 -mb-1.5 text-[11px] font-semibold text-fg-muted">{t("Reps")}</span>
-        <span className="col-span-2 -mb-1.5 text-[11px] font-semibold text-fg-muted">{t("Sets")}</span>
+        <span className="col-span-2 -mb-1.5 text-[12px] font-semibold text-fg-muted">{t("Weight (kg)")}</span>
+        <span className="col-span-2 -mb-1.5 text-[12px] font-semibold text-fg-muted">{t("Reps")}</span>
+        <span className="col-span-2 -mb-1.5 text-[12px] font-semibold text-fg-muted">{t("Sets")}</span>
         <Input className="col-span-2" type="number" step="0.5" min={0} value={kg} onChange={(e) => setKg(e.target.value)} placeholder="kg" aria-label={t("Weight (kg)")} />
         <Input className="col-span-2" type="number" min={1} value={reps} onChange={(e) => setReps(e.target.value)} aria-label={t("Reps")} />
         <Input className="col-span-2" type="number" min={1} max={10} value={sets} onChange={(e) => setSets(e.target.value)} aria-label={t("Sets")} />

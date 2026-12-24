@@ -79,7 +79,7 @@ export default async function WearablesPage() {
           <Card key={c.k} className="space-y-1.5 !p-3.5">
             <div className="flex items-baseline justify-between gap-2">
               <p className="text-[12px] font-semibold">{c.title}</p>
-              {c.band ? <p className="text-[11px] text-fg-muted tabular-nums">{t("normal {low}–{high}", { low: c.k === "sleep_minutes" ? hm(Math.round(c.band.low)) : Math.round(c.band.low), high: c.k === "sleep_minutes" ? hm(Math.round(c.band.high)) : Math.round(c.band.high) })}</p> : null}
+              {c.band ? <p className="text-[12px] text-fg-muted tabular-nums">{t("normal {low}–{high}", { low: c.k === "sleep_minutes" ? hm(Math.round(c.band.low)) : Math.round(c.band.low), high: c.k === "sleep_minutes" ? hm(Math.round(c.band.high)) : Math.round(c.band.high) })}</p> : null}
             </div>
             <p className="font-display text-[28px] leading-none tabular-nums">{c.value}{c.unit && c.value !== "–" ? <span className="ml-1 font-sans text-[12px] font-medium text-fg-muted">{c.unit}</span> : null}</p>
             {c.note ? <p className="text-[12px] text-fg-muted">{c.note}</p> : null}

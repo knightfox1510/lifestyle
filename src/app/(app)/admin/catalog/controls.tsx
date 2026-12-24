@@ -49,7 +49,7 @@ export function BuildButton({ total, label, freeKey }: { total: number; label: s
         {running ? <Button variant="ghost" onClick={() => { stop.current = true; }}>Stop after this step</Button> : null}
       </div>
       <p className="text-[12px] text-fg-muted">Keep this page open while it runs; you can stop and carry on later, it picks up where it left off. About {total} foods. {freeKey ? "Using GEMINI_BUILD_KEY: on Google’s free tier this costs nothing, but Google’s daily limits spread it over a few days (it pauses and tells you)." : "Using your main Gemini key: roughly ₹100 in all, shown under AI use as “catalog_build”. To pay nothing, add a free key as GEMINI_BUILD_KEY in Vercel (only food names are sent)."} Packaged foods use real labels from Open Food Facts where they agree, with no AI.</p>
-      {log.length ? <ol className="max-h-48 space-y-0.5 overflow-y-auto rounded-xl bg-surface-2 p-2 font-mono text-[11px]">{log.map((x, i) => <li key={i}>{x}</li>)}</ol> : null}
+      {log.length ? <ol className="max-h-48 space-y-0.5 overflow-y-auto rounded-xl bg-surface-2 p-2 font-mono text-[12px]">{log.map((x, i) => <li key={i}>{x}</li>)}</ol> : null}
     </div>
   );
 }
@@ -65,7 +65,7 @@ export function ReviewRow({ id, per100, status }: { id: string; per100: { calori
   return (
     <div className="flex flex-wrap items-end gap-1.5">
       {(["calories", "protein_g", "carbs_g", "fat_g"] as const).map((k) => (
-        <label key={k} className="text-[11px] text-fg-muted">{k === "calories" ? "kcal" : k.replace("_g", "")}<Input type="number" step="0.1" value={v[k]} onChange={(e) => setV({ ...v, [k]: Number(e.target.value) })} className="!h-8 w-20" /></label>
+        <label key={k} className="text-[12px] text-fg-muted">{k === "calories" ? "kcal" : k.replace("_g", "")}<Input type="number" step="0.1" value={v[k]} onChange={(e) => setV({ ...v, [k]: Number(e.target.value) })} className="!h-8 w-20" /></label>
       ))}
       <Button size="sm" pending={pending} onClick={() => go("approve")}>Approve</Button>
       <Button size="sm" variant="ghost" pending={pending} onClick={() => go("reject")}>Reject</Button>

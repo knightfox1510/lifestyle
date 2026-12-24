@@ -23,7 +23,7 @@ export function Roadmap({ rows, year, today, t }: { rows: { goal: Goal; mileston
   return (
     <ScrollToNow at={nowAt} className="overflow-x-auto pb-1">
       <div className="relative min-w-[640px]">
-        <div className="relative h-5 text-[11px] font-medium text-fg-muted" aria-hidden>
+        <div className="relative h-5 text-[12px] font-medium text-fg-muted" aria-hidden>
           {MONTHS.map((m, i) => (
             <span key={m} className="absolute" style={{ left: pct(yearFraction(`${year}-${String(i + 1).padStart(2, "0")}-01`, year) ?? 0) }}>{t(m)}</span>
           ))}
@@ -36,7 +36,7 @@ export function Roadmap({ rows, year, today, t }: { rows: { goal: Goal; mileston
         </div>
         {lanes.map(({ area, goals }) => (
           <div key={area.key} className="relative mt-2">
-            <p className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em]" style={{ color: area.color }}>
+            <p className="mb-0.5 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em]" style={{ color: area.color }}>
               <span aria-hidden className="size-2 rounded-full" style={{ background: area.color }} /> {t(area.label)}
             </p>
             {goals.map(({ goal, milestones, bar }) => {

@@ -25,7 +25,7 @@ export function CoachCheckinCard({ facts, t }: { facts: CheckinFacts; t: T }) {
         <ul className="grid grid-cols-2 gap-2">
           {rows.map((r) => (
             <li key={r.label} className="rounded-xl bg-surface-2/60 px-3 py-2">
-              <p className="text-[11px] text-fg-muted">{r.label} {r.ok === true ? <span className="text-accent">✓</span> : r.ok === false ? <span className="text-danger">↓</span> : null}</p>
+              <p className="text-[12px] text-fg-muted">{r.label} {r.ok === true ? <span className="text-accent">✓</span> : r.ok === false ? <span className="text-danger">↓</span> : null}</p>
               <p className="text-[13px] font-medium tabular-nums">{r.text}</p>
             </li>
           ))}

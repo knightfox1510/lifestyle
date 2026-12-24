@@ -19,8 +19,8 @@ export function PhotoCompare({ before, after }: { before: { url: string; label: 
         <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_0_1px_rgb(0_0_0/.25)]" style={{ left: `${pos}%` }}>
           <span className="absolute left-1/2 top-1/2 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-[13px] font-bold text-ink shadow">⇆</span>
         </div>
-        <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">{before.label}</span>
-        <span className="absolute right-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">{after.label}</span>
+        <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[12px] font-semibold text-white">{before.label}</span>
+        <span className="absolute right-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[12px] font-semibold text-white">{after.label}</span>
         <input type="range" min={0} max={100} value={pos} onChange={(e) => setPos(Number(e.target.value))} aria-label={t("Slide between before and after")} className="absolute inset-0 size-full cursor-ew-resize opacity-0" />
       </div>
     </div>
@@ -70,7 +70,7 @@ export function PhotoComparer({ shots }: { shots: Shot[] }) {
             <figure key={`${s.id}-${i}`} className="relative overflow-hidden rounded-[18px] bg-surface-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={s.url} alt={s.label} className="aspect-[3/4] w-full object-cover" />
-              <figcaption className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">{s.label}</figcaption>
+              <figcaption className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[12px] font-semibold text-white">{s.label}</figcaption>
             </figure>
           ))}
         </div>

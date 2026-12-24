@@ -81,7 +81,7 @@ export function DayTimeline({ items, canWrite }: { items: DayItem[]; canWrite: b
             <span className="w-16 shrink-0 text-[12px] tabular text-fg-muted">{clockLabel(it.start)}</span>
             <span className="min-w-0 flex-1 truncate text-[14px]">{it.title}</span>
             {it.online ? <Video className="size-4 shrink-0 text-fg-muted" aria-label={t("Online")} /> : null}
-            {it.tentative ? <span className="text-[11px] text-fg-muted">{t("Tentative")}</span> : null}
+            {it.tentative ? <span className="text-[12px] text-fg-muted">{t("Tentative")}</span> : null}
           </li>
         ) : (
           <li key={i}>

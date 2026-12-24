@@ -46,7 +46,7 @@ export default async function MedicalTimelinePage({ searchParams }: PageProps<"/
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3 [&>*]:min-w-0 [&_li]:break-words">
         <SummaryCard title="Allergies" tone="danger" items={allergies.map((e) => e.title)} empty="None recorded" />
         <SummaryCard title="Ongoing conditions" items={conditions.map((e) => e.title)} empty="None recorded" />
         <SummaryCard

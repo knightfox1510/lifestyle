@@ -141,7 +141,7 @@ export function HealthConnectSync({ origin, status, tz }: { origin: string; stat
               <Button size="sm" onClick={() => { void navigator.clipboard.writeText(script); setCopied(true); }}>{copied ? "✓ Copied" : "Copy script"}</Button>
               <span className="text-xs text-fg-muted">It contains a private token: don&apos;t share it. Revoke it below any time.</span>
             </div>
-            <pre className="max-h-64 overflow-auto rounded-xl bg-surface-2 p-3 text-[11px] leading-snug">{script}</pre>
+            <pre className="max-h-64 overflow-auto rounded-xl bg-surface-2 p-3 text-[12px] leading-snug">{script}</pre>
           </div>
         ) : null}
       </div>

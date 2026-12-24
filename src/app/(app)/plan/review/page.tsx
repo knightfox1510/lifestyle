@@ -172,7 +172,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/plan/revi
             ].filter(([, v]) => v !== null).map(([label, v]) => (
               <div key={String(label)} className="rounded-xl bg-surface-2 px-2 py-2">
                 <dd className="font-display text-[22px] leading-none tabular-nums">{v}</dd>
-                <dt className="mt-1 text-[11px] text-fg-muted">{label}</dt>
+                <dt className="mt-1 text-[12px] text-fg-muted">{label}</dt>
               </div>
             ))}
           </dl>

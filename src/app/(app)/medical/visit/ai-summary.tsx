@@ -56,7 +56,7 @@ export function AiVisitSummary({ subjectId, days, reason }: { subjectId: string;
           <ul className="ml-5 list-disc text-sm">{result.questions.map((c, i) => <li key={i}>{c}</li>)}</ul>
         </div>
       ) : null}
-      <p className="text-[11px] text-fg-muted">{t("AI-written from your records; check it before sharing.")}</p>
+      <p className="text-[12px] text-fg-muted">{t("AI-written from your records; check it before sharing.")}</p>
     </Card>
   );
 }

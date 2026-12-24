@@ -92,6 +92,8 @@ export default async function CheckinPage({ searchParams }: PageProps<"/checkin"
           data={days.map((d) => ({ key: d, label: shortDate(d), value: Number(byDate.get(d)?.sleep_hours ?? 0), tooltip: `${shortDate(d)}: ${byDate.get(d)?.sleep_hours ?? "not logged"} h` }))}
           unit=" h"
           height={120}
+          minValues={3}
+          emptyHint="Add hours slept on 3 nights to see your sleep trend."
         />
       </Card>
     </div>

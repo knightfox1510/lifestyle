@@ -56,7 +56,7 @@ export function HubGrid({ title, items }: { title?: string; items: HubItem[] }) 
                 <span className="relative grid size-10 place-items-center rounded-2xl bg-white/25 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-110">
                   <ModuleIcon moduleKey={i.iconKey} />
                   {i.count ? (
-                    <span className={cx("absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-semibold tabular-nums ring-2 ring-white/70 [animation:pop_.4s_ease-out]", i.alert ? "bg-danger text-white" : "bg-ink text-cream")}>
+                    <span className={cx("absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] font-semibold tabular-nums ring-2 ring-white/70 [animation:pop_.4s_ease-out]", i.alert ? "bg-danger text-white" : "bg-ink text-cream")}>
                       {i.count > 99 ? "99+" : i.count}
                     </span>
                   ) : null}

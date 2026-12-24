@@ -42,7 +42,7 @@ export default async function JarsPage() {
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-2 text-[12px] font-bold uppercase tracking-[0.04em]">
                         <span className="truncate">{jar.emoji ? `${jar.emoji} ` : ""}{jar.name}</span>
-                        {jar.scope === "household" ? <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] text-cream">{t("Shared")}</span> : null}
+                        {jar.scope === "household" ? <span className="rounded-full bg-ink px-2 py-0.5 text-[11px] text-cream">{t("Shared")}</span> : null}
                       </p>
                       <p className="font-display mt-1 text-[34px] leading-none tabular-nums">{money(saved)}</p>
                       <p className="mt-1 text-[13px] tabular opacity-80">{t("of {target} · {pct}%", { target: money(jar.target), pct })}</p>

@@ -81,8 +81,9 @@ export function TodaySky({ hour, kicker, weekday, day, status, side, streak, str
           </div>
           <div className="pt-1 text-right text-[13px] leading-[1.45] text-fg/80">{side}</div>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2 pb-14">
-          {status ? <span className="text-[15px] font-semibold">{status}</span> : null}
+        {/* The status gets its own line on phones, so the pills below stay on one row; side by side from sm up. */}
+        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 pb-14">
+          {status ? <span className="w-full text-[15px] font-semibold sm:w-auto">{status}</span> : null}
           <span className="inline-flex items-center gap-1 rounded-full bg-surface/85 px-2.5 py-1 text-[13px] font-semibold tabular-nums shadow-[0_0_0_1px_var(--border)] backdrop-blur" title={streakLabel}>
             <Flame className={`size-3.5 origin-bottom text-orange ${streak > 0 ? "[animation:flick_1.8s_ease-in-out_infinite]" : "opacity-50"}`} aria-hidden />
             {streak}

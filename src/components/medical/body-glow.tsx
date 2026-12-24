@@ -207,7 +207,7 @@ export function BodyGlow({ spots, figure }: { spots: Spot[]; figure: "male" | "f
                 <span className="size-2 shrink-0 rounded-full" style={{ background: TONE_HEX[p.tone] }} aria-hidden />
                 {p.title}
               </p>
-              <p className="mt-0.5 text-[11px] leading-tight text-fg-muted">{p.sub}</p>
+              <p className="mt-0.5 text-[12px] leading-tight text-fg-muted">{p.sub}</p>
             </div>
           ))}
         </>

@@ -61,7 +61,7 @@ export default async function MoveYearPage({ searchParams }: PageProps<"/fitness
           monthLabels={monthLabels}
           label={(d) => `${fmt(d.date)}: ${d.sessions ? t("{n} sessions", { n: d.sessions }) : t("no session")}${d.minutes ? `, ${d.minutes} min` : ""}${d.steps ? `, ${d.steps.toLocaleString("en-IN")} ${t("steps")}` : ""}`}
         />
-        <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-fg-muted">
+        <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-fg-muted">
           {[t("Rest"), t("Steps only"), t("A session"), t("40+ min"), t("75+ min")].map((x, i) => (
             <li key={x} className="flex items-center gap-1.5"><span className="size-2.5 rounded-[3px]" style={{ background: MOVE_FILL[i] }} aria-hidden />{x}</li>
           ))}
@@ -72,9 +72,9 @@ export default async function MoveYearPage({ searchParams }: PageProps<"/fitness
         <ol className="flex h-28 items-end gap-1.5">
           {y.months.map((n, i) => (
             <li key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${monthLabels[i]}: ${n}`}>
-              {n ? <span className="text-[10px] tabular-nums text-fg-muted">{n}</span> : null}
+              {n ? <span className="text-[11px] tabular-nums text-fg-muted">{n}</span> : null}
               <span className="block w-full origin-bottom rounded-t-[6px] [animation:bar-grow_.7s_cubic-bezier(.3,.8,.3,1)_both]" style={{ height: `${Math.max(3, (n / peak) * 80)}px`, background: n ? "var(--green)" : "var(--surface-2)", animationDelay: `${i * 40}ms` }} />
-              <span className="text-[10px] text-fg-muted">{monthLabels[i].slice(0, 1)}</span>
+              <span className="text-[11px] text-fg-muted">{monthLabels[i].slice(0, 1)}</span>
             </li>
           ))}
         </ol>

@@ -194,7 +194,7 @@ export function FoodEntryRow({ entry, ownerId, meta, canEdit, canDelete, childre
             <button type="button" className="text-xs text-fg-muted" onClick={() => setMenu(false)}>{t("Close")}</button>
           </div>
           <div>
-            <p className="mb-1 text-[11px] text-fg-muted">{t("Move to")}</p>
+            <p className="mb-1 text-[12px] text-fg-muted">{t("Move to")}</p>
             <div className="flex flex-wrap gap-1.5">
               {MEAL_ORDER.filter((m) => m !== entry.meal).map((m) => (
                 <button key={m} type="button" role="menuitem" disabled={pending} className="rounded-full border border-border px-3 py-1 text-xs hover:border-accent hover:text-accent"

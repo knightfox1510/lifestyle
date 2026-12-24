@@ -44,6 +44,8 @@ export function ColumnChart({
   compare,
   compareLabel,
   best,
+  minValues = 2,
+  emptyHint,
 }: {
   title: string;
   subtitle?: ReactNode;
@@ -61,9 +63,22 @@ export function ColumnChart({
   compareLabel?: string;
   /** Mark the best column with a star: the highest value (steps, sleep). */
   best?: "max";
+  /** Fewer columns with a value than this: show a short note instead of empty axes. */
+  minValues?: number;
+  emptyHint?: string;
 }) {
   // Phones have no hover: tap a column to pin its tooltip, tap again to hide it.
   const [pin, setPin] = useState<number | null>(null);
+  const filled = data.filter((d) => d.value > 0).length + (line ?? []).filter((v) => v).length;
+  if (filled < minValues) {
+    // Empty axes read as broken: say what will appear, and when.
+    return (
+      <div>
+        <p className="text-sm font-semibold">{title}</p>
+        <p className="mt-1 rounded-xl bg-surface-2 px-3 py-2.5 text-[13px] text-fg-muted">{emptyHint ?? "Not enough logged yet to draw this. It fills in as you go."}</p>
+      </div>
+    );
+  }
   const max = niceMax(Math.max(...data.map((d) => d.value), ...(line ?? []).map((v) => v ?? 0), ...(compare ?? []).map((v) => v ?? 0)));
   const ticks = [0, max / 2, max];
   // About 5 date labels whatever the width, so they never get cut off.
@@ -116,7 +131,7 @@ export function ColumnChart({
         </div>
       ) : null}
       <div className="flex gap-2">
-        <div className="relative w-8 shrink-0 text-right text-[11px] tabular-nums text-fg-muted" style={{ height }}>
+        <div className="relative w-8 shrink-0 text-right text-[12px] tabular-nums text-fg-muted" style={{ height }}>
           {ticks.map((t) => (
             <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: `${100 - (t / max) * 100}%` }}>
               {fmt(t)}
@@ -151,7 +166,7 @@ export function ColumnChart({
             {markerGroups.map((g, gi) => (
               <div key={g.key} className="pointer-events-none absolute inset-y-0 border-l border-dashed border-fg/60" style={{ left: `${((g.index + 0.5) / n) * 100}%` }}>
                 <span
-                  className={cx("absolute -top-2 flex size-4 items-center justify-center rounded-full bg-fg text-[10px] font-semibold leading-none text-bg", g.index > n / 2 ? "right-0.5" : "left-0.5")}
+                  className={cx("absolute -top-2 flex size-4 items-center justify-center rounded-full bg-fg text-[11px] font-semibold leading-none text-bg", g.index > n / 2 ? "right-0.5" : "left-0.5")}
                   aria-hidden
                 >
                   {gi + 1}
@@ -159,7 +174,7 @@ export function ColumnChart({
               </div>
             ))}
           </div>
-          <div className="relative mt-1 h-4 text-[11px] text-fg-muted">
+          <div className="relative mt-1 h-4 text-[12px] text-fg-muted">
             {data.map((d, i) =>
               i % every === 0 || i === n - 1 ? (
                 i !== n - 1 && n - 1 - i < every / 2 ? null : (
@@ -180,7 +195,7 @@ export function ColumnChart({
         <ol className="space-y-0.5 text-xs text-fg-muted">
           {markerGroups.map((g, gi) => (
             <li key={g.key} className="flex gap-1.5">
-              <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-fg text-[10px] font-semibold text-bg">{gi + 1}</span>
+              <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-fg text-[11px] font-semibold text-bg">{gi + 1}</span>
               <span>
                 <span className="font-medium text-fg">{data[g.index].label}</span>: {g.labels.join(", ")}
               </span>
@@ -286,7 +301,7 @@ export function LineChart({
         </div>
       ) : null}
       <div className="flex gap-2">
-        <div className="relative w-9 shrink-0 text-right text-[11px] tabular-nums text-fg-muted" style={{ height }}>
+        <div className="relative w-9 shrink-0 text-right text-[12px] tabular-nums text-fg-muted" style={{ height }}>
           {ticks.map((t, i) => (
             <span key={i} className="absolute right-0 -translate-y-1/2" style={{ top: `${y(t)}%` }}>{fmtV(t)}</span>
           ))}
@@ -348,7 +363,7 @@ export function LineChart({
           ))}
         </div>
       </div>
-      <div className="ml-11 flex justify-between text-[11px] text-fg-muted">
+      <div className="ml-11 flex justify-between text-[12px] text-fg-muted">
         <span>{sorted[0].label}</span>
         {sorted.length > 1 ? <span>{sorted[sorted.length - 1].label}</span> : null}
       </div>

@@ -192,14 +192,14 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
             <p className="font-display text-[26px] leading-[1.02]">
               {proteinLeft <= 0 ? <>{t("Protein hit")}<span className="text-orange">.</span> <span className="text-fg-muted">{t("{n} of {goal} g", { n: Math.round(tot.protein_g), goal: proteinGoal! })}</span></> : <>{t("{n} g protein to go", { n: proteinLeft })}<span className="text-orange">.</span></>}
             </p>
-            {trainingDay ? <span className="rounded-full bg-fg px-2.5 py-1 text-[11px] font-semibold text-bg">{t("Training day")}</span> : null}
+            {trainingDay ? <span className="rounded-full bg-fg px-2.5 py-1 text-[12px] font-semibold text-bg">{t("Training day")}</span> : null}
           </div>
         ) : null}
         <div className="flex items-center gap-4">
           <FuelRing parts={fuel} size={150} label={fuel.map((f) => `${f.label} ${Math.round(f.value)}${f.goal ? ` / ${f.goal}` : ""}`).join(", ")}>
             <span>
               <span className="font-display block text-[22px] leading-none tabular-nums">{tot.calories.toLocaleString("en-IN")}</span>
-              <span className="text-[10px] text-fg-muted">kcal</span>
+              <span className="text-[11px] text-fg-muted">kcal</span>
             </span>
           </FuelRing>
           <div className="min-w-0 flex-1 space-y-2">
@@ -243,7 +243,7 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
                 </li>
               ))}
             </ul>
-            {ideas.some((x) => x.yours) ? <p className="mt-1 text-[11px] text-fg-muted">{t("★ ones you often eat")}</p> : null}
+            {ideas.some((x) => x.yours) ? <p className="mt-1 text-[12px] text-fg-muted">{t("★ ones you often eat")}</p> : null}
           </div>
         ) : null}
         {isOwner && date === today ? <WaterButtons /> : null}

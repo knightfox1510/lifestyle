@@ -105,7 +105,7 @@ export function PlannedDish({
         <button type="button" onClick={() => setOpen(!open)} className="min-w-0 flex-1 truncate text-left" aria-expanded={open}>
           {entry.logged ? "✓ " : ""}
           {title}
-          <span className="block truncate text-[11px] text-fg-muted">
+          <span className="block truncate text-[12px] text-fg-muted">
             {people.length > 1 ? portionsLabel(entry.for_user, entry.portions, people) : `${entry.portions?.[people[0]?.id] ?? 1}×`}
             {macros.kcal != null ? ` · ${macros.kcal} kcal${macros.protein != null ? ` · P ${Math.round(macros.protein)}` : ""}/serving` : ""}
           </span>
@@ -436,7 +436,7 @@ export function AiWeekPlanner({ weekStart, groceriesOn, learnedFrom, people }: {
                 <div key={d}>
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted">{t(shortDay(d))} {shortDate(d)}</p>
-                    <p className="text-[11px] text-fg-muted">
+                    <p className="text-[12px] text-fg-muted">
                       {people.map((p) => `${first(p.name)} ~${totals[p.id]?.kcal.toLocaleString("en-IN") ?? 0} kcal · ${totals[p.id]?.protein ?? 0} g P`).join("  ·  ")}
                     </p>
                   </div>
