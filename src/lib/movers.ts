@@ -4,6 +4,7 @@ import type { AppSession } from "@/lib/session";
 import { addDays, localDate, startOfLocalDayIso } from "@/lib/dates";
 import { movers, weeks, type Daily } from "@/modules/body/movers";
 import { proteinTarget } from "@/modules/body/recomp";
+import { emptyKcalByDay } from "@/lib/empty-kcal";
 
 /** Your last 16 weeks, day by day, and the habits that line up with your weight moving. Only what you can see. */
 export async function loadMovers(session: AppSession, ownerId: string, today: string) {
@@ -28,6 +29,8 @@ export async function loadMovers(session: AppSession, ownerId: string, today: st
     d.protein = (d.protein ?? 0) + Number(r.protein_g ?? 0);
     d.kcal = (d.kcal ?? 0) + Number(r.calories ?? 0);
   }
+  // Drinks' empty calories count towards intake (number only).
+  for (const [day, k] of await emptyKcalByDay(session, ownerId, from, today)) { const d = at(day); d.kcal = (d.kcal ?? 0) + k; }
   for (const r of (lifts.data ?? []) as { performed_on: string }[]) at(r.performed_on).lifted = true;
   const list = [...days.values()].map((d) => ({ ...d, weight: d.ws.length ? d.ws.reduce((a, b) => a + b, 0) / d.ws.length : null }));
   const g = goal.data as { start_weight_kg: number | null; target_weight_kg: number | null } | null;

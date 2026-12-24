@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { emptyKcalByDay } from "@/lib/empty-kcal";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { WaterButtons } from "@/components/water-buttons";
 import { getT } from "@/lib/i18n/server";
@@ -70,8 +71,7 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
     supplementNutrientsByDay(session, ownerId, date, date),
   ]);
   // Drinks from the private log: only their calories, as one line with no name or nutrients (the rows stay private).
-  const { data: emptyRows } = await session.supabase.rpc("private_empty_kcal", { p_owner: ownerId, p_from: date, p_to: date });
-  const emptyKcal = Number(((emptyRows ?? []) as { day: string; kcal: number }[])[0]?.kcal ?? 0);
+  const emptyKcal = (await emptyKcalByDay(session, ownerId, date, date)).get(date) ?? 0;
   const templates = (tplRows ?? []) as { id: string; name: string; meal: Meal | null; items: { description: string; quantity: string | null; calories: number | null }[] }[];
   const otherEntries = ((otherRows ?? []) as Pick<FoodEntry, "id" | "owner_id" | "eaten_at" | "meal" | "description" | "quantity" | "calories">[]).filter((x) => localDate(x.eaten_at, tz) === date);
   const restaurantPlaces = (rp.data ?? []) as { id: string; name: string }[];

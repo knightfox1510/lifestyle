@@ -12,10 +12,11 @@ import { adherence, doseLabel } from "@/modules/medicines/logic";
 import { TIMING_LABEL } from "@/modules/supplements/meta";
 import { drinksOf } from "@/modules/private-log/meta";
 import { PHASE_LABEL, cycleStats, cycleStatus, periodsFrom, type CycleDay, pregnancyStatus } from "@/modules/cycle/logic";
+import { aiCanCountDrinks, emptyKcalByDay } from "@/lib/empty-kcal";
 
 /** The sources this person's data can be included from (feature on, shared with the asker, not hidden). */
 export function coachSourcesFor(session: AppSession, ownerId: string): CoachSource[] {
-  const drinksOk = ownerId === session.userId && Boolean((session.profile as { ai_include_alcohol?: boolean }).ai_include_alcohol);
+  const drinksOk = aiCanCountDrinks(session, ownerId);
   return COACH_SOURCES.filter((s) => session.isModuleEnabled(s.module) && session.isShown(s.module) && session.accessTo(s.module, ownerId) !== "none" && (s.key !== "alcohol" || drinksOk)).map((s) => s.key);
 }
 
@@ -59,7 +60,7 @@ export async function loadCoachData(session: AppSession, ownerId: string, wanted
     q(inc.has("cycle"), () => db.from("cycle_settings").select("mode, due_date").eq("owner_id", ownerId).maybeSingle()),
     q(inc.has("bladder"), () => db.from("bladder_events").select("occurred_at, kind").eq("owner_id", ownerId).gte("occurred_at", fromIso)),
     // Drinks only: nothing else from the private log is ever read for AI.
-    q(inc.has("alcohol"), () => db.from("private_logs").select("kind, detail, amount, occurred_on").eq("owner_id", ownerId).eq("kind", "alcohol").gte("occurred_on", from)),
+    q(inc.has("alcohol"), () => db.from("private_logs").select("kind, detail, amount, occurred_on, alcohol_g, kcal").eq("owner_id", ownerId).eq("kind", "alcohol").gte("occurred_on", from)),
   ]);
 
   type P = { height_cm: number | null; sex: "female" | "male" | "other" | null; date_of_birth: string | null } | null;
@@ -126,10 +127,12 @@ export async function loadCoachData(session: AppSession, ownerId: string, wanted
     if (loggedDays) sections.push(`Bladder diary (urinary incontinence): ${(leaks / loggedDays).toFixed(1)} leaks/day over ${loggedDays} logged days. Prefer pelvic-floor-friendly training (avoid lots of jumping/heavy straining at first, breathe out on effort), keep caffeine/fizzy drinks low, and don't cut fluids to lose weight.`);
   }
   if (inc.has("alcohol")) {
-    const rows = (drinks.data ?? []) as { kind: "alcohol"; detail: string | null; amount: number | null; occurred_on: string }[];
+    const rows = (drinks.data ?? []) as { kind: "alcohol"; detail: string | null; amount: number | null; occurred_on: string; alcohol_g: number | null; kcal: number | null }[];
     const total = rows.reduce((a, r) => a + drinksOf(r), 0);
     const days = new Set(rows.map((r) => r.occurred_on)).size;
-    sections.push(`Alcohol: ${((total / periodDays) * 7).toFixed(1)} standard drinks a week on average (1 standard drink ≈ 10 g alcohol ≈ 70 kcal from the alcohol alone), drinking on ${days} of ${periodDays} days. Factor in the calories, appetite the next day, sleep quality and recovery; be matter-of-fact, not preachy.`);
+    // Measured drinks carry their real calories (with mixers); older ones are about 70 kcal a standard drink.
+    const kcal = rows.reduce((a, r) => a + (r.kcal != null ? Number(r.kcal) : drinksOf(r) * 70), 0);
+    sections.push(`Alcohol: ${((total / periodDays) * 7).toFixed(1)} standard drinks a week on average (1 standard drink = 10 g alcohol), drinking on ${days} of ${periodDays} days, about ${Math.round((kcal / periodDays) * 7)} kcal a week of empty calories from drinks. These calories are NOT in the food-diary averages above: add them to intake when judging the energy balance. Factor in appetite the next day, sleep quality and recovery; be matter-of-fact, not preachy.`);
   }
   // Strength, protein and readiness for the recomposition goal.
   {
@@ -200,6 +203,10 @@ export async function loadCoachCheckin(session: AppSession) {
     x.kcal += Number(f.calories ?? 0);
     x.protein += Number(f.protein_g ?? 0);
     byDay.set(d, x);
+  }
+  for (const [d, k] of await emptyKcalByDay(session, session.userId, addDays(since, 1), addDays(today, -1))) {
+    const x = byDay.get(d);
+    if (x) x.kcal += k;
   }
   const facts = coachCheckin(plan, since, today, {
     foodByDay: [...byDay.values()],

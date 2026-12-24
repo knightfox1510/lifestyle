@@ -2,6 +2,7 @@ import "server-only";
 
 import type { AppSession } from "@/lib/session";
 import { addDays, localDate, startOfLocalDayIso } from "@/lib/dates";
+import { emptyKcalByDay } from "@/lib/empty-kcal";
 
 /**
  * Your own last 60 days, one line a day, so Ask AI can answer questions like "how did my sleep affect my lifts?".
@@ -40,6 +41,8 @@ export async function buildLogsContext(session: AppSession, today: string, days 
     d.kcal = (d.kcal ?? 0) + Number(r.calories ?? 0);
     d.protein = (d.protein ?? 0) + Number(r.protein_g ?? 0);
   }
+  // Drinks' calories only with "Let the AI coach count my drinks" on.
+  for (const [day, k] of await emptyKcalByDay(session, me, from, today, { forAi: true })) { const d = at(day); d.kcal = (d.kcal ?? 0) + k; }
   for (const r of (water.data ?? []) as { occurred_at: string; volume_ml: number; drink: string }[]) if (r.drink !== "alcohol") { const d = at(localDate(r.occurred_at, tz)); d.water = (d.water ?? 0) + r.volume_ml; }
   for (const r of (sets.data ?? []) as { performed_on: string; exercise: string; weight_kg: number | null; reps: number }[]) {
     const d = at(r.performed_on);

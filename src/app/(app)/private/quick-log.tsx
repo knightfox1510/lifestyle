@@ -155,7 +155,7 @@ export function AlcoholAiToggle({ on }: { on: boolean }) {
       />
       <span>
         Let the AI coach count my drinks
-        <span className="block text-xs text-fg-muted">Only drinks per week and alcohol-free days, to factor in calories, sleep and recovery. Nothing else from this log is ever sent.</span>
+        <span className="block text-xs text-fg-muted">Only drinks per week, alcohol-free days and their calories (added to your daily intake), to factor in weight, sleep and recovery. Off: the AI sees your food without them. Nothing else from this log is ever sent.</span>
       </span>
     </label>
   );

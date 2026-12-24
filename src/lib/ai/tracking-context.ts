@@ -4,6 +4,7 @@ import type { AppSession } from "@/lib/session";
 import { addDays, lastNDays, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import type { BladderEvent, BodyGoals, BodyMetric, DailyCheckin, FluidIntake, FoodEntry, Habit, HabitLog, Medicine, MedicineDose, NutritionGoals, PelvicFloorSession, Supplement } from "@/lib/types";
 import { localDate } from "@/lib/dates";
+import { emptyKcalByDay } from "@/lib/empty-kcal";
 import { totals } from "@/modules/food/meta";
 import { MICRO_KEYS, NUTRIENT_META, dailyTargets, formatNutrient, fromEntry as nutrientsFromEntry, sum as sumNutrients } from "@/modules/nutrition/nutrients";
 import { adherence, doseLabel } from "@/modules/medicines/logic";
@@ -130,10 +131,14 @@ export async function buildTrackingContext(session: AppSession, subjectId: strin
       lines.push("", `Nutrition: goal ${ng.goal}, diet ${ng.diet_type}, activity ${ng.activity_level}${ng.calories ? `; targets ${ng.calories} kcal, ${ng.protein_g ?? "?"} g protein, ${ng.fiber_g ?? "?"} g fibre` : ""}${ng.dislikes ? `; avoids ${ng.dislikes}` : ""}.`);
     }
     if (fe.length) {
-      const days = lastNDays(today, 7).map((d) => totals(fe.filter((e) => localDate(e.eaten_at, tz) === d))).filter((t) => t.calories > 0);
+      // Drinks' empty calories join the day only with "Let the AI coach count my drinks" on.
+      const empty = await emptyKcalByDay(session, subjectId, addDays(today, -6), today, { forAi: true });
+      const dayT = (d: string) => { const t = totals(fe.filter((e) => localDate(e.eaten_at, tz) === d)); return { ...t, calories: t.calories + (empty.get(d) ?? 0) }; };
+      const days = lastNDays(today, 7).map(dayT).filter((t) => t.calories > 0);
       const avg = (k: "calories" | "protein_g" | "fiber_g") => Math.round(days.reduce((a, t) => a + t[k], 0) / Math.max(1, days.length));
-      const todayT = totals(fe.filter((e) => localDate(e.eaten_at, tz) === today));
-      lines.push(`Food diary last 7 days (${days.length} days logged): avg ${avg("calories")} kcal, ${avg("protein_g")} g protein, ${avg("fiber_g")} g fibre per day. Today so far: ${todayT.calories} kcal, ${todayT.protein_g} g protein.`);
+      const todayT = dayT(today);
+      const emptyWeek = [...empty.values()].reduce((a, k) => a + k, 0);
+      lines.push(`Food diary last 7 days (${days.length} days logged): avg ${avg("calories")} kcal, ${avg("protein_g")} g protein, ${avg("fiber_g")} g fibre per day. Today so far: ${todayT.calories} kcal, ${todayT.protein_g} g protein.${emptyWeek ? ` Calories include ${emptyWeek} kcal of drinks (alcohol, no nutrients) over the 7 days.` : ""}`);
       const withData = fe.filter((e) => e.accuracy && e.accuracy !== "estimated");
       if (withData.length >= 3) {
         const loggedDays = Math.max(1, new Set(fe.map((e) => localDate(e.eaten_at, tz))).size);
