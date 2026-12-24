@@ -153,3 +153,25 @@ test("shortcuts: the voice log page and the weigh-in anchor open", async ({ page
   await page.goto("/body#log");
   await expect(page.locator("#log")).toBeVisible();
 });
+
+// The exercise library: find a lift by its nickname, see its variations, log it, and the muscle shows as just trained.
+test("strength: pick from the exercise library and log it", async ({ page }) => {
+  await page.goto("/body/strength");
+  await expect(async () => {
+    await page.getByRole("button", { name: "Log new sets" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15000 });
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Search exercises").fill("ohp");
+  await sheet.getByRole("button", { name: /^Overhead press/ }).click();
+  await expect(sheet.getByRole("radio", { name: /Dumbbell shoulder/ })).toBeVisible();
+  await expect(sheet.getByText("Press straight up, head through at the top")).toBeVisible();
+  await sheet.getByLabel("Weight (kg)").fill("30");
+  await sheet.getByLabel("Reps").fill("6");
+  await sheet.getByLabel("Sets").fill("3");
+  await sheet.getByRole("button", { name: "Log sets" }).click();
+  await expectToast(page, /3 sets logged|New record/);
+  await sheet.getByRole("button", { name: "All exercises" }).click();
+  await sheet.getByRole("tab", { name: "By muscle" }).click();
+  await expect(sheet.getByRole("button", { name: /Shoulders.*Recovering/ })).toBeVisible();
+});

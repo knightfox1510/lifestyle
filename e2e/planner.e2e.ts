@@ -271,15 +271,17 @@ test("looks: an account look reaches a new device, a device look stays on that d
   await page.getByRole("radio", { name: /^Books/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-look", "books");
   // Saved: a fresh browser (another device) signed in as the same person gets it.
-  await expect.poll(async () => {
+  await expect(async () => {
     const other = await browser.newContext({ storageState: await page.context().storageState() });
     await other.clearCookies({ name: "hearth_look_acct" });
     const p2 = await other.newPage();
-    await p2.goto("/settings");
-    const look = await p2.locator("html").getAttribute("data-look");
-    await other.close();
-    return look;
-  }, { timeout: 15000 }).toBe("books");
+    try {
+      await p2.goto("/settings");
+      await expect(p2.locator("html")).toHaveAttribute("data-look", "books", { timeout: 5000 });
+    } finally {
+      await other.close();
+    }
+  }).toPass({ timeout: 20000 });
   // This device only: Winter here, the account keeps Books.
   await page.getByRole("radio", { name: "Only this device" }).click();
   await page.getByRole("radio", { name: /^Winter/ }).click();

@@ -39,14 +39,15 @@ export async function expectToast(page: Page, text: string | RegExp) {
   await expect(page.getByRole("status").filter({ hasText: text }).first()).toBeVisible();
 }
 
-/** Strength: the set form sits behind "Log new sets" once there are past sessions. */
+/** Strength: the free-form set form, inside the exercise picker ("Log new sets" → "Add your own exercise"). */
 export async function openSetForm(page: Page) {
   const field = page.getByLabel("Exercise", { exact: true });
-  const reveal = page.getByRole("button", { name: "Log new sets" });
-  await expect(field.or(reveal).first()).toBeVisible();
-  // A click before the page is interactive does nothing, so keep tapping until the form is there.
+  // A tap before the page is interactive does nothing, so keep tapping until the form is there.
   await expect(async () => {
-    if (!(await field.isVisible())) await reveal.click();
+    if (await field.isVisible()) return;
+    const own = page.getByRole("button", { name: "Not in the list? Add your own exercise" });
+    if (!(await own.isVisible())) await page.getByRole("button", { name: "Log new sets" }).click();
+    await own.click({ timeout: 1000 });
     await expect(field).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 15000 });
+  }).toPass({ timeout: 20000 });
 }

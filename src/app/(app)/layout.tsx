@@ -8,7 +8,7 @@ import { TAB_MATCH } from "@/modules/areas";
 import { PageTransition } from "@/components/page-transition";
 import { LookSync } from "@/components/look-sync";
 import { LookAmbient } from "@/components/look-ambient";
-import { isLook, type Look } from "@/lib/looks";
+import { LOOK_DEVICE_COOKIE, isLook, type Look } from "@/lib/looks";
 import { AppNav, type NavGroup, type NavItem } from "@/components/app-nav";
 import { ToastProvider } from "@/components/toaster";
 import { PartnerViewBanner, PersonMenu, ViewSwitch } from "@/components/view-switch";
@@ -90,9 +90,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     jars: session.isModuleEnabled("jars") && !session.isHiddenFor("jars", session.userId),
   };
 
+  const accountLook: Look = isLook((session.profile as { look?: string }).look) ? ((session.profile as { look?: string }).look as Look) : "classic";
   return (
     <I18nProvider lang={lang} dict={dictFor(lang)}>
     <ToastProvider>
+    <script dangerouslySetInnerHTML={{ __html: `(function(){try{if(!/(?:^|; )${LOOK_DEVICE_COOKIE}=/.test(document.cookie))document.documentElement.dataset.look=${JSON.stringify(accountLook)}}catch(e){}})()` }} />
     <div className="min-h-dvh md:grid md:grid-cols-[248px_1fr] print:block">
       <AppNav groups={groups} tabs={tabs} householdName={session.household.name} quickLog={quickLog} logLabel={t("Log")} />
       <VisitTracker hrefs={FEATURE_HREFS} />
@@ -124,7 +126,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <main className="mx-auto w-full max-w-4xl px-4 py-6 md:px-8 xl:has-[[data-wide]]:max-w-6xl">{ann ? <AnnouncementBanner a={ann} /> : null}<PageTransition>{children}</PageTransition></main>
       </div>
       <AppLockGate />
-      <LookSync account={isLook((session.profile as { look?: string }).look) ? ((session.profile as { look?: string }).look as Look) : "classic"} />
+      <LookSync account={accountLook} />
       <LookAmbient />
       <OfflineSync />
       <ErrorReporter />
