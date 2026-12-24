@@ -52,7 +52,7 @@ export function ExercisePicker({ ownerId, today, recent, recency, history, label
     const ways = variationsOf(e).length;
     return (
       <button key={e.id} type="button" onClick={() => setView(e.id)} className="pressable flex flex-col overflow-hidden rounded-2xl bg-surface text-left shadow-[0_0_0_1px_var(--border)] hover:shadow-[0_0_0_1.5px_var(--accent)]">
-        <span className="grid h-20 place-items-center bg-surface-2/70"><ExerciseFigure pose={e.pose} label={e.name} className="h-16 w-24" /></span>
+        <span className="grid h-20 place-items-center bg-white/70 px-1"><ExerciseFigure id={e.id} pose={e.pose} label={e.name} className="h-[76px] w-full" /></span>
         <span className="block px-2.5 pb-2.5 pt-2">
           <span className="block text-[14px] font-semibold leading-tight">{e.name}</span>
           <span className="mt-0.5 block text-[12px] text-fg-muted">{t(MUSCLE_LABEL[e.muscle])} · {t(EQUIPMENT_LABEL[e.equipment])}{ways > 1 ? ` · ${t("{n} ways", { n: ways })}` : ""}</span>
@@ -184,7 +184,7 @@ function ExerciseDetail({ e, ownerId, today, history, recency, onBack, onPick }:
         <h3 className="font-display text-[28px] leading-tight tracking-[-0.02em]">{e.name}</h3>
         <p className="mt-0.5 text-[13px] text-fg-muted">{t(EQUIPMENT_LABEL[e.equipment])} · {t(MUSCLE_LABEL[e.muscle])} {t("last trained {when}", { when: r.daysAgo === null ? t("not yet") : r.daysAgo === 0 ? t("today") : r.daysAgo === 1 ? t("yesterday") : t("{n} days ago", { n: r.daysAgo }) })}</p>
       </div>
-      <div className="rounded-[22px] bg-warn-soft p-3"><ExerciseMotion pose={e.pose} label={e.name} startLabel={t("Start")} endLabel={t("Finish")} /></div>
+      <div className="rounded-[22px] bg-white/70 p-3 shadow-[0_0_0_1px_var(--border)]"><ExerciseMotion id={e.id} pose={e.pose} label={e.name} startLabel={t("Start")} endLabel={t("Finish")} /></div>
       {ways.length > 1 ? (
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]" role="radiogroup" aria-label={t("Variations")}>
           {ways.map((v) => (
@@ -217,7 +217,7 @@ function ExerciseDetail({ e, ownerId, today, history, recency, onBack, onPick }:
           <div className="grid grid-cols-2 gap-2">
             {others.map((o) => (
               <button key={o.id} type="button" onClick={() => onPick(o.id)} className="pressable flex items-center gap-2 rounded-2xl bg-surface p-2 text-left shadow-[0_0_0_1px_var(--border)]">
-                <ExerciseFigure pose={o.pose} label={o.name} className="h-9 w-14 shrink-0" />
+                <ExerciseFigure id={o.id} pose={o.pose} label={o.name} className="h-11 w-14 shrink-0" />
                 <span className="min-w-0"><span className="block truncate text-[13px] font-semibold">{o.name}</span><span className="block text-[11.5px] text-fg-muted">{t(EQUIPMENT_LABEL[o.equipment])}</span></span>
               </button>
             ))}
