@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!-- Status-bar badge: white on transparent (Android shows only the shape). -->
+<path d="M256 76 A180 180 0 1 1 100 346" fill="none" stroke="#fff" stroke-width="56" stroke-linecap="round"/>
+<circle cx="100" cy="346" r="40" fill="#fff"/>
+<path d="M118 262 H186 L220 180 L262 334 L294 230 L314 262 H394" fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg>
