@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { isAdmin } from "@/lib/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { BUCKETS, usingBuildKey } from "@/lib/ai/catalog-build";
+import { BUCKETS, buildKeysAvailable, defaultBuildKey, isBuildKey } from "@/lib/ai/catalog-build";
 import { Card, cx } from "@/components/ui";
 import { ScreenHero, StatChips } from "@/components/blocks";
 import { AdminNav } from "../admin-nav";
@@ -22,6 +22,8 @@ export default async function CatalogPage({ searchParams }: PageProps<"/admin/ca
   const view = typeof sp.view === "string" ? sp.view : "flagged";
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const db = createAdminClient();
+  const [keys, { data: keyRow }] = await Promise.all([buildKeysAvailable(session.userId), db.from("app_settings").select("value").eq("key", "catalog_key").maybeSingle()]);
+  const savedKey = keyRow?.value as string | undefined;
   const counts = Object.fromEntries(await Promise.all(["pending", "verified", "flagged", "approved", "rejected"].map(async (s) => [s, (await db.from("food_catalog").select("id", { count: "exact", head: true }).eq("status", s)).count ?? 0] as const)));
   const statusFilter = view === "live" ? ["verified", "approved"] : view === "rejected" ? ["rejected"] : ["flagged"];
   let query = db.from("food_catalog").select("id, key, name, category, brand, serving_label, serving_g, per100, status, checks").in("status", statusFilter).order("name").limit(100);
@@ -39,7 +41,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/admin/ca
       <Card className="space-y-2">
         <h2 className="text-[13px] font-semibold">Build</h2>
         <p className="text-[13px] text-fg-muted">For each of {BUCKETS.length} groups, Gemini lists the foods people eat. Then each food gets its nutrition twice: packaged foods from real product labels on Open Food Facts (two agreeing labels need no AI at all), dishes from an ingredient breakdown checked against Daybeat’s food data, anything else from two separate estimates. It goes live only if the two agree, protein, carbs and fat add up to the calories, and the values are plausible for that kind of food. The rest wait for you below.</p>
-        <BuildButton total={total} label={anything ? "Carry on building" : "Build the food list"} freeKey={usingBuildKey()} />
+        <BuildButton total={total} label={anything ? "Carry on building" : "Build the food list"} keys={keys} initialKey={isBuildKey(savedKey) && keys[savedKey] ? savedKey : defaultBuildKey(keys)} />
       </Card>
       <nav className="flex gap-1.5">
         {[["flagged", `To review (${counts.flagged})`], ["live", `Live (${counts.verified + counts.approved})`], ["rejected", `Rejected (${counts.rejected})`]].map(([k, label]) => (
