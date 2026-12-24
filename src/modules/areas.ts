@@ -33,7 +33,7 @@ export const AREAS: Record<AreaKey, AreaItem[]> = {
   ],
   body: [
     { href: "/body", label: "Body", module: "body_recomp" },
-    { href: "/food/goals", label: "Nutrition goals", module: "food_diary" },
+    { href: "/targets", label: "Targets", module: "body_recomp" },
     { href: "/fitness", label: "Fitness", module: "fitness" },
     { href: "/wearables", label: "Wearables", module: "wearables" },
   ],

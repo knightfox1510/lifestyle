@@ -10,6 +10,9 @@ import { Roadmap } from "@/components/goals/roadmap";
 import { InkCard } from "@/components/blocks";
 import { NextSteps, type NextStep } from "@/components/goals/next-tick";
 import { AddGoalForm } from "@/components/goals/add-goal";
+import { measuredContext, measuredGoals } from "@/lib/measured-goals";
+import { detectMeasured } from "@/modules/goals/measured";
+import { Gauge } from "lucide-react";
 import { AREA_BY_KEY, GOAL_AREAS, dueLabel, goalProgress, nextMilestones, overallProgress, pace } from "@/modules/goals/logic";
 
 export const metadata = { title: "Plan" };
@@ -24,7 +27,8 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
   const year = typeof yParam === "string" && /^\d{4}$/.test(yParam) ? Math.min(Math.max(Number(yParam), thisYear - 2), thisYear + 5) : thisYear;
   const isSelf = session.subject.user_id === session.userId;
 
-  const all = await loadGoals(session);
+  const [all, measured] = await Promise.all([loadGoals(session), isSelf ? measuredGoals(session, today, t) : Promise.resolve({ items: [], missingWeight: false, currentWeight: null })]);
+  const ctx = isSelf ? await measuredContext(session, measured.currentWeight) : null;
   const live = all.filter((g) => g.goal.status !== "paused");
   const overall = overallProgress(all);
   const next = nextMilestones(all, today, 4);
@@ -72,18 +76,40 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
       </Card>
 
 
-      {all.length === 0 ? (
+      {all.length === 0 && !measured.items.length ? (
         <EmptyState title={t("What do you want this year?")}>{t("Start with one goal that matters. Give it a finish line and a few steps, and it shows up here, on Today, and on your roadmap.")}</EmptyState>
       ) : (
         GOAL_AREAS.map((a) => {
           const list = all.filter((g) => g.goal.area === a.key);
-          if (!list.length) return null;
+          // Health also lists what the app measures for you (weight goal, workouts a week, protein), so every goal is here.
+          const auto = a.key === "health" ? measured.items : [];
+          const offerWeight = a.key === "health" && measured.missingWeight && !list.some((g) => detectMeasured(g.goal.title)?.kind === "weight");
+          if (!list.length && !auto.length) return null;
           return (
             <section key={a.key} className="space-y-2">
               <h2 className="flex items-center gap-2 px-1 text-[13px] font-medium uppercase tracking-[0.08em]" style={{ color: a.color }}>
                 <span aria-hidden>{a.emoji}</span> {t(a.label)}
               </h2>
               <ul className="space-y-2">
+                {auto.map((m) => (
+                  <li key={m.key}>
+                    <div className="rounded-[22px] p-4 shadow-[0_0_0_1px_var(--border)]" style={{ background: `color-mix(in oklab, ${a.color} 13%, var(--surface))` }}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Link href={m.href} className="font-display text-[18px] leading-tight tracking-[-0.02em] hover:underline">{m.title}</Link>
+                        <span className="flex items-center gap-1.5">
+                          <Badge tone="accent"><Gauge className="mr-1 inline size-3" aria-hidden />{t("Measured")}</Badge>
+                          {m.status === "behind" ? <Badge tone="warn">{t("Behind")}</Badge> : null}
+                          <span className="text-[13px] tabular text-fg-muted">{m.pct}%</span>
+                        </span>
+                      </div>
+                      <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-surface/70" aria-hidden><div className="h-full rounded-full" style={{ width: `${m.pct}%`, background: a.color }} /></div>
+                      <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-[12px] text-fg-muted">
+                        <span>{m.detail} · {t("updates by itself")}</span>
+                        <Link href={m.edit} className="font-medium text-fg underline">{t("Change target")}</Link>
+                      </p>
+                    </div>
+                  </li>
+                ))}
                 {list.map(({ goal, milestones }) => {
                   const pr = goalProgress(goal, milestones);
                   const pc = pace(goal, pr, today);
@@ -102,11 +128,20 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
                         </div>
                         <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-surface/70" aria-hidden><div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${pr.pct}%`, background: a.color }} /></div>
                         {goal.due_date ? <p className="mt-1.5 text-[12px] text-fg-muted">{t("Finish line {date}", { date: new Date(`${goal.due_date}T12:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) })}</p> : null}
+                        {/* A hand-ticked goal the app could measure ("Lose 6 kg"): point at the fix on its page. */}
+                        {isSelf && goal.owner_id === session.userId && detectMeasured(goal.title) && detectMeasured(goal.title)!.kind !== "sleep" ? (
+                          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-surface/80 px-2.5 py-1 text-[12px] font-medium text-accent"><Gauge className="size-3.5" aria-hidden />{detectMeasured(goal.title)!.kind === "weight" && ctx?.weightGoal ? t("Your weight goal already tracks this") : t("Ticked by hand: let Daybeat track this")} →</p>
+                        ) : null}
                       </Link>
                     </li>
                   );
                 })}
               </ul>
+              {offerWeight ? (
+                <Link href="/targets#weight" className="pressable flex items-center gap-2 rounded-[18px] border border-dashed border-border px-4 py-3 text-[14px] text-fg-muted hover:bg-surface">
+                  <Gauge className="size-4 text-accent" aria-hidden />{t("A weight goal? Set it here and your weigh-ins move it by themselves.")}
+                </Link>
+              ) : null}
             </section>
           );
         })
@@ -117,7 +152,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
         <ChevronRight className="size-4 text-fg-muted" aria-hidden />
       </Link>
 
-      {isSelf ? <AddGoalForm canShare={session.members.length > 1} /> : null}
+      {isSelf && ctx ? <AddGoalForm canShare={session.members.length > 1} measured={ctx} /> : null}
     </div>
   );
 }

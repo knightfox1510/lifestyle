@@ -10,14 +10,16 @@ import { GOAL_AREAS } from "@/modules/goals/logic";
 import type { GoalTemplate } from "@/modules/goals/templates";
 import { TemplateChips } from "@/components/goals/template-chips";
 import { addGoal } from "@/app/(app)/plan/actions";
+import { MeasuredHint, type MeasuredContext } from "@/components/goals/measured-hint";
 import type { ActionResult } from "@/lib/types";
 
 /** A new goal: pick a life area, say why it matters, set the finish line and list the steps (one per line). */
-export function AddGoalForm({ canShare }: { canShare: boolean }) {
+export function AddGoalForm({ canShare, measured }: { canShare: boolean; measured: MeasuredContext }) {
   const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [tpl, setTpl] = useState<GoalTemplate | null>(null);
+  const [title, setTitle] = useState("");
   const [state, action] = useActionState(async (prev: ActionResult | null, form: FormData) => {
     const r = await addGoal(prev, form);
     if (r.ok && r.id) router.push(`/plan/${r.id}`);
@@ -32,9 +34,11 @@ export function AddGoalForm({ canShare }: { canShare: boolean }) {
   }
   return (
     <Card className="space-y-3">
-      <TemplateChips onPick={setTpl} picked={tpl?.key} />
+      <TemplateChips onPick={(g) => { setTpl(g); setTitle(t(g.title)); }} picked={tpl?.key} />
       <form key={tpl?.key ?? "blank"} action={action} className="grid gap-3 sm:grid-cols-4">
-        <Field label={t("What do you want?")} className="sm:col-span-3"><Input name="title" required maxLength={120} defaultValue={tpl ? t(tpl.title) : ""} placeholder={t("Run a half marathon")} /></Field>
+        <Field label={t("What do you want?")} className="sm:col-span-3"><Input name="title" required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("Run a half marathon")} /></Field>
+        {/* "Lose 6 kg" typed here would be ticked by hand and never see a weigh-in: offer the measured kind. */}
+        <div className="sm:order-none sm:col-span-4 empty:hidden"><MeasuredHint title={title} ctx={measured} onDone={() => setOpen(false)} /></div>
         <Field label={t("Area")}>
           <Select name="area" defaultValue={tpl?.area ?? "health"}>
             {GOAL_AREAS.map((a) => <option key={a.key} value={a.key}>{a.emoji} {t(a.label)}</option>)}

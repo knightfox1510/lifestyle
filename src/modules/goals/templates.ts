@@ -4,6 +4,8 @@ import type { GoalArea } from "@/lib/types";
 export type GoalTemplate = { key: string; area: GoalArea; emoji: string; title: string; why: string; steps: string[] };
 
 export const GOAL_TEMPLATES: GoalTemplate[] = [
+  // Measured: picking it fills "Lose 5 kg", and the form offers to track it with weigh-ins instead of ticks.
+  { key: "lose-weight", area: "health", emoji: "⚖️", title: "Lose 5 kg", why: "To feel lighter and fitter", steps: ["Weigh in three times a week", "Hit my protein most days", "Lose the first 2 kg", "Reach the target"] },
   { key: "run-10k", area: "health", emoji: "🏃", title: "Run a 10K", why: "To feel strong and have something to train for", steps: ["Run 2 km without stopping", "Run 5 km without stopping", "Run 8 km", "Pick a race and sign up", "Run the 10K"] },
   { key: "strength", area: "health", emoji: "🏋️", title: "Strength train 3 times a week", why: "To build muscle and keep my back healthy", steps: ["Pick a simple programme", "Go 3 times in a week", "Keep it up for a month", "Add weight on the main lifts"] },
   { key: "sleep", area: "health", emoji: "😴", title: "Sleep 7 hours, every night", why: "Everything is easier when I'm rested", steps: ["Set a fixed bedtime", "No screens in the last 30 minutes", "Hit 7 hours for a full week", "Hold it for a month"] },

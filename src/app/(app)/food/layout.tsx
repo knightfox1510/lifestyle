@@ -16,7 +16,7 @@ export default async function FoodLayout({ children }: LayoutProps<"/food">) {
         { href: "/food/foods", label: "My foods" },
         { href: "/food/dishes", label: "Indian dishes" },
         { href: "/food/ideas", label: "Meal ideas" },
-        { href: "/food/goals", label: "Goals" },
+        { href: "/food/goals", label: "Targets" },
       ]}
     >
       {children}
