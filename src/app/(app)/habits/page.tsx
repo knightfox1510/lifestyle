@@ -1,3 +1,5 @@
+import { Reveal } from "@/components/reveal";
+import { getT } from "@/lib/i18n/server";
 import { getSession } from "@/lib/session";
 import { addDays, dayOfWeek, lastNDays, shortDay, todayIn } from "@/lib/dates";
 import { streak } from "@/lib/streak";
@@ -13,6 +15,7 @@ export const metadata = { title: "Habits" };
 
 export default async function HabitsPage() {
   const session = await getSession();
+  const t = await getT(session);
   const ownerId = session.subject.user_id;
   const today = todayIn(session.profile.timezone);
   const canWrite = session.accessTo("habits", ownerId) === "write";
@@ -44,7 +47,7 @@ export default async function HabitsPage() {
         <EmptyState title="No habits yet">Try “10-minute walk”, “No caffeine after 2 pm” or “Drink 2 L water”.</EmptyState>
       )}
 
-      {canWrite ? <AddHabitForm ownerId={ownerId} /> : null}
+      {canWrite ? <Reveal label={t("New habit")} defaultOpen={!active.length}><AddHabitForm ownerId={ownerId} /></Reveal> : null}
 
       {habits.length ? (
         <Card>
