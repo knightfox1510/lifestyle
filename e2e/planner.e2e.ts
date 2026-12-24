@@ -263,3 +263,31 @@ test("today: a festival sky can be previewed and turned off", async ({ page }) =
   await page.goto("/settings");
   await expect(page.getByText("Festival skies")).toBeVisible();
 });
+
+// A look saved on the account follows you to another device; a device can keep its own.
+test("looks: an account look reaches a new device, a device look stays on that device", async ({ page, browser }) => {
+  await page.goto("/settings");
+  await page.getByRole("radio", { name: "All my devices" }).click();
+  await page.getByRole("radio", { name: /^Books/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-look", "books");
+  // Saved: a fresh browser (another device) signed in as the same person gets it.
+  await expect.poll(async () => {
+    const other = await browser.newContext({ storageState: await page.context().storageState() });
+    await other.clearCookies({ name: "hearth_look_acct" });
+    const p2 = await other.newPage();
+    await p2.goto("/settings");
+    const look = await p2.locator("html").getAttribute("data-look");
+    await other.close();
+    return look;
+  }, { timeout: 15000 }).toBe("books");
+  // This device only: Winter here, the account keeps Books.
+  await page.getByRole("radio", { name: "Only this device" }).click();
+  await page.getByRole("radio", { name: /^Winter/ }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-look", "winter");
+  await expect(page.getByText(/your other devices keep your account's \(Books\)/)).toBeVisible();
+  // Back to Classic everywhere.
+  await page.getByRole("radio", { name: "All my devices" }).click();
+  await page.getByRole("radio", { name: /^Classic/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-look", "classic");
+});

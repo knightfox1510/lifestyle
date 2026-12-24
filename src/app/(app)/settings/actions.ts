@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { LOOK_ACCOUNT_COOKIE, isLook } from "@/lib/looks";
 import { cleanTierModels } from "@/lib/ai/tiers";
 import { getSession } from "@/lib/session";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -49,6 +50,16 @@ export async function saveProfile(_: ActionResult | null, form: FormData): Promi
   (await cookies()).set(LANG_COOKIE, parsed.data.language, { path: "/", maxAge: 60 * 60 * 24 * 400, sameSite: "lax" });
   refreshAll();
   return { ok: true, message: "Saved." };
+}
+
+/** Your look on every device (a device's own choice still wins there). */
+export async function saveLook(look: string): Promise<ActionResult> {
+  if (!isLook(look)) return { error: "Pick one of the looks." };
+  const session = await getSession();
+  const { error } = await session.supabase.from("profiles").update({ look }).eq("id", session.userId);
+  if (error) return { error: "Couldn't save." };
+  (await cookies()).set(LOOK_ACCOUNT_COOKIE, look, { path: "/", maxAge: 60 * 60 * 24 * 400, sameSite: "lax" });
+  return { ok: true };
 }
 
 // -------------------------------------------------------------- household ----

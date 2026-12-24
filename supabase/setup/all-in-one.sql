@@ -4458,3 +4458,13 @@ create index if not exists food_catalog_status on public.food_catalog (status);
 alter table public.food_catalog enable row level security;
 drop policy if exists "food_catalog: read usable" on public.food_catalog;
 create policy "food_catalog: read usable" on public.food_catalog for select to authenticated using (status in ('verified', 'approved'));
+
+-- ============================================================
+-- 20270113000001_looks.sql
+-- ============================================================
+
+-- A look for the whole app (colours, header emblem, gentle motion), per person. A device can override it
+-- (a cookie), so a shared tablet or a work laptop can look different from your phone.
+alter table public.profiles
+  add column if not exists look text not null default 'classic'
+  check (look in ('classic', 'winter', 'strength', 'books', 'garden', 'ocean'));

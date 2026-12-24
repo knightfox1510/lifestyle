@@ -6,6 +6,8 @@ import { FeedbackSettings } from "@/components/feedback-settings";
 import { HubList } from "@/components/hub";
 import { ProfileSettingsForm } from "./profile-settings-form";
 import { FestiveChoice, ThemeChoice } from "@/components/theme-switch";
+import { LookPicker } from "@/components/look-picker";
+import { LOOK_DEVICE_COOKIE, isLook } from "@/lib/looks";
 import { cookies } from "next/headers";
 import { FESTIVE_COOKIE } from "@/modules/today/festival";
 import { getT } from "@/lib/i18n/server";
@@ -16,6 +18,7 @@ export const metadata = { title: "Settings" };
 export default async function SettingsPage() {
   const session = await getSession();
   const t = await getT(session);
+  const jar = await cookies();
   return (
     <>
       <PageHeader title={t("Settings")} subtitle={session.email ?? undefined} />
@@ -25,9 +28,16 @@ export default async function SettingsPage() {
           <ProfileSettingsForm profile={session.profile} />
         </Card>
         <Card className="space-y-3">
-          <h2 className="font-semibold">{t("Theme")}</h2>
+          <div>
+            <h2 className="font-semibold">{t("Look")}</h2>
+            <p className="text-[13px] text-fg-muted">{t("The whole app in another mood. Light or dark still apply.")}</p>
+          </div>
+          <LookPicker account={isLook(session.profile.look) ? session.profile.look : "classic"} device={(() => { const d = jar.get(LOOK_DEVICE_COOKIE)?.value; return isLook(d) ? d : null; })()} />
+        </Card>
+        <Card className="space-y-3">
+          <h2 className="font-semibold">{t("Light or dark")}</h2>
           <ThemeChoice />
-          <FestiveChoice initial={(await cookies()).get(FESTIVE_COOKIE)?.value !== "off"} />
+          <FestiveChoice initial={jar.get(FESTIVE_COOKIE)?.value !== "off"} />
         </Card>
         <HubList
           title={t("Household & sharing")}

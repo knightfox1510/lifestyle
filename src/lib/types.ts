@@ -8,6 +8,8 @@ export type Profile = {
   language: "en" | "hi" | "mr";
   /** Home hero: day arc (default), quiet bars or tiles. */
   home_view?: "arc" | "bars" | "tiles";
+  /** The app's look on every device (a device can choose its own; see src/lib/looks.ts). */
+  look?: "classic" | "winter" | "strength" | "books" | "garden" | "ocean";
   /** Clock time per supplement timing (e.g. { morning: "07:30" }); defaults fill the rest. */
   supplement_times?: Record<string, string> | null;
   /** The last day the app was opened (for active-user counts). */

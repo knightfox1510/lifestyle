@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { TickNumber } from "@/components/tick-number";
 import { cx, type Tone } from "@/components/ui";
+import { LookEmblems } from "@/components/look-emblems";
 
 /** Solid colour fills with the ink that reads on them (the mockup's blocks). */
 export const BLOCK_CLASS: Record<Tone, string> = {
@@ -82,8 +83,7 @@ export function ScreenHero({ kicker, title, subtitle, scene = "hills", children,
   return (
     <Tag className={cx("relative overflow-hidden px-5 pt-5", inline ? "rounded-[22px] shadow-[0_0_0_1px_var(--border)]" : "-mx-4 -mt-6 mb-4 max-sm:pt-4 sm:min-h-[var(--hero-h)] md:mx-0 md:mt-0 md:rounded-[26px]")} style={{ minHeight: inline ? height : undefined, ["--hero-h" as string]: `${height}px`, background: "linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 60%, var(--bg) 100%)" }}>
       <svg aria-hidden width="80" height="80" viewBox="0 0 80 80" className={cx("pointer-events-none absolute right-4 top-3", !inline && "max-sm:right-2 max-sm:top-2 max-sm:size-14")}>
-        <circle cx="40" cy="40" r="32" fill="var(--sky-sun)" opacity=".3" className="[animation:glow_5s_ease-in-out_infinite]" />
-        <circle cx="40" cy="40" r="18" fill="var(--sky-sun)" />
+        <LookEmblems />
       </svg>
       <Scene variant={scene} />
       {/* The title keeps clear of the sun (top right); long titles wrap instead of running under it. */}
