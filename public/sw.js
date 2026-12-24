@@ -124,7 +124,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(data.title || "Daybeat", {
       body: data.body || "",
       icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      badge: "/icons/badge-96.png",
       tag: data.tag,
       actions: Array.isArray(data.actions) ? data.actions.slice(0, 2) : [],
       data: { url: data.url || "/", ...(data.data && typeof data.data === "object" ? data.data : {}) },
@@ -138,7 +138,7 @@ async function logWaterFromNotification(ml) {
     const res = await fetch("/api/water/log", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ ml }) });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || "failed");
-    await self.registration.showNotification(body.title || "💧 +" + ml + " ml", { body: body.message || "", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: "water-logged", data: { url: "/food" } });
+    await self.registration.showNotification(body.title || "💧 +" + ml + " ml", { body: body.message || "", icon: "/icons/icon-192.png", badge: "/icons/badge-96.png", tag: "water-logged", data: { url: "/food" } });
   } catch {
     await self.clients.openWindow("/food?water=1");
   }
@@ -150,7 +150,7 @@ async function logDoseFromNotification(d) {
     const res = await fetch("/api/quick/dose", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ medicineId: d.medicineId, time: d.time, date: d.date }) });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || "failed");
-    await self.registration.showNotification(body.title || "💊 Logged", { body: body.message || "", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: "dose-logged", data: { url: "/medicines" } });
+    await self.registration.showNotification(body.title || "💊 Logged", { body: body.message || "", icon: "/icons/icon-192.png", badge: "/icons/badge-96.png", tag: "dose-logged", data: { url: "/medicines" } });
   } catch {
     await self.clients.openWindow("/medicines");
   }
