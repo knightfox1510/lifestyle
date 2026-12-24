@@ -6,6 +6,9 @@ import { getSession } from "@/lib/session";
 import { MODULES } from "@/modules/registry";
 import { TAB_MATCH } from "@/modules/areas";
 import { PageTransition } from "@/components/page-transition";
+import { LookSync } from "@/components/look-sync";
+import { LookAmbient } from "@/components/look-ambient";
+import { isLook, type Look } from "@/lib/looks";
 import { AppNav, type NavGroup, type NavItem } from "@/components/app-nav";
 import { ToastProvider } from "@/components/toaster";
 import { PartnerViewBanner, PersonMenu, ViewSwitch } from "@/components/view-switch";
@@ -121,6 +124,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <main className="mx-auto w-full max-w-4xl px-4 py-6 md:px-8 xl:has-[[data-wide]]:max-w-6xl">{ann ? <AnnouncementBanner a={ann} /> : null}<PageTransition>{children}</PageTransition></main>
       </div>
       <AppLockGate />
+      <LookSync account={isLook((session.profile as { look?: string }).look) ? ((session.profile as { look?: string }).look as Look) : "classic"} />
+      <LookAmbient />
       <OfflineSync />
       <ErrorReporter />
     </div>

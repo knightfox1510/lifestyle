@@ -1,3 +1,4 @@
+import { LookEmblems } from "@/components/look-emblems";
 import type { ReactNode } from "react";
 import { Flame, Shield, ShieldOff } from "lucide-react";
 import type { Festival } from "@/modules/today/festival";
@@ -42,8 +43,12 @@ export function TodaySky({ hour, kicker, weekday, day, status, side, streak, str
     <header className="relative -mx-4 -mt-6 overflow-hidden px-5 pb-5 pt-5 md:mx-0 md:mt-0 md:rounded-[26px]" style={{ background: "linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 58%, var(--bg) 100%)" }}>
       <svg aria-hidden viewBox="0 0 390 236" preserveAspectRatio="xMidYMax slice" className="pointer-events-none absolute inset-x-0 bottom-0 h-[236px] w-full">
         <g style={{ animation: "rise-in 1s cubic-bezier(.2,.8,.2,1) both" }}>
-          <circle cx="318" cy={sunY} r="40" fill="var(--sky-sun)" opacity=".28" className="[animation:glow_5s_ease-in-out_infinite]" />
-          <circle cx="318" cy={sunY} r="24" fill="var(--sky-sun)" />
+          <g className="look-emblem look-emblem-classic">
+            <circle cx="318" cy={sunY} r="40" fill="var(--sky-sun)" opacity=".28" className="[animation:glow_5s_ease-in-out_infinite]" />
+            <circle cx="318" cy={sunY} r="24" fill="var(--sky-sun)" />
+          </g>
+          {/* Other looks: their own emblem where the sun would be (the Classic group above hides itself). */}
+          <g transform={`translate(${318 - 52} ${sunY - 52}) scale(1.3)`} className="[&>.look-emblem-classic]:!hidden"><LookEmblems /></g>
         </g>
         <circle cx="318" cy={sunY} r={70 + 60 * warmth} fill="var(--yellow)" opacity={0.08 + 0.22 * warmth} style={{ transition: "r 1s, opacity 1s" }} />
         {closed ? (

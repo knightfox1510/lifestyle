@@ -11,6 +11,7 @@ import { ServiceWorker } from "@/components/service-worker";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { isLang, LANG_COOKIE } from "@/lib/i18n/core";
 import "./globals.css";
+import { LOOK_ACCOUNT_COOKIE, LOOK_DEVICE_COOKIE, resolveLook } from "@/lib/looks";
 import { THEME_COOKIE } from "@/lib/theme";
 
 export const metadata: Metadata = {
@@ -52,8 +53,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const jar = await cookies();
   const c = jar.get(LANG_COOKIE)?.value;
   const theme = jar.get(THEME_COOKIE)?.value;
+  // This device's look, else the account's (both cookies), so the first paint already has it.
+  const look = resolveLook(jar.get(LOOK_DEVICE_COOKIE)?.value, jar.get(LOOK_ACCOUNT_COOKIE)?.value);
   return (
-    <html lang={isLang(c) ? c : "en"} data-theme={theme === "light" || theme === "dark" ? theme : undefined} className={`h-full antialiased ${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang={isLang(c) ? c : "en"} data-theme={theme === "light" || theme === "dark" ? theme : undefined} data-look={look} className={`h-full antialiased ${GeistSans.variable} ${GeistMono.variable}`}>
       <body className="min-h-full font-sans">
         {children}
         <ServiceWorker />
