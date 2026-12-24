@@ -7,6 +7,7 @@ import { useToast } from "@/components/toaster";
 import { addDays } from "@/lib/dates";
 import { PRIVATE_KINDS, PRIVATE_META, type PrivateKind } from "@/modules/private-log/meta";
 import { addPrivateEntry, deletePrivateEntry, setAlcoholForAi } from "./actions";
+import { DrinkPicker, type RecentDrink } from "./drink-picker";
 
 const chip = (on: boolean) => cx("rounded-full px-3 py-1.5 text-sm", on ? "bg-accent font-medium text-accent-fg" : "bg-surface-2 text-fg-muted hover:text-fg");
 
@@ -14,7 +15,7 @@ const chip = (on: boolean) => cx("rounded-full px-3 py-1.5 text-sm", on ? "bg-ac
  * Log something private in two taps: pick what, then (for drinks or
  * smoking) the kind and how many. Kinds with nothing to choose log at once.
  */
-export function QuickLog({ today }: { today: string }) {
+export function QuickLog({ today, recentDrinks = [] }: { today: string; recentDrinks?: RecentDrink[] }) {
   const { toast } = useToast();
   const [pending, start] = useTransition();
   const [kind, setKind] = useState<PrivateKind | null>(null);
@@ -76,7 +77,11 @@ export function QuickLog({ today }: { today: string }) {
           </button>
         ))}
       </div>
-      {kind && meta ? (
+      {kind === "alcohol" ? (
+        <div className="rounded-2xl bg-surface-2/50 p-3 [animation:toast-in_.2s_ease-out]">
+          <DrinkPicker key={date} date={date} today={today} recent={recentDrinks} onDone={() => setKind(null)} />
+        </div>
+      ) : kind && meta ? (
         <div className="space-y-3 rounded-2xl bg-surface-2/50 p-3 [animation:toast-in_.2s_ease-out]">
           {meta.details.length ? (
             <div className="flex flex-wrap gap-1.5">
@@ -93,7 +98,6 @@ export function QuickLog({ today }: { today: string }) {
               <button type="button" className="grid size-8 place-items-center rounded-lg bg-surface" aria-label="One less" onClick={() => setCount(Math.max(1, count - 1))}><Minus className="size-4" aria-hidden /></button>
               <span className="w-8 text-center text-lg font-semibold tabular-nums">{count}</span>
               <button type="button" className="grid size-8 place-items-center rounded-lg bg-surface" aria-label="One more" onClick={() => setCount(Math.min(30, count + 1))}><Plus className="size-4" aria-hidden /></button>
-              {kind === "alcohol" ? <span className="text-fg-muted">= {amount} standard drink{amount === 1 ? "" : "s"}</span> : null}
             </div>
           ) : null}
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder="Note (optional)" aria-label="Note" />

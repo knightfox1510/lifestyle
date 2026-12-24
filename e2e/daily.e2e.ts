@@ -194,3 +194,47 @@ test("log: Exercise opens the exercise library; the old Strength address goes to
   await expect(sheet.getByRole("img", { name: /Romanian deadlift: Start/ })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Log sets" })).toBeVisible();
 });
+
+// A drink in the private log shows in Food only as "Empty calories"; a drink typed into Food counts in the private log.
+test("drinks: private log → empty calories in Food; a drink in Food shows in the private log", async ({ page }) => {
+  await page.goto("/private");
+  await page.getByRole("button", { name: /Drinks/ }).first().click();
+  await page.getByLabel("Search drinks").fill("old monk");
+  await page.getByRole("button", { name: /^Old Monk/ }).click();
+  await page.getByRole("button", { name: "Large peg (60 ml)" }).click();
+  await page.getByRole("button", { name: "Cola", exact: true }).click();
+  await expect(page.getByText("20.3 g")).toBeVisible();
+  await page.getByRole("button", { name: "Log drink" }).click();
+  await expectToast(page, /Logged/);
+  await expect(page.getByText(/Don't drive for at least/)).toBeVisible();
+
+  await page.goto("/food");
+  const empty = page.getByRole("heading", { name: "Empty calories" });
+  await expect(empty).toBeVisible();
+  await expect(page.getByText("Old Monk")).toHaveCount(0);
+
+  // Typed into Food instead: counted in the private log, marked "From Food".
+  const name = `Kingfisher Strong 650 ml E2E${Date.now()}`;
+  await page.getByRole("tab", { name: "Type it in" }).first().click();
+  await page.getByLabel("Food", { exact: true }).first().fill(name);
+  await page.getByLabel("kcal").first().fill("410");
+  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  await expectToast(page, /./);
+  await page.goto("/private");
+  await expect(page.getByText(name)).toBeVisible();
+  await expect(page.getByText("From Food").first()).toBeVisible();
+
+  // Clean up: the Food entry, and the drinks logged here (newest first).
+  await page.goto("/food");
+  await page.getByRole("button", { name: `Edit ${name}` }).first().click();
+  await page.getByRole("button", { name: "Delete" }).first().click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expectToast(page, /Deleted/);
+  await page.goto("/private");
+  const del = page.getByRole("button", { name: "Delete entry" });
+  while (await del.count()) {
+    await del.first().click();
+    await expectToast(page, /Deleted/);
+    await page.waitForTimeout(300);
+  }
+});
