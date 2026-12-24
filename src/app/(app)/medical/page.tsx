@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getSession } from "@/lib/session";
+import { getT } from "@/lib/i18n/server";
 import { Badge, Card, EmptyState, cx } from "@/components/ui";
 import { CATEGORY_META, formatDate, formatRange } from "@/modules/medical/meta";
 import { MEDICAL_CATEGORIES, type MedicalCategory, type MedicalEvent } from "@/lib/types";
@@ -13,6 +14,7 @@ export const metadata = { title: "Medical timeline" };
 
 export default async function MedicalTimelinePage({ searchParams }: PageProps<"/medical">) {
   const session = await getSession();
+  const t = await getT(session);
   const ownerId = session.subject.user_id;
   const canWrite = session.accessTo("medical_records", ownerId) === "write";
   const isOwner = ownerId === session.userId;
@@ -47,12 +49,13 @@ export default async function MedicalTimelinePage({ searchParams }: PageProps<"/
   return (
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-3 [&>*]:min-w-0 [&_li]:break-words">
-        <SummaryCard title="Allergies" tone="danger" items={allergies.map((e) => e.title)} empty="None recorded" />
-        <SummaryCard title="Ongoing conditions" items={conditions.map((e) => e.title)} empty="None recorded" />
+        <SummaryCard title={t("Allergies")} tone="danger" items={allergies.map((e) => e.title)} empty={t("None recorded")} more={(n) => t("+{n} more", { n })} />
+        <SummaryCard title={t("Ongoing conditions")} items={conditions.map((e) => e.title)} empty={t("None recorded")} more={(n) => t("+{n} more", { n })} />
         <SummaryCard
-          title="Current medicines"
+          title={t("Current medicines")}
           items={currentMeds.map((e) => [e.title, e.dosage, e.frequency].filter(Boolean).join(" · "))}
-          empty="None recorded"
+          empty={t("None recorded")}
+          more={(n) => t("+{n} more", { n })}
         />
       </div>
 
@@ -64,20 +67,20 @@ export default async function MedicalTimelinePage({ searchParams }: PageProps<"/
       ) : null}
 
       <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
-        <FilterChip href="/medical" active={!filter} label="All" />
+        <FilterChip href="/medical" active={!filter} label={t("All")} />
         {MEDICAL_CATEGORIES.map((c) => (
           <FilterChip
             key={c}
             href={`/medical?category=${c}`}
             active={filter === c}
-            label={`${CATEGORY_META[c].icon} ${CATEGORY_META[c].label}`}
+            label={`${CATEGORY_META[c].icon} ${t(CATEGORY_META[c].label)}`}
           />
         ))}
       </div>
 
       {events.length === 0 ? (
-        <EmptyState title={filter ? "Nothing in this category yet" : "No entries yet"}>
-          Add past surgeries, a recent cold, medicines you took, or upload hospital papers and let AI fill the timeline.
+        <EmptyState title={filter ? t("Nothing in this category yet") : t("No entries yet")}>
+          {t("Add past surgeries, a recent cold, medicines you took, or upload hospital papers and let AI fill the timeline.")}
         </EmptyState>
       ) : (
         [...byYear.entries()].map(([year, items]) => (
@@ -97,38 +100,38 @@ export default async function MedicalTimelinePage({ searchParams }: PageProps<"/
                       <div className="min-w-0">
                         <p className="font-medium">{e.title}</p>
                         <p className="text-xs text-fg-muted">
-                          {CATEGORY_META[e.category].label} · {formatRange(e.start_date, e.end_date, e.ongoing)}
+                          {t(CATEGORY_META[e.category].label)} · {formatRange(e.start_date, e.end_date, e.ongoing)}
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-1">
-                        {e.severity ? <Badge tone={e.severity === "severe" ? "danger" : "warn"}>{e.severity}</Badge> : null}
-                        {e.ongoing ? <Badge tone="accent">ongoing</Badge> : null}
-                        {e.source === "ai_extracted" ? <Badge>from papers</Badge> : null}
-                        {!e.include_in_ai ? <Badge>hidden from AI</Badge> : null}
+                        {e.severity ? <Badge tone={e.severity === "severe" ? "danger" : "warn"}>{t(e.severity)}</Badge> : null}
+                        {e.ongoing ? <Badge tone="accent">{t("ongoing")}</Badge> : null}
+                        {e.source === "ai_extracted" ? <Badge>{t("from papers")}</Badge> : null}
+                        {!e.include_in_ai ? <Badge>{t("hidden from AI")}</Badge> : null}
                       </div>
                     </div>
                     {e.dosage || e.frequency ? (
                       <p className="mt-2 text-sm">💊 {[e.dosage, e.frequency].filter(Boolean).join(" · ")}</p>
                     ) : null}
                     {e.related_event_id && byId.get(e.related_event_id) ? (
-                      <p className="mt-1 text-sm text-fg-muted">For: {byId.get(e.related_event_id)!.title}</p>
+                      <p className="mt-1 text-sm text-fg-muted">{t("For: {what}", { what: byId.get(e.related_event_id)!.title })}</p>
                     ) : null}
                     {e.details ? <p className="mt-2 whitespace-pre-line text-sm text-fg-muted">{e.details}</p> : null}
                     {e.document_id ? (
                       <Link href={`/medical/documents#${e.document_id}`} className="mt-2 inline-block text-xs text-accent underline">
-                        Source document
+                        {t("Source document")}
                       </Link>
                     ) : null}
                     {canWrite ? (
                       <EventActions event={e} ownerId={ownerId} relatable={relatableOptions} canDelete={isOwner || e.created_by === session.userId}>
                         <ActionForm action={setEventIncludeInAi.bind(null, e.id, ownerId, !e.include_in_ai)}>
                           <button className="rounded-lg px-2 py-1 text-xs text-fg-muted hover:bg-surface-2">
-                            {e.include_in_ai ? "Hide from AI" : "Use in AI"}
+                            {e.include_in_ai ? t("Hide from AI") : t("Use in AI")}
                           </button>
                         </ActionForm>
                         {e.ongoing ? (
                           <ActionForm action={endMedicalEvent.bind(null, e.id, ownerId)}>
-                            <button className="rounded-lg px-2 py-1 text-xs text-fg-muted hover:bg-surface-2">Mark ended today</button>
+                            <button className="rounded-lg px-2 py-1 text-xs text-fg-muted hover:bg-surface-2">{t("Mark ended today")}</button>
                           </ActionForm>
                         ) : null}
                       </EventActions>
@@ -144,7 +147,7 @@ export default async function MedicalTimelinePage({ searchParams }: PageProps<"/
   );
 }
 
-function SummaryCard({ title, items, empty, tone }: { title: string; items: string[]; empty: string; tone?: "danger" }) {
+function SummaryCard({ title, items, empty, tone, more }: { title: string; items: string[]; empty: string; tone?: "danger"; more: (n: number) => string }) {
   return (
     <Card className={cx("!p-3.5", tone === "danger" && items.length > 0 && "border-danger/40")}>
       <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted">{title}</p>
@@ -153,7 +156,7 @@ function SummaryCard({ title, items, empty, tone }: { title: string; items: stri
           {items.slice(0, 6).map((t, i) => (
             <li key={i} className="truncate">{t}</li>
           ))}
-          {items.length > 6 ? <li className="text-xs text-fg-muted">+{items.length - 6} more</li> : null}
+          {items.length > 6 ? <li className="text-xs text-fg-muted">{more(items.length - 6)}</li> : null}
         </ul>
       ) : (
         <p className="mt-1.5 text-sm text-fg-muted">{empty}</p>
