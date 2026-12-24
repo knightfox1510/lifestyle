@@ -10,7 +10,7 @@ import { currentPacks } from "@/modules/packs";
 
 export const metadata = { title: "My features" };
 
-const GROUPS = ["Planner", "Health", "Food", "Family & home", "Leisure", "Admin"] as const;
+const GROUPS = ["Plan", "Health", "Food & kitchen", "Home & family"] as const;
 
 /** Each person picks which household features they use; the rest leave their menus and Today. */
 export default async function MyFeaturesPage() {

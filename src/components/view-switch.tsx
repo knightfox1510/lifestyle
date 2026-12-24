@@ -146,7 +146,11 @@ export function PersonMenu({ mode, meName, partnerName }: { mode: "me" | "partne
             ) : (
               <Link role="menuitem" href="/settings/household" onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2.5 hover:bg-surface-2">{t("+ Invite partner")}</Link>
             )}
-            <Link role="menuitem" href="/settings" onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2.5 hover:bg-surface-2">{t("Settings")}</Link>
+            <div className="my-1 border-t border-border" />
+            {/* You: your own numbers and settings (the sidebar's "You" group on desktop). */}
+            {([["/targets", t("My targets")], ["/badges", t("Badges")], ["/digest/wrap", t("Your week")], ["/quiet", t("Quiet mode")], ["/settings", t("Settings")], ["/help", t("Help & feedback")]] as const).map(([href, label]) => (
+              <Link key={href} role="menuitem" href={href} onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2.5 hover:bg-surface-2">{label}</Link>
+            ))}
           </div>
         </>
       ) : null}

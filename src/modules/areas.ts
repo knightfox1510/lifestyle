@@ -49,7 +49,7 @@ export function activeAreaHref(path: string, items: { href: string }[]) {
 /** Path prefixes for the phone tab bar, so "Health" / "Food" stay highlighted inside their features. */
 export const TAB_MATCH = {
   plan: ["/plan", "/journal", "/jars", "/library"],
-  health: ["/health", "/medical", "/medicines", "/supplements", "/bladder", "/pelvic-floor", "/cycle", "/private", "/checkin", "/habits", "/body", "/fitness", "/wearables"],
+  health: ["/health", "/medical", "/medicines", "/supplements", "/bladder", "/pelvic-floor", "/cycle", "/private", "/checkin", "/habits", "/routines", "/targets", "/body", "/fitness", "/wearables"],
   food: ["/food", "/groceries", "/pantry", "/recipes", "/dining"],
-  family: ["/me", "/us", "/child", "/chores", "/maintenance", "/occasions", "/watchlist", "/travel", "/documents", "/subscriptions", "/settings", "/digest", "/customize", "/notifications"],
+  family: ["/me", "/us", "/child", "/chores", "/maintenance", "/occasions", "/watchlist", "/travel", "/documents", "/subscriptions", "/settings", "/digest", "/customize", "/notifications", "/badges", "/quiet", "/help"],
 } as const;
