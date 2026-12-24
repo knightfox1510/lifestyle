@@ -73,11 +73,12 @@ export default async function LabsPage({ searchParams }: PageProps<"/medical/lab
                 <span className="flex flex-wrap items-center justify-end gap-1">
                   {r.document_id ? <Link href={`/medical/documents#${r.document_id}`} className={buttonClass("ghost", "sm")}>{t("Report")}</Link> : null}
                   {canWrite ? (
-                    <ActionForm action={setLabIncludeInAi.bind(null, r.id, ownerId, !r.include_in_ai)}>
-                      <button className={buttonClass("ghost", "sm")}>{r.include_in_ai ? t("Hide from AI") : t("Use in AI")}</button>
-                    </ActionForm>
+                    <LabRowActions result={r} ownerId={ownerId} canDelete={isOwner || r.created_by === session.userId}>
+                      <ActionForm action={setLabIncludeInAi.bind(null, r.id, ownerId, !r.include_in_ai)}>
+                        <button>{r.include_in_ai ? t("Hide from AI") : t("Use in AI")}</button>
+                      </ActionForm>
+                    </LabRowActions>
                   ) : null}
-                  {canWrite ? <LabRowActions result={r} ownerId={ownerId} canDelete={isOwner || r.created_by === session.userId} /> : null}
                 </span>
               </li>
             ))}

@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef } from "react";
+import { useFormStatus } from "react-dom";
 import { Checkbox, Field, Input, Select } from "@/components/ui";
-import { ActionMessage, SubmitButton } from "@/components/form-status";
+import { ActionMessage } from "@/components/form-status";
 import type { Profile } from "@/lib/types";
 import { saveProfile } from "./actions";
 import { LANGS, LANG_META } from "@/lib/i18n/meta";
@@ -14,8 +15,17 @@ export function ProfileSettingsForm({ profile }: { profile: Profile }) {
   const [state, action] = useActionState(saveProfile, null);
   const t = useT();
   const zones = TIMEZONES.includes(profile.timezone) ? TIMEZONES : [profile.timezone, ...TIMEZONES];
+  const form = useRef<HTMLFormElement>(null);
+  // Saves as you go: a menu or tick box when it changes, a text field when you leave it (or press Enter).
+  const save = () => form.current?.requestSubmit();
   return (
-    <form action={action} className="space-y-3">
+    <form
+      ref={form}
+      action={action}
+      className="space-y-3"
+      onChange={(e) => { const el = e.target as unknown as HTMLInputElement; if (el.tagName === "SELECT" || el.type === "checkbox") save(); }}
+      onBlur={(e) => { const el = e.target as unknown as HTMLInputElement; if (el.tagName === "INPUT" && el.type !== "checkbox" && el.value !== el.defaultValue && el.checkValidity()) save(); }}
+    >
       <Field label={t("App language")} hint={t("Menus, reminders and AI replies. Medicine names stay as written.")}>
         <Select name="language" defaultValue={profile.language ?? "en"}>
           {LANGS.map((l) => (
@@ -53,8 +63,16 @@ export function ProfileSettingsForm({ profile }: { profile: Profile }) {
         label={t("Use my health data in AI suggestions by default")}
         hint="Medical history, medicines, supplements, bladder diary, check-ins and habits. You can still override this on each question, and hide individual entries."
       />
-      <ActionMessage state={state} />
-      <SubmitButton>{t("Save")}</SubmitButton>
+      {state?.error ? <ActionMessage state={state} toast={false} /> : null}
+      <SaveState saved={Boolean(state && !state.error)} />
     </form>
   );
+}
+
+/** "Saving…" while it saves, then "Saved"; nothing before the first change. */
+function SaveState({ saved }: { saved: boolean }) {
+  const { pending } = useFormStatus();
+  const t = useT();
+  if (!pending && !saved) return <p className="text-[13px] text-fg-muted">{t("Changes save as you go.")}</p>;
+  return <p role="status" className="text-[13px] font-medium text-accent">{pending ? t("Saving…") : `✓ ${t("Saved")}`}</p>;
 }

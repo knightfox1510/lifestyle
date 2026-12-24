@@ -1,8 +1,10 @@
 "use client";
 
+import { AddButton } from "@/components/reveal";
+import { Sheet } from "@/components/sheet";
+
 import { useActionState, useState, useTransition } from "react";
-import { Plus } from "lucide-react";
-import { Button, Card, Checkbox, Field, Input, Select, cx } from "@/components/ui";
+import { Button, Checkbox, Field, Input, Select, cx } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { useToast, haptic } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
@@ -63,16 +65,15 @@ export function QuickAdd({ jarId, currency, locale, funded }: { jarId: string; c
 export function AddJarForm({ canShare, goals }: { canShare: boolean; goals: { id: string; title: string }[] }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const [state, action] = useActionState(async (prev: ActionResult | null, form: FormData) => addJar(prev, form), null);
-  if (!open) {
-    return (
-      <button onClick={() => setOpen(true)} className="pressable flex w-full items-center gap-2 rounded-[20px] border border-dashed border-border px-4 py-3.5 text-left text-[15px] text-fg-muted hover:bg-surface">
-        <Plus className="size-4" aria-hidden /> {t("Add a jar")}
-      </button>
-    );
-  }
+  const [state, action] = useActionState(async (prev: ActionResult | null, form: FormData) => {
+    const r = await addJar(prev, form);
+    if (r.ok) setOpen(false);
+    return r;
+  }, null);
   return (
-    <Card>
+    <>
+    <AddButton label={t("Add a jar")} onClick={() => setOpen(true)} />
+    <Sheet open={open} onClose={() => setOpen(false)} title={t("Add a jar")}>
       <form action={action} className="grid gap-3 sm:grid-cols-4">
         <Field label={t("What are you saving for?")} className="sm:col-span-3"><Input name="name" required maxLength={80} placeholder={t("Goa trip in March")} autoFocus /></Field>
         <Field label={t("Emoji")}><Input name="emoji" maxLength={8} placeholder="🏖️" /></Field>
@@ -93,6 +94,7 @@ export function AddJarForm({ canShare, goals }: { canShare: boolean; goals: { id
           <ActionMessage state={state} />
         </div>
       </form>
-    </Card>
+    </Sheet>
+    </>
   );
 }

@@ -96,19 +96,36 @@ export default async function MedicalTimelinePage({ searchParams }: PageProps<"/
                     {CATEGORY_META[e.category].icon}
                   </span>
                   <Card className="!p-3.5">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
+                    {/* The item's actions sit in its top-right corner (a ⋯ menu), the rest of the card is its content. */}
+                    <div className="flex items-start gap-2">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-medium">{e.title}</p>
                         <p className="text-xs text-fg-muted">
                           {t(CATEGORY_META[e.category].label)} · {formatRange(e.start_date, e.end_date, e.ongoing)}
                         </p>
                       </div>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
                         {e.severity ? <Badge tone={e.severity === "severe" ? "danger" : "warn"}>{t(e.severity)}</Badge> : null}
                         {e.ongoing ? <Badge tone="accent">{t("ongoing")}</Badge> : null}
                         {e.source === "ai_extracted" ? <Badge>{t("from papers")}</Badge> : null}
                         {!e.include_in_ai ? <Badge>{t("hidden from AI")}</Badge> : null}
                       </div>
+                    </div>
+                    <div className="-mr-1.5 -mt-1 shrink-0">
+                    {canWrite ? (
+                      <EventActions event={e} ownerId={ownerId} relatable={relatableOptions} canDelete={isOwner || e.created_by === session.userId}>
+                        <ActionForm action={setEventIncludeInAi.bind(null, e.id, ownerId, !e.include_in_ai)}>
+                          <button>{e.include_in_ai ? t("Hide from AI") : t("Use in AI")}</button>
+                        </ActionForm>
+                        {e.ongoing ? (
+                          <ActionForm action={endMedicalEvent.bind(null, e.id, ownerId)}>
+                            <button>{t("Mark ended today")}</button>
+                          </ActionForm>
+                        ) : null}
+                      </EventActions>
+                    ) : null}
+                    </div>
                     </div>
                     {e.dosage || e.frequency ? (
                       <p className="mt-2 text-sm">💊 {[e.dosage, e.frequency].filter(Boolean).join(" · ")}</p>
@@ -121,20 +138,6 @@ export default async function MedicalTimelinePage({ searchParams }: PageProps<"/
                       <Link href={`/medical/documents#${e.document_id}`} className="mt-2 inline-block text-xs text-accent underline">
                         {t("Source document")}
                       </Link>
-                    ) : null}
-                    {canWrite ? (
-                      <EventActions event={e} ownerId={ownerId} relatable={relatableOptions} canDelete={isOwner || e.created_by === session.userId}>
-                        <ActionForm action={setEventIncludeInAi.bind(null, e.id, ownerId, !e.include_in_ai)}>
-                          <button className="rounded-lg px-2 py-1 text-xs text-fg-muted hover:bg-surface-2">
-                            {e.include_in_ai ? t("Hide from AI") : t("Use in AI")}
-                          </button>
-                        </ActionForm>
-                        {e.ongoing ? (
-                          <ActionForm action={endMedicalEvent.bind(null, e.id, ownerId)}>
-                            <button className="rounded-lg px-2 py-1 text-xs text-fg-muted hover:bg-surface-2">{t("Mark ended today")}</button>
-                          </ActionForm>
-                        ) : null}
-                      </EventActions>
                     ) : null}
                   </Card>
                 </li>

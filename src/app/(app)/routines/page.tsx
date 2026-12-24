@@ -32,9 +32,9 @@ export default async function RoutinesPage() {
                 <p className="text-[16px] font-semibold">{r.name}</p>
                 <p className="text-[12px] text-fg-muted">{PART[r.part]} · {all ? t("Done today ✓") : t("{n} of {m} today", { n: r.done.filter((k) => r.steps.some((s) => s.key === k)).length, m: r.steps.length })}</p>
               </div>
+              <EditRoutine routine={r} habits={(habits ?? []) as { id: string; name: string }[]} />
               <RoutineRunner routine={r} ownerId={session.userId} label={all ? t("Run again") : undefined} />
             </div>
-            <EditRoutine routine={r} habits={(habits ?? []) as { id: string; name: string }[]} />
           </section>
         );
       })}

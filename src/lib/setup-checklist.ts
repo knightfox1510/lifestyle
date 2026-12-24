@@ -1,6 +1,8 @@
 import "server-only";
 
 import type { AppSession } from "@/lib/session";
+import { MODULES } from "@/modules/registry";
+import { currentPacks, orderSetup } from "@/modules/packs";
 
 export type SetupItem = { key: string; label: string; href: string; done: boolean };
 
@@ -36,5 +38,8 @@ export async function setupChecklist(session: AppSession, t: (k: string) => stri
   add(Boolean(session.partner), "sharing", t("Choose what your partner can see"), "/settings/sharing", (shares.count ?? 0) > 0);
   add(shown("goals"), "first_goal", t("One goal for the year"), "/plan", (goals.count ?? 0) > 0);
   add(true, "widget", t("A Daybeat widget on your phone"), "/settings/widgets", (widget.count ?? 0) > 0);
-  return items;
+  // What you came for (the packs you picked in Welcome) goes first.
+  const features = MODULES.filter((m) => m.href && session.isModuleEnabled(m.key)).map((m) => m.key);
+  const packs = currentPacks(new Set(features.filter((k) => session.isHiddenFor(k, me))), features);
+  return orderSetup(items, packs);
 }

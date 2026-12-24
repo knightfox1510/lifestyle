@@ -1,8 +1,11 @@
 "use client";
 
+import { AddButton } from "@/components/reveal";
+import { Sheet } from "@/components/sheet";
+
 import { useT } from "@/lib/i18n/client";
 import { useActionState, useState } from "react";
-import { Button, Card, Field, Input } from "@/components/ui";
+import { Button, Field, Input } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { COMMON_MARKERS } from "@/modules/medical/labs";
 import { addLabResult } from "../actions";
@@ -15,15 +18,10 @@ export function AddLabForm({ ownerId }: { ownerId: string }) {
   const known = COMMON_MARKERS.find((m) => m.marker.toLowerCase() === marker.trim().toLowerCase());
   const today = new Date().toLocaleDateString("en-CA");
 
-  if (!open) {
-    return (
-      <button onClick={() => setOpen(true)} className="w-full rounded-2xl border border-dashed border-border px-4 py-3 text-left text-sm text-fg-muted hover:bg-surface">
-        {t("+ Add a result by hand")}
-      </button>
-    );
-  }
   return (
-    <Card>
+    <>
+    <AddButton label={t("Add a result by hand")} onClick={() => setOpen(true)} />
+    <Sheet open={open} onClose={() => setOpen(false)} title={t("Add a result by hand")}>
       <form action={action} className="space-y-3">
         <input type="hidden" name="ownerId" value={ownerId} />
         <div className="grid gap-3 sm:grid-cols-3">
@@ -64,6 +62,7 @@ export function AddLabForm({ ownerId }: { ownerId: string }) {
           <Button type="button" variant="ghost" onClick={() => setOpen(false)}>{t("Close")}</Button>
         </div>
       </form>
-    </Card>
+    </Sheet>
+    </>
   );
 }

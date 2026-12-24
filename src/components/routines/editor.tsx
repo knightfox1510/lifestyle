@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { Pencil, ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { Button, Input, Select, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
+import { Sheet } from "@/components/sheet";
 import { useT } from "@/lib/i18n/client";
 import { STEP_KINDS, stepKey, type Part, type Step, type StepKind } from "@/modules/routines";
 import { addRoutineFromTemplate, deleteRoutine, saveRoutine } from "@/app/(app)/routines/actions";
@@ -41,6 +42,7 @@ export function EditRoutine({ routine, habits }: { routine: Routine; habits: { i
   const [name, setName] = useState(routine.name);
   const [part, setPart] = useState<Part>(routine.part);
   const [steps, setSteps] = useState<Step[]>(routine.steps);
+  const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<StepKind>("custom");
   const move = (i: number, d: number) => setSteps((s) => { const c = [...s]; [c[i], c[i + d]] = [c[i + d], c[i]]; return c; });
   const add = () => {
@@ -50,9 +52,11 @@ export function EditRoutine({ routine, habits }: { routine: Routine; habits: { i
   };
   const edit = (i: number, patch: Partial<Step>) => setSteps((s) => s.map((x, k) => (k === i ? { ...x, ...patch } : x)));
   return (
-    <details className="group rounded-[20px] bg-surface shadow-[0_0_0_1px_var(--border)]">
-      <summary className="cursor-pointer list-none px-4 py-3 text-[13px] font-medium text-accent">{t("Edit steps")}</summary>
-      <div className="space-y-3 px-4 pb-4">
+    <>
+    {/* One small button on the routine's card; the editor opens in a sheet instead of a link under every routine. */}
+    <button type="button" onClick={() => setOpen(true)} aria-label={t("Edit {what}", { what: routine.name })} className="pressable grid size-9 shrink-0 place-items-center rounded-full text-fg-muted hover:bg-surface-2 hover:text-fg"><Pencil className="size-4" aria-hidden /></button>
+    <Sheet open={open} onClose={() => setOpen(false)} title={t("Edit {what}", { what: routine.name })}>
+      <div className="space-y-3">
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label={t("Name")} />
           <Select value={part} onChange={(e) => setPart(e.target.value as Part)} aria-label={t("When")}>
@@ -83,10 +87,11 @@ export function EditRoutine({ routine, habits }: { routine: Routine; habits: { i
           <Button variant="secondary" disabled={steps.length >= 12} onClick={add}>{t("Add step")}</Button>
         </div>
         <div className="flex gap-2">
-          <Button pending={pending} onClick={() => start(async () => { const r = await saveRoutine(routine.id, { name, part, emoji: routine.emoji, steps }); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : undefined); if (!r.error) router.refresh(); })}>{t("Save")}</Button>
+          <Button pending={pending} onClick={() => start(async () => { const r = await saveRoutine(routine.id, { name, part, emoji: routine.emoji, steps }); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : undefined); if (!r.error) { setOpen(false); router.refresh(); } })}>{t("Save")}</Button>
           <Button variant="ghost" onClick={() => start(async () => { const r = await deleteRoutine(routine.id); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : { kind: "delete" }); if (!r.error) router.refresh(); })}>{t("Delete routine")}</Button>
         </div>
       </div>
-    </details>
+    </Sheet>
+    </>
   );
 }
