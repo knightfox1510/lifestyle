@@ -5,7 +5,7 @@ import type { NutritionGoals } from "@/lib/types";
 import { personFacts } from "@/lib/ai/person-facts";
 import { GoalsForm } from "./goals-form";
 
-export const metadata = { title: "Nutrition goals" };
+export const metadata = { title: "Food targets" };
 
 export default async function GoalsPage() {
   const session = await getSession();

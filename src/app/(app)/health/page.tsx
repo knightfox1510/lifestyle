@@ -11,7 +11,7 @@ import { findPatterns } from "@/modules/patterns";
 import { loadDays, waterSettings } from "@/lib/today";
 import { waterAccess } from "@/lib/water";
 import { todayIn } from "@/lib/dates";
-import { ClipboardList, FileText, FlaskConical, ShieldCheck } from "lucide-react";
+import { ClipboardList, FileText, FlaskConical, ShieldCheck, Target, Sunrise } from "lucide-react";
 
 export const metadata = { title: "Health" };
 
@@ -48,6 +48,9 @@ export default async function HealthHub() {
   const placed = new Set(sections.flatMap(([, k]) => k));
   const more = MODULES.filter((m) => m.group === "Health" && !placed.has(m.key)).map((m) => m.key);
   const tools = [
+    // Your targets (weight goal, calories and protein, workouts, water) and routines live with health on phones too.
+    { href: "/targets", name: t("My targets"), hint: t("Weight goal, calories and protein, workouts a week, water"), icon: <Target />, tint: "var(--accent)" },
+    ...(session.isShown("habits") ? [{ href: "/routines", name: t("Routines"), hint: t("Morning and evening checklists in one go"), icon: <Sunrise />, tint: "var(--sun)" }] : []),
     ...(session.isShown("medical_records") ? [{ href: "/medical/visit", name: t("Doctor visit summary"), hint: t("One page to show or send your doctor"), icon: <FileText />, tint: "var(--accent)" }] : []),
     ...(session.isShown("medicines") ? [{ href: "/medicines/checks", name: t("Safety checks"), hint: t("Interactions, duplicates and timing"), icon: <ShieldCheck />, tint: "var(--cat-meds)" }] : []),
     ...(session.isShown("medical_records") ? [{ href: "/medical/labs", name: t("Blood work & labs"), hint: t("Results and trends"), icon: <FlaskConical />, tint: "var(--danger)" }] : []),
@@ -72,7 +75,7 @@ export default async function HealthHub() {
         <HubGrid key={title} title={t(title)} items={tile(keys)} />
       ))}
       <HubGrid title={t("More")} items={tile(more)} />
-      {tools.length ? <HubList title={t("Reports & tools")} items={tools} /> : null}
+      {tools.length ? <HubList title={t("Targets, routines & reports")} items={tools} /> : null}
     </div>
   );
 }

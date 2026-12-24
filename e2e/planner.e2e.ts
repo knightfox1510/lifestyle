@@ -113,6 +113,21 @@ test("quiet mode: start a pause, see it on Today, end it", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Quiet mode" })).toHaveCount(0);
 });
 
+// A weight or workout goal typed into Plan would be ticked by hand and never see a weigh-in: the form says so.
+test("plan: a goal Daybeat can measure is pointed at the measured kind", async ({ page }) => {
+  await page.goto("/plan");
+  await page.getByRole("button", { name: "Add a goal" }).click();
+  const title = page.getByLabel("What do you want?");
+  const note = page.getByRole("note");
+  await title.fill("Lose 3 kg");
+  await expect(note).toContainText(/weigh-in/);
+  await title.fill("Gym 3 times a week");
+  await expect(note).toContainText(/weekly workout target/);
+  await expect(note.getByRole("link", { name: "Set a weekly target" })).toHaveAttribute("href", "/targets#workouts");
+  await title.fill("Read 12 books");
+  await expect(note).toHaveCount(0);
+});
+
 test("routines: add one from a template and run a step", async ({ page }) => {
   await page.goto("/routines");
   await page.getByRole("button", { name: /Add an evening routine/ }).click();

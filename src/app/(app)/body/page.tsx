@@ -36,7 +36,7 @@ const BODY_FIELDS: EditField[] = [
   { name: "notes", label: "Notes", type: "textarea", maxLength: 500 },
 ];
 
-export const metadata = { title: "Body recomposition" };
+export const metadata = { title: "Body" };
 
 export default async function BodyPage() {
   const session = await getSession();

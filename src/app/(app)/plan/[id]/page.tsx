@@ -12,6 +12,10 @@ import type { Goal, GoalMilestone } from "@/lib/types";
 import { deleteGoal, setGoalStatus, updateGoal } from "../actions";
 import { ActionForm } from "@/components/action-form";
 
+import { MeasuredHint } from "@/components/goals/measured-hint";
+import { measuredContext, measuredGoals } from "@/lib/measured-goals";
+import { detectMeasured } from "@/modules/goals/measured";
+
 export const metadata = { title: "Goal" };
 
 export default async function GoalPage({ params }: PageProps<"/plan/[id]">) {
@@ -29,6 +33,7 @@ export default async function GoalPage({ params }: PageProps<"/plan/[id]">) {
   const isOwner = goal.owner_id === session.userId;
   const area = AREA_BY_KEY[goal.area];
   const pr = goalProgress(goal, milestones);
+  const hintCtx = isOwner && detectMeasured(goal.title) ? await measuredContext(session, (await measuredGoals(session, today, t)).currentWeight) : null;
   const pc = pace(goal, pr, today);
   const dueText = Object.fromEntries(
     milestones.filter((m) => m.due_date).map((m) => {
@@ -46,6 +51,8 @@ export default async function GoalPage({ params }: PageProps<"/plan/[id]">) {
         <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em]" style={{ color: area.color }}><span aria-hidden>{area.emoji}</span> {t(area.label)}</p>
         <h1 className="text-[28px] font-display leading-tight tracking-[-0.03em]">{goal.title}</h1>
         {goal.why ? <p className="max-w-prose text-[15px] text-fg-muted">{goal.why}</p> : null}
+        {/* A hand-ticked goal the app could measure: offer to switch it to the measured kind (and drop this copy). */}
+        {hintCtx ? <MeasuredHint title={goal.title} ctx={hintCtx} planGoalId={goal.id} /> : null}
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-fg-muted">
           {goal.scope === "household" ? <Badge tone="accent">{t("Shared")}{owner && !isOwner ? ` · ${owner.display_name}` : ""}</Badge> : null}
           {goal.status === "paused" ? <Badge>{t("Paused")}</Badge> : null}

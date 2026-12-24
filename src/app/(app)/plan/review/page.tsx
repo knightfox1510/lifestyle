@@ -6,6 +6,7 @@ import { todayIn } from "@/lib/dates";
 import { loadGoals } from "@/lib/goals";
 import { Block, InkCard, ScreenHero, StatChips } from "@/components/blocks";
 import { Card } from "@/components/ui";
+import { HubList } from "@/components/hub";
 import { ReflectionForm } from "@/components/goals/review";
 import { AREA_BY_KEY } from "@/modules/goals/logic";
 import { MOODS, addDays, journalDays, reviewWeek, weekDays, weekStart } from "@/modules/goals/review";
@@ -187,6 +188,21 @@ export default async function ReviewPage({ searchParams }: PageProps<"/plan/revi
 
       <ReflectionForm key={start} week={start} win={reflection?.win ?? ""} nextFocus={reflection?.next_focus ?? ""} canWrite={isSelf} />
       <p className="sr-only">{weekDays(start).join(", ")}</p>
+
+      {/* Every look back in one place: the week, the month, the year. */}
+      {isSelf ? (
+        <HubList
+          title={t("More looking back")}
+          items={[
+            { href: "/digest/wrap", name: t("Your week"), hint: t("Streaks, doses, water and cheers") },
+            ...(session.isShown("body_recomp") ? [{ href: "/body/recap", name: t("Your month in body"), hint: t("Weight, strength and what moved it") }] : []),
+            ...(session.isShown("fitness") ? [{ href: "/fitness/year", name: t("Your year of movement"), hint: t("Sessions, active days and records") }] : []),
+            ...(session.isShown("journal") ? [{ href: "/journal", name: t("Year in pixels"), hint: t("Your moods across the year") }] : []),
+            { href: `/plan/recap?year=${start.slice(0, 4)}`, name: t("Your {year} in review", { year: start.slice(0, 4) }), hint: t("Goals, steps and the year's highlights") },
+            ...(session.members.length > 1 ? [{ href: "/us", name: t("Our week together"), hint: t("Both of you side by side: days closed, workouts, shows") }] : []),
+          ]}
+        />
+      ) : null}
     </div>
   );
 }

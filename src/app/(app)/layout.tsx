@@ -38,13 +38,30 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const lang = await getLang(session);
   const t = makeT(lang);
   const enabled = MODULES.filter((m) => m.href && session.isShown(m.key));
-  const groupOrder = ["Planner", "Health", "Food", "Family & home", "Leisure", "Admin"] as const;
+  // The same four groups as the phone tabs (Plan, Health, Food, Family), then You at the foot.
+  const groupOrder = ["Plan", "Health", "Food & kitchen", "Home & family"] as const;
+  const extra: Partial<Record<(typeof groupOrder)[number], { after: string; item: NavItem }>> = {
+    // Routines sit with Habits: both are things you do every day.
+    Health: { after: "/habits", item: { href: "/routines", label: t("Routines"), icon: "routines" } },
+  };
   const groups: NavGroup[] = [
     { title: null, items: [{ href: "/", label: t("Today"), icon: "today" }, { href: "/assistant", label: t("Ask AI"), icon: "ai" }] },
     ...groupOrder
-      .map((g) => ({ title: t(g), items: enabled.filter((m) => m.group === g).map((m) => ({ href: m.href!, label: t(m.name), icon: m.key })) }))
+      .map((g) => {
+        const items: NavItem[] = enabled.filter((m) => m.group === g).map((m) => ({ href: m.href!, label: t(m.name), icon: m.key }));
+        const x = extra[g];
+        if (x) { const i = items.findIndex((it) => it.href === x.after); items.splice(i < 0 ? items.length : i + 1, 0, x.item); }
+        return { title: t(g), items };
+      })
       .filter((g) => g.items.length),
-    { title: null, items: [{ href: "/settings", label: t("Settings"), icon: "settings" }] },
+    // You: your own numbers and settings, the same list as the avatar menu on phones.
+    { title: t("You"), items: [
+      { href: "/targets", label: t("My targets"), icon: "targets" },
+      { href: "/badges", label: t("Badges"), icon: "badges" },
+      { href: "/digest/wrap", label: t("Your week"), icon: "digest" },
+      { href: "/settings", label: t("Settings"), icon: "settings" },
+      { href: "/help", label: t("Help & feedback"), icon: "help" },
+    ] },
   ];
   // Phones: Today · Plan · ＋ · Health · Food · Family. Everything else lives in the Health and Me hubs.
   const tabs: NavItem[] = [

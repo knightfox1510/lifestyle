@@ -25,6 +25,10 @@ export default async function CheckinPage({ searchParams }: PageProps<"/checkin"
     .gte("checkin_date", date < addDays(today, -29) ? date : addDays(today, -29))
     .order("checkin_date");
   const rows = (data ?? []) as DailyCheckin[];
+  // One sleep line: what you typed here, or your band's night when you didn't (Steps & sleep).
+  const bandOn = session.isModuleEnabled("wearables") && session.accessTo("wearables", ownerId) !== "none";
+  const { data: band } = bandOn ? await session.supabase.from("wearable_daily").select("day, sleep_minutes").eq("owner_id", ownerId).gte("day", addDays(today, -30)) : { data: [] };
+  const bandSleep = new Map(((band ?? []) as { day: string; sleep_minutes: number | null }[]).filter((b) => b.sleep_minutes).map((b) => [b.day, Math.round((b.sleep_minutes! / 60) * 10) / 10]));
   const byDate = new Map(rows.map((r) => [r.checkin_date, r]));
   const days = lastNDays(today, 30);
   const last14 = days.slice(-14);
@@ -89,7 +93,11 @@ export default async function CheckinPage({ searchParams }: PageProps<"/checkin"
       <Card>
         <ColumnChart
           title="Hours slept"
-          data={days.map((d) => ({ key: d, label: shortDate(d), value: Number(byDate.get(d)?.sleep_hours ?? 0), tooltip: `${shortDate(d)}: ${byDate.get(d)?.sleep_hours ?? "not logged"} h` }))}
+          data={days.map((d) => {
+            const typed = byDate.get(d)?.sleep_hours ?? null;
+            const v = typed ?? bandSleep.get(d) ?? null;
+            return { key: d, label: shortDate(d), value: Number(v ?? 0), tooltip: `${shortDate(d)}: ${v === null ? "not logged" : `${v} h${typed === null ? " (band)" : ""}`}` };
+          })}
           unit=" h"
           height={120}
           minValues={3}

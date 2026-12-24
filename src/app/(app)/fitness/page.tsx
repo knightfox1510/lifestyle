@@ -18,7 +18,7 @@ import { loadMeetings } from "@/lib/calendar/feed";
 import { busyBlocks } from "@/modules/calendar/day";
 import { ActionForm } from "@/components/action-form";
 
-export const metadata = { title: "Fitness" };
+export const metadata = { title: "Workouts" };
 
 export default async function FitnessPage() {
   const session = await getSession();

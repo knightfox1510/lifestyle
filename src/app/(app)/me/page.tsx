@@ -14,7 +14,7 @@ export default async function MeHub() {
   const t = await getT(session);
   const status = await hubStatuses(session, t);
   const tile = (keys: string[]) =>
-    MODULES.filter((m) => keys.includes(m.group) && m.href && session.isShown(m.key) && m.key !== "food_diary").map((m) => ({
+    keys.map((k) => MODULES.find((m) => m.key === k)).filter((m): m is (typeof MODULES)[number] => Boolean(m?.href && session.isShown(m.key))).map((m) => ({
       href: m.href!,
       iconKey: m.key,
       name: t(m.name),
@@ -25,15 +25,14 @@ export default async function MeHub() {
   return (
     <div className="space-y-6">
       <ScreenHero title={session.household.name.replace(/[.!?]+$/, "")} subtitle={[session.me.display_name, session.partner?.display_name].filter(Boolean).join(" & ")} />
-      <HubGrid title={t("Home & family")} items={tile(["Family & home"])} />
-      <HubGrid title={t("Plans & fun")} items={tile(["Leisure"]).filter((i) => i.iconKey !== "dining")} />
-      <HubGrid title={t("Paperwork")} items={tile(["Admin"])} />
+      {/* The same groups as everywhere else: Home & family here; food is under the Food tab. */}
+      <HubGrid title={t("Home")} items={tile(["chores", "maintenance", "documents", "subscriptions"])} />
+      <HubGrid title={t("Family & fun")} items={tile(["child", "occasions", "travel", "watchlist"])} />
       <HubList title={t("Kitchen")} items={[{ href: "/food/plan", name: t("Food & kitchen"), hint: t("Week plan, groceries, pantry, recipes and eating out are under the Food tab") }]} />
       <HubList
         title={t("You")}
         items={[
           { href: "/digest/wrap", name: t("Your week"), hint: t("Streaks, doses, water and cheers") },
-          { href: "/routines", name: t("Routines"), hint: t("Morning and evening checklists in one go") },
           { href: "/targets", name: t("My targets"), hint: t("Weight, food, workouts and water, in one place") },
           { href: "/badges", name: t("Badges"), hint: t("What you've earned, and what's next") },
           { href: "/quiet", name: t("Quiet mode"), hint: t("Holiday or sick days: pause streaks and reminders") },

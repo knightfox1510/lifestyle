@@ -33,9 +33,9 @@ export const AREAS: Record<AreaKey, AreaItem[]> = {
   ],
   body: [
     { href: "/body", label: "Body", module: "body_recomp" },
-    { href: "/food/goals", label: "Nutrition goals", module: "food_diary" },
-    { href: "/fitness", label: "Fitness", module: "fitness" },
-    { href: "/wearables", label: "Wearables", module: "wearables" },
+    { href: "/targets", label: "Targets", module: "body_recomp" },
+    { href: "/fitness", label: "Workouts", module: "fitness" },
+    { href: "/wearables", label: "Steps & sleep", module: "wearables" },
   ],
 };
 
@@ -49,7 +49,7 @@ export function activeAreaHref(path: string, items: { href: string }[]) {
 /** Path prefixes for the phone tab bar, so "Health" / "Food" stay highlighted inside their features. */
 export const TAB_MATCH = {
   plan: ["/plan", "/journal", "/jars", "/library"],
-  health: ["/health", "/medical", "/medicines", "/supplements", "/bladder", "/pelvic-floor", "/cycle", "/private", "/checkin", "/habits", "/body", "/fitness", "/wearables"],
+  health: ["/health", "/medical", "/medicines", "/supplements", "/bladder", "/pelvic-floor", "/cycle", "/private", "/checkin", "/habits", "/routines", "/targets", "/body", "/fitness", "/wearables"],
   food: ["/food", "/groceries", "/pantry", "/recipes", "/dining"],
-  family: ["/me", "/us", "/child", "/chores", "/maintenance", "/occasions", "/watchlist", "/travel", "/documents", "/subscriptions", "/settings", "/digest", "/customize", "/notifications"],
+  family: ["/me", "/us", "/child", "/chores", "/maintenance", "/occasions", "/watchlist", "/travel", "/documents", "/subscriptions", "/settings", "/digest", "/customize", "/notifications", "/badges", "/quiet", "/help"],
 } as const;

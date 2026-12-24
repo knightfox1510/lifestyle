@@ -21,6 +21,12 @@ export default async function MedicalTimelinePage({ searchParams }: PageProps<"/
   const { category } = await searchParams;
   const filter = MEDICAL_CATEGORIES.includes(category as MedicalCategory) ? (category as MedicalCategory) : null;
 
+  const canMeds = session.isModuleEnabled("medicines") && session.accessTo("medicines", ownerId) !== "none";
+  const canSupps = session.isModuleEnabled("supplements") && session.accessTo("supplements", ownerId) !== "none";
+  const [{ data: medRows }, { data: suppRows }] = await Promise.all([
+    canMeds ? session.supabase.from("medicines").select("name, strength, dose_amount, dose_unit, times, end_date, active").eq("owner_id", ownerId).eq("active", true) : Promise.resolve({ data: [] }),
+    canSupps ? session.supabase.from("supplements").select("name, active").eq("owner_id", ownerId).eq("active", true) : Promise.resolve({ data: [] }),
+  ]);
   const { data } = await session.supabase
     .from("medical_events")
     .select("*")
@@ -35,7 +41,14 @@ export default async function MedicalTimelinePage({ searchParams }: PageProps<"/
   const today = todayIn(session.profile.timezone);
   const allergies = all.filter((e) => e.category === "allergy");
   const conditions = all.filter((e) => e.category === "condition" && (e.ongoing || !e.end_date));
-  const currentMeds = all.filter((e) => e.category === "medication" && (e.ongoing || (e.end_date ?? "") >= today));
+  // What you take now: Medicines and Supplements (kept up to date there), then any course typed into this timeline.
+  const fromMeds = ((medRows ?? []) as { name: string; strength: string | null; dose_amount: number; dose_unit: string; times: string[]; end_date: string | null }[])
+    .filter((m) => !m.end_date || m.end_date >= today)
+    .map((m) => [m.name, m.strength, `${m.dose_amount} ${m.dose_unit}`, m.times.length ? `${m.times.length}× ${t("a day")}` : null].filter(Boolean).join(" · "));
+  const fromSupps = ((suppRows ?? []) as { name: string }[]).map((x) => `${x.name} · ${t("supplement")}`);
+  const typed = all.filter((e) => e.category === "medication" && (e.ongoing || (e.end_date ?? "") >= today));
+  const seen = new Set([...fromMeds, ...fromSupps].map((x) => x.split(" · ")[0].toLowerCase()));
+  const currentMeds = [...fromMeds, ...fromSupps, ...typed.filter((e) => !seen.has(e.title.toLowerCase())).map((e) => [e.title, e.dosage, e.frequency].filter(Boolean).join(" · "))];
   const relatable = all.filter((e) => ["illness", "condition", "symptom", "injury", "surgery"].includes(e.category)).slice(0, 50);
 
   const relatableOptions = relatable.map((e) => ({ id: e.id, label: `${e.title} (${formatDate(e.start_date)})` }));
@@ -53,7 +66,7 @@ export default async function MedicalTimelinePage({ searchParams }: PageProps<"/
         <SummaryCard title={t("Ongoing conditions")} items={conditions.map((e) => e.title)} empty={t("None recorded")} more={(n) => t("+{n} more", { n })} />
         <SummaryCard
           title={t("Current medicines")}
-          items={currentMeds.map((e) => [e.title, e.dosage, e.frequency].filter(Boolean).join(" · "))}
+          items={currentMeds}
           empty={t("None recorded")}
           more={(n) => t("+{n} more", { n })}
         />

@@ -268,7 +268,7 @@ function ReportView({ report, canApply, pending, onApply, onDelete }: { report: 
           {rate != null ? <strong>{rate === 0 ? "Expect to hold your weight." : `Expect about ${rate > 0 ? "+" : ""}${rate} kg a week. `}</strong> : null}
           {p.rationale}
         </p>
-        <p className="text-xs text-fg-muted">Review again in about {p.review_in_days} days.{canApply ? " “Use these targets” copies calories and macros into Food → Goals." : ""}</p>
+        <p className="text-xs text-fg-muted">Review again in about {p.review_in_days} days.{canApply ? " “Use these targets” copies calories and macros into Food → Targets." : ""}</p>
       </Card>
 
       {r.insights.length ? (

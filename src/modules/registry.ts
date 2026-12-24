@@ -15,7 +15,8 @@ export type ModuleDef = {
   key: string;
   name: string;
   description: string;
-  group: "Planner" | "Health" | "Food" | "Family & home" | "Leisure" | "Admin";
+  /** The one map shared by the phone tabs, the sidebar, the Family hub and My features. */
+  group: "Plan" | "Health" | "Food & kitchen" | "Home & family";
   scope: ModuleScope;
   status: ModuleStatus;
   phase: number;
@@ -27,11 +28,11 @@ export type ModuleDef = {
 };
 
 export const MODULES: ModuleDef[] = [
-  { key: "goals", name: "Goals & planner", description: "Goals for the year by life area, with milestones, a roadmap and a climb to the summit. Shared goals for you both.", group: "Planner", scope: "mixed", status: "available", phase: 6, href: "/plan", icon: "🏔️" },
-  { key: "journal", name: "Journal & year in pixels", description: "A few words and a mood each day, and your year as a grid of coloured pixels. Private to you unless you share it.", group: "Planner", scope: "personal", status: "available", phase: 6, sensitive: true, href: "/journal", icon: "📓" },
-  { key: "jars", name: "Savings jars", description: "Jars you fill towards something, with a pace and a fill date. You type the amounts: Daybeat never connects to a bank. Shared jars for you both.", group: "Planner", scope: "mixed", status: "available", phase: 6, href: "/jars", icon: "🫙" },
-  { key: "library", name: "Library", description: "Books, courses and articles to get through: what you're reading, what's next, and what you finished this year.", group: "Leisure", scope: "personal", status: "available", phase: 6, href: "/library", icon: "📚" },
-  { key: "chores", name: "Chores", description: "Who does what around the house, with points so the load stays fair. Shared by everyone in the household.", group: "Family & home", scope: "household", status: "available", phase: 6, href: "/chores", icon: "🧹" },
+  { key: "goals", name: "Plan", description: "Goals for the year by life area, with milestones, a roadmap and a climb to the summit. Shared goals for you both.", group: "Plan", scope: "mixed", status: "available", phase: 6, href: "/plan", icon: "🏔️" },
+  { key: "journal", name: "Journal", description: "A few words and a mood each day, and your year as a grid of coloured pixels. Private to you unless you share it.", group: "Plan", scope: "personal", status: "available", phase: 6, sensitive: true, href: "/journal", icon: "📓" },
+  { key: "jars", name: "Savings jars", description: "Jars you fill towards something, with a pace and a fill date. You type the amounts: Daybeat never connects to a bank. Shared jars for you both.", group: "Plan", scope: "mixed", status: "available", phase: 6, href: "/jars", icon: "🫙" },
+  { key: "library", name: "Library", description: "Books, courses and articles to get through: what you're reading, what's next, and what you finished this year.", group: "Plan", scope: "personal", status: "available", phase: 6, href: "/library", icon: "📚" },
+  { key: "chores", name: "Chores", description: "Who does what around the house, with points so the load stays fair. Shared by everyone in the household.", group: "Home & family", scope: "household", status: "available", phase: 6, href: "/chores", icon: "🧹" },
   {
     key: "medical_records",
     name: "Medical records",
@@ -52,21 +53,21 @@ export const MODULES: ModuleDef[] = [
   { key: "private_log", name: "Private log", description: "Drinks, intimacy, solo sex, smoking and anything else you'd rather keep to yourself: counts and patterns, never shared or sent to AI unless you choose.", group: "Health", scope: "personal", status: "available", phase: 5, href: "/private", sensitive: true, icon: "🔒" },
   { key: "checkin", name: "Daily check-in", description: "Sleep, mood, energy and stress in 10 seconds.", group: "Health", scope: "personal", status: "available", phase: 1, href: "/checkin", icon: "🌤️" },
   { key: "habits", name: "Habits", description: "Build and track daily habits.", group: "Health", scope: "personal", status: "available", phase: 1, href: "/habits", icon: "✅" },
-  { key: "groceries", name: "Grocery list", description: "Shared, offline-ready grocery list.", group: "Food", scope: "household", status: "available", phase: 1, href: "/groceries", icon: "🛒" },
-  { key: "food_diary", name: "Food diary", description: "Meals, calories and macros against goals.", group: "Food", scope: "personal", status: "available", phase: 2, href: "/food", icon: "🍽️" },
-  { key: "body_recomp", name: "Body recomposition", description: "Weight, milestones and trends.", group: "Health", scope: "personal", status: "available", phase: 2, href: "/body", icon: "⚖️" },
-  { key: "pantry", name: "Pantry & expiry", description: "Camera/receipt scanning with expiry estimates.", group: "Food", scope: "household", status: "available", phase: 2, href: "/pantry", icon: "🥫" },
-  { key: "recipes", name: "Recipes & meal plan", description: "Recipe vault and weekly planner that fills the grocery list.", group: "Food", scope: "household", status: "available", phase: 2, href: "/recipes", icon: "📖" },
-  { key: "fitness", name: "Fitness classes", description: "Gym, yoga and class schedule with reminders and a workout log.", group: "Health", scope: "personal", status: "available", phase: 3, href: "/fitness", icon: "🏋️" },
-  { key: "child", name: "Child routine", description: "Feeds, naps, nappies, medicine doses, vaccinations and growth, shared by both parents.", group: "Family & home", scope: "household", status: "available", phase: 3, href: "/child", icon: "👶" },
-  { key: "maintenance", name: "Home maintenance", description: "AC filters, RO service, insurance renewals.", group: "Family & home", scope: "household", status: "available", phase: 3, href: "/maintenance", icon: "🛠️" },
-  { key: "documents", name: "Document expiry", description: "Passports, visas, IDs, insurance and warranties with expiry reminders.", group: "Admin", scope: "mixed", status: "available", phase: 3, href: "/documents", icon: "🛂" },
-  { key: "subscriptions", name: "Subscriptions", description: "Active household subscriptions and renewals.", group: "Admin", scope: "household", status: "available", phase: 3, href: "/subscriptions", icon: "🔁" },
-  { key: "wearables", name: "Wearable data", description: "Steps, sleep and heart rate from your band (Amazfit/Zepp via CSV or an automatic sync).", group: "Health", scope: "personal", status: "available", phase: 4, href: "/wearables", icon: "⌚" },
-  { key: "watchlist", name: "Couples' watchlist", description: "Shows, episodes and movie backlog.", group: "Leisure", scope: "household", status: "available", phase: 4, href: "/watchlist", icon: "🎬" },
-  { key: "dining", name: "Takeout & dining vault", description: "Go-to orders and AI 'what to order'.", group: "Leisure", scope: "household", status: "available", phase: 4, href: "/dining", icon: "🍔" },
-  { key: "travel", name: "Travel & packing", description: "Itineraries and reusable packing lists.", group: "Leisure", scope: "household", status: "available", phase: 4, href: "/travel", icon: "✈️" },
-  { key: "occasions", name: "Occasions & gifts", description: "Birthdays, anniversaries and private gift ideas.", group: "Family & home", scope: "household", status: "available", phase: 4, href: "/occasions", icon: "🎁" },
+  { key: "groceries", name: "Grocery list", description: "Shared, offline-ready grocery list.", group: "Food & kitchen", scope: "household", status: "available", phase: 1, href: "/groceries", icon: "🛒" },
+  { key: "food_diary", name: "Food diary", description: "Meals, calories and macros against goals.", group: "Food & kitchen", scope: "personal", status: "available", phase: 2, href: "/food", icon: "🍽️" },
+  { key: "body_recomp", name: "Body", description: "Weight, milestones and trends.", group: "Health", scope: "personal", status: "available", phase: 2, href: "/body", icon: "⚖️" },
+  { key: "pantry", name: "Pantry & expiry", description: "Camera/receipt scanning with expiry estimates.", group: "Food & kitchen", scope: "household", status: "available", phase: 2, href: "/pantry", icon: "🥫" },
+  { key: "recipes", name: "Recipes", description: "Your recipes, with ingredients that go straight to the grocery list. The week's meal plan is in Food → Week plan.", group: "Food & kitchen", scope: "household", status: "available", phase: 2, href: "/recipes", icon: "📖" },
+  { key: "fitness", name: "Workouts", description: "Every workout: gym, yoga, classes, runs and walks, with a schedule, reminders and your year. Lifting sets count too.", group: "Health", scope: "personal", status: "available", phase: 3, href: "/fitness", icon: "🏋️" },
+  { key: "child", name: "Child", description: "Feeds, naps, nappies, medicine doses, vaccinations and growth, shared by both parents.", group: "Home & family", scope: "household", status: "available", phase: 3, href: "/child", icon: "👶" },
+  { key: "maintenance", name: "Home maintenance", description: "AC filters, RO service, insurance renewals.", group: "Home & family", scope: "household", status: "available", phase: 3, href: "/maintenance", icon: "🛠️" },
+  { key: "documents", name: "Documents", description: "Passports, visas, IDs, insurance and warranties with expiry reminders.", group: "Home & family", scope: "mixed", status: "available", phase: 3, href: "/documents", icon: "🛂" },
+  { key: "subscriptions", name: "Subscriptions", description: "Active household subscriptions and renewals.", group: "Home & family", scope: "household", status: "available", phase: 3, href: "/subscriptions", icon: "🔁" },
+  { key: "wearables", name: "Steps & sleep", description: "Steps, sleep and heart rate from your band (Amazfit/Zepp via CSV or an automatic sync).", group: "Health", scope: "personal", status: "available", phase: 4, href: "/wearables", icon: "⌚" },
+  { key: "watchlist", name: "Watchlist", description: "Shows, episodes and movie backlog.", group: "Home & family", scope: "household", status: "available", phase: 4, href: "/watchlist", icon: "🎬" },
+  { key: "dining", name: "Eating out", description: "Go-to orders and AI 'what to order'.", group: "Food & kitchen", scope: "household", status: "available", phase: 4, href: "/dining", icon: "🍔" },
+  { key: "travel", name: "Travel & packing", description: "Itineraries and reusable packing lists.", group: "Home & family", scope: "household", status: "available", phase: 4, href: "/travel", icon: "✈️" },
+  { key: "occasions", name: "Occasions & gifts", description: "Birthdays, anniversaries and private gift ideas.", group: "Home & family", scope: "household", status: "available", phase: 4, href: "/occasions", icon: "🎁" },
 ];
 
 export const MODULE_BY_KEY = Object.fromEntries(MODULES.map((m) => [m.key, m])) as Record<string, ModuleDef>;

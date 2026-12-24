@@ -11,7 +11,7 @@ import { CHILD_LOG_KINDS } from "@/lib/types";
 import { isoToLocalInput } from "@/lib/dates";
 import { ActionForm } from "@/components/action-form";
 
-export const metadata = { title: "Child routine" };
+export const metadata = { title: "Child" };
 
 /** Time since an instant, computed outside render for purity. */
 function since(iso: string) {

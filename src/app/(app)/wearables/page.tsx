@@ -15,7 +15,7 @@ import { BandChart } from "@/components/body/band-chart";
 import { normalBand, readiness } from "@/modules/body/recomp";
 import { ActionForm } from "@/components/action-form";
 
-export const metadata = { title: "Wearable data" };
+export const metadata = { title: "Steps & sleep" };
 
 export default async function WearablesPage() {
   const session = await getSession();
