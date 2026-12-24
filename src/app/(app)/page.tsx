@@ -40,6 +40,7 @@ import { PartnerCard } from "@/components/today/partner-card";
 import { Celebrate } from "@/components/today/celebrate";
 import { cookies } from "next/headers";
 import { TodaySky } from "@/components/today/sky";
+import { MoreCards } from "@/components/today/more-cards";
 import { FESTIVE_COOKIE, festivalOn, isFestival } from "@/modules/today/festival";
 import { DayStrip } from "@/components/today/day-strip";
 import { DayBlocks, blocksFor } from "@/components/today/blocks";
@@ -256,7 +257,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </div>
         }
       />
-      {isSelf ? (
+      {isSelf && (meetings.length || focusToday.length || day.events.length || cal.connected) ? (
         <DayStrip
           meetings={meetings.map((m) => ({ start: m.startDate < viewDate ? 0 : hhmmToMin(m.start), end: m.endDate > viewDate ? 1440 : hhmmToMin(m.end), title: m.title }))}
           focus={focusToday.map((f) => { const st = hhmmToMin(localTime(f.started_at, tz)); return { start: st, end: st + Math.max(5, Math.round((Date.parse(f.ended_at!) - Date.parse(f.started_at)) / 60000)) }; })}
@@ -267,8 +268,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         />
       ) : null}
       {/* Wide screens: your day on the left, what's next and the people on the right. */}
-      <div className="space-y-5 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)] xl:items-start xl:gap-5 xl:space-y-0">
-      <div className="min-w-0 space-y-5">
+      {/* Phones and tablets: one column ordered by what matters now (contextual nudges → how the day is going → what's next →
+          setting up → the year → people). Wide screens: your day on the left, what's next and people on the right. */}
+      <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)] xl:items-start">
+      <div className="min-w-0 max-xl:contents xl:flex xl:flex-col xl:gap-5">
       {isSelf && !past ? (
         <RingWatch
           date={today}
@@ -295,11 +298,15 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           {!isComplete(r.steps, r.done) ? <RoutineRunner routine={r} ownerId={session.userId} /> : null}
         </section>
       ))}
-      {setup.length ? <SetupCard items={setup} /> : null}
-      {tidy ? <TidyCard features={tidy.shown} suggestion={tidy.suggestion} /> : null}
+      {setup.length || tidy ? (
+        <div className="space-y-5 order-4">
+          {setup.length ? <SetupCard items={setup} /> : null}
+          {tidy ? <TidyCard features={tidy.shown} suggestion={tidy.suggestion} /> : null}
+        </div>
+      ) : null}
 
       {isSelf && !past && (session.profile as { welcome_done_at?: string | null }).welcome_done_at === null ? (
-        <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-accent-soft p-4 [animation:toast-in_.3s_ease-out]">
+        <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-accent-soft p-4 [animation:toast-in_.3s_ease-out] order-1">
           <span className="text-2xl" aria-hidden>👋</span>
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{t("Welcome to Daybeat")}</p>
@@ -313,7 +320,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       ) : null}
 
       {showYear ? (
-        <YearCard
+        <div className="order-5"><YearCard
           pct={yearOverall.pct}
           active={yearOverall.active}
           step={yearNext ? { id: yearNext.milestone.id, title: yearNext.milestone.title, goalId: yearNext.goal.id, goalTitle: yearNext.goal.title, color: AREA_BY_KEY[yearNext.goal.area].color, due: dueLabel(yearNext.inDays, yearNext.milestone.due_date, locale), overdue: yearNext.inDays !== null && yearNext.inDays < 0 } : null}
@@ -321,12 +328,12 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           tasks={{ done: yearTaskRows.filter((r) => r.done_at).length, total: yearTaskRows.length }}
           focusMin={minutesOn((yearFocus.data ?? []) as FocusSession[], today, tz)}
           t={t}
-        />
+        /></div>
       ) : null}
 
       {isSelf && !past ? <Celebrate milestones={fresh.map((m) => ({ key: m.key, title: m.title, detail: m.detail }))} closedToday={day.today.closed} date={today} /> : null}
 
-      <section className="space-y-4">
+      <section className="space-y-4 order-2">
         {rs.length === 0 ? (
           <p className="text-sm text-fg-muted">{t("Turn on medicines, food or check-ins to see your daily goals here.")}</p>
         ) : view === "bars" ? (
@@ -374,7 +381,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       </section>
 
       {closedToday ? (
-        <section className="space-y-3 rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] [animation:toast-in_.3s_ease-out]">
+        <section className="space-y-3 rounded-[22px] bg-surface p-4 order-2 shadow-[0_0_0_1px_var(--border)] [animation:toast-in_.3s_ease-out]">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="grid size-10 place-items-center rounded-2xl bg-accent text-accent-fg" aria-hidden>✓</span>
@@ -393,7 +400,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       ) : null}
 
       {closedToday ? (
-        <section className="space-y-2">
+        <section className="space-y-2 order-3">
           <h2 className="px-1 text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Tomorrow")}</h2>
           <ul className="divide-y divide-border rounded-[20px] bg-surface px-4 shadow-[0_0_0_1px_var(--border)]">
             {[...day.tomorrow.doses.map((d) => ({ key: `d-${d.name}-${d.time}`, time: d.time, label: d.name, look: d })), ...day.tomorrow.supplements.map((x) => ({ key: `s-${x.name}`, time: x.time ?? "", label: x.name, look: x }))]
@@ -422,14 +429,14 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
 
       {past && (isSelf || dayStatus?.note) ? (
-        <section className="space-y-1 rounded-[20px] bg-surface px-3 py-2 shadow-[0_0_0_1px_var(--border)]">
+        <section className="space-y-1 order-2 rounded-[20px] bg-surface px-3 py-2 shadow-[0_0_0_1px_var(--border)]">
           {dayStatus?.closedAt ? <p className="px-1 text-[12px] text-fg-muted">✓ {t("Closed at {time}", { time: localTime(dayStatus.closedAt, tz) })}</p> : null}
           <DayNote date={viewDate} note={dayStatus?.note ?? null} canEdit={isSelf} />
         </section>
       ) : null}
 
       {past ? (
-        <section className="space-y-2">
+        <section className="space-y-2 order-3">
           <h2 className="px-1 text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Add or fix that day")}</h2>
           <div className="flex flex-wrap gap-2">
             {[
@@ -448,19 +455,19 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       ) : null}
 
       </div>
-      <div className="min-w-0 space-y-5">
-      {isSelf && !closedToday ? <NextUp items={items} ownerId={session.userId} date={viewDate} past={past} /> : null}
-      {checkin ? <CoachCheckinCard facts={checkin.facts} t={t} /> : null}
+      <div className="min-w-0 max-xl:contents xl:flex xl:flex-col xl:gap-5">
+      {isSelf && !closedToday ? <div className="order-3"><NextUp items={items} ownerId={session.userId} date={viewDate} past={past} /></div> : null}
+      {checkin ? <div className="order-6"><CoachCheckinCard facts={checkin.facts} t={t} /></div> : null}
 
       {isSelf && !past && !closedToday && Number(now.slice(0, 2)) >= 18 ? (
-        <Link href="/close" className="pressable flex items-center justify-between rounded-[20px] bg-fg px-5 py-4 text-bg">
+        <Link href="/close" className="pressable flex items-center justify-between rounded-[20px] bg-fg px-5 py-4 text-bg order-3">
           <span className="flex items-center gap-2 text-[15px] font-medium"><span aria-hidden className="inline-block [animation:sway_4s_ease-in-out_infinite]">🌙</span>{t("Close your day")}</span>
           <span className="text-[13px] opacity-75">{left ? t("{n} left · 30 seconds", { n: left }) : t("All done · 10 seconds")}</span>
         </Link>
       ) : null}
 
       {partner && session.partner ? (
-        <PartnerCard
+        <div className="order-6"><PartnerCard
           partner={{ id: session.partner.user_id, name: session.partner.display_name, streak: partner.streak, loggedToday: partner.loggedToday }}
           cheers={cheers.map((c) => ({ name: c.name, emoji: c.emoji }))}
           us={
@@ -481,10 +488,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                 }
               : null
           }
-        />
+        /></div>
       ) : null}
 
-      {!past ? <InstallPrompt compact /> : null}
+      {!past ? <div className="order-7 empty:hidden"><InstallPrompt compact /></div> : null}
       </div>
       </div>
 
@@ -493,10 +500,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <h2 className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("More on your day")}</h2>
           <Link href="/customize" className="text-[13px] text-fg-muted hover:text-fg">{t("Edit")}</Link>
         </div>
-        {WIDGET_GROUPS.map((g) => {
-          const mine = layout.filter((w) => groupOf(w.key) === g);
-          if (!mine.length) return null;
-          return (
+        {(() => {
+          const groups = WIDGET_GROUPS.map((g) => ({ g, mine: layout.filter((w) => groupOf(w.key) === g) })).filter((x) => x.mine.length);
+          const render = ({ g, mine }: (typeof groups)[number]) => (
             <div key={g} className="space-y-2">
               {used > 1 ? <h3 className="flex items-center gap-1.5 px-1 text-[12px] font-medium text-fg-muted"><span aria-hidden className="size-1.5 rounded-full bg-accent" />{t(g)}</h3> : null}
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -508,7 +514,12 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
               </div>
             </div>
           );
-        })}
+          // The first group shows; the rest fold behind one button.
+          const [head, ...tail] = groups;
+          if (!head) return null;
+          const restCount = tail.reduce((n, x) => n + x.mine.length, 0);
+          return <MoreCards first={render(head)} rest={tail.map(render)} restCount={restCount} />;
+        })()}
       </section> : null}
     </div>
     </PullToRefresh>

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
-import { Check, ChevronRight, X } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
+import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { cx } from "@/components/ui";
 import type { SetupItem } from "@/lib/setup-checklist";
@@ -17,6 +17,8 @@ const read = () => { try { return localStorage.getItem(KEY); } catch { return nu
 export function SetupCard({ items }: { items: SetupItem[] }) {
   const t = useT();
   const dismissed = useSyncExternalStore(subscribe, read, () => "1");
+  // Short by default: the next two steps; the rest (done ones too) behind "Show all".
+  const [all, setAll] = useState(false);
   const left = items.filter((i) => !i.done);
   if (dismissed || !left.length) return null;
   const pct = (items.length - left.length) / items.length;
@@ -35,7 +37,7 @@ export function SetupCard({ items }: { items: SetupItem[] }) {
         <button type="button" onClick={() => { try { localStorage.setItem(KEY, "1"); } catch {} listeners.forEach((f) => f()); }} aria-label={t("Hide this")} className="pressable grid size-8 place-items-center rounded-full text-fg-muted hover:bg-surface-2"><X className="size-4" aria-hidden /></button>
       </div>
       <ul className="mt-3 divide-y divide-border">
-        {items.map((i) => (
+        {(all ? items : left.slice(0, 2)).map((i) => (
           <li key={i.key} className="flex items-center gap-2">
             <Link href={i.href} className={cx("flex min-w-0 flex-1 items-center gap-3 py-2.5 text-[14px]", i.done && "pointer-events-none text-fg-muted line-through")}>
               <span className={cx("grid size-5 shrink-0 place-items-center rounded-full", i.done ? "bg-green text-cream" : "shadow-[inset_0_0_0_1.5px_var(--border)]")} aria-hidden>{i.done ? <Check className="size-3.5" /> : null}</span>
@@ -46,6 +48,12 @@ export function SetupCard({ items }: { items: SetupItem[] }) {
           </li>
         ))}
       </ul>
+      {items.length > 2 ? (
+        <button type="button" onClick={() => setAll((a) => !a)} aria-expanded={all} className="mt-1 flex items-center gap-1 text-[13px] font-medium text-fg-muted hover:text-fg">
+          {all ? t("Show less") : t("Show all {n}", { n: items.length })}
+          <ChevronDown className={cx("size-4 transition-transform", all && "rotate-180")} aria-hidden />
+        </button>
+      ) : null}
     </section>
   );
 }
