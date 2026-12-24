@@ -18,6 +18,7 @@ import { composition, goalPace, proteinTarget, readiness, recompVerdict, weeklyR
 import { setsByMuscle, type StrengthSet } from "@/modules/body/muscles";
 import { ActionForm } from "@/components/action-form";
 import { loadMovers } from "@/lib/movers";
+import { emptyKcalByDay } from "@/lib/empty-kcal";
 
 const BODY_FIELDS: EditField[] = [
   { name: "when", label: "Date & time", type: "datetime-local" },
@@ -86,8 +87,7 @@ export default async function BodyPage() {
   const weekStart = (d: string) => addDays(d, -((dayOfWeek(d) + 6) % 7));
   const weeks = Array.from({ length: 6 }, (_, i) => addDays(weekStart(today), -7 * (5 - i)));
   // Drinks' empty calories (private log, number only) count towards intake too.
-  const { data: emptyRows } = foodVisible ? await session.supabase.rpc("private_empty_kcal", { p_owner: ownerId, p_from: weeks[0], p_to: today }) : { data: [] };
-  const emptyKcal = new Map(((emptyRows ?? []) as { day: string; kcal: number }[]).map((r) => [r.day, Number(r.kcal)]));
+  const emptyKcal = foodVisible ? await emptyKcalByDay(session, ownerId, weeks[0], today) : new Map<string, number>();
   const weekRows = weeks.map((ws) => {
     const days = lastNDays(addDays(ws, 6), 7).filter((d) => d <= today);
     const dayTotals = days.map((d) => totals(entries.filter((e) => localDate(e.eaten_at, tz) === d)).calories + (emptyKcal.get(d) ?? 0)).filter((c) => c > 0);

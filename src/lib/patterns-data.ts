@@ -4,6 +4,7 @@ import type { AppSession } from "@/lib/session";
 import { addDays, localDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import type { DayFacts } from "@/modules/patterns";
 import { drinksOf } from "@/modules/private-log/meta";
+import { emptyKcalByDay } from "@/lib/empty-kcal";
 
 /** 90 days of one person's daily facts for pattern finding, from whatever they track and share. */
 /**
@@ -55,6 +56,8 @@ export async function loadPatternDays(session: AppSession, ownerId: string, days
     x.p += Number(f.protein_g ?? 0);
     kcal.set(day, x);
   }
+  // Drinks' empty calories count towards the day (number only, on screen).
+  for (const [day, k] of await emptyKcalByDay(session, ownerId, from, today)) { const x = kcal.get(day); if (x) x.k += k; }
   // Only days that look fully logged count (a forgotten dinner isn't "eating less").
   for (const [day, x] of kcal) if (map.has(day) && x.k >= 800 && day < today) Object.assign(get(day), { kcal: Math.round(x.k), protein: Math.round(x.p) });
   const bladderDays = new Map<string, number>();
