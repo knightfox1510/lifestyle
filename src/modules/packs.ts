@@ -31,3 +31,25 @@ export function currentPacks(hidden: Set<string>, available: string[]): PackKey[
     return mine.length > 0 && mine.every((m) => !hidden.has(m));
   }).map((p) => p.key);
 }
+
+/** Which packs each setup step serves; a step listed for none is useful to everyone. */
+const SETUP_FOR: Record<string, PackKey[]> = {
+  basics: ["fitness"],
+  goal: ["fitness"],
+  protein: ["fitness", "home"],
+  water: ["fitness", "health"],
+  reminders: ["health", "fitness"],
+  first_goal: ["plan"],
+  partner: ["family", "home"],
+  sharing: ["family", "home"],
+};
+
+/**
+ * Setup steps in the order that fits what you came for: steps for the packs you picked first, then the rest,
+ * each group keeping its usual order. With every pack (nothing picked) the order doesn't change.
+ */
+export function orderSetup<T extends { key: string }>(items: T[], packs: PackKey[]): T[] {
+  if (!packs.length || packs.length === PACKS.length) return items;
+  const fits = (i: T) => (SETUP_FOR[i.key] ?? []).some((p) => packs.includes(p));
+  return [...items.filter(fits), ...items.filter((i) => !fits(i))];
+}
