@@ -1,7 +1,11 @@
 "use server";
 
+import { exerciseContext } from "@/lib/exercise-context";
+import type { LoggedSet } from "@/modules/fitness/recency";
+
 import { getSession } from "@/lib/session";
-import { localDate, localTime, todayIn } from "@/lib/dates";
+import { addDays, localDate, localTime, todayIn } from "@/lib/dates";
+import { getT } from "@/lib/i18n/server";
 import type { ActionResult, DailyCheckin, Medicine, MedicineDose, Supplement } from "@/lib/types";
 import { revalidatePath } from "next/cache";
 import { slotsForDay } from "@/modules/medicines/logic";
@@ -69,6 +73,17 @@ export async function undoQuickLog(kind: "water" | "bladder" | "dose" | "supplem
 }
 
 /** What the extra ＋ tiles need: the last lifting session, habits and chores due, your jars. Loaded when one opens. */
+/** The exercise library's context for Log (your own sets, last 12 weeks). */
+export async function getExerciseContext() {
+  const session = await getSession();
+  const today = todayIn(session.profile.timezone);
+  const t = await getT(session);
+  if (!session.isShown("fitness")) return null;
+  const { data } = await session.supabase.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps").eq("owner_id", session.userId).gte("performed_on", addDays(today, -84)).order("performed_on", { ascending: false }).order("created_at", { ascending: false }).limit(2000);
+  const rows = ((data ?? []) as LoggedSet[]).map((s) => ({ ...s, weight_kg: s.weight_kg === null ? null : Number(s.weight_kg) }));
+  return { today, ownerId: session.userId, ...exerciseContext(rows, today, t) };
+}
+
 export async function getQuickExtras() {
   const session = await getSession();
   const me = session.userId;

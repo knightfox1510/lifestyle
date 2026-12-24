@@ -231,7 +231,7 @@ export default async function BodyPage() {
         <Card className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-[13px] font-semibold">{t("Sets by muscle")}</h2>
-            <Link href="/body/strength" className="text-[13px] font-medium text-accent">{lifts.length ? t("Strength →") : t("Log a lift →")}</Link>
+            <Link href="/fitness/strength" className="text-[13px] font-medium text-accent">{lifts.length ? t("Strength →") : t("Log a lift →")}</Link>
           </div>
           <BodyMap sets={setsByMuscle(lifts, addDays(today, -27))} sex={sex} />
         </Card>

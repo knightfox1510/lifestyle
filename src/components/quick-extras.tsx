@@ -6,8 +6,9 @@ import { Check, Repeat } from "lucide-react";
 import { Button, Input, Skeleton, Textarea, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
-import { getQuickExtras } from "@/lib/quick-actions";
-import { addSets, repeatSession } from "@/app/(app)/body/strength-actions";
+import { getExerciseContext, getQuickExtras } from "@/lib/quick-actions";
+import { ExerciseBrowser } from "@/components/fitness/exercise-picker";
+import { repeatSession } from "@/app/(app)/body/strength-actions";
 import { logGoalSession } from "@/app/(app)/fitness/actions";
 import { addTask } from "@/app/(app)/plan/tasks-actions";
 import { quickAddGrocery } from "@/app/(app)/groceries/actions";
@@ -15,8 +16,6 @@ import { toggleHabit } from "@/app/(app)/habits/actions";
 import { completeChore } from "@/app/(app)/chores/actions";
 import { addEntry } from "@/app/(app)/jars/actions";
 import { setDayNote } from "@/app/(app)/close/actions";
-import { celebrateRecord } from "@/components/body/record-moment";
-import { EXERCISES, exerciseInfo, MUSCLES, MUSCLE_LABEL } from "@/modules/body/muscles";
 import { KIND_META } from "@/modules/fitness/meta";
 import { addDays } from "@/lib/dates";
 
@@ -61,26 +60,12 @@ function useRun() {
   return { pending, run };
 }
 
+/** Lift: do the last session again in one tap, or pick from the exercise library (the same one as Workouts → Strength). */
 function Lift({ x, ownerId, done }: { x: Extras; ownerId: string; done: Done }) {
   const t = useT();
   const { pending, run } = useRun();
-  const [name, setName] = useState(x.recentExercises[0] ?? "");
-  const [kg, setKg] = useState("");
-  const [reps, setReps] = useState("8");
-  const [sets, setSets] = useState("3");
-  const [muscle, setMuscle] = useState("");
-  const known = exerciseInfo(name);
-  const names = [...new Set([...x.recentExercises, ...EXERCISES.map((e) => e.name)])];
-  const log = () => {
-    const f = new FormData();
-    f.set("ownerId", ownerId); f.set("performed_on", x.today); f.set("exercise", name); f.set("weight_kg", kg); f.set("reps", reps); f.set("sets", sets);
-    if (!known) f.set("muscle", muscle);
-    run(async () => {
-      const r = await addSets(null, f);
-      celebrateRecord(r.record);
-      return r;
-    }, (r) => done(r.message ?? t("Logged")));
-  };
+  const [ctx, setCtx] = useState<Awaited<ReturnType<typeof getExerciseContext>> | undefined>(undefined);
+  useEffect(() => { let alive = true; getExerciseContext().then((c) => alive && setCtx(c)); return () => { alive = false; }; }, []);
   return (
     <div className="space-y-3">
       {x.lastLift ? (
@@ -92,23 +77,7 @@ function Lift({ x, ownerId, done }: { x: Extras; ownerId: string; done: Done }) 
           </span>
         </button>
       ) : null}
-      <div className="grid grid-cols-6 gap-2">
-        <Input className="col-span-6" list="quick-exercises" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Exercise")} aria-label={t("Exercise")} />
-        <datalist id="quick-exercises">{names.map((n) => <option key={n} value={n} />)}</datalist>
-        <span className="col-span-2 -mb-1.5 text-[12px] font-semibold text-fg-muted">{t("Weight (kg)")}</span>
-        <span className="col-span-2 -mb-1.5 text-[12px] font-semibold text-fg-muted">{t("Reps")}</span>
-        <span className="col-span-2 -mb-1.5 text-[12px] font-semibold text-fg-muted">{t("Sets")}</span>
-        <Input className="col-span-2" type="number" step="0.5" min={0} value={kg} onChange={(e) => setKg(e.target.value)} placeholder="kg" aria-label={t("Weight (kg)")} />
-        <Input className="col-span-2" type="number" min={1} value={reps} onChange={(e) => setReps(e.target.value)} aria-label={t("Reps")} />
-        <Input className="col-span-2" type="number" min={1} max={10} value={sets} onChange={(e) => setSets(e.target.value)} aria-label={t("Sets")} />
-        {!known && name ? (
-          <select value={muscle} onChange={(e) => setMuscle(e.target.value)} aria-label={t("Main muscle")} className="col-span-6 h-11 rounded-xl bg-surface-2 px-3 text-[15px]">
-            <option value="">{t("Pick the main muscle")}</option>
-            {MUSCLES.map((m) => <option key={m} value={m}>{t(MUSCLE_LABEL[m])}</option>)}
-          </select>
-        ) : null}
-      </div>
-      <Button className="w-full" disabled={pending || !name || (!known && !muscle)} onClick={log}>{t("Log sets")}</Button>
+      {ctx === undefined ? <Skeleton className="h-64" /> : ctx ? <ExerciseBrowser ownerId={ctx.ownerId} today={ctx.today} recent={ctx.recent} recency={ctx.recency} history={ctx.history} /> : null}
     </div>
   );
 }
