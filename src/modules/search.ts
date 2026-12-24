@@ -3,6 +3,20 @@ import { MODULES } from "@/modules/registry";
 
 export type PageEntry = { href: string; title: string; hint: string; module: string | null; words: string };
 
+/** What features used to be called (and everyday words for them), so searching the old name still finds them. */
+const FORMER: Record<string, string> = {
+  goals: "goals planner roadmap",
+  journal: "year in pixels diary mood",
+  body_recomp: "body recomposition recomp weight fat muscle",
+  fitness: "fitness classes gym yoga exercise",
+  recipes: "meal plan",
+  dining: "takeout takeaway dining vault restaurant order",
+  watchlist: "couples shows movies",
+  wearables: "wearable band amazfit zepp watch steps sleep",
+  documents: "document expiry passport visa",
+  child: "child routine baby kid",
+};
+
 const PAGES: PageEntry[] = [
   { href: "/", title: "Today", hint: "Your day, goals and what's next", module: null, words: "home dashboard rings" },
   { href: "/targets", title: "My targets", hint: "Weight goal, calories and protein, workouts a week, water", module: null, words: "goal weight lose gain kg target body fat protein calories workouts water" },
@@ -44,7 +58,7 @@ const PAGES: PageEntry[] = [
 ];
 
 export function pageIndex(): PageEntry[] {
-  const modules: PageEntry[] = MODULES.filter((m) => m.href && m.status === "available").map((m) => ({ href: m.href!, title: m.name, hint: m.description, module: m.key, words: m.key.replace(/_/g, " ") }));
+  const modules: PageEntry[] = MODULES.filter((m) => m.href && m.status === "available").map((m) => ({ href: m.href!, title: m.name, hint: m.description, module: m.key, words: `${m.key.replace(/_/g, " ")} ${FORMER[m.key] ?? ""}` }));
   return [...modules, ...PAGES];
 }
 

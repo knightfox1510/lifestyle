@@ -11,7 +11,7 @@ import { deletePlace, toggleFavoritePlace, updateOrder, updatePlace } from "./ac
 import { EditRecord } from "@/components/edit-record";
 import { ActionForm } from "@/components/action-form";
 
-export const metadata = { title: "Takeout & dining" };
+export const metadata = { title: "Eating out" };
 
 export default async function DiningPage() {
   const session = await getSession();
