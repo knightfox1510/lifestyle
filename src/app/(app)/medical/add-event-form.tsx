@@ -2,6 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { useT } from "@/lib/i18n/client";
+import { Sheet } from "@/components/sheet";
+import { useToast } from "@/components/toaster";
 import { Card, Checkbox, Field, Input, Select, Textarea } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { CATEGORY_META } from "@/modules/medical/meta";
@@ -14,15 +16,19 @@ export function AddEventForm({
   relatable,
   event,
   onDone,
+  bare = false,
 }: {
   ownerId: string;
   relatable: { id: string; label: string }[];
   event?: MedicalEvent;
   onDone?: () => void;
+  /** Just the form (inside a sheet), without its card. */
+  bare?: boolean;
 }) {
   const editing = Boolean(event);
   const [open, setOpen] = useState(editing);
   const t = useT();
+  const { toast } = useToast();
   const [category, setCategory] = useState<MedicalCategory>(event?.category ?? "illness");
   const [ongoing, setOngoing] = useState(event?.ongoing ?? false);
   // React resets uncontrolled fields after a successful action; reset the controlled one here.
@@ -30,25 +36,13 @@ export function AddEventForm({
     const result = editing ? await updateMedicalEvent(prev, form) : await addMedicalEvent(prev, form);
     if (result.ok) {
       if (editing) onDone?.();
-      else setOngoing(false);
+      else { setOngoing(false); setOpen(false); toast(result.message ?? t("Added.")); }
     }
     return result;
   }, null);
   const today = new Date().toLocaleDateString("en-CA");
 
-  if (!open) {
-    return (
-      <button
-        onClick={() => setOpen(true)}
-        className="w-full rounded-2xl border border-dashed border-border px-4 py-3 text-left text-sm text-fg-muted hover:bg-surface"
-      >
-        {t("+ Add to timeline: a cold, surgery, medicine taken, allergy, test result…")}
-      </button>
-    );
-  }
-
-  return (
-    <Card>
+  const form = (
       <form action={action} className="space-y-3">
         <input type="hidden" name="ownerId" value={ownerId} />
         {event ? <input type="hidden" name="id" value={event.id} /> : null}
@@ -122,6 +116,18 @@ export function AddEventForm({
           </button>
         </div>
       </form>
-    </Card>
+  );
+  if (editing) return bare ? form : <Card>{form}</Card>;
+  // Adding: the button stays on the page; the form opens in a sheet (bottom on phones, centred on wider screens).
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="w-full rounded-2xl border border-dashed border-border px-4 py-3 text-left text-sm text-fg-muted hover:bg-surface"
+      >
+        {t("+ Add to timeline: a cold, surgery, medicine taken, allergy, test result…")}
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={t("Add to your timeline")}>{form}</Sheet>
+    </>
   );
 }

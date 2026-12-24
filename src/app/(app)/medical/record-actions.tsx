@@ -2,50 +2,51 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { Pencil, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import type { ActionResult, MedicalEvent } from "@/lib/types";
 import { AddEventForm } from "./add-event-form";
 import { deleteMedicalEvent } from "./actions";
+import { ItemMenu } from "@/components/item-menu";
+import { Sheet } from "@/components/sheet";
+import { useT } from "@/lib/i18n/client";
 
-/** Delete with a confirm step (used for timeline entries and lab results). */
-export function ConfirmDelete({ what, onDelete, compact }: { what: string; onDelete: () => Promise<ActionResult>; compact?: boolean }) {
+/** One delete row for an item menu: asks once, in place, before deleting. */
+export function MenuDelete({ what, onDelete }: { what: string; onDelete: () => Promise<ActionResult> }) {
   const { toast } = useToast();
+  const t = useT();
   const [confirm, setConfirm] = useState(false);
   const [pending, start] = useTransition();
   if (!confirm) {
     return (
-      <button type="button" onClick={() => setConfirm(true)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-danger hover:bg-danger-soft" aria-label={`Delete ${what}`}>
-        <Trash2 className="size-3.5" aria-hidden /> {compact ? null : "Delete"}
+      <button type="button" data-keep-open onClick={() => setConfirm(true)} className="!text-danger">
+        <Trash2 className="size-4" aria-hidden /> {t("Delete")}
       </button>
     );
   }
   return (
-    <span className="inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-danger-soft px-2 py-1 text-xs">
-      Delete {what}?
-      <Button
-        size="sm"
-        variant="danger"
+    <div className="space-y-1 rounded-xl bg-danger-soft p-2" data-keep-open>
+      <p className="px-1 text-[13px]">{t("Delete {what}?", { what })}</p>
+      <button
+        type="button"
+        data-keep-open
         disabled={pending}
+        className="!justify-center !bg-danger !font-semibold !text-white"
         onClick={() =>
           start(async () => {
             const r = await onDelete();
             if (r.error) toast(r.error, { tone: "error" });
-            else toast(r.message ?? "Deleted.");
-            setConfirm(false);
+            else toast(r.message ?? t("Deleted."));
           })
         }
       >
-        {pending ? "…" : "Yes, delete"}
-      </Button>
-      <Button size="sm" variant="ghost" disabled={pending} onClick={() => setConfirm(false)}>
-        Cancel
-      </Button>
-    </span>
+        {pending ? "…" : t("Yes, delete")}
+      </button>
+      <button type="button" data-keep-open onClick={() => setConfirm(false)} className="!justify-center">{t("Cancel")}</button>
+    </div>
   );
 }
 
-/** Edit / delete for a timeline entry; the edit form opens in place of the card's actions. */
+/** A timeline entry's actions behind ⋯: Edit (in a sheet), the page's own rows (AI, end), Delete. */
 export function EventActions({
   event,
   ownerId,
@@ -59,21 +60,18 @@ export function EventActions({
   canDelete: boolean;
   children?: ReactNode;
 }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
-  if (editing) {
-    return (
-      <div className="mt-3">
-        <AddEventForm ownerId={ownerId} relatable={relatable} event={event} onDone={() => setEditing(false)} />
-      </div>
-    );
-  }
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-1.5">
-      <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-fg-muted hover:bg-surface-2">
-        <Pencil className="size-3.5" aria-hidden /> Edit
-      </button>
-      {children}
-      {canDelete ? <ConfirmDelete what={`“${event.title}”`} onDelete={() => deleteMedicalEvent(event.id, ownerId)} /> : null}
-    </div>
+    <>
+      <ItemMenu label={event.title}>
+        <button type="button" onClick={() => setEditing(true)}><Pencil className="size-4" aria-hidden /> {t("Edit")}</button>
+        {children}
+        {canDelete ? <MenuDelete what={`“${event.title}”`} onDelete={() => deleteMedicalEvent(event.id, ownerId)} /> : null}
+      </ItemMenu>
+      <Sheet open={editing} onClose={() => setEditing(false)} title={t("Edit {what}", { what: event.title })}>
+        <AddEventForm ownerId={ownerId} relatable={relatable} event={event} onDone={() => setEditing(false)} bare />
+      </Sheet>
+    </>
   );
 }

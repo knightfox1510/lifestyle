@@ -1,33 +1,34 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { Pencil } from "lucide-react";
 import { Field, Input } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import type { LabResult } from "@/lib/types";
 import { deleteLabResult, updateLabResult } from "../actions";
-import { ConfirmDelete } from "../record-actions";
+import { MenuDelete } from "../record-actions";
+import { ItemMenu } from "@/components/item-menu";
+import { Sheet } from "@/components/sheet";
+import { useT } from "@/lib/i18n/client";
 
 /** Fix a lab value (e.g. one AI misread from a report) or delete it. */
-export function LabRowActions({ result, ownerId, canDelete }: { result: LabResult; ownerId: string; canDelete: boolean }) {
+export function LabRowActions({ result, ownerId, canDelete, children }: { result: LabResult; ownerId: string; canDelete: boolean; children?: ReactNode }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const [state, action] = useActionState(async (prev: Awaited<ReturnType<typeof updateLabResult>> | null, form: FormData) => {
     const r = await updateLabResult(prev, form);
     if (r.ok) setEditing(false);
     return r;
   }, null);
-  if (!editing) {
-    return (
-      <span className="flex items-center gap-1">
-        <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-fg-muted hover:bg-surface-2" aria-label={`Edit ${result.marker}`}>
-          <Pencil className="size-3.5" aria-hidden /> Edit
-        </button>
-        {canDelete ? <ConfirmDelete compact what={`${result.marker} on ${result.test_date}`} onDelete={() => deleteLabResult(result.id, ownerId)} /> : null}
-      </span>
-    );
-  }
   return (
-    <form action={action} className="grid w-full basis-full gap-2 rounded-xl border border-border p-3 sm:grid-cols-3">
+    <>
+      <ItemMenu label={result.marker}>
+        <button type="button" onClick={() => setEditing(true)}><Pencil className="size-4" aria-hidden /> {t("Edit")}</button>
+        {children}
+        {canDelete ? <MenuDelete what={`${result.marker} · ${result.test_date}`} onDelete={() => deleteLabResult(result.id, ownerId)} /> : null}
+      </ItemMenu>
+      <Sheet open={editing} onClose={() => setEditing(false)} title={t("Edit {what}", { what: result.marker })}>
+    <form action={action} className="grid w-full gap-2 sm:grid-cols-3">
       <input type="hidden" name="id" value={result.id} />
       <input type="hidden" name="ownerId" value={ownerId} />
       <input type="hidden" name="panel" value={result.panel ?? ""} />
@@ -60,5 +61,7 @@ export function LabRowActions({ result, ownerId, canDelete }: { result: LabResul
         <ActionMessage state={state} />
       </div>
     </form>
+      </Sheet>
+    </>
   );
 }
