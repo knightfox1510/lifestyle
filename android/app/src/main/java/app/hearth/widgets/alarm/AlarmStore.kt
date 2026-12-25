@@ -1,0 +1,37 @@
+package app.hearth.widgets.alarm
+
+import android.content.Context
+import androidx.core.content.edit
+import org.json.JSONObject
+
+/** The planned alarms and this phone's alarm settings, in app-private prefs (like the widget summary). */
+object AlarmStore {
+    private fun p(ctx: Context) = ctx.applicationContext.getSharedPreferences("hearth_alarms", Context.MODE_PRIVATE)
+
+    @Synchronized fun alarms(ctx: Context): List<Alarm> = p(ctx).getString("alarms", null)?.let { runCatching { AlarmJson.parse(JSONObject(it)) }.getOrNull() } ?: emptyList()
+    @Synchronized fun saveAlarms(ctx: Context, list: List<Alarm>) = p(ctx).edit { putString("alarms", AlarmJson.toJson(list).toString()) }
+    fun find(ctx: Context, id: String) = alarms(ctx).firstOrNull { it.id == id }
+
+    fun settings(ctx: Context): AlarmSettings {
+        val s = p(ctx)
+        return AlarmSettings(
+            on = s.getBoolean("on", false),
+            kinds = s.getStringSet("kinds", null)?.toSet() ?: AlarmSettings().kinds,
+            rings = s.getInt("rings", 3),
+            snoozeMinutes = s.getInt("snooze", 10),
+        )
+    }
+    fun saveSettings(ctx: Context, v: AlarmSettings) = p(ctx).edit { putBoolean("on", v.on).putStringSet("kinds", v.kinds).putInt("rings", v.rings).putInt("snooze", v.snoozeMinutes) }
+
+    /** Ids set with AlarmManager, so they can be cancelled when the plan changes. */
+    fun scheduledIds(ctx: Context): Set<String> = p(ctx).getStringSet("scheduled", emptySet())!!.toSet()
+    fun saveScheduledIds(ctx: Context, ids: Set<String>) = p(ctx).edit { putStringSet("scheduled", ids) }
+
+    /** Answered alarms (taken, skipped, dismissed): never ring again, even if a refresh still lists them. */
+    fun answered(ctx: Context): Set<String> = p(ctx).getStringSet("answered", emptySet())!!.toSet()
+    fun markAnswered(ctx: Context, id: String) {
+        val keep = answered(ctx).filter { a -> alarms(ctx).any { it.id == a } }.toSet()
+        p(ctx).edit { putStringSet("answered", keep + id) }
+    }
+    fun clear(ctx: Context) = p(ctx).edit { remove("alarms").remove("scheduled").remove("answered") }
+}
