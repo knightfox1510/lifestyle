@@ -194,6 +194,10 @@ export type Medicine = {
   nutrients?: Record<string, number> | null;
   /** Every N days from start_date (weekly = 7, monthly ≈ 30); null = by days_of_week. */
   repeat_every_days?: number | null;
+  /** A dose that changes on a cycle (2 tablets × 14 days → 1 × 14 days), from start_date; null = fixed dose. */
+  dose_steps?: { amount: number; days: number }[] | null;
+  /** Start the steps again after the last (true), or stay on the last step (a taper). */
+  dose_steps_repeat?: boolean | null;
 };
 
 export type MedicineDose = {

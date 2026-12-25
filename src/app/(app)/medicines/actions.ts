@@ -5,6 +5,7 @@ import { dbErrorMessage, errorMessage, isMissingColumn, refreshModule, requireWr
 import { todayIn, zonedIso } from "@/lib/dates";
 import { MEDICINE_FORMS, type ActionResult } from "@/lib/types";
 import { SUPPLEMENT_KEYS } from "@/modules/nutrition/supplements";
+import { describeCycle, validSteps } from "@/modules/medicines/cycle";
 
 const NUTRIENT_KEYS_FOR_MEDS = SUPPLEMENT_KEYS as [string, ...string[]];
 
@@ -36,6 +37,15 @@ const medicineSchema = z
     include_in_ai: z.boolean(),
     add_to_timeline: z.boolean(),
     ingredients: optText(400),
+    // A changing dose: [{ amount, days }, …] as JSON; empty = a fixed dose.
+    dose_steps: z.preprocess(
+      (v) => {
+        if (typeof v !== "string" || !v.trim()) return null;
+        try { return JSON.parse(v); } catch { return "bad"; }
+      },
+      z.array(z.object({ amount: z.coerce.number().min(0).max(1000), days: z.coerce.number().int().min(1).max(365) })).max(12).nullable(),
+    ),
+    dose_steps_repeat: z.boolean(),
     nutrients: z.preprocess(
       (v) => {
         if (typeof v !== "string" || !v.trim()) return {};
@@ -56,10 +66,17 @@ export async function saveMedicine(_: ActionResult | null, form: FormData): Prom
     times: form.getAll("times").map(String).filter(Boolean),
     days_of_week: form.getAll("days_of_week").map(String),
     include_in_ai: form.get("include_in_ai") === "on",
+    dose_steps_repeat: form.get("dose_steps_repeat") !== "stay",
     add_to_timeline: form.get("add_to_timeline") === "on",
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { id, ownerId, add_to_timeline, days_of_week, ...values } = parsed.data;
+  if (values.dose_steps) {
+    const bad = validSteps(values.dose_steps);
+    if (bad) return { error: bad };
+    // The fixed dose stays the first step's (what older screens show).
+    values.dose_amount = values.dose_steps.find((s) => s.amount > 0)!.amount;
+  }
   const row = {
     ...values,
     times: [...new Set(values.times)].sort(),
@@ -67,7 +84,8 @@ export async function saveMedicine(_: ActionResult | null, form: FormData): Prom
   };
 
   // Databases without the composition/nutrients columns yet still save the rest.
-  const { ingredients, nutrients, repeat_every_days, ...basic } = row;
+  const { ingredients, nutrients, repeat_every_days, dose_steps, dose_steps_repeat, ...basic } = row;
+  void dose_steps_repeat;
   let note = "";
   try {
     const session = await requireWrite(MODULE, ownerId);
@@ -75,7 +93,7 @@ export async function saveMedicine(_: ActionResult | null, form: FormData): Prom
       let { error } = await session.supabase.from("medicines").update(row).eq("id", id).eq("owner_id", ownerId);
       if (isMissingColumn(error)) {
         ({ error } = await session.supabase.from("medicines").update(basic).eq("id", id).eq("owner_id", ownerId));
-        if (!error && (ingredients || Object.keys(nutrients).length || repeat_every_days)) note = " Some details (composition, nutrients, every-N-days) weren't saved: run the latest database update in Supabase.";
+        if (!error && (ingredients || Object.keys(nutrients).length || repeat_every_days || dose_steps)) note = " Some details (composition, nutrients, every-N-days, changing dose) weren't saved: run the latest database update in Supabase.";
       }
       if (error) {
         console.error("save medicine failed", error.code, error.message);
@@ -86,7 +104,7 @@ export async function saveMedicine(_: ActionResult | null, form: FormData): Prom
       let { error } = await session.supabase.from("medicines").insert({ ...row, ...meta });
       if (isMissingColumn(error)) {
         ({ error } = await session.supabase.from("medicines").insert({ ...basic, ...meta }));
-        if (!error && (ingredients || Object.keys(nutrients).length || repeat_every_days)) note = " Some details (composition, nutrients, every-N-days) weren't saved: run the latest database update in Supabase.";
+        if (!error && (ingredients || Object.keys(nutrients).length || repeat_every_days || dose_steps)) note = " Some details (composition, nutrients, every-N-days, changing dose) weren't saved: run the latest database update in Supabase.";
       }
       if (error) {
         console.error("add medicine failed", error.code, error.message);
@@ -107,7 +125,7 @@ export async function saveMedicine(_: ActionResult | null, form: FormData): Prom
           start_date: values.start_date,
           end_date: values.end_date,
           ongoing: !values.end_date,
-          dosage: `${values.dose_amount} ${values.dose_unit}`,
+          dosage: values.dose_steps ? describeCycle(values.dose_steps, values.dose_unit, values.dose_steps_repeat) : `${values.dose_amount} ${values.dose_unit}`,
           frequency: row.times.length ? `${row.times.length}× daily (${row.times.join(", ")})` : "as needed",
           include_in_ai: values.include_in_ai,
         });

@@ -9,6 +9,8 @@ import { FrequencyPicker, repeatColumns, type FrequencyValue } from "@/component
 import { frequencyOf } from "@/modules/schedule";
 import { saveMedicine } from "../actions";
 import { MedicineLookupButtons, MedicineNutrientFields } from "./medicine-lookup";
+import { DoseSteps } from "./dose-steps";
+import type { DoseStep } from "@/modules/medicines/cycle";
 
 const PRESETS: Record<string, string[]> = {
   "Once a day": ["08:00"],
@@ -41,6 +43,10 @@ export function MedicineForm({
   const [strength, setStrength] = useState(medicine?.strength ?? "");
   const [form, setForm] = useState<string>(medicine?.form ?? "tablet");
   const [unit, setUnit] = useState(medicine?.dose_unit ?? "tablet");
+  const [cycled, setCycled] = useState(Boolean(medicine?.dose_steps && medicine.dose_steps.length >= 2));
+  const [steps, setSteps] = useState<DoseStep[]>(medicine?.dose_steps?.length ? medicine.dose_steps : [{ amount: 2, days: 14 }, { amount: 1, days: 14 }]);
+  const [stepsRepeat, setStepsRepeat] = useState(medicine?.dose_steps_repeat !== false);
+  const [start, setStart] = useState(medicine?.start_date ?? today);
   const [ingredients, setIngredients] = useState(medicine?.ingredients ?? "");
   const [nutrients, setNutrients] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(medicine?.nutrients ?? {}).map(([k, v]) => [k, String(v)])));
   const nutrientJson = JSON.stringify(Object.fromEntries(Object.entries(nutrients).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v as number) && (v as number) > 0)));
@@ -55,6 +61,7 @@ export function MedicineForm({
       setUnit("tablet");
       setIngredients("");
       setNutrients({});
+      setCycled(false);
     }
     return res;
   }, null);
@@ -80,6 +87,8 @@ export function MedicineForm({
           <input key={d} type="hidden" name="days_of_week" value={d} />
         ))}
         <input type="hidden" name="nutrients" value={nutrientJson} />
+        <input type="hidden" name="dose_steps" value={cycled ? JSON.stringify(steps) : ""} />
+        <input type="hidden" name="dose_steps_repeat" value={stepsRepeat ? "repeat" : "stay"} />
         <h2 className="font-semibold">{medicine ? `Edit ${medicine.name}` : "New medicine"}</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Name" className="sm:col-span-2">
@@ -110,12 +119,24 @@ export function MedicineForm({
               ))}
             </Select>
           </Field>
-          <Field label="Dose">
-            <Input name="dose_amount" type="number" min={0.25} step={0.25} required defaultValue={medicine?.dose_amount ?? 1} />
+          <Field label={cycled ? "Dose (see steps)" : "Dose"}>
+            {cycled ? (
+              <>
+                <input type="hidden" name="dose_amount" value={steps.find((x) => x.amount > 0)?.amount ?? 1} />
+                <Input disabled value="Changes" aria-label="Dose changes over time" />
+              </>
+            ) : (
+              <Input name="dose_amount" type="number" min={0.25} step={0.25} required defaultValue={medicine?.dose_amount ?? 1} />
+            )}
           </Field>
           <Field label="Unit">
             <Input name="dose_unit" required maxLength={20} value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="tablet / ml / puff" />
           </Field>
+        </div>
+
+        <div className="space-y-2">
+          <Checkbox checked={cycled} onChange={(e) => setCycled(e.target.checked)} label="The dose changes over time (cycle or taper)" />
+          {cycled ? <DoseSteps steps={steps} repeat={stepsRepeat} unit={unit || "tablet"} start={start} onChange={(s, r) => { setSteps(s); setStepsRepeat(r); }} /> : null}
         </div>
 
         <MedicineNutrientFields values={nutrients} unit={unit} onChange={setNutrients} />
@@ -164,7 +185,7 @@ export function MedicineForm({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Start">
-            <Input type="date" name="start_date" required defaultValue={medicine?.start_date ?? today} />
+            <Input type="date" name="start_date" required value={start} onChange={(e) => setStart(e.target.value || today)} />
           </Field>
           <Field label="End (leave empty if ongoing)">
             <Input type="date" name="end_date" defaultValue={medicine?.end_date ?? ""} />

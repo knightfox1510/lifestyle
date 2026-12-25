@@ -4,6 +4,7 @@ import type { AppSession } from "@/lib/session";
 import { addDays, lastNDays, todayIn } from "@/lib/dates";
 import type { BodyMetric, DailyCheckin, LabResult, MedicalEvent, MedicalProfile, Medicine, MedicineDose, Supplement, WearableDay } from "@/lib/types";
 import { adherence, doseLabel } from "@/modules/medicines/logic";
+import { describeCycle } from "@/modules/medicines/cycle";
 import { dailyStats, triggerCounts } from "@/modules/bladder/analysis";
 import { loadDiary } from "@/modules/bladder/load";
 import { ageOn, bladderSummary, vitalsSummary, wellbeingSummary } from "@/modules/medical/visit";
@@ -57,7 +58,7 @@ export async function loadVisitData(session: AppSession, ownerId: string, days: 
     allergies: allEvents.filter((e) => e.category === "allergy"),
     conditions: allEvents.filter((e) => e.category === "condition" && (e.ongoing || !e.end_date || e.end_date >= from)),
     timeline: allEvents.filter((e) => !["allergy", "condition"].includes(e.category) && (e.start_date >= from || e.ongoing || (e.end_date ?? "") >= from)).slice(0, 40),
-    medicines: medicines.map((m) => ({ m, label: doseLabel(m), adherence: m.times.length ? adherence([m], doseRows, periodDays.filter((d) => d >= m.start_date)).pct : null })),
+    medicines: medicines.map((m) => ({ m, label: m.dose_steps && m.dose_steps.length >= 2 ? describeCycle(m.dose_steps, m.dose_unit, m.dose_steps_repeat !== false) : doseLabel(m), adherence: m.times.length ? adherence([m], doseRows, periodDays.filter((d) => d >= m.start_date)).pct : null })),
     supplements: (supps.data ?? []) as Supplement[],
     flags: (checks?.findings ?? []).filter((f) => f.severity !== "info"),
     labsInPeriod: allLabs.filter((l) => l.test_date >= from),
