@@ -5,7 +5,7 @@ import { CalendarDays } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 
 /** The day's name; tapping it opens a date picker to jump to any earlier day. */
-export function DateJump({ date, today, label, basePath }: { date: string; today: string; label: string; basePath: string }) {
+export function DateJump({ date, today, label, basePath, max }: { date: string; today: string; label: string; basePath: string; /** Latest day that can be picked (today unless days ahead can be shown). */ max?: string }) {
   const router = useRouter();
   const t = useT();
   return (
@@ -17,7 +17,7 @@ export function DateJump({ date, today, label, basePath }: { date: string; today
         aria-label={t("Pick a day")}
         className="absolute inset-0 cursor-pointer opacity-0"
         value={date}
-        max={today}
+        max={max ?? today}
         onChange={(e) => e.target.value && router.push(e.target.value === today ? basePath : `${basePath}?date=${e.target.value}`)}
       />
     </label>
