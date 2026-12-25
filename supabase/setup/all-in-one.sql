@@ -4616,3 +4616,12 @@ create policy "planned_tests: update" on public.planned_tests for update to auth
 drop policy if exists "planned_tests: delete" on public.planned_tests;
 create policy "planned_tests: delete" on public.planned_tests for delete to authenticated
   using (owner_id = auth.uid() or (created_by = auth.uid() and public.has_module_access(owner_id, 'medical_records', 'write')));
+
+-- ============================================================
+-- 20270117000001_dose_family_alert.sql
+-- ============================================================
+
+-- Tell family when a dose is still unmarked an hour (or N minutes) after its time. Off by default; goes only to
+-- household members the person already shares Medicines with, and never names the medicine.
+alter table public.notification_prefs add column if not exists dose_alert_family boolean not null default false;
+alter table public.notification_prefs add column if not exists dose_alert_after smallint not null default 60 check (dose_alert_after between 15 and 240);

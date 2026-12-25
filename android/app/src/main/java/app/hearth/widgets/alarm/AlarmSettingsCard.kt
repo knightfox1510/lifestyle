@@ -135,6 +135,7 @@ fun AlarmSettingsCard() {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(5, 10, 15).forEach { n -> FilterChip(s.snoozeMinutes == n, { save(s.copy(snoozeMinutes = n)) }, label = { Text("$n min") }) }
                 }
+                Text("To tell family when a dose is still not taken, turn on “Tell family if a dose is late” in Daybeat → Settings → Notifications.", style = MaterialTheme.typography.bodySmall)
                 Text(next?.let { "Next alarm: " + SimpleDateFormat("EEE HH:mm", Locale.getDefault()).format(Date(it.at)) + " · " + it.title } ?: "No alarms in the next two days.", style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(
                     onClick = { AlarmScheduler.set(ctx, AlarmReceiver.TEST_ID, System.currentTimeMillis() + 10_000, 0) },

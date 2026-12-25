@@ -80,6 +80,8 @@ const prefsSchema = z.object({
   close_day: z.boolean(),
   close_day_time: z.string().regex(/^\d{2}:\d{2}$/),
   partner_updates: z.boolean(),
+  dose_alert_family: z.boolean(),
+  dose_alert_after: z.coerce.number().int().min(15).max(240).default(60),
   water_target_ml: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int().min(500).max(6000).nullable()),
   water_interval_min: z.coerce.number().int().min(30).max(360),
   water_start: z.string().regex(/^\d{2}:\d{2}$/),
@@ -90,7 +92,7 @@ const prefsSchema = z.object({
 });
 
 export async function saveNotificationPrefs(_: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const flags = ["medicines", "fitness", "expiries", "renewals", "maintenance", "child", "digest", "digest_ai", "occasions", "travel", "water", "planner", "body_habits", "news", "emails", "close_day_smart", "close_day", "partner_updates"];
+  const flags = ["medicines", "fitness", "expiries", "renewals", "maintenance", "child", "digest", "digest_ai", "occasions", "travel", "water", "planner", "body_habits", "news", "emails", "close_day_smart", "close_day", "partner_updates", "dose_alert_family"];
   const parsed = prefsSchema.safeParse({
     ...Object.fromEntries(form),
     ...Object.fromEntries(flags.map((f) => [f, form.get(f) === "on"])),
@@ -101,7 +103,9 @@ export async function saveNotificationPrefs(_: ActionResult | null, form: FormDa
   let { error } = await session.supabase.from("notification_prefs").upsert({ ...parsed.data, user_id: session.userId }, { onConflict: "user_id" });
   if (error) {
     // Older database without the AI-summary column: save the rest.
-    const { digest_ai: _skip, body_habits: _skip2, news: _skip3, emails: _skip4, close_day_smart: _skip5, ...rest } = parsed.data;
+    const { digest_ai: _skip, body_habits: _skip2, news: _skip3, emails: _skip4, close_day_smart: _skip5, dose_alert_family: _skip6, dose_alert_after: _skip7, ...rest } = parsed.data;
+    void _skip6;
+    void _skip7;
     void _skip5;
     void _skip4;
     void _skip;
