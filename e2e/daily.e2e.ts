@@ -282,3 +282,44 @@ test("log: Drinks tile logs a drink to the private log", async ({ page }) => {
     await page.waitForTimeout(300);
   }
 });
+
+// Add medicine: Clear empties what was typed; Close clears it too, so reopening starts fresh.
+test("medicine form: Clear and Close reset what was typed", async ({ page }) => {
+  await page.goto("/medicines/manage");
+  await page.getByText("+ Add a medicine or course").click();
+  await page.getByLabel("Name").fill("Wrong medicine");
+  await page.getByLabel("Strength").fill("500 mg");
+  await page.getByLabel("The dose changes over time (cycle or taper)").check();
+  await page.locator("form").filter({ hasText: "New medicine" }).getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(page.getByLabel("Name")).toHaveValue("");
+  await expect(page.getByLabel("Strength")).toHaveValue("");
+  await expect(page.getByLabel("The dose changes over time (cycle or taper)")).not.toBeChecked();
+  await page.getByLabel("Name").fill("Another wrong one");
+  await page.locator("form").filter({ hasText: "New medicine" }).getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByText("+ Add a medicine or course").click();
+  await expect(page.getByLabel("Name")).toHaveValue("");
+});
+
+// Planned tests: plan a fasting blood test that repeats every 3 months, mark it done (it moves on), then remove it.
+test("planned tests: plan, see it, done rolls it forward, remove", async ({ page }) => {
+  const name = `E2E HbA1c ${Date.now()}`;
+  const due = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
+  await page.goto("/medical/labs");
+  await page.getByRole("button", { name: "Plan a test" }).first().click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Test", { exact: true }).fill(name);
+  await sheet.getByLabel("Date").fill(due);
+  await sheet.getByLabel("Repeat").selectOption("3");
+  await sheet.getByLabel("Needs fasting").check();
+  await sheet.getByRole("button", { name: "Plan test" }).click();
+  const row = page.getByRole("region", { name: "Planned tests" }).locator("li").filter({ hasText: name });
+  await expect(row).toBeVisible();
+  await expect(row.getByText(/fasting · every 3 months/)).toBeVisible();
+  await row.getByRole("button", { name: "Done" }).click();
+  await expectToast(page, /Next one planned for/);
+  await expect(row.getByText(/in \d+ days/)).toBeVisible();
+  await row.getByRole("button", { name: `Actions for ${name}` }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(row).toHaveCount(0);
+});

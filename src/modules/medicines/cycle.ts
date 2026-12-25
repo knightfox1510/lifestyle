@@ -48,6 +48,24 @@ export function stepOn(m: Cycled, date: string): StepOn | null {
   return null;
 }
 
+/**
+ * The change coming tomorrow, if the cycle moves to another step then with a different dose (for the reminder the
+ * day before): tomorrow's date, the new and old amounts, and how long the new step lasts.
+ */
+export function doseChangeTomorrow(m: Cycled & { active?: boolean; end_date?: string | null; times?: string[] }, today: string): { date: string; amount: number; from: number; days: number } | null {
+  if (m.active === false || (m.times && !m.times.length)) return null;
+  const now = stepOn(m, today);
+  const tomorrow = addDays(today, 1);
+  if (m.end_date && tomorrow > m.end_date) return null;
+  // Starting tomorrow counts as a change only when it isn't the plain first day of a fixed dose.
+  const then = stepOn(m, tomorrow);
+  if (!then || then.day !== 1) return null;
+  const from = now?.amount ?? 0;
+  if (now && now.amount === then.amount) return null;
+  if (!now) return null;
+  return { date: tomorrow, amount: then.amount, from, days: then.of };
+}
+
 /** How much to take per dose on `date`: the cycle's step, else the fixed dose. */
 export function amountOn(m: Cycled, date: string): number {
   return stepOn(m, date)?.amount ?? Number(m.dose_amount);

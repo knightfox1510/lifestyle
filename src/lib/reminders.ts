@@ -10,6 +10,8 @@ import { retestsDue } from "@/modules/medical/labs";
 import { notifyUser, type PushMessage } from "@/lib/push";
 import { addDays, dayOfWeek, localDate, localTime, startOfLocalDayIso } from "@/lib/dates";
 import { doseLabel, isScheduledOn } from "@/modules/medicines/logic";
+import { doseChangeTomorrow } from "@/modules/medicines/cycle";
+import { testReminder, type PlannedTest } from "@/modules/medical/planned";
 import { TIMING_LABEL, supplementRepeat, timingTimes } from "@/modules/supplements/meta";
 import { isDueOn } from "@/modules/schedule";
 import { nextOccurrence } from "@/modules/occasions/logic";
@@ -336,6 +338,23 @@ async function remindUser(
     }
   }
 
+  // Dose changes: the day before a medicine's dose cycle moves to its next step (2 → 1 tablet, a break, back on).
+  if (dailyNow && prefs.medicines && on("medicines")) {
+    const { data: meds } = await admin.from("medicines").select("*").eq("owner_id", profile.id).eq("active", true).not("dose_steps", "is", null);
+    for (const m of (meds ?? []) as Medicine[]) {
+      const change = doseChangeTomorrow(m, today);
+      if (!change) continue;
+      const dose = doseLabel({ ...m, dose_steps: null, dose_amount: change.amount });
+      await send(
+        "medicine",
+        `dosechange:${m.id}:${change.date}`,
+        change.amount === 0 ? `💊 ${tr("{name}: break starts tomorrow", { name: m.name })}` : change.from === 0 ? `💊 ${tr("{name} starts again tomorrow", { name: m.name })}` : `💊 ${tr("{name} changes tomorrow", { name: m.name })}`,
+        change.amount === 0 ? tr("Nothing to take from tomorrow for {n} days.", { n: change.days }) : tr("From tomorrow: {dose} per dose, for {n} days.", { dose, n: change.days }),
+        "/medicines",
+      );
+    }
+  }
+
   // Refills: one nudge (at the daily hour) when a medicine is down to ~5 days, again only after it's restocked and runs low again.
   if (dailyNow && prefs.medicines && on("medicines")) {
     const { data: meds } = await admin.from("medicines").select("*").eq("owner_id", profile.id).eq("active", true).not("stock_count", "is", null);
@@ -352,6 +371,27 @@ async function remindUser(
     const { data: labRows } = await admin.from("lab_results").select("id, marker, test_date, flag, value, value_text, unit, panel").eq("owner_id", profile.id).gte("test_date", addDays(today, -730)).limit(2000);
     for (const r of retestsDue((labRows ?? []) as LabResult[], today).filter((x) => x.status === "due")) {
       await send("lab_retest", `retest:${r.marker.toLowerCase()}:${r.lastDate}`, `🧪 ${tr("Time to re-check {marker}", { marker: r.marker })}`, tr("It was {value} on {date}. Book the test, or ask your doctor.", { value: r.value, date: r.lastDate }), "/medical/labs");
+    }
+  }
+
+  // Planned tests: a week before, the day before (with the fasting note), on the day, and once when 3 days overdue.
+  if (dailyNow && on("medical_records")) {
+    const { data: tests } = await admin.from("planned_tests").select("*").eq("owner_id", profile.id).gte("due_on", addDays(today, -3)).lte("due_on", addDays(today, 7));
+    for (const pt of (tests ?? []) as PlannedTest[]) {
+      const r = testReminder(pt, today);
+      if (!r) continue;
+      const at = [pt.due_time, pt.place].filter(Boolean).join(" · ");
+      const title =
+        r.when === "week" ? `📅 ${tr("{title} in a week", { title: pt.title })}`
+        : r.when === "tomorrow" ? `📅 ${tr("{title} tomorrow", { title: pt.title })}`
+        : r.when === "today" ? `📅 ${tr("{title} today", { title: pt.title })}`
+        : `📅 ${tr("{title} is overdue", { title: pt.title })}`;
+      const body =
+        r.when === "overdue" ? tr("Done it? Mark it done. Otherwise, reschedule it.")
+        : r.when === "tomorrow" && pt.fasting ? `${tr("Fasting: nothing but water after dinner tonight (usually 10–12 hours).")}${at ? ` ${at}` : ""}`
+        : r.when === "week" ? `${at || tr("Book it if you haven't yet.")}${pt.fasting ? ` · ${tr("needs fasting")}` : ""}`
+        : at || tr("Carry your last report.");
+      await send("lab_retest", r.key, title, body, "/medical/labs");
     }
   }
 

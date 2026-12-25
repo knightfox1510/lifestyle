@@ -137,7 +137,8 @@ export default async function MedicinesTodayPage({ searchParams }: PageProps<"/m
                       {doseLabel(s.medicine, date)}
                       {(() => {
                         const st = stepOn(s.medicine, date);
-                        return st ? ` · ${t("day {d} of {n}", { d: st.day, n: st.of })}${st.next ? ` · ${st.next.amount === 0 ? t("break from {date}", { date: shortDate(st.next.date) }) : t("{dose} from {date}", { dose: doseLabel({ ...s.medicine, dose_steps: null, dose_amount: st.next.amount }), date: shortDate(st.next.date) })}` : ""}` : "";
+                        const when = (d: string) => (d === addDays(date, 1) ? t("tomorrow") : shortDate(d));
+                        return st ? ` · ${t("day {d} of {n}", { d: st.day, n: st.of })}${st.next ? ` · ${st.next.amount === 0 ? t("break from {date}", { date: when(st.next.date) }) : t("{dose} from {date}", { dose: doseLabel({ ...s.medicine, dose_steps: null, dose_amount: st.next.amount }), date: when(st.next.date) })}` : ""}` : "";
                       })()}
                       {s.medicine.instructions ? ` · ${s.medicine.instructions}` : ""}
                       {startedLater.has(s.medicine.id) ? ` · ${t("added later; logging moves its start date back")}` : ""}

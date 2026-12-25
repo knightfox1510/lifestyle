@@ -8,6 +8,8 @@ import { labResultSchema } from "@/lib/ai/phase2-schemas";
 import { computeFlag } from "@/modules/medical/labs";
 import { DOC_TYPES, MEDICAL_CATEGORIES, SEVERITIES, type ActionResult } from "@/lib/types";
 import { todayIn } from "@/lib/dates";
+import { errorMessage } from "@/lib/guards";
+import { TEST_KINDS, nextAfterDone } from "@/modules/medical/planned";
 
 const MODULE = "medical_records";
 const optionalText = (max: number) =>
@@ -393,4 +395,69 @@ export async function updateMedicalDocument(documentId: string, ownerId: string,
   }
   refresh();
   return { ok: true, message: "Saved." };
+}
+
+// -------------------------------------------------------- planned tests ----
+const plannedSchema = z.object({
+  id: z.preprocess((v) => (v === "" ? null : v), z.uuid().nullable()),
+  ownerId: z.uuid(),
+  title: z.string().trim().min(1, "What's the test? e.g. HbA1c, thyroid, lipid profile").max(200),
+  kind: z.enum(TEST_KINDS),
+  due_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date"),
+  due_time: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable()),
+  place: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), z.string().trim().max(200).nullable()),
+  fasting: z.boolean(),
+  repeat_months: z.preprocess((v) => (v === "" || v === "0" ? null : v), z.coerce.number().int().min(1).max(60).nullable()),
+  notes: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), z.string().trim().max(1000).nullable()),
+});
+
+/** Add or change a planned test (blood work, scan, check-up). */
+export async function savePlannedTest(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const parsed = plannedSchema.safeParse({ ...Object.fromEntries(form), fasting: form.get("fasting") === "on" });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const { id, ownerId, ...values } = parsed.data;
+  try {
+    const session = await requireWrite(ownerId);
+    const { error } = id
+      ? await session.supabase.from("planned_tests").update(values).eq("id", id).eq("owner_id", ownerId)
+      : await session.supabase.from("planned_tests").insert({ ...values, owner_id: ownerId, created_by: session.userId, household_id: session.household.id });
+    if (error) return { error: error.code === "42P01" ? "Run the latest database update in Supabase first." : "Couldn't save the test." };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refresh();
+  return { ok: true, message: id ? "Saved." : "Test planned. You'll get reminders before it." };
+}
+
+/** Done: a repeating test moves to its next date (from today); a one-off is cleared. */
+export async function markPlannedTestDone(id: string, ownerId: string): Promise<ActionResult> {
+  if (!z.uuid().safeParse(id).success) return { error: "Not found." };
+  try {
+    const session = await requireWrite(ownerId);
+    const today = todayIn(session.profile.timezone);
+    const { data: t } = await session.supabase.from("planned_tests").select("repeat_months").eq("id", id).eq("owner_id", ownerId).maybeSingle();
+    if (!t) return { error: "Not found." };
+    const next = nextAfterDone(t as { repeat_months: number | null }, today);
+    const { error } = next
+      ? await session.supabase.from("planned_tests").update({ due_on: next, last_done_on: today }).eq("id", id)
+      : await session.supabase.from("planned_tests").delete().eq("id", id);
+    if (error) return { error: "Couldn't update the test." };
+    refresh();
+    return { ok: true, message: next ? `Done. Next one planned for ${next}.` : "Done. Add the results when you get them." };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+}
+
+export async function deletePlannedTest(id: string, ownerId: string): Promise<ActionResult> {
+  if (!z.uuid().safeParse(id).success) return { error: "Not found." };
+  try {
+    const session = await requireWrite(ownerId);
+    const { error } = await session.supabase.from("planned_tests").delete().eq("id", id).eq("owner_id", ownerId);
+    if (error) return { error: "Couldn't remove the test." };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refresh();
+  return { ok: true, message: "Removed." };
 }
