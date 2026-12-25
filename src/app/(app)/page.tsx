@@ -38,6 +38,7 @@ import { DayBars, WeekStrip } from "@/components/today/day-views";
 import { NextUp } from "@/components/today/next-up";
 import { PartnerCard } from "@/components/today/partner-card";
 import { PlannedTestsCard } from "@/components/today/planned-tests-card";
+import { FutureDay } from "@/components/today/future-day";
 import type { PlannedTest } from "@/modules/medical/planned";
 import { Celebrate } from "@/components/today/celebrate";
 import { cookies } from "next/headers";
@@ -69,10 +70,12 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const isSelf = subject.user_id === session.userId;
   const tz = session.profile.timezone;
   const today = todayIn(tz);
-  // ?date= shows an earlier day (up to a year back) to look at and catch up on.
+  // ?date= shows an earlier day (up to a year back) to look at and catch up on, or a day ahead (up to 60 days) to
+  // see what's planned.
   const { date: dParam, sky: skyParam } = await searchParams;
   const asked = typeof dParam === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dParam) ? dParam : today;
-  const viewDate = asked > today ? today : asked < addDays(today, -365) ? addDays(today, -365) : asked;
+  if (asked > today) return <AheadView session={session} date={asked > addDays(today, 60) ? addDays(today, 60) : asked} today={today} t={t} />;
+  const viewDate = asked < addDays(today, -365) ? addDays(today, -365) : asked;
   const past = viewDate < today;
   // Festival skies (on unless turned off in Settings). ?sky=diwali or ?sky=christmas previews one any day.
   const festiveOff = (await cookies()).get(FESTIVE_COOKIE)?.value === "off";
@@ -251,14 +254,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             <DateJump
               date={viewDate}
               today={today}
+              max={addDays(today, 60)}
               basePath="/"
               label={past && viewDate === addDays(today, -1) ? t("Yesterday") : new Date(`${viewDate}T12:00:00Z`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}
             />
-            {past ? (
-              <Link href={addDays(viewDate, 1) === today ? "/" : `/?date=${addDays(viewDate, 1)}`} scroll={false} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface/50" aria-label={t("Next day")}>
-                <ChevronRight className="size-4" aria-hidden />
-              </Link>
-            ) : null}
+            <Link href={addDays(viewDate, 1) === today ? "/" : `/?date=${addDays(viewDate, 1)}`} scroll={false} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface/50" aria-label={past ? t("Next day") : t("Tomorrow")}>
+              <ChevronRight className="size-4" aria-hidden />
+            </Link>
             {past ? <Link href="/" className="ml-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-fg">{t("Back to today")}</Link> : null}
           </div>
         }
@@ -533,3 +535,33 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   );
 }
 
+
+/** A day ahead: its date, simple day-by-day navigation, and what's planned (nothing to log yet). */
+function AheadView({ session, date, today, t }: { session: Awaited<ReturnType<typeof getSession>>; date: string; today: string; t: Awaited<ReturnType<typeof getT>> }) {
+  const locale = `${session.profile.language ?? "en"}-IN`;
+  const subject = session.subject;
+  const isSelf = subject.user_id === session.userId;
+  const tomorrow = date === addDays(today, 1);
+  const label = new Date(`${date}T12:00:00Z`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  return (
+    <div className="mx-auto max-w-2xl space-y-4">
+      <header className="space-y-1 pt-2">
+        <p className="text-[13px] font-medium text-fg-muted">{isSelf ? t("Coming up") : t("{person}'s day", { person: subject.display_name })}</p>
+        <h1 className="font-display text-[34px] leading-none">{tomorrow ? t("Tomorrow") : label}</h1>
+        <div className="-ml-3 flex flex-wrap items-center gap-0.5 pt-1 text-[13px] font-medium text-fg/70">
+          <Link href={addDays(date, -1) === today ? "/" : `/?date=${addDays(date, -1)}`} scroll={false} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface/50" aria-label={t("Previous day")}>
+            <ChevronLeft className="size-4" aria-hidden />
+          </Link>
+          <DateJump date={date} today={today} max={addDays(today, 60)} basePath="/" label={tomorrow ? label : t("Pick a day")} />
+          {date < addDays(today, 60) ? (
+            <Link href={`/?date=${addDays(date, 1)}`} scroll={false} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface/50" aria-label={t("Next day")}>
+              <ChevronRight className="size-4" aria-hidden />
+            </Link>
+          ) : null}
+          <Link href="/" className="ml-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-fg">{t("Back to today")}</Link>
+        </div>
+      </header>
+      <FutureDay session={session} ownerId={subject.user_id} date={date} t={t} />
+    </div>
+  );
+}

@@ -343,3 +343,17 @@ test("today: a planned test due tomorrow shows on Today, Done clears it", async 
   await expectToast(page, /Add the results/);
   await expect(page.getByRole("region", { name: "Planned tests" }).getByText(name)).toHaveCount(0);
 });
+
+// Tomorrow from Today: what's planned, and planning a task for that day.
+test("today: tomorrow shows what's planned, and a task can be planned for it", async ({ page }) => {
+  const name = `E2E tomorrow task ${Date.now()}`;
+  await page.goto("/");
+  await page.getByRole("link", { name: "Tomorrow" }).first().click();
+  await expect(page).toHaveURL(/\?date=\d{4}-\d{2}-\d{2}/);
+  await expect(page.getByRole("heading", { name: "Tomorrow", level: 1 })).toBeVisible();
+  await page.getByLabel("Plan something for this day").fill(name);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Plan" }).getByText(name)).toBeVisible();
+  await page.getByRole("link", { name: "Back to today" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
