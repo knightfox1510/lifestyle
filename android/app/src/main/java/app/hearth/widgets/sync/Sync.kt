@@ -9,6 +9,7 @@ import app.hearth.widgets.model.Optimistic
 import app.hearth.widgets.model.Summary
 import app.hearth.widgets.model.SummaryJson
 import app.hearth.widgets.widget.HearthWidgets
+import app.hearth.widgets.alarm.AlarmScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -67,6 +68,8 @@ object Sync {
             Store.setNeedsRepair(ctx, false)
             Scheduler.refreshAt(ctx, s.refreshAt)
             HearthWidgets.updateAll(ctx)
+            // Alarms ride along: a dose logged elsewhere drops out, a new one gets set.
+            AlarmScheduler.refresh(ctx)
             true
         } catch (e: ApiError) {
             if (e.unauthorized) {

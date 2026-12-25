@@ -1,0 +1,97 @@
+package app.hearth.widgets.alarm
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import app.hearth.widgets.R
+import app.hearth.widgets.data.Api
+import app.hearth.widgets.data.Store
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * An alarm goes off: an alarm-sound notification that loops (insistent) with a full-screen screen over the lock
+ * screen, and the next ring set in case nobody answers. A repeat first checks Daybeat, so a dose already logged
+ * on another device (or by a partner) doesn't ring again.
+ */
+class AlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getStringExtra(AlarmScheduler.EXTRA_ID) ?: return
+        val attempt = intent.getIntExtra(AlarmScheduler.EXTRA_ATTEMPT, 0)
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                if (id != TEST_ID && id in AlarmStore.answered(context)) return@launch
+                if (attempt > 0 && stillDueOnServer(context, id) == false) { AlarmStore.markAnswered(context, id); return@launch }
+                val alarm = AlarmStore.find(context, id) ?: if (id == TEST_ID) testAlarm() else return@launch
+                Ringer.ring(context, alarm, attempt)
+                val s = AlarmStore.settings(context)
+                if (id != TEST_ID && attempt + 1 < s.rings) AlarmScheduler.set(context, id, System.currentTimeMillis() + s.snoozeMinutes * 60_000L, attempt + 1)
+            } finally { pending.finish() }
+        }
+    }
+
+    /** null = couldn't tell (offline): ring anyway. */
+    private suspend fun stillDueOnServer(ctx: Context, id: String): Boolean? {
+        val creds = Store.creds(ctx) ?: return null
+        return withTimeoutOrNull(5_000) { runCatching { AlarmJson.parse(Api.get(creds, "/api/widget/alarms")).any { it.id == id } }.getOrNull() }
+    }
+
+    companion object {
+        const val TEST_ID = "test"
+        fun testAlarm() = Alarm(TEST_ID, "test", System.currentTimeMillis(), "", "", "Test alarm", "This is how your alarms will ring.", emptyList())
+    }
+}
+
+object Ringer {
+    const val CHANNEL = "alarms"
+
+    fun ensureChannel(ctx: Context) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(CHANNEL) != null) return
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Alarms", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Medicine doses and tests that ring like an alarm, even on silent."
+            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setBypassDnd(true)
+        })
+    }
+
+    private fun notificationId(id: String) = id.hashCode()
+
+    fun ring(ctx: Context, a: Alarm, attempt: Int) {
+        ensureChannel(ctx)
+        val full = PendingIntent.getActivity(ctx, notificationId(a.id), AlarmActivity.openIntent(ctx, a.id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        fun action(verb: String, label: String) = Notification.Action.Builder(null, label,
+            PendingIntent.getBroadcast(ctx, notificationId(a.id) + verb.hashCode(), Intent(ctx, AlarmActionReceiver::class.java).setAction("app.hearth.widgets.$verb").putExtra(AlarmScheduler.EXTRA_ID, a.id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
+        val b = Notification.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_pill)
+            .setContentTitle(if (attempt > 0) "${a.title} (again)" else a.title)
+            .setContentText(a.body.lineSequence().firstOrNull() ?: "")
+            .setStyle(Notification.BigTextStyle().bigText(a.body))
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setFullScreenIntent(full, true)
+            .setContentIntent(full)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            // Rings for up to 3 minutes; the next ring (if any) is already set.
+            .setTimeoutAfter(3 * 60_000L)
+        if (a.isDose) b.addAction(action("TAKEN", "Taken")).addAction(action("SNOOZE", "Snooze")).addAction(action("SKIP", "Skip"))
+        else b.addAction(action("DISMISS", "OK")).addAction(action("SNOOZE", "Snooze"))
+        val n = b.build().apply { flags = flags or Notification.FLAG_INSISTENT }
+        ctx.getSystemService(NotificationManager::class.java).notify(notificationId(a.id), n)
+    }
+
+    fun stop(ctx: Context, id: String) = ctx.getSystemService(NotificationManager::class.java).cancel(notificationId(id))
+}

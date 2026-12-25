@@ -32,6 +32,13 @@ export default async function WidgetsPage() {
         </Card>
 
         <Card className="space-y-2">
+          <h2 className="font-semibold">Alarms on Android</h2>
+          <p className="text-sm text-fg-muted">
+            Once paired, the Android app can ring medicine doses, dose changes and planned tests (when to stop eating, when to leave) like an alarm: full screen, even on silent, with Taken, Snooze and Skip. Turn it on in the app under Alarms; it walks you through what Android needs to allow. With &ldquo;hide names&rdquo; on, the lock screen shows &ldquo;Medicine&rdquo; instead of the name.
+          </p>
+        </Card>
+
+        <Card className="space-y-2">
           <h2 className="font-semibold">Paired phones</h2>
           {rows.length ? (
             <ul className="divide-y divide-border text-sm">

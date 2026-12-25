@@ -48,6 +48,9 @@ import app.hearth.widgets.data.Pairing
 import app.hearth.widgets.data.Store
 import app.hearth.widgets.model.SummaryJson
 import app.hearth.widgets.sync.Scheduler
+import app.hearth.widgets.alarm.AlarmScheduler
+import app.hearth.widgets.alarm.AlarmSettingsCard
+import app.hearth.widgets.alarm.AlarmStore
 import app.hearth.widgets.widget.GroceryWidgetReceiver
 import app.hearth.widgets.widget.HearthWidgets
 import app.hearth.widgets.widget.QuickLogWidgetReceiver
@@ -150,6 +153,7 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
                 }
             }
         } else {
+            AlarmSettingsCard()
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Add a widget", style = MaterialTheme.typography.titleMedium)
@@ -184,7 +188,8 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
                     OutlinedButton(
                         onClick = {
                             scope.launch {
-                                withContext(Dispatchers.IO) { Store.clear(ctx) }
+                                AlarmScheduler.cancelAll(ctx)
+                                withContext(Dispatchers.IO) { Store.clear(ctx); AlarmStore.clear(ctx) }
                                 Scheduler.cancelAll(ctx); HearthWidgets.updateAll(ctx)
                                 paired = false; who = null
                             }
