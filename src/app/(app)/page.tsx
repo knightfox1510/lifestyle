@@ -37,6 +37,8 @@ import { dayScore, missedOn, nextUp, withTasks } from "@/modules/engagement/ring
 import { DayBars, WeekStrip } from "@/components/today/day-views";
 import { NextUp } from "@/components/today/next-up";
 import { PartnerCard } from "@/components/today/partner-card";
+import { PlannedTestsCard } from "@/components/today/planned-tests-card";
+import type { PlannedTest } from "@/modules/medical/planned";
 import { Celebrate } from "@/components/today/celebrate";
 import { cookies } from "next/headers";
 import { TodaySky } from "@/components/today/sky";
@@ -106,6 +108,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     isSelf && !past ? loadTidy(session, today).catch(() => null) : Promise.resolve(null),
     isSelf && !past ? loadRoutines(session, today).catch(() => []) : Promise.resolve([] as Routine[]),
     isSelf && !past ? recentCheers(session) : Promise.resolve([] as Awaited<ReturnType<typeof recentCheers>>),
+    // Planned tests overdue or within a week (blood work, scans, check-ups).
+    !past && can("medical_records")
+      ? session.supabase.from("planned_tests").select("*").eq("owner_id", subject.user_id).lte("due_on", addDays(today, 7)).order("due_on").limit(5).then((r) => (r.data ?? []) as PlannedTest[], () => [] as PlannedTest[])
+      : Promise.resolve([] as PlannedTest[]),
   ]);
   const water = await waterSettings(session.supabase, subject.user_id);
   const waterAcc = isSelf ? "write" : waterAccess(session, subject.user_id);
@@ -143,7 +149,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   ]);
   // Milestones need the day; the meal photos' links need the photo list: both together.
   const dayPhotos = [...new Map(((photoRows ?? []) as { photo_path: string; eaten_at: string; description: string }[]).filter((p) => localDate(p.eaten_at, tz) === viewDate).map((p) => [p.photo_path, p])).values()].slice(0, 8);
-  const [fresh, [checkin, setup, tidy, routines, cheers], photoLinks] = await Promise.all([
+  const [fresh, [checkin, setup, tidy, routines, cheers, plannedTests], photoLinks] = await Promise.all([
     isSelf && !past ? checkMilestones(session, day, me.streak, today) : Promise.resolve([] as Awaited<ReturnType<typeof checkMilestones>>),
     sideP,
     dayPhotos.length ? session.supabase.storage.from("food-photos").createSignedUrls(dayPhotos.map((p) => p.photo_path), 3600).then((r) => r.data ?? []) : Promise.resolve([]),
@@ -457,6 +463,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       </div>
       <div className="min-w-0 max-xl:contents xl:flex xl:flex-col xl:gap-5">
       {isSelf && !closedToday ? <div className="order-3"><NextUp items={items} ownerId={session.userId} date={viewDate} past={past} /></div> : null}
+      {plannedTests.length ? <div className="order-3"><PlannedTestsCard tests={plannedTests} today={today} t={t} /></div> : null}
       {checkin ? <div className="order-6"><CoachCheckinCard facts={checkin.facts} t={t} /></div> : null}
 
       {isSelf && !past && !closedToday && Number(now.slice(0, 2)) >= 18 ? (

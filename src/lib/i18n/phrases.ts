@@ -1001,6 +1001,7 @@ export const PHRASES: Record<string, { hi: string; mr: string }> = {
   "Book it if you haven't yet.": { hi: "अभी तक बुक नहीं किया तो कर लें।", mr: "अजून बुक केले नसेल तर करा." },
   "needs fasting": { hi: "उपवास ज़रूरी", mr: "उपवास आवश्यक" },
   "Carry your last report.": { hi: "पिछली रिपोर्ट साथ रखें।", mr: "मागील अहवाल सोबत ठेवा." },
+  "fast after dinner tonight": { hi: "आज रात खाने के बाद उपवास", mr: "आज रात्री जेवणानंतर उपवास" },
   "Plan and chores": { hi: "योजना और घरेलू काम", mr: "योजना आणि घरकामे" },
   "Steps due or late, a day still to plan and chores due (morning), and a journal prompt in the evening.": { hi: "देय या देर से कदम, योजना बनाने को बचा दिन और बाकी घरेलू काम (सुबह), और शाम को जर्नल का सुझाव।", mr: "देय किंवा उशिरा पावले, आखायचा राहिलेला दिवस आणि बाकी घरकामे (सकाळी), आणि संध्याकाळी जर्नलची आठवण." },
   "Start with one goal that matters. Give it a few steps and it shows up on Today and on your plan.": { hi: "एक ज़रूरी लक्ष्य से शुरू करें। कुछ कदम जोड़ें और वह Today और आपकी योजना में दिखेगा।", mr: "एका महत्त्वाच्या ध्येयाने सुरुवात करा. काही पावले जोडा आणि ते Today आणि तुमच्या योजनेत दिसेल." },
