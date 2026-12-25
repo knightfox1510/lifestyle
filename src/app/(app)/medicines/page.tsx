@@ -6,6 +6,7 @@ import { addDays, localDate, localTime, shortDate, todayIn } from "@/lib/dates";
 import { Badge, Card, EmptyState, Notice, buttonClass } from "@/components/ui";
 import { DateJump } from "@/components/date-jump";
 import type { Medicine, MedicineDose } from "@/lib/types";
+import { stepOn } from "@/modules/medicines/cycle";
 import { doseLabel, isCurrentOn, isUpcomingOn, refillInfo, slotsForDay } from "@/modules/medicines/logic";
 import { DoseButtons, AsNeededButton } from "./dose-buttons";
 import { SupplementTakeButton } from "@/app/(app)/supplements/take-button";
@@ -133,7 +134,11 @@ export default async function MedicinesTodayPage({ searchParams }: PageProps<"/m
                       {s.medicine.name} {s.medicine.strength ? <span className="text-fg-muted">{s.medicine.strength}</span> : null}
                     </p>
                     <p className="text-xs text-fg-muted">
-                      {doseLabel(s.medicine)}
+                      {doseLabel(s.medicine, date)}
+                      {(() => {
+                        const st = stepOn(s.medicine, date);
+                        return st ? ` · ${t("day {d} of {n}", { d: st.day, n: st.of })}${st.next ? ` · ${st.next.amount === 0 ? t("break from {date}", { date: shortDate(st.next.date) }) : t("{dose} from {date}", { dose: doseLabel({ ...s.medicine, dose_steps: null, dose_amount: st.next.amount }), date: shortDate(st.next.date) })}` : ""}` : "";
+                      })()}
                       {s.medicine.instructions ? ` · ${s.medicine.instructions}` : ""}
                       {startedLater.has(s.medicine.id) ? ` · ${t("added later; logging moves its start date back")}` : ""}
                     </p>
@@ -214,7 +219,7 @@ export default async function MedicinesTodayPage({ searchParams }: PageProps<"/m
                   <div>
                     <p className="font-medium">{m.name}</p>
                     <p className="text-xs text-fg-muted">
-                      {doseLabel(m)}
+                      {doseLabel(m, date)}
                       {taken.length ? ` · ${isToday ? t("taken today at") : t("taken that day at")} ${taken.map((d) => localTime(d.taken_at, tz)).join(", ")}` : ""}
                     </p>
                   </div>

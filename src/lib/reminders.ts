@@ -9,7 +9,7 @@ import { refillInfo } from "@/modules/medicines/logic";
 import { retestsDue } from "@/modules/medical/labs";
 import { notifyUser, type PushMessage } from "@/lib/push";
 import { addDays, dayOfWeek, localDate, localTime, startOfLocalDayIso } from "@/lib/dates";
-import { isScheduledOn } from "@/modules/medicines/logic";
+import { doseLabel, isScheduledOn } from "@/modules/medicines/logic";
 import { TIMING_LABEL, supplementRepeat, timingTimes } from "@/modules/supplements/meta";
 import { isDueOn } from "@/modules/schedule";
 import { nextOccurrence } from "@/modules/occasions/logic";
@@ -130,7 +130,7 @@ async function remindUser(
       isScheduledOn(m, today) ? m.times.filter((t) => inWindow(time, toMinutes(t)) && !(doses ?? []).some((d: { medicine_id: string; scheduled_time: string | null }) => d.medicine_id === m.id && d.scheduled_time === t)).map((t) => ({ m, t })) : [],
     );
     for (const { m, t } of due.filter(({ m, t }) => !skippedToday.has(skipKey.dose(m.id, t)))) {
-      await send("medicine", `med:${m.id}:${today}:${t}`, `💊 ${tr("Time for {name}", { name: m.name })}`, `${m.dose_amount} ${m.dose_unit}${m.instructions ? ` · ${m.instructions}` : ""} (${t})`, "/medicines", { actions: [{ action: "dose-taken", title: tr("Taken") }], data: { medicineId: m.id, time: t, date: today } });
+      await send("medicine", `med:${m.id}:${today}:${t}`, `💊 ${tr("Time for {name}", { name: m.name })}`, `${doseLabel(m, today)}${m.instructions ? ` · ${m.instructions}` : ""} (${t})`, "/medicines", { actions: [{ action: "dose-taken", title: tr("Taken") }], data: { medicineId: m.id, time: t, date: today } });
     }
     // One follow-up 30 minutes later if it still isn't logged.
     const late = ((meds ?? []) as Medicine[]).flatMap((m) =>

@@ -206,7 +206,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
                 <li key={`${x.medicine.id}-${x.time}`} className="flex items-center justify-between gap-2 text-sm">
                   <span className="min-w-0 truncate">
                     <span className={cx("mr-1.5 font-mono", x.time < now ? "text-danger" : "text-fg-muted")}>{x.time}</span>
-                    {x.medicine.name} <span className="text-xs text-fg-muted">{doseLabel(x.medicine)}</span>
+                    {x.medicine.name} <span className="text-xs text-fg-muted">{doseLabel(x.medicine, today)}</span>
                   </span>
                   {access === "write" ? <DoseButtons medicineId={x.medicine.id} ownerId={subject.user_id} date={today} time={x.time} doseId={null} /> : null}
                 </li>

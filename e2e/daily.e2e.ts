@@ -45,6 +45,25 @@ test("medicine: add one with a time, take today's dose, undo", async ({ page }) 
   await expectToast(page, /Undone/);
 });
 
+// A dose that changes on a cycle: 2 tablets for 14 days, then 1 for 14, then again.
+test("medicine: a 2 → 1 tablet cycle every 14 days shows today's dose and the next change", async ({ page }) => {
+  const name = `E2E cycle ${Date.now()}`;
+  const start = new Date(Date.now() - 20 * 864e5).toISOString().slice(0, 10); // ~day 7 of the 1-tablet fortnight
+  await page.goto("/medicines/manage");
+  await page.getByText("+ Add a medicine or course").click();
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("The dose changes over time (cycle or taper)").check();
+  await page.getByRole("button", { name: "2 → 1, every 14 days" }).click();
+  await expect(page.getByText("2 tablets × 14 days → 1 tablet × 14 days, repeating", { exact: true })).toBeVisible();
+  await page.getByLabel("Start").fill(start);
+  await page.getByRole("button", { name: "Add medicine" }).click();
+  await expectToast(page, /./);
+  await expect(page.locator("li").filter({ hasText: name }).getByText(/2 tablets × 14 days → 1 tablet × 14 days/)).toBeVisible();
+  await page.goto("/medicines");
+  const item = page.locator("li").filter({ hasText: name }).first();
+  await expect(item.getByText(/^1 tablet · day \d+ of 14 · 2 tablets from /)).toBeVisible();
+});
+
 test("close the day: skip something on purpose, close, Today turns to tomorrow, reopen", async ({ page }) => {
   await page.goto("/close");
   const skip = page.getByRole("checkbox").first();

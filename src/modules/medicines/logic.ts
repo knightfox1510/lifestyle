@@ -1,10 +1,13 @@
 import { addDays } from "@/lib/dates";
 import { isDueOn } from "@/modules/schedule";
+import { amountOn, averageAmount, hasCycle } from "@/modules/medicines/cycle";
 import type { Medicine, MedicineDose } from "@/lib/types";
 
 export function isScheduledOn(med: Medicine, date: string): boolean {
   if (!med.active || med.times.length === 0) return false;
   if (med.end_date && date > med.end_date) return false;
+  // A break in a dose cycle (dose 0) means nothing to take that day.
+  if (hasCycle(med) && amountOn(med, date) <= 0) return false;
   return isDueOn({ days_of_week: med.days_of_week, repeat_every_days: med.repeat_every_days ?? null, start: med.start_date }, date);
 }
 
@@ -47,8 +50,8 @@ export function adherence(meds: Medicine[], doses: MedicineDose[], days: string[
 }
 
 /** Average units used per day, allowing for chosen weekdays or "every N days". */
-export function unitsPerDay(med: Pick<Medicine, "dose_amount" | "times" | "days_of_week" | "repeat_every_days">) {
-  const perDose = med.dose_amount * Math.max(med.times.length, 0);
+export function unitsPerDay(med: Pick<Medicine, "dose_amount" | "times" | "days_of_week" | "repeat_every_days" | "start_date" | "dose_steps" | "dose_steps_repeat">, from?: string) {
+  const perDose = averageAmount(med, from) * Math.max(med.times.length, 0);
   const share = med.days_of_week?.length ? med.days_of_week.length / 7 : med.repeat_every_days && med.repeat_every_days > 1 ? 1 / med.repeat_every_days : 1;
   return perDose * share;
 }
@@ -60,8 +63,9 @@ export function unitsPerDay(med: Pick<Medicine, "dose_amount" | "times" | "days_
  */
 export function refillInfo(med: Medicine, today?: string, leadDays = 3) {
   if (med.stock_count === null) return null;
-  const perDay = unitsPerDay(med);
-  const daysLeft = perDay > 0 ? Math.floor(med.stock_count / perDay) : null;
+  const perDay = unitsPerDay(med, today);
+  // With a dose cycle, count forward day by day (2 tablets this fortnight, 1 the next), not by the average.
+  const daysLeft = hasCycle(med) && today ? daysOfStock(med, today) : perDay > 0 ? Math.floor(med.stock_count / perDay) : null;
   const low =
     (med.refill_threshold !== null && med.stock_count <= med.refill_threshold) || (daysLeft !== null && daysLeft <= 5);
   const orderBy = today && daysLeft !== null ? addDays(today, Math.max(0, daysLeft - leadDays)) : null;
@@ -69,9 +73,24 @@ export function refillInfo(med: Medicine, today?: string, leadDays = 3) {
   return { stock: med.stock_count, daysLeft, low, orderBy, monthSupply };
 }
 
-export function doseLabel(med: Medicine) {
-  const amount = Number.isInteger(med.dose_amount) ? med.dose_amount : med.dose_amount.toFixed(1);
-  return `${amount} ${med.dose_unit}${med.dose_amount === 1 || med.dose_unit.endsWith("s") ? "" : "s"}`;
+/** Days the stock lasts from `today`, following the dose cycle (up to two years). */
+function daysOfStock(med: Medicine, today: string): number | null {
+  let left = Number(med.stock_count ?? 0);
+  for (let i = 0; i < 730; i++) {
+    const d = addDays(today, i);
+    if (med.end_date && d > med.end_date) return null;
+    if (!isScheduledOn(med, d)) continue;
+    left -= amountOn(med, d) * med.times.length;
+    if (left < 0) return i;
+  }
+  return null;
+}
+
+/** "2 tablets"; with a dose cycle, the amount on `date` (today if not given). */
+export function doseLabel(med: Medicine, date?: string) {
+  const n = date && hasCycle(med) ? amountOn(med, date) : Number(med.dose_amount);
+  const amount = Number.isInteger(n) ? n : n.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+  return `${amount} ${med.dose_unit}${n === 1 || med.dose_unit.endsWith("s") ? "" : "s"}`;
 }
 
 export const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
