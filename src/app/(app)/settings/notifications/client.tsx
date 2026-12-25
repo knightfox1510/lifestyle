@@ -119,6 +119,14 @@ export function PrefsForm({ prefs, waterGoal }: { prefs: NotificationPrefs | nul
         {rows.map(([k, label, hint]) => (
           <Checkbox key={k} name={k} defaultChecked={Boolean(p[k])} label={label} hint={hint} />
         ))}
+        <div className="space-y-2 pl-6">
+          <Checkbox name="dose_alert_family" defaultChecked={Boolean((p as { dose_alert_family?: boolean }).dose_alert_family)} label="Tell family if a dose is late" hint="Family you share Medicines with get one heads-up when a dose still isn't marked, never which medicine. Those who can edit your medicines can tap “took it” to log it for you." />
+          <Field label="Tell them after" className="max-w-40">
+            <Select name="dose_alert_after" defaultValue={String((p as { dose_alert_after?: number }).dose_alert_after ?? 60)}>
+              {[30, 60, 90, 120].map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutes` : m === 60 ? "1 hour" : `${m / 60} hours`}</option>)}
+            </Select>
+          </Field>
+        </div>
         <div className="pl-6">
           <Checkbox name="digest_ai" defaultChecked={Boolean(p.digest_ai)} label="Write the weekly summary with AI" hint="Off: built from your week's numbers, free and instant. On: written by AI from the same numbers plus a short health summary, sent in Google's half-price batch mode, so it can arrive a little after 6 pm." />
         </div>

@@ -682,6 +682,9 @@ export type NotificationPrefs = {
   close_day: boolean;
   close_day_time: string;
   partner_updates: boolean;
+  /** Tell family (those Medicines is shared with) when a dose is still unmarked after `dose_alert_after` minutes. */
+  dose_alert_family?: boolean;
+  dose_alert_after?: number;
   daily_hour: number;
   quiet_start: string | null;
   quiet_end: string | null;

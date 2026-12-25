@@ -147,7 +147,9 @@ async function logWaterFromNotification(ml) {
 // "Taken" on a medicine reminder: log the dose without opening the app.
 async function logDoseFromNotification(d) {
   try {
-    const res = await fetch("/api/quick/dose", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ medicineId: d.medicineId, time: d.time, date: d.date }) });
+    // A family heads-up carries the owner and every late medicine at that time; your own reminder, one medicine.
+    const payload = d.ownerId ? { ownerId: d.ownerId, medicineIds: String(d.medicineIds || "").split(",").filter(Boolean), time: d.time, date: d.date } : { medicineId: d.medicineId, time: d.time, date: d.date };
+    const res = await fetch("/api/quick/dose", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || "failed");
     await self.registration.showNotification(body.title || "💊 Logged", { body: body.message || "", icon: "/icons/icon-192.png", badge: "/icons/badge-96.png", tag: "dose-logged", data: { url: "/medicines" } });

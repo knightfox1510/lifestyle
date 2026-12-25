@@ -357,3 +357,22 @@ test("today: tomorrow shows what's planned, and a task can be planned for it", a
   await page.getByRole("link", { name: "Back to today" }).click();
   await expect(page).toHaveURL(/\/$/);
 });
+
+// Family heads-up for a late dose: off by default, saved with the other notification settings.
+test("settings: tell family if a dose is late saves", async ({ page }) => {
+  await page.goto("/settings/notifications");
+  const box = page.getByLabel("Tell family if a dose is late");
+  const was = await box.isChecked();
+  await box.setChecked(!was);
+  await page.getByLabel("Tell them after").selectOption("90");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved.").first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Tell family if a dose is late")).toBeChecked({ checked: !was });
+  await expect(page.getByLabel("Tell them after")).toHaveValue("90");
+  // Put it back.
+  await page.getByLabel("Tell family if a dose is late").setChecked(was);
+  await page.getByLabel("Tell them after").selectOption("60");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved.").first()).toBeVisible();
+});

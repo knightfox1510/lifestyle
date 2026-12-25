@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { runReminders } from "@/lib/reminders";
+import { runFamilyDoseAlerts } from "@/lib/family-alerts";
 import { cleanupFoodPhotos } from "@/lib/photo-cleanup";
 import { runEmails } from "@/lib/emails";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -26,6 +27,8 @@ async function handle(request: NextRequest) {
   // A heartbeat for /admin/health: when the job last ran.
   await createAdminClient().from("app_settings").upsert({ key: "last_tick", value: now.toISOString(), updated_at: now.toISOString() }).then(() => null, () => null);
   const summary = await runReminders(now);
+  // Family heads-ups for doses still unmarked (only for people who turned it on).
+  const familyAlerts = await runFamilyDoseAlerts(createAdminClient(), now).catch(() => 0);
   // Once a night (around 03:00–03:35 UTC, which the daily Vercel cron and the 5-minute job both hit): tidy unused meal photos.
   let photosRemoved = 0;
   let emails = 0;
@@ -34,7 +37,7 @@ async function handle(request: NextRequest) {
     // Welcome, quiet-days and monthly emails, around 9 in the morning in India. Each goes once, so a second run in the window sends nothing.
     emails = (await runEmails(now.toISOString().slice(0, 10)).catch(() => ({ emails: 0 }))).emails;
   }
-  return NextResponse.json({ ok: true, ...summary, photosRemoved, emails });
+  return NextResponse.json({ ok: true, ...summary, familyAlerts, photosRemoved, emails });
 }
 
 export const GET = handle;
