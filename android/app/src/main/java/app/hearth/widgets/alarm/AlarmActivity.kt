@@ -48,6 +48,8 @@ private val Chip = Color(0xFF2F2C27)
 
 /** The alarm, full screen and over the lock screen: what to take, and Taken / Snooze / Skip in reach of a thumb. */
 class AlarmActivity : ComponentActivity() {
+    private var sound: AlarmSound? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
@@ -56,6 +58,15 @@ class AlarmActivity : ComponentActivity() {
         val id = intent.getStringExtra(AlarmScheduler.EXTRA_ID) ?: return finish()
         val alarm = AlarmStore.find(this, id) ?: if (id == AlarmReceiver.TEST_ID) AlarmReceiver.testAlarm() else return finish()
         setContent { AlarmScreen(alarm) { verb -> answer(id, verb) } }
+        // This screen plays the sound itself, so it can pause to say what the alarm is for.
+        Ringer.quiet(this, alarm)
+        val settings = AlarmStore.settings(this)
+        sound = AlarmSound(this, if (settings.readAloud) alarm.speak.ifBlank { null } else null, AlarmStore.lang(this)).also { it.start() }
+    }
+
+    override fun onDestroy() {
+        sound?.release()
+        super.onDestroy()
     }
 
     private fun answer(id: String, verb: String) {
@@ -68,7 +79,7 @@ class AlarmActivity : ComponentActivity() {
     // A volume key quietens it (the alarm keeps its next ring), like the clock app.
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
-            intent.getStringExtra(AlarmScheduler.EXTRA_ID)?.let { Ringer.stop(this, it) }
+            sound?.stop()
             return true
         }
         return super.onKeyDown(keyCode, event)
@@ -93,19 +104,24 @@ private fun AlarmScreen(a: Alarm, onAnswer: (String) -> Unit) {
         Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(now), color = Paper, fontSize = 72.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(28.dp))
         Box(Modifier.size(120.dp).clip(CircleShape).background(Mint), contentAlignment = Alignment.Center) {
-            Text(when (a.kind) { "dose" -> "💊"; "fast" -> "🍽"; "leave" -> "🚶"; "dose_change" -> "↕"; else -> "⏰" }, fontSize = 48.sp)
+            val first = a.items.firstOrNull()
+            if (a.isDose && first != null) PillDrawing(first.shape, first.color, 84.dp)
+            else Text(when (a.kind) { "fast" -> "🍽"; "leave", "class" -> "🚶"; "dose_change" -> "↕"; else -> "⏰" }, fontSize = 48.sp)
         }
         Spacer(Modifier.height(20.dp))
-        Text(when (a.kind) { "dose" -> "MEDICINE"; "dose_change" -> "DOSE CHANGE"; "fast" -> "FASTING"; "leave" -> "PLANNED TEST"; else -> "DAYBEAT" }, color = Mint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        Text(when (a.kind) { "dose" -> "MEDICINE"; "dose_change" -> "DOSE CHANGE"; "fast" -> "FASTING"; "leave" -> "PLANNED TEST"; "class" -> "CLASS"; else -> "DAYBEAT" }, color = Mint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         Text(a.title, color = Paper, fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 34.sp)
         if (a.isDose && a.items.size > 1) {
             Spacer(Modifier.height(12.dp))
             // Many doses at once scroll, so the buttons always stay on screen.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { a.items.forEach { i ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(Chip).padding(12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(Chip).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PillDrawing(i.shape, i.color, 36.dp)
+                    Spacer(Modifier.size(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(i.label, color = Paper, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         i.note?.let { Text(it, color = Muted, fontSize = 13.sp) }
+                        StockLine(i)
                     }
                     Text(i.dose, color = Paper, fontSize = 17.sp)
                 }
@@ -114,6 +130,7 @@ private fun AlarmScreen(a: Alarm, onAnswer: (String) -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text(a.items.firstOrNull()?.dose ?: a.body, color = Paper, fontSize = 19.sp, textAlign = TextAlign.Center)
             a.items.firstOrNull()?.note?.let { Text(it, color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center) }
+            a.items.firstOrNull()?.let { StockLine(it) }
         }
         Spacer(Modifier.weight(1f))
         val big = Modifier.fillMaxWidth().height(64.dp)
@@ -133,4 +150,10 @@ private fun AlarmScreen(a: Alarm, onAnswer: (String) -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text("Rings even on silent. A volume key quietens it.", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
     }
+}
+
+/** "Only 4 left · reorder soon" when stock is low. */
+@Composable
+private fun StockLine(i: AlarmItem) {
+    if (i.low && i.stock != null) Text(if (i.stock <= 0) "None left in stock · reorder" else "Only ${i.stock} left · reorder soon", color = Color(0xFFF0B45A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 }

@@ -59,7 +59,9 @@ object AlarmScheduler {
         val creds = Store.creds(ctx) ?: return@withContext false
         if (!AlarmStore.settings(ctx).on) return@withContext false
         try {
-            AlarmStore.saveAlarms(ctx, AlarmJson.parse(Api.get(creds, "/api/widget/alarms")))
+            val reply = Api.get(creds, "/api/widget/alarms")
+            AlarmStore.saveAlarms(ctx, AlarmJson.parse(reply))
+            AlarmStore.saveLang(ctx, reply.optString("lang", "en"))
             apply(ctx)
             true
         } catch (e: ApiError) {

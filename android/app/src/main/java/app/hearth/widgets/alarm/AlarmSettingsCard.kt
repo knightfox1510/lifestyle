@@ -70,6 +70,7 @@ private val KINDS = listOf(
     "dose_change" to ("Dose changes" to "20:00 the evening before a dose cycle changes"),
     "fast" to ("Fasting for a test" to "When to stop eating, never at night"),
     "leave" to ("Leave for a test" to "45 minutes before a test with a time"),
+    "class" to ("Leave for a class" to "Your class reminder time, or 30 minutes before"),
 )
 
 @Composable
@@ -126,6 +127,13 @@ fun AlarmSettingsCard() {
                         }
                         Checkbox(key in s.kinds, { on -> save(s.copy(kinds = if (on) s.kinds + key else s.kinds - key)) })
                     }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Read it aloud", style = MaterialTheme.typography.bodyMedium)
+                        Text("Says what it's for between rings, in your Daybeat language", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(s.readAloud, { save(s.copy(readAloud = it)) })
                 }
                 Text("If there's no answer, ring", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

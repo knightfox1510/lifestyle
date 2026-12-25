@@ -12,6 +12,10 @@ object AlarmStore {
     @Synchronized fun saveAlarms(ctx: Context, list: List<Alarm>) = p(ctx).edit { putString("alarms", AlarmJson.toJson(list).toString()) }
     fun find(ctx: Context, id: String) = alarms(ctx).firstOrNull { it.id == id }
 
+    /** The app language (en, hi, mr), for reading alarms aloud. */
+    fun lang(ctx: Context): String = p(ctx).getString("lang", "en") ?: "en"
+    fun saveLang(ctx: Context, lang: String) = p(ctx).edit { putString("lang", lang) }
+
     fun settings(ctx: Context): AlarmSettings {
         val s = p(ctx)
         return AlarmSettings(
@@ -19,9 +23,10 @@ object AlarmStore {
             kinds = s.getStringSet("kinds", null)?.toSet() ?: AlarmSettings().kinds,
             rings = s.getInt("rings", 3),
             snoozeMinutes = s.getInt("snooze", 10),
+            readAloud = s.getBoolean("speak", true),
         )
     }
-    fun saveSettings(ctx: Context, v: AlarmSettings) = p(ctx).edit { putBoolean("on", v.on).putStringSet("kinds", v.kinds).putInt("rings", v.rings).putInt("snooze", v.snoozeMinutes) }
+    fun saveSettings(ctx: Context, v: AlarmSettings) = p(ctx).edit { putBoolean("on", v.on).putStringSet("kinds", v.kinds).putInt("rings", v.rings).putInt("snooze", v.snoozeMinutes).putBoolean("speak", v.readAloud) }
 
     /** Ids set with AlarmManager, so they can be cancelled when the plan changes. */
     fun scheduledIds(ctx: Context): Set<String> = p(ctx).getStringSet("scheduled", emptySet())!!.toSet()

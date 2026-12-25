@@ -67,30 +67,47 @@ object Ringer {
         })
     }
 
+    const val QUIET = "alarms_quiet"
+
     private fun notificationId(id: String) = id.hashCode()
+
+    /**
+     * While the alarm screen is open it plays the sound itself (so it can pause to read aloud): the notification
+     * stays, with its buttons, but goes quiet.
+     */
+    fun quiet(ctx: Context, a: Alarm) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(QUIET) == null) nm.createNotificationChannel(NotificationChannel(QUIET, "Alarm in progress", NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) })
+        nm.notify(notificationId(a.id), build(ctx, a, 0, QUIET).build())
+    }
 
     fun ring(ctx: Context, a: Alarm, attempt: Int) {
         ensureChannel(ctx)
+        val n = build(ctx, a, attempt, CHANNEL).build().apply { flags = flags or Notification.FLAG_INSISTENT }
+        ctx.getSystemService(NotificationManager::class.java).notify(notificationId(a.id), n)
+    }
+
+    private fun build(ctx: Context, a: Alarm, attempt: Int, channel: String): Notification.Builder {
         val full = PendingIntent.getActivity(ctx, notificationId(a.id), AlarmActivity.openIntent(ctx, a.id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         fun action(verb: String, label: String) = Notification.Action.Builder(null, label,
             PendingIntent.getBroadcast(ctx, notificationId(a.id) + verb.hashCode(), Intent(ctx, AlarmActionReceiver::class.java).setAction("app.hearth.widgets.$verb").putExtra(AlarmScheduler.EXTRA_ID, a.id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
-        val b = Notification.Builder(ctx, CHANNEL)
+        val b = Notification.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_pill)
             .setContentTitle(if (attempt > 0) "${a.title} (again)" else a.title)
             .setContentText(a.body.lineSequence().firstOrNull() ?: "")
             .setStyle(Notification.BigTextStyle().bigText(a.body))
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setFullScreenIntent(full, true)
             .setContentIntent(full)
             .setOngoing(true)
             .setAutoCancel(false)
             // Rings for up to 3 minutes; the next ring (if any) is already set.
             .setTimeoutAfter(3 * 60_000L)
+        // Only the ringing one opens the full-screen alarm; the quiet copy must not open it again.
+        if (channel == CHANNEL) b.setFullScreenIntent(full, true)
         if (a.isDose) b.addAction(action("TAKEN", "Taken")).addAction(action("SNOOZE", "Snooze")).addAction(action("SKIP", "Skip"))
         else b.addAction(action("DISMISS", "OK")).addAction(action("SNOOZE", "Snooze"))
-        val n = b.build().apply { flags = flags or Notification.FLAG_INSISTENT }
-        ctx.getSystemService(NotificationManager::class.java).notify(notificationId(a.id), n)
+        return b
     }
 
     fun stop(ctx: Context, id: String) = ctx.getSystemService(NotificationManager::class.java).cancel(notificationId(id))
