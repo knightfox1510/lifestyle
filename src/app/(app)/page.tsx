@@ -463,7 +463,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       </div>
       <div className="min-w-0 max-xl:contents xl:flex xl:flex-col xl:gap-5">
       {isSelf && !closedToday ? <div className="order-3"><NextUp items={items} ownerId={session.userId} date={viewDate} past={past} /></div> : null}
-      {plannedTests.length ? <div className="order-3"><PlannedTestsCard tests={plannedTests} today={today} t={t} /></div> : null}
+      {plannedTests.length ? <div className="order-3"><PlannedTestsCard tests={plannedTests} today={today} t={t} ownerId={subject.user_id} canWrite={session.accessTo("medical_records", subject.user_id) === "write"} /></div> : null}
       {checkin ? <div className="order-6"><CoachCheckinCard facts={checkin.facts} t={t} /></div> : null}
 
       {isSelf && !past && !closedToday && Number(now.slice(0, 2)) >= 18 ? (

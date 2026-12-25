@@ -325,7 +325,7 @@ test("planned tests: plan, see it, done rolls it forward, remove", async ({ page
 });
 
 // A planned test due soon shows on Today.
-test("today: a planned test due tomorrow shows on Today", async ({ page }) => {
+test("today: a planned test due tomorrow shows on Today, Done clears it", async ({ page }) => {
   const name = `E2E lipid ${Date.now()}`;
   const due = new Date(Date.now() + 1.5 * 864e5).toISOString().slice(0, 10);
   await page.goto("/medical/labs");
@@ -336,12 +336,10 @@ test("today: a planned test due tomorrow shows on Today", async ({ page }) => {
   await sheet.getByRole("button", { name: "Plan test" }).click();
   await expect(page.getByRole("region", { name: "Planned tests" }).getByText(name)).toBeVisible();
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Planned tests" }).getByText(name)).toBeVisible();
-  // Clean up.
-  await page.goto("/medical/labs");
-  const row = page.getByRole("region", { name: "Planned tests" }).locator("li").filter({ hasText: name });
-  await row.getByRole("button", { name: `Actions for ${name}` }).click();
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await page.getByRole("button", { name: "Yes, delete" }).click();
-  await expect(row).toHaveCount(0);
+  const card = page.getByRole("region", { name: "Planned tests" });
+  await expect(card.getByText(name)).toBeVisible();
+  // Done from Today: a one-off test is cleared.
+  await card.getByRole("button", { name: `Mark ${name} done` }).click();
+  await expectToast(page, /Add the results/);
+  await expect(page.getByRole("region", { name: "Planned tests" }).getByText(name)).toHaveCount(0);
 });
