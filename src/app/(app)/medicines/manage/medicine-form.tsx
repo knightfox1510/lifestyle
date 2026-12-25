@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, Card, Checkbox, Field, Input, Select, Textarea, cx } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
@@ -50,19 +50,31 @@ export function MedicineForm({
   const [ingredients, setIngredients] = useState(medicine?.ingredients ?? "");
   const [nutrients, setNutrients] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(medicine?.nutrients ?? {}).map(([k, v]) => [k, String(v)])));
   const nutrientJson = JSON.stringify(Object.fromEntries(Object.entries(nutrients).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v as number) && (v as number) > 0)));
+  const formRef = useRef<HTMLFormElement>(null);
+  const [formKey, setFormKey] = useState(0);
+  // An old error ("Add the medicine name") shouldn't linger after Clear or Close.
+  const [showMsg, setShowMsg] = useState(true);
+  /** Back to an empty form: every field, typed or picked (fields with a default reset by remounting). */
+  const clear = (keepMessage = false) => {
+    if (!keepMessage) setShowMsg(false);
+    setTimes(["08:00"]);
+    setFreq({ frequency: "daily", days: [0, 1, 2, 3, 4, 5, 6], every: 14 });
+    setName("");
+    setStrength("");
+    setForm("tablet");
+    setUnit("tablet");
+    setIngredients("");
+    setNutrients({});
+    setCycled(false);
+    setSteps([{ amount: 2, days: 14 }, { amount: 1, days: 14 }]);
+    setStepsRepeat(true);
+    setStart(today);
+    formRef.current?.reset();
+    setFormKey((k) => k + 1);
+  };
   const [state, action] = useActionState(async (prev: Awaited<ReturnType<typeof saveMedicine>> | null, form: FormData) => {
     const res = await saveMedicine(prev, form);
-    if (res.ok && !medicine) {
-      setTimes(["08:00"]);
-      setFreq({ frequency: "daily", days: [0, 1, 2, 3, 4, 5, 6], every: 14 });
-      setName("");
-      setStrength("");
-      setForm("tablet");
-      setUnit("tablet");
-      setIngredients("");
-      setNutrients({});
-      setCycled(false);
-    }
+    if (res.ok && !medicine) clear(true);
     return res;
   }, null);
 
@@ -76,7 +88,7 @@ export function MedicineForm({
 
   return (
     <Card>
-      <form action={action} className="space-y-3">
+      <form key={formKey} ref={formRef} action={action} onSubmit={() => setShowMsg(true)} className="space-y-3">
         <input type="hidden" name="ownerId" value={ownerId} />
         <input type="hidden" name="id" value={medicine?.id ?? ""} />
         {times.map((t, i) => (
@@ -210,13 +222,16 @@ export function MedicineForm({
           <Checkbox name="include_in_ai" defaultChecked={medicine?.include_in_ai ?? true} label="Use in AI suggestions" />
           {!medicine && timelineAvailable ? <Checkbox name="add_to_timeline" defaultChecked label="Also add to medical timeline" /> : null}
         </div>
-        <ActionMessage state={state} />
+        {showMsg ? <ActionMessage state={state} /> : null}
         <div className="flex gap-2">
           <SubmitButton>{medicine ? "Save" : "Add medicine"}</SubmitButton>
           {medicine ? (
             <Link href="/medicines/manage" className="rounded-xl px-4 py-2 text-sm text-fg-muted hover:bg-surface-2">Cancel</Link>
           ) : (
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Close</Button>
+            <>
+              <Button type="button" variant="ghost" onClick={() => clear()}>Clear</Button>
+              <Button type="button" variant="ghost" onClick={() => { clear(); setOpen(false); }}>Close</Button>
+            </>
           )}
         </div>
       </form>

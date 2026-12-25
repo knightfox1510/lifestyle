@@ -12,6 +12,10 @@ import { setLabIncludeInAi } from "../actions";
 import { LabRowActions } from "./lab-row-actions";
 import { ActionForm } from "@/components/action-form";
 import { BloodReport } from "@/components/medical/blood-report";
+import { PlannedSection } from "./planned-section";
+import { PlanTestButton } from "./planned-tests";
+import type { PlannedTest } from "@/modules/medical/planned";
+import { addDays } from "@/lib/dates";
 
 export const metadata = { title: "Blood work & lab results" };
 
@@ -37,7 +41,10 @@ export default async function LabsPage({ searchParams }: PageProps<"/medical/lab
   const groups = byMarker(results);
   const selected = typeof markerParam === "string" ? groups.find((g) => g[0].marker.toLowerCase() === markerParam.toLowerCase()) : undefined;
   const outOfRange = groups.filter((g) => g[0].flag && g[0].flag !== "normal");
-  const retests = retestsDue(results, todayIn(session.profile.timezone));
+  const today = todayIn(session.profile.timezone);
+  const retests = retestsDue(results, today);
+  const { data: plannedRows } = await session.supabase.from("planned_tests").select("*").eq("owner_id", ownerId).order("due_on").limit(200);
+  const planned = (plannedRows ?? []) as PlannedTest[];
   const panels = [...new Set(groups.map((g) => g[0].panel ?? "Other"))];
 
   if (selected) {
@@ -90,6 +97,7 @@ export default async function LabsPage({ searchParams }: PageProps<"/medical/lab
 
   return (
     <div data-wide className="space-y-4">
+      <PlannedSection tests={planned} ownerId={ownerId} today={today} canWrite={canWrite} userId={session.userId} t={t} />
       <BloodReport results={results} retests={retests} figure={figure} t={t} />
       <p className="text-sm text-fg-muted">
         {t("Upload blood work or other reports under")} <Link href="/medical/documents" className="text-accent underline">{t("Papers & reports")}</Link>{" "}
@@ -105,7 +113,10 @@ export default async function LabsPage({ searchParams }: PageProps<"/medical/lab
                   <Link href={`/medical/labs?marker=${encodeURIComponent(r.marker)}`} className="font-medium hover:underline">{r.marker}</Link>
                   <span className="block text-xs text-fg-muted">{t("{value} ({flag}) on {date} · usually re-checked after {interval}", { value: r.value, flag: t(r.flag), date: formatDate(r.lastDate), interval: t(r.interval) })}</span>
                 </span>
-                <Badge tone={r.status === "due" ? "danger" : r.status === "soon" ? "warn" : "neutral"}>{r.status === "due" ? t("Due since {date}", { date: formatDate(r.due) }) : t("Due {date}", { date: formatDate(r.due) })}</Badge>
+                <span className="flex items-center gap-1">
+                  <Badge tone={r.status === "due" ? "danger" : r.status === "soon" ? "warn" : "neutral"}>{r.status === "due" ? t("Due since {date}", { date: formatDate(r.due) }) : t("Due {date}", { date: formatDate(r.due) })}</Badge>
+                  {canWrite && !planned.some((p) => p.title.toLowerCase().includes(r.marker.toLowerCase())) ? <PlanTestButton ownerId={ownerId} today={today} small preset={{ title: r.marker, kind: "blood", due_on: r.due < today ? addDays(today, 7) : r.due }} /> : null}
+                </span>
               </li>
             ))}
           </ul>

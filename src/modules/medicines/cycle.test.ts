@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountOn, averageAmount, describeCycle, stepOn, validSteps } from "./cycle";
+import { amountOn, averageAmount, describeCycle, doseChangeTomorrow, stepOn, validSteps } from "./cycle";
 
 const med = { dose_amount: 2, start_date: "2027-01-01", dose_steps: [{ amount: 2, days: 14 }, { amount: 1, days: 14 }], dose_steps_repeat: true };
 
@@ -35,5 +35,18 @@ describe("dose cycles", () => {
     expect(validSteps([{ amount: 2, days: 14 }])).toMatch(/two steps/);
     expect(validSteps([{ amount: 0, days: 14 }, { amount: 0, days: 3 }])).toMatch(/needs a dose/);
     expect(validSteps(med.dose_steps)).toBeNull();
+  });
+});
+
+describe("dose change reminders", () => {
+  it("fires the day before a step with a different dose, not otherwise", () => {
+    expect(doseChangeTomorrow(med, "2027-01-14")).toEqual({ date: "2027-01-15", amount: 1, from: 2, days: 14 });
+    expect(doseChangeTomorrow(med, "2027-01-28")).toEqual({ date: "2027-01-29", amount: 2, from: 1, days: 14 });
+    expect(doseChangeTomorrow(med, "2027-01-10")).toBeNull();
+    expect(doseChangeTomorrow(med, "2026-12-31")).toBeNull(); // starting tomorrow: the normal dose reminder covers it
+    expect(doseChangeTomorrow({ ...med, end_date: "2027-01-14" }, "2027-01-14")).toBeNull();
+    const pill = { ...med, dose_steps: [{ amount: 1, days: 21 }, { amount: 0, days: 7 }] };
+    expect(doseChangeTomorrow(pill, "2027-01-21")).toMatchObject({ amount: 0, days: 7 });
+    expect(doseChangeTomorrow(pill, "2027-01-28")).toMatchObject({ amount: 1, from: 0 });
   });
 });

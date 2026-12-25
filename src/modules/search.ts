@@ -19,6 +19,7 @@ const FORMER: Record<string, string> = {
 
 const PAGES: PageEntry[] = [
   { href: "/", title: "Today", hint: "Your day, goals and what's next", module: null, words: "home dashboard rings" },
+  { href: "/medical/labs", title: "Planned tests", hint: "Blood tests, scans and check-ups to book, with reminders", module: "medical_records", words: "test booking appointment blood test scan checkup lab fasting schedule upcoming" },
   { href: "/fitness/strength", title: "Strength", hint: "Log sets from 210 exercises, sets by muscle, personal bests", module: "fitness", words: "lift lifting gym weights sets reps exercise library muscle bench squat deadlift" },
   { href: "/targets", title: "My targets", hint: "Weight goal, calories and protein, workouts a week, water", module: null, words: "goal weight lose gain kg target body fat protein calories workouts water" },
   { href: "/plan/tasks", title: "Tasks", hint: "Things to do, plan them into your day", module: "goals", words: "todo to do plan my day" },

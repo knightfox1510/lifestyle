@@ -71,7 +71,7 @@ export async function buildMedicalContext(
   brief = false,
 ): Promise<Omit<AiContext, "usedMedical">> {
   const { supabase } = session;
-  const [profileRes, eventsRes, docsRes, labsRes] = await Promise.all([
+  const [profileRes, eventsRes, docsRes, labsRes, plannedRes] = await Promise.all([
     supabase.from("medical_profiles").select("*").eq("owner_id", subjectId).maybeSingle(),
     supabase
       .from("medical_events")
@@ -94,6 +94,7 @@ export async function buildMedicalContext(
       .eq("include_in_ai", true)
       .order("test_date", { ascending: false })
       .limit(600),
+    supabase.from("planned_tests").select("title, kind, due_on, fasting, repeat_months").eq("owner_id", subjectId).eq("include_in_ai", true).order("due_on").limit(20),
   ]);
 
   const profile = profileRes.data as MedicalProfile | null;
@@ -162,6 +163,10 @@ export async function buildMedicalContext(
     .filter(Boolean) as string[];
   if (docLines.length) {
     lines.push("", "Hospital papers & reports (summaries):", ...docLines);
+  }
+  const planned = (plannedRes.data ?? []) as { title: string; kind: string; due_on: string; fasting: boolean; repeat_months: number | null }[];
+  if (planned.length) {
+    lines.push("", "Planned tests (upcoming; don't suggest booking these again):", ...planned.map((p) => `- ${p.title} (${p.kind}) on ${p.due_on}${p.due_on < today ? " (overdue)" : ""}${p.fasting ? ", fasting" : ""}${p.repeat_months ? `, every ${p.repeat_months} months` : ""}`));
   }
 
   let text = lines.join("\n").trim();
