@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Daybeat</string>
-    <string name="widget_settings">Widget settings</string>
+    <string name="widget_settings">Alarms &amp; widgets</string>
+    <string name="alarms_launcher">Daybeat alarms</string>
     <string name="sc_say">Just say it</string>
     <string name="sc_say_long">Log anything by voice</string>
     <string name="sc_water">+250 ml water</string>

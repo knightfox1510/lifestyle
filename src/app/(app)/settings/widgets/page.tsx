@@ -5,7 +5,7 @@ import { PairPhone } from "./client";
 import { revokeWidgetToken, setWidgetPrivacy } from "./actions";
 import { ActionForm } from "@/components/action-form";
 
-export const metadata = { title: "Phone widgets" };
+export const metadata = { title: "Phone alarms & widgets" };
 
 type Row = { id: string; label: string; platform: "ios" | "android" | "other"; privacy: "private" | "full"; created_at: string; last_used_at: string | null };
 const PLATFORM = { ios: "iPhone", android: "Android", other: "Other" } as const;
@@ -21,7 +21,7 @@ export default async function WidgetsPage() {
 
   return (
     <>
-      <PageHeader title="Phone widgets" subtitle="Water, today's goals, next doses and the grocery list on your home and lock screen." />
+      <PageHeader title="Phone alarms & widgets" subtitle="Medicine alarms that ring even on silent, and water, doses and groceries on your home screen (Android app)." />
       <div className="space-y-4">
         <Card className="space-y-3">
           <h2 className="font-semibold">Pair a phone</h2>
@@ -34,8 +34,15 @@ export default async function WidgetsPage() {
         <Card className="space-y-2">
           <h2 className="font-semibold">Alarms on Android</h2>
           <p className="text-sm text-fg-muted">
-            Once paired, the Android app can ring medicine doses, dose changes and planned tests (when to stop eating, when to leave) like an alarm: full screen, even on silent, with Taken, Snooze and Skip. Turn it on in the app under Alarms; it walks you through what Android needs to allow. With &ldquo;hide names&rdquo; on, the lock screen shows &ldquo;Medicine&rdquo; instead of the name.
+            Once paired, the Android app can ring medicine doses, dose changes and planned tests (when to stop eating, when to leave) like an alarm: full screen, even on silent, with Taken, Snooze and Skip. With &ldquo;hide names&rdquo; on, the lock screen shows &ldquo;Medicine&rdquo; instead of the name.
           </p>
+          <ol className="list-decimal space-y-1 pl-5 text-sm">
+            <li>Pair this phone above (once).</li>
+            <li>Open <strong>Daybeat alarms</strong> from your phone&apos;s app list (or long-press the Daybeat icon → <strong>Alarms &amp; widgets</strong>).</li>
+            <li>Turn on <strong>Alarms</strong>, tap <strong>Allow</strong> for each item, then <strong>Ring a test alarm</strong>.</li>
+          </ol>
+          <a href="hearth-widget://setup" className={buttonClass("secondary", "sm")}>Open alarm settings on this phone</a>
+          <p className="text-xs text-fg-muted">The button works on the Android phone with the Daybeat app installed.</p>
         </Card>
 
         <Card className="space-y-2">
