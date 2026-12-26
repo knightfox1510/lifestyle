@@ -4,6 +4,7 @@ import app.hearth.widgets.alarm.Alarm
 import app.hearth.widgets.alarm.AlarmItem
 import app.hearth.widgets.alarm.AlarmJson
 import app.hearth.widgets.alarm.AlarmSettings
+import app.hearth.widgets.alarm.AlarmText
 import app.hearth.widgets.alarm.Wake
 import java.util.Calendar
 import org.json.JSONObject
@@ -80,5 +81,37 @@ class AlarmsTest {
         val a = AlarmJson.parse(json).single()
         assertEquals("owner-1", a.items.single().ownerId)
         assertEquals(a, AlarmJson.parse(AlarmJson.toJson(listOf(a))).single())
+    }
+
+    private fun item(id: String, supp: Boolean = false) = AlarmItem(id, "08:00", "2027-01-10", id, "1 tablet", null, supp = supp)
+
+    @Test fun supplementsStayOffUntilTicked() {
+        val plan = listOf(Alarm("supp:2027-01-10:08:00", "supp", 5000, "2027-01-10", "08:00", "2 supplements", "", listOf(item("d3", true), item("b12", true))))
+        assertEquals(emptyList<String>(), AlarmSettings(on = true).toSchedule(plan, 1000).map { it.id })
+        assertEquals(listOf("supp:2027-01-10:08:00"), AlarmSettings(on = true, kinds = setOf("dose", "supp")).toSchedule(plan, 1000).map { it.id })
+    }
+
+    @Test fun aSupplementAtTheSameMinuteJoinsTheMedicineAlarm() {
+        val plan = listOf(
+            Alarm("dose:2027-01-10:08:00", "dose", 5000, "2027-01-10", "08:00", "Thyronorm", "2 tablets", listOf(item("thy")), speak = "Time for your medicine."),
+            Alarm("supp:2027-01-10:08:00", "supp", 5000, "2027-01-10", "08:00", "Vitamin D3", "Vitamin D3", listOf(item("d3", true)), speak = "Time for your supplements."),
+            Alarm("supp:2027-01-10:22:00", "supp", 9000, "2027-01-10", "22:00", "Magnesium", "", listOf(item("mg", true))),
+        )
+        val s = AlarmSettings(on = true, kinds = setOf("dose", "supp"))
+        val out = s.toSchedule(plan, 1000)
+        assertEquals(listOf("dose:2027-01-10:08:00", "supp:2027-01-10:22:00"), out.map { it.id })
+        assertEquals(listOf("thy" to false, "d3" to true), out[0].items.map { it.medicineId to it.supp })
+        assertEquals("Time for your medicine. Time for your supplements.", out[0].speak)
+        // With medicine alarms off, the supplement rings on its own.
+        assertEquals(listOf("supp:2027-01-10:08:00", "supp:2027-01-10:22:00"), AlarmSettings(on = true, kinds = setOf("supp")).toSchedule(plan, 1000).map { it.id })
+        // The supp flag survives a save.
+        assertEquals(out, AlarmJson.parse(AlarmJson.toJson(out)))
+    }
+
+    @Test fun alarmScreenWordsInTheAppLanguage() {
+        assertEquals("ले ली · 3 में से 2", AlarmText.t("hi", "Taken · {n} of {total}", "n" to 2, "total" to 3))
+        assertEquals("Taken · 2 of 3", AlarmText.t("en", "Taken · {n} of {total}", "n" to 2, "total" to 3))
+        assertEquals(25, AlarmText.lateMinutes(0 + 1, 25 * 60_000L + 1))
+        assertNull(AlarmText.lateMinutes(1000, 1000 + 60_000L))
     }
 }

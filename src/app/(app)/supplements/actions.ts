@@ -186,3 +186,12 @@ export async function setSupplementSchedule(id: string, ownerId: string, input: 
   refreshModule("/medicines");
   return { ok: true, message: "Schedule saved." };
 }
+
+/** Whether this supplement rings as an alarm on Android (when the phone has supplement alarms on). */
+export async function setSupplementAlarm(id: string, ownerId: string, ring: boolean): Promise<ActionResult> {
+  const session = await requireWrite(MODULE, ownerId);
+  const { error } = await session.supabase.from("supplements").update({ ring_alarm: ring }).eq("id", id).eq("owner_id", ownerId);
+  if (error) return { error: "Couldn't save." };
+  refreshModule("/supplements");
+  return { ok: true, message: ring ? "Rings as an alarm on Android." : "Won't ring as an alarm." };
+}

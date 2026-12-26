@@ -13,11 +13,16 @@ data class AlarmItem(
     val last: Boolean = false,
     /** On a carer's phone: whose dose it is, so Taken logs it for them. */
     val ownerId: String? = null,
-)
+    /** A supplement ([medicineId] is then its id): Taken ticks it, Skip leaves it. */
+    val supp: Boolean = false,
+) {
+    /** One dose in the alarm, for ticking a few of them. */
+    val key get() = "$medicineId|$time"
+}
 
-/** An alarm the server planned: kinds are dose, dose_change, fast and leave. [at] is epoch millis. */
+/** An alarm the server planned: kinds are dose, supp, dose_change, fast, leave and class. [at] is epoch millis. */
 data class Alarm(val id: String, val kind: String, val at: Long, val date: String, val time: String, val title: String, val body: String, val items: List<AlarmItem>, val speak: String = "") {
-    val isDose get() = kind == "dose"
+    val isDose get() = kind == "dose" || kind == "supp"
 }
 
 object AlarmJson {
@@ -39,7 +44,7 @@ object AlarmJson {
                     it.getString("medicineId"), it.getString("time"), it.getString("date"), it.getString("label"), it.getString("dose"), str(it, "note"),
                     shape = it.optString("shape", "round"), color = it.optString("color", "#F4F1EA"),
                     stock = if (it.isNull("stock") || !it.has("stock")) null else it.optInt("stock"), low = it.optBoolean("low"), last = it.optBoolean("last"),
-                    ownerId = str(it, "ownerId"),
+                    ownerId = str(it, "ownerId"), supp = it.optBoolean("supp"),
                 )
             },
         )
@@ -51,7 +56,7 @@ object AlarmJson {
                 .put("items", JSONArray().apply {
                     a.items.forEach {
                         put(JSONObject().put("medicineId", it.medicineId).put("time", it.time).put("date", it.date).put("label", it.label).put("dose", it.dose).put("note", it.note ?: JSONObject.NULL)
-                            .put("shape", it.shape).put("color", it.color).put("stock", it.stock ?: JSONObject.NULL).put("low", it.low).put("last", it.last).put("ownerId", it.ownerId ?: JSONObject.NULL))
+                            .put("shape", it.shape).put("color", it.color).put("stock", it.stock ?: JSONObject.NULL).put("low", it.low).put("last", it.last).put("ownerId", it.ownerId ?: JSONObject.NULL).put("supp", it.supp))
                     }
                 }))
         }
@@ -61,6 +66,7 @@ object AlarmJson {
 /** What rings as an alarm on this phone, and how persistently. Kept on the phone (it's about this phone). */
 data class AlarmSettings(
     val on: Boolean = false,
+    /** Supplements ("supp") are left out until ticked. */
     val kinds: Set<String> = setOf("dose", "dose_change", "fast", "leave"),
     /** How many times it rings in all when there's no answer (1 = once). */
     val rings: Int = 3,
@@ -74,6 +80,23 @@ data class AlarmSettings(
 ) {
     fun rings(a: Alarm) = on && a.kind in kinds
 
+    /**
+     * The plan as this phone rings it: supplements left out unless ticked, and a supplement alarm at the same minute
+     * as a medicine alarm joined into it (one ring, one screen, one Taken), keeping the medicine alarm's id.
+     */
+    fun forPhone(all: List<Alarm>): List<Alarm> {
+        if ("supp" !in kinds) return all.filter { it.kind != "supp" }
+        val doses = all.filter { it.kind == "dose" && "dose" in kinds }.associateBy { it.at }
+        val joined = all.filter { it.kind == "supp" && doses[it.at] != null }.associateBy { it.at }
+        return all.mapNotNull { a ->
+            when {
+                a.kind == "supp" && a.at in joined -> null
+                a.kind == "dose" && a.at in joined -> joined.getValue(a.at).let { s -> a.copy(items = a.items + s.items, body = a.body + "\n" + s.body, speak = listOf(a.speak, s.speak).filter { it.isNotBlank() }.joinToString(" ")) }
+                else -> a
+            }
+        }
+    }
+
     /** Which of these should be set now: enabled kinds, in the future, soonest first, at most [max] (Android limits alarms per app). */
-    fun toSchedule(all: List<Alarm>, now: Long, max: Int = 40): List<Alarm> = all.filter { rings(it) && it.at > now }.sortedBy { it.at }.take(max)
+    fun toSchedule(all: List<Alarm>, now: Long, max: Int = 40): List<Alarm> = forPhone(all).filter { rings(it) && it.at > now }.sortedBy { it.at }.take(max)
 }

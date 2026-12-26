@@ -226,6 +226,8 @@ export type Supplement = {
   stock_count: number | null;
   active: boolean;
   include_in_ai: boolean;
+  /** Rings as an alarm on Android (when the phone has supplement alarms on). */
+  ring_alarm?: boolean;
   /** Per one dose, app units (missing on databases not yet updated). */
   nutrients?: Record<string, number> | null;
   serving_label?: string | null;

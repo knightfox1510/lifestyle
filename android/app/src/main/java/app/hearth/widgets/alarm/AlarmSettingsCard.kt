@@ -67,6 +67,7 @@ private fun perms(ctx: Context, askNotifications: () -> Unit): List<Perm> {
 
 private val KINDS = listOf(
     "dose" to ("Medicine doses" to "At each dose time; doses due together ring once"),
+    "supp" to ("Supplements" to "At each supplement's time; joins a medicine alarm at the same minute"),
     "dose_change" to ("Dose changes" to "20:00 the evening before a dose cycle changes"),
     "fast" to ("Fasting for a test" to "When to stop eating, never at night"),
     "leave" to ("Leave for a test" to "45 minutes before a test with a time"),

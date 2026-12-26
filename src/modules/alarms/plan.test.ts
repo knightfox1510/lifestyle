@@ -23,6 +23,22 @@ describe("alarm plan", () => {
     expect(a.some((x) => x.id === "dose:2027-01-10:08:00")).toBe(false);
     expect(a.find((x) => x.id === "dose:2027-01-11:20:00")?.items).toHaveLength(3);
   });
+  it("supplements ring per time of day, skip ticked ones, and hide names on a private phone", () => {
+    const supplements = [
+      { id: "d3", name: "Vitamin D3", dose: "60,000 IU", time: "08:00", dueOn: ["2027-01-10", "2027-01-11"], pill_color: "yellow", stock_count: 2 },
+      { id: "b12", name: "B12", dose: "1 tablet", time: "08:00", dueOn: ["2027-01-10", "2027-01-11"] },
+      { id: "mg", name: "Magnesium", dose: null, time: "22:00", dueOn: ["2027-01-11"] },
+    ];
+    const a = planAlarms({ today: "2027-01-10", now: "07:00", privacy: "full", tests: [], doses: [], medicines: [], supplements, suppTaken: new Set(["b12|2027-01-10"]) });
+    const today8 = a.find((x) => x.id === "supp:2027-01-10:08:00")!;
+    expect(today8.kind).toBe("supp");
+    expect(today8.items.map((i) => [i.label, i.supp, i.low])).toEqual([["Vitamin D3", true, true]]);
+    expect(today8.speak).toBe("Time for your supplements: Vitamin D3.");
+    expect(a.find((x) => x.id === "supp:2027-01-11:08:00")?.title).toBe("2 supplements");
+    expect(a.some((x) => x.id === "supp:2027-01-10:22:00")).toBe(false);
+    const hidden = planAlarms({ today: "2027-01-10", now: "07:00", privacy: "private", tests: [], doses: [], medicines: [], supplements });
+    expect(JSON.stringify(hidden)).not.toMatch(/Vitamin|B12|Magnesium/);
+  });
   it("hides names on a private phone", () => {
     const a = planAlarms({ today: "2027-01-10", now: "07:00", privacy: "private", tests: [test({})], doses: [], medicines: [med("a", "Thyronorm", ["08:00"])] });
     expect(a[0].title).toBe("Medicine");
