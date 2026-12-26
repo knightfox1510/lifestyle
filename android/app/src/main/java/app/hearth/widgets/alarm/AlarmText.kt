@@ -9,7 +9,7 @@ object AlarmText {
         "Cancel" to "रद्द करें", "Ring again in" to "फिर से बजे", "{n} min" to "{n} मिनट",
         "Due {time} · {n} min late" to "{time} पर था · {n} मिनट देर", "Medicines" to "दवाएँ", "Supplements" to "सप्लीमेंट",
         "Tap one to leave it out" to "किसी को छोड़ने के लिए उस पर टैप करें",
-        "{a} medicines + {b} supplements" to "{a} दवाएँ + {b} सप्लीमेंट",
+        "1 medicine" to "1 दवा", "{n} medicines" to "{n} दवाएँ", "1 supplement" to "1 सप्लीमेंट", "{n} supplements" to "{n} सप्लीमेंट",
         "Only {n} left · reorder soon" to "केवल {n} बचे · जल्द मँगाएँ", "None left in stock · reorder" to "स्टॉक ख़त्म · मँगाएँ",
         "Rings even on silent. A volume key quietens it." to "साइलेंट पर भी बजता है। वॉल्यूम बटन से शांत करें।",
     )
@@ -20,7 +20,7 @@ object AlarmText {
         "Cancel" to "रद्द करा", "Ring again in" to "पुन्हा वाजवा", "{n} min" to "{n} मिनिटे",
         "Due {time} · {n} min late" to "{time} ला होते · {n} मिनिटे उशीर", "Medicines" to "औषधे", "Supplements" to "सप्लिमेंट",
         "Tap one to leave it out" to "वगळायचे असल्यास त्यावर टॅप करा",
-        "{a} medicines + {b} supplements" to "{a} औषधे + {b} सप्लिमेंट",
+        "1 medicine" to "1 औषध", "{n} medicines" to "{n} औषधे", "1 supplement" to "1 सप्लिमेंट", "{n} supplements" to "{n} सप्लिमेंट",
         "Only {n} left · reorder soon" to "फक्त {n} उरले · लवकर मागवा", "None left in stock · reorder" to "स्टॉक संपला · मागवा",
         "Rings even on silent. A volume key quietens it." to "सायलेंटवरही वाजते. व्हॉल्यूम बटणाने शांत करा.",
     )
@@ -30,6 +30,10 @@ object AlarmText {
         for ((k, v) in vars) out = out.replace("{$k}", v.toString())
         return out
     }
+
+    /** "1 medicine + 2 supplements": each part singular or plural. */
+    fun mixTitle(lang: String, meds: Int, supps: Int): String =
+        listOf(if (meds == 1) t(lang, "1 medicine") else t(lang, "{n} medicines", "n" to meds), if (supps == 1) t(lang, "1 supplement") else t(lang, "{n} supplements", "n" to supps)).joinToString(" + ")
 
     /** Minutes the alarm is late by, shown when it's two minutes or more (snoozed, or rung again). */
     fun lateMinutes(at: Long, now: Long): Int? = ((now - at) / 60_000L).toInt().takeIf { at > 0 && it >= 2 }

@@ -111,6 +111,8 @@ class AlarmsTest {
     @Test fun alarmScreenWordsInTheAppLanguage() {
         assertEquals("ले ली · 3 में से 2", AlarmText.t("hi", "Taken · {n} of {total}", "n" to 2, "total" to 3))
         assertEquals("Taken · 2 of 3", AlarmText.t("en", "Taken · {n} of {total}", "n" to 2, "total" to 3))
+        assertEquals("1 medicine + 2 supplements", AlarmText.mixTitle("en", 1, 2))
+        assertEquals("2 दवाएँ + 1 सप्लीमेंट", AlarmText.mixTitle("hi", 2, 1))
         assertEquals(25, AlarmText.lateMinutes(0 + 1, 25 * 60_000L + 1))
         assertNull(AlarmText.lateMinutes(1000, 1000 + 60_000L))
     }
