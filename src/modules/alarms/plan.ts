@@ -15,7 +15,7 @@ import { fill, type T } from "@/lib/i18n/meta";
 
 const english: T = (text, vars) => fill(text, vars);
 
-export type AlarmKind = "dose" | "supp" | "dose_change" | "fast" | "leave" | "class";
+export type AlarmKind = "dose" | "supp" | "dose_change" | "fast" | "leave" | "class" | "family";
 export type AlarmItem = {
   medicineId: string; time: string; date: string; label: string; dose: string; note: string | null;
   /** How it looks (the pill drawing on the alarm): shape name and colour hex. */

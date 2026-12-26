@@ -1,12 +1,17 @@
 import { addDays, localDate, localTime, todayIn, zonedIso } from "@/lib/dates";
 import { json, widgetRoute, type WidgetCtx } from "@/lib/widget/auth";
 import { enabledModules } from "@/lib/widget/summary";
-import { planAlarms } from "@/modules/alarms/plan";
+import { planAlarms, type PlannedAlarm } from "@/modules/alarms/plan";
+import { watchPlans } from "@/lib/family-watch";
+
 import type { FitnessClass, Medicine, MedicineDose, Supplement } from "@/lib/types";
 import { isDueOn } from "@/modules/schedule";
 import { supplementRepeat, timingTimes } from "@/modules/supplements/meta";
 import { isLang, makeT, type T } from "@/lib/i18n/core";
 import type { PlannedTest } from "@/modules/medical/planned";
+
+/** A private phone: a family alert says whose it is, not what. */
+const hideNames = <A extends PlannedAlarm>(a: A, tr: T): A => ({ ...a, title: tr("Family alert"), body: "", speak: `${tr("Family alert")}.`, items: a.items.map((i) => ({ ...i, label: i.supp ? tr("Supplement") : tr("Medicine"), note: null })) });
 
 /**
  * GET /api/widget/alarms
@@ -50,8 +55,10 @@ export const GET = widgetRoute(async (ctx) => {
   }).map((a) => ({ ...a, at: Date.parse(zonedIso(a.date, a.time, ctx.tz)) }));
   const tr = makeT(isLang(lang) ? lang : "en");
   const caring = await carerAlarms(ctx, today, tr);
+  // Items family chose to alert this person about ("Alert family" on a medicine, supplement or test).
+  const watching = (await watchPlans(ctx.db, ctx.userId, ctx.householdId, tr)).map((a) => (ctx.privacy === "private" ? hideNames(a, tr) : a));
   // Fetch again within 6 hours, and soon after midnight so tomorrow's second day is always there.
-  return json({ alarms: [...alarms, ...caring].sort((a, b) => a.at - b.at), tz: ctx.tz, lang: isLang(lang) ? lang : "en", refreshAt: Date.now() + 6 * 3600_000 });
+  return json({ alarms: [...alarms, ...caring, ...watching].sort((a, b) => a.at - b.at), tz: ctx.tz, lang: isLang(lang) ? lang : "en", refreshAt: Date.now() + 6 * 3600_000 });
 });
 
 /**

@@ -127,12 +127,13 @@ private fun AlarmScreen(a: Alarm, lang: String, onAnswer: (String, Set<String>?)
         Box(Modifier.size(104.dp).clip(CircleShape).background(accent), contentAlignment = Alignment.Center) {
             val first = a.items.firstOrNull()
             if (a.isDose && first != null) PillDrawing(first.shape, first.color, 72.dp)
-            else Text(when (a.kind) { "fast" -> "🍽"; "leave", "class" -> "🚶"; "dose_change" -> "↕"; "wake" -> "☀"; else -> "⏰" }, fontSize = 44.sp)
+            else Text(when (a.kind) { "fast" -> "🍽"; "leave", "class" -> "🚶"; "dose_change" -> "↕"; "wake" -> "☀"; "family" -> "♥"; else -> "⏰" }, fontSize = 44.sp)
         }
         Spacer(Modifier.height(16.dp))
         val label = when {
             a.isDose && meds.isNotEmpty() && supps.isNotEmpty() -> "MEDICINES & SUPPLEMENTS"
             a.isDose && meds.isEmpty() -> "SUPPLEMENTS"
+            a.kind == "family" -> "FAMILY"
             else -> when (a.kind) { "dose" -> "MEDICINE"; "dose_change" -> "DOSE CHANGE"; "fast" -> "FASTING"; "leave" -> "PLANNED TEST"; "class" -> "CLASS"; "wake" -> "WAKE UP"; else -> "DAYBEAT" }
         }
         Text(t(label), color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)

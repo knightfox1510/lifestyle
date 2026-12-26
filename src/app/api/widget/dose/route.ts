@@ -5,11 +5,13 @@ import { enabledModules, loadWidgetSummary } from "@/lib/widget/summary";
 import { parseSections } from "@/modules/widget/summary";
 import { isScheduledOn, timesOn } from "@/modules/medicines/logic";
 import type { Medicine } from "@/lib/types";
+import { mayLogFromWatch } from "@/lib/family-watch";
 
 /**
  * POST /api/widget/dose  { "medicineId": "<uuid>", "time": "13:00", "status": "taken" | "skipped", "ownerId"?: "<uuid>" }
  * Only today's scheduled slots of the caller's own medicines, or (a carer's alarm) of someone who handed their
- * alarms to the caller and shares Medicines with write access, in the same household. Repeating the
+ * alarms to the caller, or set a family alert on that medicine for them, and shares Medicines with write access,
+ * in the same household. Repeating the
  * same tap just sets the same status again.
  */
 const body = z.object({
@@ -33,7 +35,9 @@ export const POST = widgetRoute(async (ctx, request) => {
       ctx.db.from("profiles").select("timezone").eq("id", owner).maybeSingle(),
     ]);
     tz = (prof?.timezone as string) || ctx.tz;
-    if (share?.level !== "write" || !member || hand?.alarm_handover_to !== ctx.userId || !hand.alarm_handover_until || hand.alarm_handover_until < todayIn(tz)) return json({ error: "Not allowed" }, 403);
+    const handedOver = share?.level === "write" && member && hand?.alarm_handover_to === ctx.userId && hand.alarm_handover_until && hand.alarm_handover_until >= todayIn(tz);
+    // Or a family alert the owner set on this medicine for the caller.
+    if (!handedOver && !(await mayLogFromWatch(ctx.db, { watcherId: ctx.userId, ownerId: owner, householdId: ctx.householdId, kind: "medicine", itemId: medicineId }))) return json({ error: "Not allowed" }, 403);
   }
   const today = todayIn(tz);
 

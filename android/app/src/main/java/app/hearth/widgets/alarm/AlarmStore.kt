@@ -27,9 +27,10 @@ object AlarmStore {
             wakeOn = s.getBoolean("wake", false),
             wakeWeekday = s.getString("wake_wd", "07:00") ?: "07:00",
             wakeWeekend = s.getString("wake_we", "08:30") ?: "08:30",
+            family = s.getBoolean("family", true),
         )
     }
-    fun saveSettings(ctx: Context, v: AlarmSettings) = p(ctx).edit { putBoolean("on", v.on).putStringSet("kinds", v.kinds).putInt("rings", v.rings).putInt("snooze", v.snoozeMinutes).putBoolean("speak", v.readAloud).putBoolean("wake", v.wakeOn).putString("wake_wd", v.wakeWeekday).putString("wake_we", v.wakeWeekend) }
+    fun saveSettings(ctx: Context, v: AlarmSettings) = p(ctx).edit { putBoolean("on", v.on).putStringSet("kinds", v.kinds).putInt("rings", v.rings).putInt("snooze", v.snoozeMinutes).putBoolean("speak", v.readAloud).putBoolean("wake", v.wakeOn).putString("wake_wd", v.wakeWeekday).putString("wake_we", v.wakeWeekend).putBoolean("family", v.family) }
 
     /** Ids set with AlarmManager, so they can be cancelled when the plan changes. */
     fun scheduledIds(ctx: Context): Set<String> = p(ctx).getStringSet("scheduled", emptySet())!!.toSet()

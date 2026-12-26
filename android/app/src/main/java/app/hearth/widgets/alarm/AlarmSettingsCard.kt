@@ -131,6 +131,13 @@ fun AlarmSettingsCard() {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
+                        Text("Family alerts", style = MaterialTheme.typography.bodyMedium)
+                        Text("Items family chose to ring on your phone too, such as an important medicine", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(s.family, { save(s.copy(family = it)) })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
                         Text("Read it aloud", style = MaterialTheme.typography.bodyMedium)
                         Text("Says what it's for between rings, in your Daybeat language", style = MaterialTheme.typography.bodySmall)
                     }

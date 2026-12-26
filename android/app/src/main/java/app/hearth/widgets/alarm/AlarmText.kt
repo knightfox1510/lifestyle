@@ -4,7 +4,7 @@ package app.hearth.widgets.alarm
 object AlarmText {
     private val hi = mapOf(
         "MEDICINE" to "दवा", "SUPPLEMENTS" to "सप्लीमेंट", "MEDICINES & SUPPLEMENTS" to "दवा और सप्लीमेंट", "DOSE CHANGE" to "खुराक बदलाव",
-        "FASTING" to "उपवास", "PLANNED TEST" to "जाँच", "CLASS" to "क्लास", "WAKE UP" to "उठने का समय",
+        "FASTING" to "उपवास", "PLANNED TEST" to "जाँच", "CLASS" to "क्लास", "WAKE UP" to "उठने का समय", "FAMILY" to "परिवार",
         "Taken" to "ले ली", "Taken · {n} of {total}" to "ले ली · {total} में से {n}", "Snooze" to "थोड़ी देर बाद", "Skip today" to "आज छोड़ें", "OK" to "ठीक है",
         "Cancel" to "रद्द करें", "Ring again in" to "फिर से बजे", "{n} min" to "{n} मिनट",
         "Due {time} · {n} min late" to "{time} पर था · {n} मिनट देर", "Medicines" to "दवाएँ", "Supplements" to "सप्लीमेंट",
@@ -15,7 +15,7 @@ object AlarmText {
     )
     private val mr = mapOf(
         "MEDICINE" to "औषध", "SUPPLEMENTS" to "सप्लिमेंट", "MEDICINES & SUPPLEMENTS" to "औषधे आणि सप्लिमेंट", "DOSE CHANGE" to "डोस बदल",
-        "FASTING" to "उपवास", "PLANNED TEST" to "तपासणी", "CLASS" to "क्लास", "WAKE UP" to "उठायची वेळ",
+        "FASTING" to "उपवास", "PLANNED TEST" to "तपासणी", "CLASS" to "क्लास", "WAKE UP" to "उठायची वेळ", "FAMILY" to "कुटुंब",
         "Taken" to "घेतले", "Taken · {n} of {total}" to "घेतले · {total} पैकी {n}", "Snooze" to "थोड्या वेळाने", "Skip today" to "आज वगळा", "OK" to "ठीक आहे",
         "Cancel" to "रद्द करा", "Ring again in" to "पुन्हा वाजवा", "{n} min" to "{n} मिनिटे",
         "Due {time} · {n} min late" to "{time} ला होते · {n} मिनिटे उशीर", "Medicines" to "औषधे", "Supplements" to "सप्लिमेंट",

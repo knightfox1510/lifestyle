@@ -30,7 +30,8 @@ class AlarmReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 if (id != TEST_ID && id in AlarmStore.answered(context)) return@launch
-                if (attempt > 0 && stillDueOnServer(context, id) == false) { AlarmStore.markAnswered(context, id); return@launch }
+                // A repeat, or a family alert (it may have been marked on another phone since the plan was fetched).
+                if ((attempt > 0 || id.startsWith("watch:")) && stillDueOnServer(context, id) == false) { AlarmStore.markAnswered(context, id); return@launch }
                 val alarm = AlarmStore.find(context, id) ?: if (id == TEST_ID) testAlarm() else return@launch
                 Ringer.ring(context, alarm, attempt)
                 val s = AlarmStore.settings(context)
