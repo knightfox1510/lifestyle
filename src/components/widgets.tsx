@@ -60,10 +60,25 @@ export function WidgetSkeleton({ size }: { size: WidgetSize }) {
   );
 }
 
-export async function WidgetFrame({ size, title, href, children, tone }: { size: WidgetSize; title: string; href?: string; children: React.ReactNode; tone?: Tone }) {
+export async function WidgetFrame({ size, title, href, children, tone, quiet = false }: { size: WidgetSize; title: string; href?: string; children: React.ReactNode; tone?: Tone; quiet?: boolean }) {
   const t = await getT(await getSession());
   // Quiet look: no emoji in titles, a small muted heading and a chevron link.
   title = t(title).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, "");
+  // Nothing to show today: one short row across the width, so empty cards don't make the page long.
+  // (A half-width card keeps its normal look: one short row is too narrow to say anything.)
+  if (quiet && size !== "sm") {
+    return (
+      <Card tone={tone} className="col-span-2 flex min-w-0 items-center gap-3 !py-3 md:col-span-2">
+        <h2 className="shrink-0 text-[13px] font-semibold text-fg-muted">{title}</h2>
+        <div className="min-w-0 flex-1 truncate text-right text-[13px] text-fg-muted [&_p]:inline [&_p]:text-[13px]">{children}</div>
+        {href ? (
+          <Link href={href} className="pressable -mr-1 grid size-7 shrink-0 place-items-center rounded-full text-fg-muted hover:bg-surface-2 hover:text-fg" aria-label={`${t("Open")} ${title}`}>
+            <ChevronRight className="size-4" aria-hidden />
+          </Link>
+        ) : null}
+      </Card>
+    );
+  }
   return (
     <Card tone={tone} className={cx(span[size], "flex min-w-0 flex-col gap-3")}>
       <div className="flex items-center justify-between gap-2">
@@ -195,7 +210,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const open = slots.filter((x) => !x.dose);
       const now = localTime(new Date(), tz);
       return (
-        <WidgetFrame tone={tone} size={size} title={isSelf ? "Medicines due" : `${subject.display_name} · ${t("Medicines")}`} href="/medicines">
+        <WidgetFrame tone={tone} size={size} title={isSelf ? "Medicines due" : `${subject.display_name} · ${t("Medicines")}`} href="/medicines" quiet={slots.length === 0}>
           {slots.length === 0 ? (
             <p className="text-sm text-fg-muted">{t("Nothing scheduled today.")}</p>
           ) : open.length === 0 ? (
@@ -291,7 +306,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       ]);
       const habits = (h ?? []) as Habit[];
       return (
-        <WidgetFrame tone={tone} size={size} title="Today's habits" href="/habits">
+        <WidgetFrame tone={tone} size={size} title="Today's habits" href="/habits" quiet={!habits.length}>
           {habits.length ? (
             <HabitGrid
               habits={habits}
@@ -432,7 +447,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
         <WidgetFrame tone={tone} size={size} title="Weight" href="/body">
           <p className="text-2xl font-display tabular-nums">{last ?? "–"}<span className="text-sm font-normal text-fg-muted"> kg</span></p>
           {goals?.target_weight_kg && last !== null ? (
-            <p className="text-xs text-fg-muted">{Math.round(Math.abs(Number(last) - Number(goals.target_weight_kg)) * 10) / 10} kg to {goals.target_weight_kg} kg</p>
+            <p className="text-xs text-fg-muted">{t("{n} kg to go · goal {goal} kg", { n: Math.round(Math.abs(Number(last) - Number(goals.target_weight_kg)) * 10) / 10, goal: goals.target_weight_kg })}</p>
           ) : null}
           {access === "write" ? <QuickWeighIn ownerId={subject.user_id} last={last === null ? null : Number(last)} /> : null}
         </WidgetFrame>
@@ -451,7 +466,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
         .limit(8);
       const items = (data ?? []) as PantryItem[];
       return (
-        <WidgetFrame tone={tone} size={size} title="Expiring soon" href="/pantry">
+        <WidgetFrame tone={tone} size={size} title="Expiring soon" href="/pantry" quiet={!items.length}>
           {items.length ? (
             <>
               <ul className="space-y-1 text-sm">
@@ -482,7 +497,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const { data: r } = ids.length ? await session.supabase.from("recipes").select("id, title").in("id", ids) : { data: [] };
       const titles = new Map(((r ?? []) as Pick<Recipe, "id" | "title">[]).map((x) => [x.id, x.title]));
       return (
-        <WidgetFrame tone={tone} size={size} title="Today's meals" href="/food/plan">
+        <WidgetFrame tone={tone} size={size} title="Today's meals" href="/food/plan" quiet={!plan.length}>
           {plan.length ? (
             <ul className="space-y-1 text-sm">
               {plan.map((p) => (
@@ -536,7 +551,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const classes = classesOn((c ?? []) as FitnessClass[], today);
       const logs = (l ?? []) as WorkoutLog[];
       return (
-        <WidgetFrame tone={tone} size={size} title="Workout today" href="/fitness">
+        <WidgetFrame tone={tone} size={size} title="Workout today" href="/fitness" quiet={!classes.length}>
           {classes.length ? (
             <ul className="space-y-2 text-sm">
               {classes.map((cl) => {
@@ -773,7 +788,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       ].sort((a, b) => a.date.localeCompare(b.date));
       if (!on("maintenance") && !on("documents") && !on("subscriptions")) return null;
       return (
-        <WidgetFrame tone={tone} size={size} title="Coming up">
+        <WidgetFrame tone={tone} size={size} title="Coming up" quiet={!items.length}>
           {items.length ? (
             <ul className="space-y-1 text-sm">
               {items.slice(0, 6).map((x, i) => {
@@ -832,7 +847,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const rows = (data ?? []) as WearableDay[];
       const latest = rows[0];
       return (
-        <WidgetFrame tone={tone} size={size} title="⌚ Steps & sleep" href="/wearables">
+        <WidgetFrame tone={tone} size={size} title="⌚ Steps & sleep" href="/wearables" quiet={!latest}>
           {latest ? (
             <div className="space-y-0.5 text-sm">
               <p><strong className="text-lg tabular-nums">{latest.steps?.toLocaleString("en-IN") ?? "–"}</strong> steps</p>
@@ -858,7 +873,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const prog = (p ?? []) as WatchProgress[];
       const pos = (x?: WatchProgress) => (x ? x.season * 1000 + x.episode : 1000);
       return (
-        <WidgetFrame tone={tone} size={size} title="📺 Watching" href="/watchlist">
+        <WidgetFrame tone={tone} size={size} title="📺 Watching" href="/watchlist" quiet={!items.length}>
           {items.length ? (
             <ul className="space-y-1.5 text-sm">
               {items.map((it) => {
@@ -894,8 +909,8 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const trip = ((data ?? []) as Trip[])[0];
       if (!trip) {
         return (
-          <WidgetFrame tone={tone} size={size} title="✈️ Next trip" href="/travel">
-            <p className="text-sm text-fg-muted">No trip booked. Dreaming of Japan? Start an idea.</p>
+          <WidgetFrame tone={tone} size={size} title="✈️ Next trip" href="/travel" quiet>
+            <p className="text-sm text-fg-muted">No trip booked.</p>
           </WidgetFrame>
         );
       }

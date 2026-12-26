@@ -68,7 +68,9 @@ function ReadyRing({ score, color }: { score: number; color: string }) {
   );
 }
 
+/** Glasses drunk count whole glasses; the target rounds up, so 2,900 ml is 12 glasses, never short of it. */
 const glasses = (ml: number) => Math.floor(ml / 250);
+const glassesTarget = (ml: number) => Math.ceil(ml / 250);
 const hm = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ""}` : `${min}m`);
 
 /** Turns the day's rings (and focus/free time when known) into blocks. Pure, so it can be tested. */
@@ -98,8 +100,8 @@ export function blocksFor(opts: {
   for (const r of opts.rings) {
     const done = r.pct >= 1;
     if (r.key === "water") {
-      const left = Math.max(0, glasses(r.target) - glasses(r.value));
-      out.push({ key: "water", tone: "blue", label: t("Water"), value: `${glasses(r.value)}/${glasses(r.target)}`, sub: done ? t("Goal reached") : left === 1 ? t("1 glass to go") : t("{n} glasses to go", { n: left }), href: "/log", art: "glass", action: done ? undefined : opts.waterAction });
+      const left = Math.max(0, Math.ceil((r.target - r.value) / 250));
+      out.push({ key: "water", tone: "blue", label: t("Water"), value: `${glasses(r.value)}/${glassesTarget(r.target)}`, sub: done ? t("Goal reached") : left === 1 ? t("1 glass to go") : t("{n} glasses to go", { n: left }), href: "/log", art: "glass", action: done ? undefined : opts.waterAction });
     } else if (r.key === "food") {
       out.push({ key: "food", tone: "orange", label: t("Meals"), value: `${r.value}/${r.target}`, sub: done ? t("All logged") : opts.nextMeal ? t("next: {meal}", { meal: opts.nextMeal }) : t("Say it or snap it"), href: `/food${opts.dateQuery}`, art: "bowl", done });
     } else if (r.key === "meds") {

@@ -82,3 +82,19 @@ const GROUP_OF: Record<string, WidgetGroup> = {
   "food_diary.today": "Food & home", "pantry.expiring": "Food & home", "recipes.today": "Food & home", "groceries.list": "Food & home", "dining.order": "Food & home",
 };
 export const groupOf = (key: string): WidgetGroup => GROUP_OF[key] ?? "More";
+
+/**
+ * On a phone a card row is two halves: a small card with no small partner beside it would leave a gap, so it
+ * takes the whole row instead. Order is kept.
+ */
+export function fillRows<W extends { size: WidgetSize }>(list: W[]): W[] {
+  return list.map((w, i) => {
+    if (w.size !== "sm") return w;
+    // Where this card starts: count the half-columns before it in the current row.
+    let col = 0;
+    for (const x of list.slice(0, i)) col = x.size === "sm" && col === 0 ? 1 : 0;
+    const startsRow = col === 0;
+    const next = list[i + 1];
+    return startsRow && (!next || next.size !== "sm") ? { ...w, size: "md" as WidgetSize } : w;
+  });
+}
