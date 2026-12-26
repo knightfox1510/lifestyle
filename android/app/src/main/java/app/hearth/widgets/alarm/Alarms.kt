@@ -4,10 +4,17 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** One dose in a grouped medicine alarm. */
-data class AlarmItem(val medicineId: String, val time: String, val date: String, val label: String, val dose: String, val note: String?)
+data class AlarmItem(
+    val medicineId: String, val time: String, val date: String, val label: String, val dose: String, val note: String?,
+    /** The pill drawing: shape name (round, oval, capsule, softgel, liquid, sachet, drops, inhaler, injection) and colour. */
+    val shape: String = "round", val color: String = "#F4F1EA",
+    /** Stock left, and whether it's time to reorder. */
+    val stock: Int? = null, val low: Boolean = false,
+    val last: Boolean = false,
+)
 
 /** An alarm the server planned: kinds are dose, dose_change, fast and leave. [at] is epoch millis. */
-data class Alarm(val id: String, val kind: String, val at: Long, val date: String, val time: String, val title: String, val body: String, val items: List<AlarmItem>) {
+data class Alarm(val id: String, val kind: String, val at: Long, val date: String, val time: String, val title: String, val body: String, val items: List<AlarmItem>, val speak: String = "") {
     val isDose get() = kind == "dose"
 }
 
@@ -23,18 +30,27 @@ object AlarmJson {
         val items = a.optJSONArray("items") ?: JSONArray()
         return Alarm(
             id = a.getString("id"), kind = a.getString("kind"), at = a.getLong("at"), date = a.getString("date"), time = a.getString("time"),
-            title = a.getString("title"), body = a.optString("body"),
+            title = a.getString("title"), body = a.optString("body"), speak = a.optString("speak"),
             items = (0 until items.length()).map { j ->
                 val it = items.getJSONObject(j)
-                AlarmItem(it.getString("medicineId"), it.getString("time"), it.getString("date"), it.getString("label"), it.getString("dose"), str(it, "note"))
+                AlarmItem(
+                    it.getString("medicineId"), it.getString("time"), it.getString("date"), it.getString("label"), it.getString("dose"), str(it, "note"),
+                    shape = it.optString("shape", "round"), color = it.optString("color", "#F4F1EA"),
+                    stock = if (it.isNull("stock") || !it.has("stock")) null else it.optInt("stock"), low = it.optBoolean("low"), last = it.optBoolean("last"),
+                )
             },
         )
     }
 
     fun toJson(list: List<Alarm>): JSONObject = JSONObject().put("alarms", JSONArray().apply {
         list.forEach { a ->
-            put(JSONObject().put("id", a.id).put("kind", a.kind).put("at", a.at).put("date", a.date).put("time", a.time).put("title", a.title).put("body", a.body)
-                .put("items", JSONArray().apply { a.items.forEach { put(JSONObject().put("medicineId", it.medicineId).put("time", it.time).put("date", it.date).put("label", it.label).put("dose", it.dose).put("note", it.note ?: JSONObject.NULL)) } }))
+            put(JSONObject().put("id", a.id).put("kind", a.kind).put("at", a.at).put("date", a.date).put("time", a.time).put("title", a.title).put("body", a.body).put("speak", a.speak)
+                .put("items", JSONArray().apply {
+                    a.items.forEach {
+                        put(JSONObject().put("medicineId", it.medicineId).put("time", it.time).put("date", it.date).put("label", it.label).put("dose", it.dose).put("note", it.note ?: JSONObject.NULL)
+                            .put("shape", it.shape).put("color", it.color).put("stock", it.stock ?: JSONObject.NULL).put("low", it.low).put("last", it.last))
+                    }
+                }))
         }
     })
 }
@@ -46,6 +62,8 @@ data class AlarmSettings(
     /** How many times it rings in all when there's no answer (1 = once). */
     val rings: Int = 3,
     val snoozeMinutes: Int = 10,
+    /** Say what it's for out loud (in the app language), between rings. */
+    val readAloud: Boolean = true,
 ) {
     fun rings(a: Alarm) = on && a.kind in kinds
 

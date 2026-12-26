@@ -26,6 +26,23 @@ class AlarmsTest {
         assertEquals("Day 3 of 14", list[0].items[1].note)
     }
 
+    @Test fun readsPillLookStockAndSpeech() {
+        val json = JSONObject("""{"alarms":[{"id":"d","kind":"dose","at":1,"date":"2027-01-10","time":"20:00","title":"Augmentin","body":"1 tablet","speak":"Time for your medicine: 1 tablet of Augmentin.",
+          "items":[{"medicineId":"a","time":"20:00","date":"2027-01-10","label":"Augmentin","dose":"1 tablet","note":"Last dose of the course","shape":"capsule","color":"#D9453B","stock":3,"low":true,"last":true}]}]}""")
+        val a = AlarmJson.parse(json).single()
+        assertEquals("Time for your medicine: 1 tablet of Augmentin.", a.speak)
+        val i = a.items.single()
+        assertEquals(listOf("capsule", "#D9453B"), listOf(i.shape, i.color))
+        assertEquals(3, i.stock)
+        assertEquals(true, i.low && i.last)
+        assertEquals(a, AlarmJson.parse(AlarmJson.toJson(listOf(a))).single())
+    }
+
+    @Test fun oldPlansWithoutTheNewFieldsStillRead() {
+        val i = AlarmJson.parse(JSONObject(server))[0].items[0]
+        assertEquals(listOf("round", null, false), listOf(i.shape, i.stock, i.last))
+    }
+
     @Test fun roundTrips() {
         val list = AlarmJson.parse(JSONObject(server))
         assertEquals(list, AlarmJson.parse(AlarmJson.toJson(list)))

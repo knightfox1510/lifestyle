@@ -43,4 +43,23 @@ describe("alarm plan", () => {
     const afternoon = planAlarms({ today: "2027-01-10", now: "12:00", privacy: "full", doses: [], medicines: [], tests: [test({ due_on: "2027-01-11", due_time: "17:00" })] });
     expect(afternoon.find((x) => x.kind === "fast")).toMatchObject({ date: "2027-01-11", time: "07:00" });
   });
+  it("carries the pill look, stock, the last dose of a course, classes, and what to say aloud", () => {
+    const m = med("a", "Augmentin", ["08:00", "20:00"], { end_date: "2027-01-10", stock_count: 3, refill_threshold: 5, pill_shape: "capsule", pill_color: "red" } as Partial<Medicine>);
+    const a = planAlarms({
+      today: "2027-01-10", now: "07:00", privacy: "full", tests: [], doses: [], medicines: [m],
+      classes: [{ id: "c1", owner_id: "o", name: "Yoga", kind: "yoga", days_of_week: [0, 1, 2, 3, 4, 5, 6], start_time: "18:00:00", duration_minutes: 60, location: "Studio 5", instructor: null, remind_minutes_before: 45, active: true, notes: null } as never],
+    });
+    const morning = a.find((x) => x.id === "dose:2027-01-10:08:00")!.items[0];
+    expect(morning).toMatchObject({ shape: "capsule", stock: 3, low: true, last: false });
+    expect(morning.color).toMatch(/^#/);
+    const evening = a.find((x) => x.id === "dose:2027-01-10:20:00")!;
+    expect(evening.items[0].last).toBe(true);
+    expect(evening.speak).toBe("Time for your medicine: 1 tablet of Augmentin. Last dose of the course.");
+    expect(a.find((x) => x.kind === "class")).toMatchObject({ date: "2027-01-10", time: "17:15", title: "Yoga at 18:00", body: "60 min · Studio 5" });
+    expect(a.some((x) => x.date === "2027-01-11" && x.kind === "dose")).toBe(false); // course ended
+    const quiet = planAlarms({ today: "2027-01-10", now: "07:00", privacy: "private", tests: [], doses: [], medicines: [m] });
+    expect(quiet[0].speak).toBe("Time for your medicine.");
+    const many = planAlarms({ today: "2027-01-10", now: "07:00", privacy: "full", tests: [], doses: [], medicines: ["a", "b", "c", "d"].map((x) => med(x, x, ["08:00"])) });
+    expect(many[0].speak).toBe("Time for your medicine: 4 medicines.");
+  });
 });
