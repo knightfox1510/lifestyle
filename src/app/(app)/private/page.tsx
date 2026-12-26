@@ -10,6 +10,7 @@ import { AlcoholAiToggle, DeleteEntry, QuickLog } from "./quick-log";
 import { Badge } from "@/components/ui";
 import { loadPatternDays } from "@/lib/patterns-data";
 import { findPatterns } from "@/modules/patterns";
+import { SettingsText } from "@/components/settings-text";
 
 export const metadata = { title: "Private log" };
 
@@ -188,9 +189,9 @@ export default async function PrivatePage() {
       ) : null}
 
       {isSelf ? (
-        <Card className="space-y-2 !p-4">
+        <Card id="ai" className="space-y-2 !p-4">
           <p className="text-sm font-semibold">Privacy</p>
-          <p className="text-xs text-fg-muted">This log is yours alone. Your partner sees it only if you share “Private log” in Settings → Sharing, and even then can&apos;t add or change anything. It never shows on Today, in reminders or in the weekly summary; the Drinks tile in Log saves straight here, and Food and Today show only the drinks&apos; calories, as &ldquo;Empty calories&rdquo;. To hide it from your menus entirely, switch it off in Settings → Features. To ask for your fingerprint or a PIN before this screen opens on this device, use Settings → Privacy &amp; data → App lock → Only private screens.</p>
+          <p className="text-xs text-fg-muted"><SettingsText text={"This log is yours alone. Your partner sees it only if you share “Private log” in Settings → Sharing, and even then can't add or change anything. It never shows on Today, in reminders or in the weekly summary; the Drinks tile in Log saves straight here, and Food and Today show only the drinks' calories, as “Empty calories”. To hide it from your menus entirely, switch it off in Settings → Features. To ask for your fingerprint or a PIN before this screen opens on this device, use Settings → Privacy & data → App lock → Only private screens."} /></p>
           <AlcoholAiToggle on={aiOn} />
         </Card>
       ) : null}

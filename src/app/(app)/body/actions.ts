@@ -109,7 +109,7 @@ export async function saveBodyBasics(_: ActionResult | null, form: FormData): Pr
   if (!Object.keys(patch).length) return { error: "Nothing to save." };
   try {
     const session = await getSession();
-    if (!session.isModuleEnabled("medical_records")) return { error: "Turn on Medical records in Settings → Household; height is kept in the medical profile." };
+    if (!session.isModuleEnabled("medical_records")) return { error: "Turn on Medical records in Settings → Features; height is kept in the medical profile." };
     if (session.accessTo("medical_records", ownerId) !== "write") return { error: "You can't edit their profile." };
     const { data: existing } = await session.supabase.from("medical_profiles").select("owner_id").eq("owner_id", ownerId).maybeSingle();
     const { error } = existing

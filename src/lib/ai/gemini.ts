@@ -13,7 +13,7 @@ import { canUseAppAi } from "@/lib/plus";
 import { chainFor, cleanTierModels, effectiveChoice, tierFor, type TierModels } from "@/lib/ai/tiers";
 
 /**
- * Models for this household: Settings → Household → AI model, unless
+ * Models for this household: Settings → AI → Models, unless
  * GEMINI_MODEL is set in Vercel. "Best" (Pro, about 4× the price) is used only
  * for the features that reason over health data; everyday ones use Flash.
  */
@@ -60,7 +60,7 @@ async function resolveApiKey(session: AppSession): Promise<string> {
   // The app's own key: for Plus households (or everyone, when AI isn't limited to Plus).
   if (!(await canUseAppAi(session))) throw new AiError("AI is part of Daybeat Plus. Subscribe, or add your own free Gemini key: Settings → AI.", 402);
   const key = cleanGeminiKey(process.env.GEMINI_API_KEY);
-  if (!key) throw new AiError("AI isn't set up yet. Add a Gemini key in Settings → Household.", 503);
+  if (!key) throw new AiError("AI isn't set up yet. Add a Gemini key in Settings → AI.", 503);
   return key;
 }
 

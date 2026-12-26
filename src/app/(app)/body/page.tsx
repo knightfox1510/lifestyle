@@ -19,6 +19,7 @@ import { setsByMuscle, type StrengthSet } from "@/modules/body/muscles";
 import { ActionForm } from "@/components/action-form";
 import { loadMovers } from "@/lib/movers";
 import { emptyKcalByDay } from "@/lib/empty-kcal";
+import { SettingsText } from "@/components/settings-text";
 
 const BODY_FIELDS: EditField[] = [
   { name: "when", label: "Date & time", type: "datetime-local" },
@@ -252,7 +253,7 @@ export default async function BodyPage() {
               <BodyBasicsForm ownerId={ownerId} height={null} need={{ height: true, sex: !sex, dob: !age }} />
             </div>
           ) : (
-            <p className="text-sm text-fg-muted">Height is kept in the medical profile{medicalOn ? "" : " (turn on Medical records in Settings → Household)"}.</p>
+            <p className="text-sm text-fg-muted"><SettingsText text={`Height is kept in the medical profile${medicalOn ? "" : " (turn on Medical records in Settings → Features)"}.`} /></p>
           )
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -52,9 +52,9 @@ export function classifyAiError(err: unknown): { kind: AiFailure; retry: boolean
 }
 
 export const FAILURE_MESSAGE: Record<AiFailure, string> = {
-  quota: "Google's free limit for this AI key is used up for now. Try again in a minute, or add your own key in Settings → Household.",
+  quota: "Google's free limit for this AI key is used up for now. Try again in a minute, or add your own key in Settings → AI.",
   busy: "Gemini is busy right now (we tried twice). Try again in a minute.",
-  key: "Google didn't accept the Gemini key. Check it in Settings → Household (or GEMINI_API_KEY in Vercel). Keys from AI Studio start with AQ. or AIza.",
+  key: "Google didn't accept the Gemini key. Check it in Settings → AI (or GEMINI_API_KEY in Vercel). Keys from AI Studio start with AQ. or AIza.",
   safety: "The AI declined this request. Try rewording it.",
   bad_request: "The AI couldn't process this request. Try a smaller photo or shorter text.",
   empty: "The AI returned an empty answer. Try again.",

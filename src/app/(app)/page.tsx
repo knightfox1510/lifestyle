@@ -56,6 +56,7 @@ import { loadGoals } from "@/lib/goals";
 import { AREA_BY_KEY, dueLabel, nextMilestones, overallProgress } from "@/modules/goals/logic";
 import { minutesOn } from "@/modules/goals/plan";
 import type { FocusSession, Task } from "@/lib/types";
+import { SettingsText } from "@/components/settings-text";
 
 /** Sunday from 5 pm, or Monday morning: time for the weekly review. */
 function reviewTime(today: string, hour: number) {
@@ -369,7 +370,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </div>
         ) : null}
         {!isSelf && waterAcc === "none" ? (
-          <p className="text-[12px] text-fg-muted">{t("{name} hasn't shared water with you, so it isn't shown. They can turn it on in Settings → Sharing → Water intake.", { name: subject.display_name })}</p>
+          <p className="text-[12px] text-fg-muted"><SettingsText text={t("{name} hasn't shared water with you, so it isn't shown. They can turn it on in Settings → Sharing → Water intake.", { name: subject.display_name })} /></p>
         ) : null}
         {plates.length ? (
           <Link href={viewDate === today ? "/food" : `/food?date=${viewDate}`} className="block">

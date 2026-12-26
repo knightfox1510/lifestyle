@@ -6,6 +6,7 @@ import { useToast } from "@/components/toaster";
 import type { DailyCheckin } from "@/lib/types";
 import { saveCheckinField } from "@/app/(app)/checkin/actions";
 import { SCALES, type ScaleField } from "@/modules/checkin/meta";
+import { SettingsText } from "@/components/settings-text";
 
 /**
  * The day's check-in. Each tap saves on its own. The value shown is kept
@@ -62,7 +63,7 @@ export function CheckinForm({
   }
 
   if (!canWrite && !checkin) {
-    return <p className="text-sm text-fg-muted">You can see this check-in but not fill it in. They can allow it in Settings → Sharing → Daily check-in (Can edit).</p>;
+    return <p className="text-sm text-fg-muted"><SettingsText text="You can see this check-in but not fill it in. They can allow it in Settings → Sharing → Daily check-in (Can edit)." /></p>;
   }
 
   const answered = SCALES.filter((x) => values[x.field] != null).length;

@@ -26,7 +26,7 @@ export async function monthSpendInr(session: AppSession) {
 type BudgetHousehold = { ai_monthly_budget_inr?: number | null; ai_search_daily_limit?: number | null; ai_budget_warned_month?: string | null };
 
 /**
- * Stops AI once the household's monthly budget (Settings → Household) is used
+ * Stops AI once the household's monthly budget (Settings → AI) is used
  * up, warns the owner once a month at 80%, and caps web-search features per
  * day (they cost extra per search). Returns an error message, or null.
  */
@@ -37,12 +37,12 @@ export async function budgetBlock(session: AppSession, feature: string): Promise
     day.setUTCHours(0, 0, 0, 0);
     const searchFeatures = Object.entries(FEATURES).filter(([, p]) => p.search).map(([k]) => k);
     const { count } = await session.supabase.from("ai_usage").select("id", { count: "exact", head: true }).eq("household_id", session.household.id).in("feature", searchFeatures).eq("from_cache", false).gte("created_at", day.toISOString());
-    if ((count ?? 0) >= h.ai_search_daily_limit) return `Today's web-search lookups are used up (${h.ai_search_daily_limit}). They reset at midnight UTC, or the owner can raise the limit in Settings → Household.`;
+    if ((count ?? 0) >= h.ai_search_daily_limit) return `Today's web-search lookups are used up (${h.ai_search_daily_limit}). They reset at midnight UTC, or the owner can raise the limit in Settings → AI.`;
   }
   const budget = h.ai_monthly_budget_inr;
   if (!budget) return null;
   const spent = await monthSpendInr(session);
-  if (spent >= budget) return `This month's AI budget (₹${budget}) is used up. It resets on the 1st, or the owner can raise it in Settings → Household.`;
+  if (spent >= budget) return `This month's AI budget (₹${budget}) is used up. It resets on the 1st, or the owner can raise it in Settings → AI.`;
   const month = new Date().toISOString().slice(0, 7);
   if (spent >= budget * 0.8 && h.ai_budget_warned_month !== month) {
     const admin = createAdminClient();

@@ -2,6 +2,7 @@ import { getSession } from "@/lib/session";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { SHARE_NAME, SHARE_ONLY, SHAREABLE_MODULES } from "@/modules/registry";
 import { ShareSelect } from "./share-select";
+import { SettingsText } from "@/components/settings-text";
 
 export const metadata = { title: "Sharing" };
 
@@ -29,7 +30,7 @@ export default async function SharingPage() {
         subtitle="Your personal data is private until you share it. Household items (groceries, home maintenance…) are always visible to all members."
       />
       {others.length === 0 ? (
-        <EmptyState title="No one to share with yet">Invite your partner from Settings → Household.</EmptyState>
+        <EmptyState title="No one to share with yet"><SettingsText text="Invite your partner from Settings → Household." /></EmptyState>
       ) : (
         <div className="space-y-4">
           {others.map((p) => (

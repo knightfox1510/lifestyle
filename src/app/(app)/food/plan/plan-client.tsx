@@ -12,6 +12,7 @@ import { PLAN_MEALS, WEEKDAY_SHORT, mergeIngredients, planDayTotals } from "@/mo
 import { addToGroceryList, saveIdeaAsRecipe } from "@/app/(app)/recipes/actions";
 import { addPlanEntries, copyPreviousWeek, linkPlanRecipe, logPlannedMeal, removePlanEntry, setPlanPortions, setShoppingDay, updatePlanEntry } from "./actions";
 import { EditRecord } from "@/components/edit-record";
+import { SettingsText } from "@/components/settings-text";
 
 type ShopItem = { name: string; quantity: string | null; category: GroceryCategory };
 
@@ -480,7 +481,7 @@ export function AiWeekPlanner({ weekStart, groceriesOn, learnedFrom, people }: {
                   </li>
                 ))}
               </ul>
-              {!groceriesOn ? <p className="mt-2 text-xs text-fg-muted">{t("Turn on Groceries in Settings → Household to send this to your list.")}</p> : null}
+              {!groceriesOn ? <p className="mt-2 text-xs text-fg-muted"><SettingsText text={t("Turn on Groceries in Settings → Features to send this to your list.")} /></p> : null}
             </details>
           ) : null}
           <div className="flex flex-wrap gap-2">

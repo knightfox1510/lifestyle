@@ -9,7 +9,7 @@ import { getT } from "@/lib/i18n/server";
 import { LANG_META, isLang } from "@/lib/i18n/meta";
 import { LOOK_META, LOOK_DEVICE_COOKIE, isLook } from "@/lib/looks";
 import { SETTINGS_INDEX } from "@/modules/settings-index";
-import { Bell, CalendarDays, Clock, Home, Lock, Palette, SlidersHorizontal, Smartphone, Sparkles, UserRound, Users } from "lucide-react";
+import { Bell, CalendarDays, Clock, Home, Lock, Palette, Pill, SlidersHorizontal, Smartphone, Sparkles, Target, UserRound, Users, Utensils } from "lucide-react";
 import { SettingsSearch } from "./settings-search";
 
 export const metadata = { title: "Settings" };
@@ -48,7 +48,17 @@ export default async function SettingsPage() {
           items={[
             { href: "/settings/notifications", name: t("Notifications"), hint: t("What to remind you about, quiet hours, and push on this device."), icon: <Bell />, tint: "var(--sun)" },
             ...(meds ? [{ href: "/settings/widgets", name: t("Phone alarms & widgets"), hint: t("Medicine alarms that ring on silent, and home screen widgets (Android)."), icon: <Smartphone />, tint: "var(--cat-meds)" }] : [{ href: "/settings/widgets", name: t("Phone widgets"), hint: t("Pair your phone for home and lock screen widgets."), icon: <Smartphone />, tint: "var(--cat-meds)" }]),
+          ]}
+        />
+        {/* Settings that live with what they set: linked here so they can be found from Settings too. */}
+        <HubList
+          title={t("Health targets & schedules")}
+          items={[
+            { href: "/targets", name: t("My targets"), hint: t("Weight, food, workouts and water targets in one place"), icon: <Target />, tint: "var(--accent)" },
+            ...(session.isModuleEnabled("food_diary") ? [{ href: "/food/goals", name: t("Nutrition goals"), hint: t("Calories and macros, diet type, foods you avoid"), icon: <Utensils />, tint: "var(--cat-food)" }] : []),
+            ...(meds ? [{ href: "/medicines/manage", name: t("Medicines and dose times"), hint: t("Times, weekend times, changing doses, stock"), icon: <Pill />, tint: "var(--cat-meds)" }] : []),
             ...(supps ? [{ href: "/settings/times", name: t("Supplement times"), hint: t("What morning, with a meal, bedtime… mean for you"), icon: <Clock />, tint: "var(--cat-meds)" }] : []),
+            ...(session.isModuleEnabled("private_log") && !session.isHiddenFor("private_log", session.userId) ? [{ href: "/private#ai", name: t("Drinks and AI"), hint: t("Whether the AI coach may count your drinks"), icon: <Lock />, tint: "var(--fg-muted)" }] : []),
           ]}
         />
         <HubList
