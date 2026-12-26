@@ -78,7 +78,7 @@ export default async function ManageMedicinesPage({ searchParams }: PageProps<"/
                       {!m.include_in_ai ? <Badge>hidden from AI</Badge> : null}
                       {m.nutrients && Object.keys(m.nutrients).length ? <Badge tone="accent">counts in nutrients</Badge> : null}
                     </div>
-                    <div className="mt-1"><FamilyAlert kind="medicine" itemId={m.id} itemName={m.name} people={fam.people} watches={fam.watches} /></div>
+                    <div className="mt-1"><FamilyAlert kind="medicine" itemId={m.id} itemName={m.name} fam={fam} /></div>
                   </div>
                   {canWrite ? (
                     <ItemMenu label={m.name}>

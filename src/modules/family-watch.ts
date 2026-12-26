@@ -13,3 +13,6 @@ export function watchPeople(o: { userId: string; members: { user_id: string; dis
       return s ? [{ id: m.user_id, name: m.display_name, canLog: s.level === "write" }] : [];
     });
 }
+
+/** What a page passes to each item's "Alert family" chip. `mode`: owner (your items), me ("Alert me" on someone's items you can edit), none. */
+export type FamilyAlertData = { people: WatchPerson[]; watches: WatchRow[]; ownerId: string; mode: "owner" | "me" | "none" };

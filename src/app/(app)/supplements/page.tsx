@@ -73,7 +73,7 @@ export default async function SupplementsPage() {
                 {left ? <Badge tone={left.low ? "danger" : "neutral"}>{s.stock_count} left{left.daysLeft !== null ? ` · ~${left.daysLeft}d` : ""}</Badge> : null}
                 {!s.include_in_ai ? <Badge>hidden from AI</Badge> : null}
               </div>
-              {s.active ? <div className="mt-1"><FamilyAlert kind="supplement" itemId={s.id} itemName={s.name} people={fam.people} watches={fam.watches} /></div> : null}
+              {s.active ? <div className="mt-1"><FamilyAlert kind="supplement" itemId={s.id} itemName={s.name} fam={fam} /></div> : null}
             </div>
             {canWrite ? (
               <span className="flex shrink-0 items-center">
