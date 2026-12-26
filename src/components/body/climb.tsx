@@ -27,20 +27,23 @@ export function Climb({ ownerId, start, target, latest, milestones }: { ownerId:
   const summit = now >= 1;
   const reached = [...cs.filter((c) => c.reached).map((c) => c.kg), ...(summit ? [target] : [])];
   const key = `hearth:climb:${ownerId}:${start}:${target}`;
-  const raw = useSyncExternalStore(subscribe, () => read(key), () => "[]");
-  const seen = raw === null ? null : (JSON.parse(raw) as number[]);
-  const fresh = newlyReached(reached, seen);
+  // While hydrating this device's list isn't known yet ("?"): nothing counts as newly reached until it's read.
+  const raw = useSyncExternalStore(subscribe, () => read(key), () => "?");
+  const known = raw !== "?";
+  const seen = raw === null || !known ? null : (JSON.parse(raw) as number[]);
+  const fresh = known ? newlyReached(reached, seen) : [];
   const freshKey = fresh.join(",");
 
   // Remember what's been seen: straight away the first time, after the moment otherwise.
   useEffect(() => {
+    if (!known) return;
     if (seen === null) return write(key, reached);
     if (!freshKey) return;
     haptic([15, 50, 15]);
     const id = setTimeout(() => write(key, reached), 4500);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, freshKey, seen === null]);
+  }, [key, freshKey, seen === null, known]);
 
   const [cx, cy] = along(TRAIL, now);
   const topFresh = fresh.includes(target) ? null : fresh.at(-1);
