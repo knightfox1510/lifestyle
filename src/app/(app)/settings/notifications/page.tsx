@@ -4,6 +4,9 @@ import type { NotificationPrefs } from "@/lib/types";
 import { addDays, localTime, todayIn } from "@/lib/dates";
 import { AlarmHandover } from "./handover";
 import { PushToggle, PrefsForm } from "./client";
+import { MODULES } from "@/modules/registry";
+
+const MODULE_KEYS = MODULES.map((m) => m.key);
 import { removeDevice } from "./actions";
 import { ActionForm } from "@/components/action-form";
 
@@ -49,7 +52,7 @@ export default async function NotificationsPage() {
         </Card>
 
         <Card>
-          <PrefsForm prefs={prefs as NotificationPrefs | null} waterGoal={(goal as { water_ml: number | null } | null)?.water_ml ?? null} />
+          <PrefsForm prefs={prefs as NotificationPrefs | null} waterGoal={(goal as { water_ml: number | null } | null)?.water_ml ?? null} modules={[...MODULE_KEYS].filter((k) => session.isModuleEnabled(k) && session.isShown(k))} />
         </Card>
 
         {session.isModuleEnabled("medicines") ? (

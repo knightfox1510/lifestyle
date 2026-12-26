@@ -358,23 +358,47 @@ test("today: tomorrow shows what's planned, and a task can be planned for it", a
   await expect(page).toHaveURL(/\/$/);
 });
 
-// Family heads-up for a late dose: off by default, saved with the other notification settings.
+// Family heads-up for a late dose: off by default, under Medicines & health, saved as you go.
 test("settings: tell family if a dose is late saves", async ({ page }) => {
-  await page.goto("/settings/notifications");
+  const open = async () => {
+    await page.goto("/settings/notifications");
+    await page.locator("#health > summary").click();
+  };
+  await open();
   const box = page.getByLabel("Tell family if a dose is late");
   const was = await box.isChecked();
   await box.setChecked(!was);
-  await page.getByLabel("Tell them after").selectOption("90");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Saved.").first()).toBeVisible();
-  await page.reload();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  if (!was) {
+    await page.getByLabel("Tell them after").selectOption("90");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  }
+  await open();
   await expect(page.getByLabel("Tell family if a dose is late")).toBeChecked({ checked: !was });
-  await expect(page.getByLabel("Tell them after")).toHaveValue("90");
+  if (!was) await expect(page.getByLabel("Tell them after")).toHaveValue("90");
   // Put it back.
+  if (!was) await page.getByLabel("Tell them after").selectOption("60");
   await page.getByLabel("Tell family if a dose is late").setChecked(was);
-  await page.getByLabel("Tell them after").selectOption("60");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Saved.").first()).toBeVisible();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+});
+
+// Notifications: sections with a summary line; a change saves without a Save button.
+test("settings: notifications save as you go", async ({ page }) => {
+  await page.goto("/settings/notifications");
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+  await page.locator("#water > summary").click();
+  const water = page.getByLabel(/Water reminders/);
+  const was = await water.isChecked();
+  await water.setChecked(!was);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  // The box keeps what was chosen after saving (a form reset once put the old value back).
+  await page.waitForTimeout(800);
+  await expect(water).toBeChecked({ checked: !was });
+  await page.reload();
+  await expect(page.locator("#water > summary")).toContainText(was ? "Off" : "Every");
+  await page.locator("#water > summary").click();
+  await page.getByLabel(/Water reminders/).setChecked(was);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 });
 
 // Different times at weekends: saved, shown on the medicine list.
