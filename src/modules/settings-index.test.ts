@@ -13,7 +13,7 @@ describe("find a setting", () => {
   it("finds a translated title too", () => {
     expect(findSettings("भाषा", SETTINGS_INDEX.map((e) => ({ ...e, shown: e.title === "Language" ? "भाषा" : undefined })))[0].title).toBe("Language");
   });
-  it("points every entry at a settings page", () => {
-    for (const e of SETTINGS_INDEX) expect(e.href.startsWith("/settings")).toBe(true);
+  it("points every entry at a page where the setting is", () => {
+    for (const e of SETTINGS_INDEX) expect(e.href).toMatch(/^\/(settings|targets|food\/goals|medicines\/manage|private)/);
   });
 });

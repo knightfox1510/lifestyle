@@ -5,6 +5,7 @@ import { useT } from "@/lib/i18n/client";
 import { FxBadge, FxStamp } from "@/components/feedback-fx";
 import { KIND_META, inferDetail, inferKind, type FeedbackKind } from "@/lib/feedback-kind";
 import { hapticsOn, playTick } from "@/lib/feedback-prefs";
+import { SettingsText } from "@/components/settings-text";
 
 type Toast = { id: number; message: string; tone: "ok" | "error"; kind: FeedbackKind; detail: string | null; ms: number; undo?: () => void | Promise<unknown> };
 export type ToastOptions = {
@@ -92,7 +93,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             className="pointer-events-auto relative flex w-full max-w-sm items-center gap-3 overflow-hidden rounded-2xl bg-fg px-3.5 py-2.5 text-[14px] font-medium text-bg shadow-lg [animation:toast-in_.22s_ease-out]"
           >
             <FxBadge kind={x.kind} error={x.tone === "error"} />
-            <span className="min-w-0 flex-1">{x.message}</span>
+            <span className="min-w-0 flex-1"><SettingsText text={x.message} /></span>
             {x.detail && x.tone === "ok" && !x.message.includes(x.detail.replace(/^\+/, "")) ? (
               <span className="shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums [animation:fx-float_.6s_ease-out_both]" style={{ background: KIND_META[x.kind].color, color: "white" }}>{x.detail}</span>
             ) : null}

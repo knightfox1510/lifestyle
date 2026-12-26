@@ -3,6 +3,7 @@ import { getSession, logPartnerView } from "@/lib/session";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { SubNav } from "@/components/sub-nav";
 import { getT } from "@/lib/i18n/server";
+import { SettingsText } from "@/components/settings-text";
 
 export default async function MedicalLayout({ children }: LayoutProps<"/medical">) {
   const session = await getSession();
@@ -18,7 +19,7 @@ export default async function MedicalLayout({ children }: LayoutProps<"/medical"
       <>
         <PageHeader title={t("Medical records")} />
         <EmptyState title={t("{person} hasn't shared {module} with you", { person: subject.display_name, module: t("Medical records") })}>
-          {t("They can share it from Settings → Sharing. Switch back to Personal to see your own.")}
+          <SettingsText text={t("They can share it from Settings → Sharing. Switch back to Personal to see your own.")} />
         </EmptyState>
       </>
     );

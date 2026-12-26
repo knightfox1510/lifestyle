@@ -34,6 +34,10 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "App lock", hint: "Privacy & data", href: "/settings/privacy", words: "pin fingerprint lock biometric" },
   { title: "Download my data", hint: "Privacy & data", href: "/settings/privacy", words: "export backup data" },
   { title: "Delete my account", hint: "Privacy & data", href: "/settings/privacy", words: "remove account close" },
+  { title: "My targets", hint: "Health targets & schedules", href: "/targets", words: "goal weight food calories protein workouts water target" },
+  { title: "Nutrition goals", hint: "Health targets & schedules", href: "/food/goals", words: "calories macros protein diet vegetarian avoid", module: "food_diary" },
+  { title: "Medicines and dose times", hint: "Health targets & schedules", href: "/medicines/manage", words: "medicine time weekend cycle taper stock refill", module: "medicines" },
+  { title: "Drinks and AI", hint: "Private log", href: "/private#ai", words: "alcohol drinks ai coach private", module: "private_log" },
   { title: "Sound & vibration", hint: "This device", href: "/settings#device", words: "tick haptic vibrate sound" },
 ];
 

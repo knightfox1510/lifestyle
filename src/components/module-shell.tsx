@@ -8,6 +8,7 @@ import { getT } from "@/lib/i18n/server";
 import { AreaNav } from "@/components/area-nav";
 import { FeatureOff } from "@/components/feature-off";
 import { AREAS, type AreaKey } from "@/modules/areas";
+import { SettingsText } from "@/components/settings-text";
 
 /**
  * Shared wrapper for a module's screens: checks the module is on, handles the
@@ -77,7 +78,7 @@ export async function ModuleShell({
         {areaNav}
         <PageHeader title={name} />
         <EmptyState title={t("{person} hasn't shared {module} with you", { person: subject.display_name, module: name })}>
-          {t("They can share it from Settings → Sharing. Switch back to Personal to see your own.")}
+          <SettingsText text={t("They can share it from Settings → Sharing. Switch back to Personal to see your own.")} />
         </EmptyState>
       </>
     );

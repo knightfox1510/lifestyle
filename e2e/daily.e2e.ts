@@ -433,3 +433,13 @@ test("settings: find a setting by an everyday word", async ({ page }) => {
   await page.getByRole("link", { name: "Settings", exact: true }).first().click();
   await expect(page).toHaveURL(/\/settings$/);
 });
+
+// Settings that live elsewhere are reachable from Settings; "Settings → …" in the app is a link.
+test("settings: health targets are linked from Settings, and Settings paths are links", async ({ page }) => {
+  await page.goto("/settings");
+  await page.getByRole("link", { name: /^My targets/ }).click();
+  await expect(page).toHaveURL(/\/targets$/);
+  await page.goto("/private");
+  await page.locator("#ai").getByRole("link", { name: "Settings → Sharing" }).click();
+  await expect(page).toHaveURL(/\/settings\/sharing$/);
+});

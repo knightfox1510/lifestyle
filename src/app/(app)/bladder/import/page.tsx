@@ -3,6 +3,7 @@ import { getT } from "@/lib/i18n/server";
 import { todayIn } from "@/lib/dates";
 import { EmptyState } from "@/components/ui";
 import { WhatsAppImporter } from "./importer";
+import { SettingsText } from "@/components/settings-text";
 
 export const metadata = { title: "Import leaks" };
 
@@ -14,7 +15,7 @@ export default async function BladderImportPage() {
   if (session.accessTo("bladder_diary", subject.user_id) !== "write") {
     return (
       <EmptyState title={t("You can't add to {person}'s diary", { person: subject.display_name })}>
-        {t("Ask them to share the bladder diary with edit access (Settings → Sharing), or let them import it from their own account.")}
+        <SettingsText text={t("Ask them to share the bladder diary with edit access (Settings → Sharing), or let them import it from their own account.")} />
       </EmptyState>
     );
   }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import { SettingsText } from "@/components/settings-text";
 
 export function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
@@ -42,7 +43,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
     <div className="header-glow mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="text-[34px] leading-[0.98]">{title}{/[.!?]$/.test(title) ? null : <span className="text-orange">.</span>}</h1>
-        {subtitle ? <p className="mt-1.5 max-w-prose text-sm text-fg-muted">{subtitle}</p> : null}
+        {subtitle ? <p className="mt-1.5 max-w-prose text-sm text-fg-muted">{typeof subtitle === "string" ? <SettingsText text={subtitle} /> : subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </div>

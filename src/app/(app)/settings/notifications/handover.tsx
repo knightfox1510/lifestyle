@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Button, Field, Input, Select } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { setAlarmHandover } from "./actions";
+import { SettingsText } from "@/components/settings-text";
 
 /** "Hand my alarms to…": while unwell, medicine alarms also ring on a family member's phone until a date. */
 export function AlarmHandover({ carers, current, until, today, maxDate }: { carers: { id: string; name: string }[]; current: string | null; until: string | null; today: string; maxDate: string }) {
@@ -17,7 +18,7 @@ export function AlarmHandover({ carers, current, until, today, maxDate }: { care
     toast(r.error ?? r.message ?? "Saved.", r.error ? { tone: "error" } : { kind: "save" });
   });
   if (!carers.length) {
-    return <p className="text-sm text-fg-muted">Give a family member edit access to your Medicines in Settings → Sharing, and they can take over your alarms when you&apos;re unwell.</p>;
+    return <p className="text-sm text-fg-muted"><SettingsText text="Give a family member edit access to your Medicines in Settings → Sharing, and they can take over your alarms when you're unwell." /></p>;
   }
   return (
     <div className="space-y-3">
