@@ -1,10 +1,11 @@
 import { getSession } from "@/lib/session";
 import { PillLookPicker } from "@/components/pill-look-picker";
-import { lastNDays, addDays, localDate, shortDate, todayIn } from "@/lib/dates";
+import { lastNDays, addDays, localDate, localTime, shortDate, todayIn } from "@/lib/dates";
 import { describeRepeat, isDueOn, nextDueOn } from "@/modules/schedule";
-import { supplementRepeat } from "@/modules/supplements/meta";
+import { supplementRefill, supplementRepeat, timingTimes } from "@/modules/supplements/meta";
+import { ItemMenu } from "@/components/item-menu";
 import { SupplementScheduleEdit } from "./schedule-edit";
-import { Badge, Card, EmptyState, buttonClass } from "@/components/ui";
+import { Badge, Card, EmptyState } from "@/components/ui";
 import type { Supplement, SupplementLog } from "@/lib/types";
 import { TIMING_LABEL } from "@/modules/supplements/meta";
 import { SupplementChecklist } from "./checklist";
@@ -51,6 +52,96 @@ export default async function SupplementsPage() {
     return due.length ? Math.round((due.filter((d) => has(id, d)).length / due.length) * 100) : 0;
   };
 
+  const paused = all.filter((s) => !s.active);
+  const stackCard = (s: Supplement & { created_at: string }) => {
+    const n = Object.entries(s.nutrients ?? {}).filter(([, v]) => Number(v) > 0);
+    const due = days.filter((d) => dueOn(s, d) && d < today);
+    const takenDays = due.filter((d) => has(s.id, d)).length;
+    const left = s.active && s.stock_count !== null ? supplementRefill(s.stock_count, Array.from({ length: 60 }, (_, i) => addDays(today, i)).filter((d) => dueOn(s, d)), today) : null;
+    return (
+      <li key={s.id}>
+        <Card className={s.active ? "space-y-2.5" : "space-y-2.5 opacity-70"}>
+          <div className="flex items-start gap-2.5">
+            <PillLookPicker kind="supplement" id={s.id} ownerId={ownerId} shape={(s as { pill_shape?: string | null }).pill_shape ?? null} color={(s as { pill_color?: string | null }).pill_color ?? null} canEdit={canWrite} />
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">{s.name} {s.dose ? <span className="font-normal text-fg-muted">{s.dose}</span> : null}</p>
+              <p className="text-xs text-fg-muted">{[t(TIMING_LABEL[s.timing]), describeRepeat(repeatOf(s))].join(" · ")}</p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {left ? <Badge tone={left.low ? "danger" : "neutral"}>{s.stock_count} left{left.daysLeft !== null ? ` · ~${left.daysLeft}d` : ""}</Badge> : null}
+                {!s.include_in_ai ? <Badge>hidden from AI</Badge> : null}
+              </div>
+            </div>
+            {canWrite ? (
+              <span className="flex shrink-0 items-center">
+                <SupplementScheduleEdit id={s.id} ownerId={ownerId} daysOfWeek={s.days_of_week ?? null} every={s.repeat_every_days ?? null} start={repeatOf(s).start} today={today} />
+                <EditRecord
+                  fields={[
+                    { name: "name", label: "Name", type: "text", maxLength: 120 },
+                    { name: "dose", label: "Dose", type: "text", maxLength: 60 },
+                    { name: "timing", label: "When", type: "select", options: SUPPLEMENT_TIMINGS.map((x) => ({ value: x, label: TIMING_LABEL[x] })) },
+                    { name: "stock_count", label: "In stock", type: "number", min: 0, step: 1 },
+                  ]}
+                  values={{ name: s.name, dose: s.dose, timing: s.timing, stock_count: s.stock_count }}
+                  onSave={updateSupplement.bind(null, s.id, ownerId)}
+                />
+                <ItemMenu label={s.name}>
+                  <ActionForm action={setSupplementActive.bind(null, s.id, ownerId, !s.active)}>
+                    <button>{s.active ? t("Pause") : t("Resume")}</button>
+                  </ActionForm>
+                  <ActionForm action={setSupplementAi.bind(null, s.id, ownerId, !s.include_in_ai)}>
+                    <button>{s.include_in_ai ? t("Hide from AI") : t("Use in AI")}</button>
+                  </ActionForm>
+                  {isOwner ? (
+                    <ActionForm action={deleteSupplement.bind(null, s.id)}>
+                      <button className="text-danger" aria-label={`Delete ${s.name}`}>{t("Delete")}</button>
+                    </ActionForm>
+                  ) : null}
+                </ItemMenu>
+              </span>
+            ) : null}
+          </div>
+          {/* The last 14 days as a full-width strip: a box for each day it was due, a dot when it wasn't. */}
+          <div>
+            <div className="grid grid-cols-[repeat(14,minmax(0,1fr))] gap-0.5">
+              {days.map((d) => (
+                <div key={d} className="grid place-items-center" title={`${shortDate(d)}: ${has(s.id, d) ? "taken" : dueOn(s, d) ? "not taken" : "not due"}`}>
+                  {!has(s.id, d) && !dueOn(s, d) ? (
+                    <span className="inline-block size-5 text-center text-xs leading-5 text-fg-muted">·</span>
+                  ) : canWrite ? (
+                    <SupplementDayCell supplementId={s.id} ownerId={ownerId} date={d} taken={has(s.id, d)} label={`${s.name}, ${shortDate(d)}`} />
+                  ) : (
+                    <span className={`inline-block size-4 rounded ${has(s.id, d) ? "bg-accent" : "bg-surface-2 ring-1 ring-border"}`} />
+                  )}
+                </div>
+              ))}
+            </div>
+            <p className="mt-1 flex justify-between text-[11px] text-fg-muted">
+              <span>{shortDate(days[0])}</span>
+              <span>{[due.length ? t("{n} of {total} days", { n: takenDays, total: due.length }) : null, `${t("30 days")} ${pct30(s.id)}%`].filter(Boolean).join(" · ")}</span>
+              <span>{t("Today")}</span>
+            </p>
+          </div>
+          {/* What's in each dose: counted in your vitamins & minerals on days you tick it. Out of the way until wanted. */}
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center gap-1 text-xs text-fg-muted [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0 flex-1 truncate">
+                {n.length
+                  ? n.map(([k, v]) => `${t(NUTRIENT_META[k as NutrientKey]?.label ?? k)} ${formatNutrient(k as NutrientKey, Number(v))}`).join(" · ")
+                  : canWrite ? t("What's in it? (optional, for your nutrients)") : null}
+              </span>
+              {n.length || canWrite ? <span aria-hidden className="transition-transform group-open:rotate-90">›</span> : null}
+            </summary>
+            {canWrite ? (
+              <div className="mt-3">
+                <SupplementNutrientsEditor id={s.id} ownerId={ownerId} name={s.name} initial={s.nutrients} initialServing={s.serving_label} />
+              </div>
+            ) : null}
+          </details>
+        </Card>
+      </li>
+    );
+  };
+
   return (
     <div className="space-y-4">
       {activeAll.length === 0 ? (
@@ -64,7 +155,7 @@ export default async function SupplementsPage() {
             </span>
           </div>
           {active.length ? (
-            <SupplementChecklist supplements={active} takenIds={takenToday} ownerId={ownerId} date={today} canWrite={canWrite} />
+            <SupplementChecklist supplements={active} takenIds={takenToday} ownerId={ownerId} date={today} canWrite={canWrite} times={timingTimes(session.profile.supplement_times)} now={localTime(new Date(), tz)} />
           ) : (
             <p className="text-sm text-fg-muted">Nothing due today.</p>
           )}
@@ -76,121 +167,22 @@ export default async function SupplementsPage() {
         </Card>
       )}
 
-      {canWrite ? <AddSupplementForm ownerId={ownerId} today={today} /> : null}
+      {canWrite ? <AddSupplementForm ownerId={ownerId} today={today} startOpen={all.length === 0} /> : null}
 
-      {all.length ? (
-        <Card className="overflow-x-auto">
-          <h2 className="mb-3 font-semibold">Stack & last 14 days</h2>
-          <table className="w-full min-w-[600px] text-sm">
-            <thead>
-              <tr className="text-xs text-fg-muted">
-                <th className="py-1 pr-2 text-left font-medium">Supplement</th>
-                {days.map((d) => (
-                  <th key={d} className="px-0.5 font-normal">{shortDate(d).split(" ")[0]}</th>
-                ))}
-                <th className="pl-2 text-right font-medium">30d</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {all.map((s) => (
-                <tr key={s.id} className={`border-t border-border ${s.active ? "" : "opacity-60"}`}>
-                  <td className="py-2 pr-2">
-                    <span className="flex items-start gap-2">
-                    <PillLookPicker kind="supplement" id={s.id} ownerId={ownerId} shape={(s as { pill_shape?: string | null }).pill_shape ?? null} color={(s as { pill_color?: string | null }).pill_color ?? null} canEdit={canWrite} />
-                    <span className="min-w-0">
-                    <span className="font-medium">{s.name}</span>
-                    <span className="block text-xs text-fg-muted">
-                      {[s.dose, TIMING_LABEL[s.timing], describeRepeat(repeatOf(s)), s.stock_count !== null ? `${s.stock_count} left` : null].filter(Boolean).join(" · ")}
-                    </span>
-                    {!s.include_in_ai ? <Badge>hidden from AI</Badge> : null}
-                    {canWrite ? (
-                      <SupplementScheduleEdit id={s.id} ownerId={ownerId} daysOfWeek={s.days_of_week ?? null} every={s.repeat_every_days ?? null} start={repeatOf(s).start} today={today} />
-                    ) : null}
-                    {canWrite ? (
-                      <EditRecord
-                        fields={[
-                          { name: "name", label: "Name", type: "text", maxLength: 120 },
-                          { name: "dose", label: "Dose", type: "text", maxLength: 60 },
-                          { name: "timing", label: "When", type: "select", options: SUPPLEMENT_TIMINGS.map((x) => ({ value: x, label: TIMING_LABEL[x] })) },
-                          { name: "stock_count", label: "In stock", type: "number", min: 0, step: 1 },
-                        ]}
-                        values={{ name: s.name, dose: s.dose, timing: s.timing, stock_count: s.stock_count }}
-                        onSave={updateSupplement.bind(null, s.id, ownerId)}
-                      />
-                    ) : null}
-                  </span></span>
-                  </td>
-                  {days.map((d) => (
-                    <td key={d} className="px-0.5 text-center" title={`${shortDate(d)}: ${has(s.id, d) ? "taken" : "not taken"}`}>
-                      {!has(s.id, d) && !dueOn(s, d) ? (
-                        <span className="inline-block size-5 text-center text-xs leading-5 text-fg-muted" title={`${shortDate(d)}: not due`}>·</span>
-                      ) : canWrite ? (
-                        <SupplementDayCell supplementId={s.id} ownerId={ownerId} date={d} taken={has(s.id, d)} label={`${s.name}, ${shortDate(d)}`} />
-                      ) : (
-                        <span className={`inline-block size-4 rounded ${has(s.id, d) ? "bg-accent" : "bg-surface-2 ring-1 ring-border"}`} />
-                      )}
-                    </td>
-                  ))}
-                  <td className="pl-2 text-right tabular-nums">{pct30(s.id)}%</td>
-                  <td className="pl-2">
-                    {canWrite ? (
-                      <div className="flex justify-end gap-1">
-                        <ActionForm action={setSupplementActive.bind(null, s.id, ownerId, !s.active)}>
-                          <button className={buttonClass("ghost", "sm")}>{s.active ? "Pause" : "Resume"}</button>
-                        </ActionForm>
-                        <ActionForm action={setSupplementAi.bind(null, s.id, ownerId, !s.include_in_ai)}>
-                          <button className={buttonClass("ghost", "sm")}>{s.include_in_ai ? "Hide from AI" : "Use in AI"}</button>
-                        </ActionForm>
-                        {isOwner ? (
-                          <ActionForm action={deleteSupplement.bind(null, s.id)}>
-                            <button className={buttonClass("danger", "sm")} aria-label={`Delete ${s.name}`}>✕</button>
-                          </ActionForm>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+      {activeAll.length ? (
+        <section className="space-y-2" aria-label="Your stack">
+          <h2 className="px-1 font-semibold">{t("Your stack")} <span className="text-[13px] font-normal text-fg-muted">· {t("last 14 days")}</span></h2>
+          <ul className="space-y-3">{activeAll.map((s) => stackCard(s))}</ul>
+        </section>
       ) : null}
-
-      {all.length ? (
-        <Card className="space-y-3">
-          <div>
-            <h2 className="font-semibold">{t("What's in each dose")}</h2>
-            <p className="text-sm text-fg-muted">{t("Counted in your daily vitamins & minerals (and protein) on the days you tick it.")}</p>
-          </div>
-          <ul className="divide-y divide-border">
-            {all.map((s) => {
-              const n = Object.entries(s.nutrients ?? {}).filter(([, v]) => Number(v) > 0);
-              return (
-                <li key={s.id} className="py-3">
-                  <details>
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2">
-                      <span className="min-w-0">
-                        <span className="font-medium">{s.name}</span>
-                        <span className="block truncate text-xs text-fg-muted">
-                          {n.length
-                            ? n.map(([k, v]) => `${t(NUTRIENT_META[k as NutrientKey]?.label ?? k)} ${formatNutrient(k as NutrientKey, Number(v))}`).join(" · ")
-                            : t("Nutrients not added yet")}
-                        </span>
-                      </span>
-                      {canWrite ? <span className={buttonClass("soft", "sm")}>{n.length ? t("Edit") : t("Add nutrients")}</span> : null}
-                    </summary>
-                    {canWrite ? (
-                      <div className="mt-3">
-                        <SupplementNutrientsEditor id={s.id} ownerId={ownerId} name={s.name} initial={s.nutrients} initialServing={s.serving_label} />
-                      </div>
-                    ) : null}
-                  </details>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
+      {paused.length ? (
+        <details className="group rounded-[20px] bg-surface shadow-[0_0_0_1px_var(--border)] [&_summary::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-3 font-semibold">
+            <span className="flex-1">{t("Paused ({n})", { n: paused.length })}</span>
+            <span aria-hidden className="text-fg-muted transition-transform group-open:rotate-90">›</span>
+          </summary>
+          <ul className="space-y-3 px-3 pb-3">{paused.map((s) => stackCard(s))}</ul>
+        </details>
       ) : null}
     </div>
   );
