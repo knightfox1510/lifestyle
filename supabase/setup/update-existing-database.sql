@@ -2127,6 +2127,191 @@ drop policy if exists "food_catalog: read usable" on public.food_catalog;
 create policy "food_catalog: read usable" on public.food_catalog for select to authenticated using (status in ('verified', 'approved'));
 
 -- ============================================================
+-- 20270113000001_looks.sql
+-- ============================================================
+-- A look for the whole app (colours, header emblem, gentle motion), per person. A device can override it
+-- (a cookie), so a shared tablet or a work laptop can look different from your phone.
+alter table public.profiles
+  add column if not exists look text not null default 'classic'
+  check (look in ('classic', 'winter', 'strength', 'books', 'garden', 'ocean'));
+
+-- ============================================================
+-- 20270114000001_drinks.sql
+-- ============================================================
+-- Drinks in the private log: what exactly (brand or type), how much, how strong, and the empty calories.
+alter table public.private_logs add column if not exists volume_ml numeric(6, 1) check (volume_ml > 0 and volume_ml <= 10000);
+alter table public.private_logs add column if not exists abv numeric(4, 1) check (abv >= 0 and abv <= 96);
+alter table public.private_logs add column if not exists alcohol_g numeric(6, 1) check (alcohol_g >= 0 and alcohol_g <= 2000);
+alter table public.private_logs add column if not exists kcal integer check (kcal >= 0 and kcal <= 20000);
+alter table public.private_logs add column if not exists mixer text check (char_length(mixer) <= 20);
+-- The detail can now name a brand ("Kingfisher Ultra Witbier"): room for longer names.
+alter table public.private_logs drop constraint if exists private_logs_detail_check;
+alter table public.private_logs add constraint private_logs_detail_check check (char_length(detail) <= 60);
+-- More than 100 standard drinks is a typo (a 3 L tower of strong beer is about 19).
+alter table public.private_logs drop constraint if exists private_logs_amount_check;
+alter table public.private_logs add constraint private_logs_amount_check check (amount > 0 and amount <= 100);
+
+-- Food shows the private log's drink calories as one "Empty calories" line per day: just a number, no names,
+-- kinds or amounts. Anyone who can read this person's food diary gets the number; the rows stay private.
+create or replace function public.private_empty_kcal(p_owner uuid, p_from date, p_to date)
+returns table (day date, kcal integer)
+language sql stable security definer set search_path = public as $$
+  select occurred_on, sum(kcal)::integer
+  from public.private_logs
+  where owner_id = p_owner and kind = 'alcohol' and kcal is not null and occurred_on between p_from and p_to
+    and public.has_module_access(p_owner, 'food_diary', 'read')
+  group by occurred_on;
+$$;
+revoke all on function public.private_empty_kcal(uuid, date, date) from public, anon;
+grant execute on function public.private_empty_kcal(uuid, date, date) to authenticated;
+
+-- ============================================================
+-- 20270115000001_dose_cycles.sql
+-- ============================================================
+-- A dose that changes on a cycle ("2 tablets for 14 days, then 1 for 14, then again") or a taper that stays on
+-- its last step. Steps count from start_date; an amount of 0 is a break. dose_amount stays the first step's.
+alter table public.medicines add column if not exists dose_steps jsonb
+  check (dose_steps is null or (jsonb_typeof(dose_steps) = 'array' and jsonb_array_length(dose_steps) between 2 and 12));
+alter table public.medicines add column if not exists dose_steps_repeat boolean not null default true;
+
+-- How much one dose is on a given day (the cycle's step, else the fixed dose).
+create or replace function public.medicine_amount_on(p_med uuid, p_day date)
+returns numeric
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  m record;
+  total integer := 0;
+  n integer;
+  s jsonb;
+begin
+  select dose_amount, dose_steps, dose_steps_repeat, start_date into m from public.medicines where id = p_med;
+  if not found then return 0; end if;
+  if m.dose_steps is null or jsonb_array_length(m.dose_steps) < 2 or p_day < m.start_date then return m.dose_amount; end if;
+  select coalesce(sum((x->>'days')::integer), 0) into total from jsonb_array_elements(m.dose_steps) x;
+  if total <= 0 then return m.dose_amount; end if;
+  n := p_day - m.start_date;
+  if not m.dose_steps_repeat and n >= total then
+    return (m.dose_steps -> (jsonb_array_length(m.dose_steps) - 1) ->> 'amount')::numeric;
+  end if;
+  n := n % total;
+  for s in select x from jsonb_array_elements(m.dose_steps) x loop
+    if n < (s->>'days')::integer then return (s->>'amount')::numeric; end if;
+    n := n - (s->>'days')::integer;
+  end loop;
+  return m.dose_amount;
+end;
+$$;
+revoke all on function public.medicine_amount_on(uuid, date) from public, anon, authenticated;
+
+-- Stock goes down by that day's dose (2 tablets in a 2-tablet week, 1 in a 1-tablet week).
+create or replace function public.medicine_dose_stock()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  delta numeric := 0;
+  med uuid;
+  day date;
+begin
+  if tg_op = 'INSERT' then
+    med := new.medicine_id; day := new.scheduled_date;
+    if new.status = 'taken' then delta := -1; end if;
+  elsif tg_op = 'DELETE' then
+    med := old.medicine_id; day := old.scheduled_date;
+    if old.status = 'taken' then delta := 1; end if;
+  else
+    med := new.medicine_id; day := new.scheduled_date;
+    if old.status = 'taken' and new.status <> 'taken' then delta := 1; end if;
+    if old.status <> 'taken' and new.status = 'taken' then delta := -1; end if;
+  end if;
+
+  if delta <> 0 then
+    update public.medicines m
+    set stock_count = greatest(0, m.stock_count + delta * public.medicine_amount_on(med, day))
+    where m.id = med and m.stock_count is not null;
+  end if;
+  return coalesce(new, old);
+end;
+$$;
+revoke all on function public.medicine_dose_stock() from public, anon, authenticated;
+
+-- ============================================================
+-- 20270116000001_planned_tests.sql
+-- ============================================================
+-- Planned tests: a blood test, scan or check-up booked (or to book) for a date, with reminders, an optional
+-- repeat ("every 3 months"), and "done" that rolls a repeating one forward. Same access as medical records.
+create table if not exists public.planned_tests (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  created_by uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  household_id uuid not null references public.households (id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 200),
+  kind text not null default 'blood' check (kind in ('blood', 'urine', 'scan', 'checkup', 'dental', 'eye', 'other')),
+  due_on date not null,
+  due_time text check (due_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  place text check (char_length(place) <= 200),
+  fasting boolean not null default false,
+  repeat_months smallint check (repeat_months between 1 and 60),
+  notes text check (char_length(notes) <= 1000),
+  last_done_on date,
+  include_in_ai boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists planned_tests_owner_idx on public.planned_tests (owner_id, due_on);
+drop trigger if exists planned_tests_updated_at on public.planned_tests;
+create trigger planned_tests_updated_at before update on public.planned_tests
+  for each row execute function public.set_updated_at();
+
+alter table public.planned_tests enable row level security;
+drop policy if exists "planned_tests: read" on public.planned_tests;
+create policy "planned_tests: read" on public.planned_tests for select to authenticated
+  using (public.has_module_access(owner_id, 'medical_records', 'read'));
+drop policy if exists "planned_tests: insert" on public.planned_tests;
+create policy "planned_tests: insert" on public.planned_tests for insert to authenticated
+  with check (public.has_module_access(owner_id, 'medical_records', 'write') and public.is_household_member(household_id));
+drop policy if exists "planned_tests: update" on public.planned_tests;
+create policy "planned_tests: update" on public.planned_tests for update to authenticated
+  using (public.has_module_access(owner_id, 'medical_records', 'write'))
+  with check (public.has_module_access(owner_id, 'medical_records', 'write') and public.is_household_member(household_id));
+drop policy if exists "planned_tests: delete" on public.planned_tests;
+create policy "planned_tests: delete" on public.planned_tests for delete to authenticated
+  using (owner_id = auth.uid() or (created_by = auth.uid() and public.has_module_access(owner_id, 'medical_records', 'write')));
+
+-- ============================================================
+-- 20270117000001_dose_family_alert.sql
+-- ============================================================
+-- Tell family when a dose is still unmarked an hour (or N minutes) after its time. Off by default; goes only to
+-- household members the person already shares Medicines with, and never names the medicine.
+alter table public.notification_prefs add column if not exists dose_alert_family boolean not null default false;
+alter table public.notification_prefs add column if not exists dose_alert_after smallint not null default 60 check (dose_alert_after between 15 and 240);
+
+-- ============================================================
+-- 20270118000001_weekend_times.sql
+-- ============================================================
+-- Different dose times at weekends (Saturday and Sunday), e.g. 08:00 on weekdays and 09:30 at weekends.
+-- Null or empty: the same times every day.
+alter table public.medicines add column if not exists weekend_times text[]
+  check (weekend_times is null or (cardinality(weekend_times) <= 8 and array_to_string(weekend_times, ',') ~ '^(([01][0-9]|2[0-3]):[0-5][0-9])(,([01][0-9]|2[0-3]):[0-5][0-9])*$'));
+
+-- ============================================================
+-- 20270119000001_alarm_handover.sql
+-- ============================================================
+-- Carer hand-over: while someone is unwell, their medicine alarms also ring on a family member's Android phone
+-- (one they share Medicines with, with write access, so Taken logs it for them). Until a date, then it stops.
+alter table public.notification_prefs add column if not exists alarm_handover_to uuid references auth.users (id) on delete set null;
+alter table public.notification_prefs add column if not exists alarm_handover_until date;
+
+-- ============================================================
+-- 20270120000001_supplement_alarm.sql
+-- ============================================================
+-- Supplements can ring as alarms on Android (when the phone has "Supplements" ticked). On by default for each
+-- supplement; turn one off from its ⋯ menu.
+alter table public.supplements add column if not exists ring_alarm boolean not null default true;
+
+-- ============================================================
 -- 20270121000001_family_watch.sql
 -- ============================================================
 -- "Alert family" on one item: a medicine, supplement or planned test the owner marks as important also alerts a

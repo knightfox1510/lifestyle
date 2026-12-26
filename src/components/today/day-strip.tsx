@@ -1,30 +1,42 @@
 import type { ArcEvent } from "@/lib/today";
+import { dayRange, type DayRangeMode } from "@/modules/day-range";
+import { DayRangeToggle } from "./day-range-toggle";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
-const FROM = 8 * 60;
-const TO = 20 * 60;
 const KIND_COLOR: Record<ArcEvent["kind"], string> = { water: "var(--blue)", food: "var(--orange)", meds: "var(--cat-meds)", check: "var(--yellow)" };
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-const pct = (m: number) => `${(Math.min(TO, Math.max(FROM, m)) - FROM) / (TO - FROM) * 100}%`;
 
 /**
- * "The day, 8 to 20": meetings as blue blocks, what you logged as small marks,
- * focus sessions as dashed lilac blocks, and an ink bar for now.
+ * The day timeline: meetings (from your connected calendar) as blue blocks, what you logged as small marks, focus
+ * sessions as dashed lilac blocks, and an ink bar for now. "Day" is 8 to 20, widened to fit anything outside it;
+ * "24h" is the whole day. The choice is kept on this device.
  */
-export function DayStrip({ meetings, focus, events, now, past, t }: {
+export function DayStrip({ meetings, focus, events, now, past, t, mode = "day", tuck = true }: {
   meetings: { start: number; end: number; title: string }[];
   focus: { start: number; end: number }[];
   events: ArcEvent[];
   now: number | null;
   past: boolean;
   t: T;
+  mode?: DayRangeMode;
+  /** The first card under the sky tucks up into it. */
+  tuck?: boolean;
 }) {
-  const ticks = [8, 10, 12, 14, 16, 18, 20];
+  const { from: FROM, to: TO, ticks } = dayRange(mode, [
+    ...meetings.flatMap((m) => [m.start, m.end]),
+    ...focus.flatMap((f) => [f.start, f.end]),
+    ...events.map((e) => toMin(e.time)),
+  ]);
+  const pct = (m: number) => `${(Math.min(TO, Math.max(FROM, m)) - FROM) / (TO - FROM) * 100}%`;
+  const title = mode === "full" ? t("The whole day") : t("The day, {from} to {to}", { from: FROM / 60, to: TO / 60 });
   return (
-    <section className="relative z-10 -mt-12 rounded-[22px] bg-surface px-3.5 pb-2 pt-3 shadow-[0_6px_20px_rgba(60,40,20,.10),0_0_0_1px_var(--border)]" aria-label={t("The day, 8 to 20")}>
-      <div className="mb-2.5 flex justify-between text-[12px] font-semibold">
-        <span>{t("The day, 8 to 20")}</span>
-        <span className="font-medium text-fg-muted">{meetings.length ? (meetings.length === 1 ? t("1 meeting") : t("{n} meetings", { n: meetings.length })) : past ? "" : t("No meetings")}</span>
+    <section className={`relative z-10 rounded-[22px] bg-surface px-3.5 pb-2 pt-3 shadow-[0_6px_20px_rgba(60,40,20,.10),0_0_0_1px_var(--border)] ${tuck ? "-mt-12" : ""}`} aria-label={title}>
+      <div className="mb-2.5 flex items-center justify-between gap-2 text-[12px] font-semibold">
+        <span>{title}</span>
+        <span className="flex items-center gap-2">
+          <span className="font-medium text-fg-muted">{meetings.length ? (meetings.length === 1 ? t("1 meeting") : t("{n} meetings", { n: meetings.length })) : past ? "" : t("No meetings")}</span>
+          <DayRangeToggle mode={mode} />
+        </span>
       </div>
       <div className="relative h-[30px] rounded-[10px] bg-arc-track">
         {focus.map((f, i) => (

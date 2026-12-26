@@ -62,9 +62,10 @@ export function MedsCard({ groups, suppGroups, done, total, ownerId, date }: { g
     : time ? <span className="text-[12px] text-fg-muted">{t("at {time}", { time })}</span> : null;
 
   return (
-    <section aria-label={t("Medicines today")} className="space-y-3 rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
+    // Tucked up into the sky like the first card under it; a shadow so it reads as a card over the hills.
+    <section aria-label={t("Medicines today")} className="relative z-10 -mt-12 space-y-3 rounded-[22px] bg-surface p-4 shadow-[0_6px_20px_rgba(60,40,20,.10),0_0_0_1px_var(--border)]">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-semibold">{t("Medicines")} <span className="text-[13px] font-normal text-fg-muted">· {t("{n} of {total} done", { n: Math.min(doneNow, total), total })}</span></h2>
+        <h2 className="font-semibold">{groups.length && suppGroups.length ? t("Medicines & supplements") : groups.length ? t("Medicines") : t("Supplements")} <span className="text-[13px] font-normal text-fg-muted">· {t("{n} of {total} done", { n: Math.min(doneNow, total), total })}</span></h2>
         <Link href="/medicines" className="text-[13px] font-medium text-accent">{t("All")} →</Link>
       </div>
 

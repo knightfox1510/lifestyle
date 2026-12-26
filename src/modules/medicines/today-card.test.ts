@@ -20,5 +20,7 @@ describe("today's medicines card", () => {
     const c = buildMedsCard([], [s("D3", "morning", "08:00"), s("B12", "morning", "08:00", true), s("Magnesium", "bedtime", "22:00"), s("Iron", "with_meal", "13:30", true)], "09:30");
     expect(c.suppGroups.map((g) => [g.timing, g.state])).toEqual([["morning", "late"], ["bedtime", "later"], ["with_meal", "done"]]);
     expect([c.done, c.total]).toEqual([2, 4]);
+    // A late supplement counts as late on the tile too.
+    expect(c.lateAll).toEqual([{ name: "D3", time: "08:00" }]);
   });
 });
