@@ -39,13 +39,14 @@ export default async function MeHub() {
           ...(session.members.length > 1 ? [{ href: "/us", name: t("Our week together"), hint: t("Both of you side by side: days closed, workouts, shows") }] : []),
           { href: "/assistant", name: t("Ask AI"), hint: t("Suggestions that use your health data") },
           ...(isAdmin(session.email) ? [{ href: "/admin", name: t("Admin"), hint: t("Users, usage, announcements and Plus") }] : []),
-          { href: "/settings", name: t("Settings"), hint: t("Language, Home view, profile") },
+          { href: "/settings", name: t("Settings"), hint: t("Reminders, alarms, family, AI, privacy") },
           { href: "/help", name: t("Help & feedback"), hint: t("Quick answers, or tell us anything") },
           { href: "/settings/notifications", name: t("Notifications"), hint: t("Reminders, water, close your day") },
           { href: "/settings/features", name: t("My features"), hint: t("Hide what you don't use") },
           { href: "/settings/sharing", name: t("Sharing"), hint: t("What your partner can see") },
           { href: "/settings/household", name: t("Household"), hint: t("Members, invites, features on/off") },
           { href: "/customize", name: t("Home widgets"), hint: t("Extra cards under your day") },
+          { href: "/digest", name: t("Weekly summary"), hint: t("AI recap of your week, every Sunday evening.") },
         ]}
       />
       <SignOutButton />

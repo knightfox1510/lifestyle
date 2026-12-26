@@ -260,13 +260,13 @@ test("today: a festival sky can be previewed and turned off", async ({ page }) =
   await expect(page.getByText("Happy Diwali")).toBeVisible();
   await page.goto("/?sky=christmas");
   await expect(page.getByText("Merry Christmas")).toBeVisible();
-  await page.goto("/settings");
+  await page.goto("/settings/look");
   await expect(page.getByText("Festival skies")).toBeVisible();
 });
 
 // A look saved on the account follows you to another device; a device can keep its own.
 test("looks: an account look reaches a new device, a device look stays on that device", async ({ page, browser }) => {
-  await page.goto("/settings");
+  await page.goto("/settings/look");
   await page.getByRole("radio", { name: "All my devices" }).click();
   await page.getByRole("radio", { name: /^Books/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-look", "books");
@@ -276,7 +276,7 @@ test("looks: an account look reaches a new device, a device look stays on that d
     await other.clearCookies({ name: "hearth_look_acct" });
     const p2 = await other.newPage();
     try {
-      await p2.goto("/settings");
+      await p2.goto("/settings/look");
       await expect(p2.locator("html")).toHaveAttribute("data-look", "books", { timeout: 5000 });
     } finally {
       await other.close();

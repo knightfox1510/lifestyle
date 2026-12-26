@@ -397,3 +397,15 @@ test("settings: hand my alarms to someone", async ({ page }) => {
   await expect(card.getByRole("heading", { name: "Hand my alarms to someone" })).toBeVisible();
   await expect(card.getByText(/edit access to your Medicines|Hand to/).first()).toBeVisible();
 });
+
+// Settings home: short groups, and "Find a setting" jumps to where a setting lives.
+test("settings: find a setting by an everyday word", async ({ page }) => {
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Reminders & alarms" })).toBeVisible();
+  await page.getByLabel("Find a setting").fill("dark");
+  await page.getByRole("list", { name: "Settings found" }).getByRole("link", { name: /Light or dark/ }).click();
+  await expect(page).toHaveURL(/\/settings\/look$/);
+  await expect(page.getByText("Festival skies")).toBeVisible();
+  await page.getByRole("link", { name: "Settings", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/settings$/);
+});
