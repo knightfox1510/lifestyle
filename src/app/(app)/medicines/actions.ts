@@ -26,6 +26,7 @@ const medicineSchema = z
     dose_unit: z.string().trim().min(1).max(20),
     instructions: optText(300),
     times: z.array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Times must be HH:MM")).max(8),
+    weekend_times: z.array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Times must be HH:MM")).max(8),
     days_of_week: z.array(z.coerce.number().int().min(0).max(6)).max(7),
     repeat_every_days: z.preprocess(blankToNull, z.coerce.number().int().min(2).max(365).nullable()),
     start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a start date"),
@@ -64,6 +65,7 @@ export async function saveMedicine(_: ActionResult | null, form: FormData): Prom
   const parsed = medicineSchema.safeParse({
     ...Object.fromEntries(form),
     times: form.getAll("times").map(String).filter(Boolean),
+    weekend_times: form.get("weekend_on") === "on" ? form.getAll("weekend_times").map(String).filter(Boolean) : [],
     days_of_week: form.getAll("days_of_week").map(String),
     include_in_ai: form.get("include_in_ai") === "on",
     dose_steps_repeat: form.get("dose_steps_repeat") !== "stay",
@@ -80,12 +82,15 @@ export async function saveMedicine(_: ActionResult | null, form: FormData): Prom
   const row = {
     ...values,
     times: [...new Set(values.times)].sort(),
+    // Weekend times only for a scheduled medicine, and only when they differ from the weekday ones.
+    weekend_times: values.times.length && values.weekend_times.length && [...new Set(values.weekend_times)].sort().join() !== [...new Set(values.times)].sort().join() ? [...new Set(values.weekend_times)].sort() : null,
     days_of_week: days_of_week.length === 0 || days_of_week.length === 7 ? null : [...new Set(days_of_week)].sort(),
   };
 
   // Databases without the composition/nutrients columns yet still save the rest.
-  const { ingredients, nutrients, repeat_every_days, dose_steps, dose_steps_repeat, ...basic } = row;
+  const { ingredients, nutrients, repeat_every_days, dose_steps, dose_steps_repeat, weekend_times, ...basic } = row;
   void dose_steps_repeat;
+  void weekend_times;
   let note = "";
   try {
     const session = await requireWrite(MODULE, ownerId);

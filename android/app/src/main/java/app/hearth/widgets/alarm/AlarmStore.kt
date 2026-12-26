@@ -10,7 +10,7 @@ object AlarmStore {
 
     @Synchronized fun alarms(ctx: Context): List<Alarm> = p(ctx).getString("alarms", null)?.let { runCatching { AlarmJson.parse(JSONObject(it)) }.getOrNull() } ?: emptyList()
     @Synchronized fun saveAlarms(ctx: Context, list: List<Alarm>) = p(ctx).edit { putString("alarms", AlarmJson.toJson(list).toString()) }
-    fun find(ctx: Context, id: String) = alarms(ctx).firstOrNull { it.id == id }
+    fun find(ctx: Context, id: String) = if (id.startsWith("wake:")) Wake.alarm(ctx, id.removePrefix("wake:")) else alarms(ctx).firstOrNull { it.id == id }
 
     /** The app language (en, hi, mr), for reading alarms aloud. */
     fun lang(ctx: Context): String = p(ctx).getString("lang", "en") ?: "en"
@@ -24,9 +24,12 @@ object AlarmStore {
             rings = s.getInt("rings", 3),
             snoozeMinutes = s.getInt("snooze", 10),
             readAloud = s.getBoolean("speak", true),
+            wakeOn = s.getBoolean("wake", false),
+            wakeWeekday = s.getString("wake_wd", "07:00") ?: "07:00",
+            wakeWeekend = s.getString("wake_we", "08:30") ?: "08:30",
         )
     }
-    fun saveSettings(ctx: Context, v: AlarmSettings) = p(ctx).edit { putBoolean("on", v.on).putStringSet("kinds", v.kinds).putInt("rings", v.rings).putInt("snooze", v.snoozeMinutes).putBoolean("speak", v.readAloud) }
+    fun saveSettings(ctx: Context, v: AlarmSettings) = p(ctx).edit { putBoolean("on", v.on).putStringSet("kinds", v.kinds).putInt("rings", v.rings).putInt("snooze", v.snoozeMinutes).putBoolean("speak", v.readAloud).putBoolean("wake", v.wakeOn).putString("wake_wd", v.wakeWeekday).putString("wake_we", v.wakeWeekend) }
 
     /** Ids set with AlarmManager, so they can be cancelled when the plan changes. */
     fun scheduledIds(ctx: Context): Set<String> = p(ctx).getStringSet("scheduled", emptySet())!!.toSet()

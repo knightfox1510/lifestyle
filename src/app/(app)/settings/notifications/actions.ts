@@ -6,6 +6,7 @@ import { getSession } from "@/lib/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notifyUser, pushConfigured } from "@/lib/push";
 import type { ActionResult } from "@/lib/types";
+import { addDays, todayIn } from "@/lib/dates";
 
 const subSchema = z.object({
   endpoint: z.url().max(1000),
@@ -127,4 +128,25 @@ export async function setWaterTarget(ml: number): Promise<ActionResult> {
   if (error) return { error: "Couldn't save." };
   revalidatePath("/", "layout");
   return { ok: true, message: `Water target: ${(v.data / 1000).toLocaleString("en-IN")} L a day.` };
+}
+
+/**
+ * Carer hand-over: my medicine alarms also ring on this family member's Android phone until `until`. They must be
+ * in my household and have write access to my Medicines (so Taken logs it for me). `to` null stops it.
+ */
+export async function setAlarmHandover(to: string | null, until: string | null): Promise<ActionResult> {
+  const session = await getSession();
+  const today = todayIn(session.profile.timezone);
+  if (to) {
+    if (!z.uuid().safeParse(to).success || !until || !/^\d{4}-\d{2}-\d{2}$/.test(until)) return { error: "Pick who and until when." };
+    if (until < today) return { error: "Pick today or a later date." };
+    if (until > addDays(today, 60)) return { error: "Up to 60 days at a time." };
+    const { data: share } = await session.supabase.from("module_shares").select("level").eq("owner_id", session.userId).eq("grantee_id", to).eq("module_key", "medicines").maybeSingle();
+    if (share?.level !== "write" || !session.members.some((m) => m.user_id === to)) return { error: "They need edit access to your Medicines first (Settings → Sharing)." };
+  }
+  const { error } = await session.supabase.from("notification_prefs").upsert({ user_id: session.userId, alarm_handover_to: to, alarm_handover_until: to ? until : null }, { onConflict: "user_id" });
+  if (error) return { error: "Run the latest database update in Supabase first." };
+  revalidatePath("/settings/notifications");
+  const who = session.members.find((m) => m.user_id === to)?.display_name;
+  return { ok: true, message: to ? `Your medicine alarms will also ring on ${who}'s phone until ${until}.` : "Hand-over stopped." };
 }

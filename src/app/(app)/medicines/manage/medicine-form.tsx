@@ -33,6 +33,8 @@ export function MedicineForm({
 }) {
   const [open, setOpen] = useState(Boolean(medicine));
   const [times, setTimes] = useState<string[]>(medicine?.times ?? ["08:00"]);
+  const [weekendOn, setWeekendOn] = useState(Boolean(medicine?.weekend_times?.length));
+  const [weekendTimes, setWeekendTimes] = useState<string[]>(medicine?.weekend_times?.length ? medicine.weekend_times : ["09:30"]);
   const [freq, setFreq] = useState<FrequencyValue>(() => {
     const r = { days_of_week: medicine?.days_of_week ?? null, repeat_every_days: medicine?.repeat_every_days ?? null };
     return { frequency: frequencyOf(r), days: r.days_of_week ?? [0, 1, 2, 3, 4, 5, 6], every: r.repeat_every_days ?? 14 };
@@ -58,6 +60,8 @@ export function MedicineForm({
   const clear = (keepMessage = false) => {
     if (!keepMessage) setShowMsg(false);
     setTimes(["08:00"]);
+    setWeekendOn(false);
+    setWeekendTimes(["09:30"]);
     setFreq({ frequency: "daily", days: [0, 1, 2, 3, 4, 5, 6], every: 14 });
     setName("");
     setStrength("");
@@ -93,6 +97,10 @@ export function MedicineForm({
         <input type="hidden" name="id" value={medicine?.id ?? ""} />
         {times.map((t, i) => (
           <input key={i} type="hidden" name="times" value={t} />
+        ))}
+        {weekendOn ? <input type="hidden" name="weekend_on" value="on" /> : null}
+        {weekendTimes.map((t, i) => (
+          <input key={`w${i}`} type="hidden" name="weekend_times" value={t} />
         ))}
         <input type="hidden" name="repeat_every_days" value={cols.repeat_every_days ?? ""} />
         {days.map((d) => (
@@ -193,6 +201,22 @@ export function MedicineForm({
             {times.length === 0 ? <span className="text-xs text-fg-muted">Taken as needed (no schedule)</span> : null}
           </div>
           {times.length ? <FrequencyPicker value={freq} onChange={setFreq} startLabel="the start date below" /> : null}
+          {times.length ? (
+            <div className="space-y-2">
+              <Checkbox checked={weekendOn} onChange={(e) => setWeekendOn(e.target.checked)} label="Different times at weekends" hint="Saturday and Sunday, e.g. a later morning dose" />
+              {weekendOn ? (
+                <div className="flex flex-wrap items-center gap-2 pl-7">
+                  {weekendTimes.map((t, i) => (
+                    <span key={i} className="flex items-center gap-1">
+                      <Input type="time" value={t} aria-label={`Weekend time ${i + 1}`} className="w-32" onChange={(e) => setWeekendTimes(weekendTimes.map((x, j) => (j === i ? e.target.value : x)))} />
+                      {weekendTimes.length > 1 ? <button type="button" aria-label="Remove weekend time" className="px-1 text-fg-muted hover:text-danger" onClick={() => setWeekendTimes(weekendTimes.filter((_, j) => j !== i))}>×</button> : null}
+                    </span>
+                  ))}
+                  {weekendTimes.length < 8 ? <Button type="button" size="sm" variant="ghost" onClick={() => setWeekendTimes([...weekendTimes, "21:00"])}>+ time</Button> : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">

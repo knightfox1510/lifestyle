@@ -9,7 +9,7 @@ import { refillInfo } from "@/modules/medicines/logic";
 import { retestsDue } from "@/modules/medical/labs";
 import { notifyUser, type PushMessage } from "@/lib/push";
 import { addDays, dayOfWeek, localDate, localTime, startOfLocalDayIso } from "@/lib/dates";
-import { doseLabel, isScheduledOn } from "@/modules/medicines/logic";
+import { doseLabel, isScheduledOn, timesOn } from "@/modules/medicines/logic";
 import { doseChangeTomorrow } from "@/modules/medicines/cycle";
 import { testReminder, type PlannedTest } from "@/modules/medical/planned";
 import { TIMING_LABEL, supplementRepeat, timingTimes } from "@/modules/supplements/meta";
@@ -129,14 +129,14 @@ async function remindUser(
       admin.from("medicine_doses").select("medicine_id, scheduled_time").eq("owner_id", profile.id).eq("scheduled_date", today),
     ]);
     const due = ((meds ?? []) as Medicine[]).flatMap((m) =>
-      isScheduledOn(m, today) ? m.times.filter((t) => inWindow(time, toMinutes(t)) && !(doses ?? []).some((d: { medicine_id: string; scheduled_time: string | null }) => d.medicine_id === m.id && d.scheduled_time === t)).map((t) => ({ m, t })) : [],
+      isScheduledOn(m, today) ? timesOn(m, today).filter((t) => inWindow(time, toMinutes(t)) && !(doses ?? []).some((d: { medicine_id: string; scheduled_time: string | null }) => d.medicine_id === m.id && d.scheduled_time === t)).map((t) => ({ m, t })) : [],
     );
     for (const { m, t } of due.filter(({ m, t }) => !skippedToday.has(skipKey.dose(m.id, t)))) {
       await send("medicine", `med:${m.id}:${today}:${t}`, `💊 ${tr("Time for {name}", { name: m.name })}`, `${doseLabel(m, today)}${m.instructions ? ` · ${m.instructions}` : ""} (${t})`, "/medicines", { actions: [{ action: "dose-taken", title: tr("Taken") }], data: { medicineId: m.id, time: t, date: today } });
     }
     // One follow-up 30 minutes later if it still isn't logged.
     const late = ((meds ?? []) as Medicine[]).flatMap((m) =>
-      isScheduledOn(m, today) ? m.times.filter((t) => inWindow(time, toMinutes(t) + 30) && !(doses ?? []).some((d: { medicine_id: string; scheduled_time: string | null }) => d.medicine_id === m.id && d.scheduled_time === t)).map((t) => ({ m, t })) : [],
+      isScheduledOn(m, today) ? timesOn(m, today).filter((t) => inWindow(time, toMinutes(t) + 30) && !(doses ?? []).some((d: { medicine_id: string; scheduled_time: string | null }) => d.medicine_id === m.id && d.scheduled_time === t)).map((t) => ({ m, t })) : [],
     );
     for (const { m, t } of late.filter(({ m, t }) => !skippedToday.has(skipKey.dose(m.id, t)))) {
       await send("medicine", `medlate:${m.id}:${today}:${t}`, `⏰ ${tr("Still to take: {name}", { name: m.name })}`, tr("It was due at {time}. Tap to log it.", { time: t }), "/medicines", { actions: [{ action: "dose-taken", title: tr("Taken") }], data: { medicineId: m.id, time: t, date: today } });

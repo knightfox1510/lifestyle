@@ -53,7 +53,7 @@ export async function buildTrackingContext(session: AppSession, subjectId: strin
       "Current medicines (tracked):",
       ...medList.map(
         (m) =>
-          `- ${m.name}${m.strength ? ` ${m.strength}` : ""}${m.ingredients ? ` [${m.ingredients}]` : ""}: ${m.dose_steps && m.dose_steps.length >= 2 ? `${describeCycle(m.dose_steps, m.dose_unit, m.dose_steps_repeat !== false)} from ${m.start_date} (today ${doseLabel(m, today)})` : doseLabel(m)} ${m.times.length ? `at ${m.times.join(", ")}` : "as needed"}${m.reason ? `, for ${m.reason}` : ""}${m.instructions ? ` (${m.instructions})` : ""}`,
+          `- ${m.name}${m.strength ? ` ${m.strength}` : ""}${m.ingredients ? ` [${m.ingredients}]` : ""}: ${m.dose_steps && m.dose_steps.length >= 2 ? `${describeCycle(m.dose_steps, m.dose_unit, m.dose_steps_repeat !== false)} from ${m.start_date} (today ${doseLabel(m, today)})` : doseLabel(m)} ${m.times.length ? `at ${m.times.join(", ")}${m.weekend_times?.length ? ` (weekends ${m.weekend_times.join(", ")})` : ""}` : "as needed"}${m.reason ? `, for ${m.reason}` : ""}${m.instructions ? ` (${m.instructions})` : ""}`,
       ),
     );
     if (adh.pct !== null) lines.push(`Medicine adherence last 2 weeks: ${adh.pct}%.`);

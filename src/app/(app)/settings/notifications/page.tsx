@@ -1,7 +1,8 @@
 import { getSession } from "@/lib/session";
 import { Card, PageHeader, buttonClass } from "@/components/ui";
 import type { NotificationPrefs } from "@/lib/types";
-import { localTime } from "@/lib/dates";
+import { addDays, localTime, todayIn } from "@/lib/dates";
+import { AlarmHandover } from "./handover";
 import { PushToggle, PrefsForm } from "./client";
 import { removeDevice } from "./actions";
 import { ActionForm } from "@/components/action-form";
@@ -10,12 +11,17 @@ export const metadata = { title: "Notifications" };
 
 export default async function NotificationsPage() {
   const session = await getSession();
-  const [{ data: prefs }, { data: devices }, { data: log }, { data: goal }] = await Promise.all([
+  const [{ data: prefs }, { data: devices }, { data: log }, { data: goal }, { data: grants }] = await Promise.all([
     session.supabase.from("notification_prefs").select("*").eq("user_id", session.userId).maybeSingle(),
     session.supabase.from("push_subscriptions").select("id, user_agent, created_at, last_success_at").eq("user_id", session.userId).order("created_at"),
     session.supabase.from("notification_log").select("title, body, sent_at, kind").eq("user_id", session.userId).order("sent_at", { ascending: false }).limit(15),
     session.supabase.from("nutrition_goals").select("water_ml").eq("owner_id", session.userId).maybeSingle(),
+    session.supabase.from("module_shares").select("grantee_id").eq("owner_id", session.userId).eq("module_key", "medicines").eq("level", "write"),
   ]);
+  // Who can take over my alarms: household members with edit access to my Medicines.
+  const carers = session.members.filter((m) => m.user_id !== session.userId && ((grants ?? []) as { grantee_id: string }[]).some((g) => g.grantee_id === m.user_id)).map((m) => ({ id: m.user_id, name: m.display_name }));
+  const hp = prefs as { alarm_handover_to?: string | null; alarm_handover_until?: string | null } | null;
+  const today = todayIn(session.profile.timezone);
   const tz = session.profile.timezone;
 
   return (
@@ -45,6 +51,14 @@ export default async function NotificationsPage() {
         <Card>
           <PrefsForm prefs={prefs as NotificationPrefs | null} waterGoal={(goal as { water_ml: number | null } | null)?.water_ml ?? null} />
         </Card>
+
+        {session.isModuleEnabled("medicines") ? (
+          <Card className="space-y-2" id="handover">
+            <h2 className="font-semibold">Hand my alarms to someone</h2>
+            <p className="text-sm text-fg-muted">Unwell or travelling? Your medicine alarms also ring on a family member&apos;s phone until a date, and they can mark doses taken for you.</p>
+            <AlarmHandover carers={carers} current={hp?.alarm_handover_to ?? null} until={hp?.alarm_handover_until ?? null} today={today} maxDate={addDays(today, 60)} />
+          </Card>
+        ) : null}
 
         {log?.length ? (
           <Card>
