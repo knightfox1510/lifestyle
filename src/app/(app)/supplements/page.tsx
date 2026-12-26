@@ -10,7 +10,7 @@ import type { Supplement, SupplementLog } from "@/lib/types";
 import { TIMING_LABEL } from "@/modules/supplements/meta";
 import { SupplementChecklist } from "./checklist";
 import { AddSupplementForm } from "./add-form";
-import { deleteSupplement, setSupplementActive, setSupplementAi, updateSupplement } from "./actions";
+import { deleteSupplement, setSupplementActive, setSupplementAi, setSupplementAlarm, updateSupplement } from "./actions";
 import { SupplementDayCell } from "./day-cell";
 import { EditRecord } from "@/components/edit-record";
 import { SUPPLEMENT_TIMINGS } from "@/lib/types";
@@ -87,6 +87,9 @@ export default async function SupplementsPage() {
                 <ItemMenu label={s.name}>
                   <ActionForm action={setSupplementActive.bind(null, s.id, ownerId, !s.active)}>
                     <button>{s.active ? t("Pause") : t("Resume")}</button>
+                  </ActionForm>
+                  <ActionForm action={setSupplementAlarm.bind(null, s.id, ownerId, s.ring_alarm === false)}>
+                    <button>{s.ring_alarm === false ? t("Ring as a phone alarm") : t("Don't ring as a phone alarm")}</button>
                   </ActionForm>
                   <ActionForm action={setSupplementAi.bind(null, s.id, ownerId, !s.include_in_ai)}>
                     <button>{s.include_in_ai ? t("Hide from AI") : t("Use in AI")}</button>

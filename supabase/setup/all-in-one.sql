@@ -4643,3 +4643,11 @@ alter table public.medicines add column if not exists weekend_times text[]
 -- (one they share Medicines with, with write access, so Taken logs it for them). Until a date, then it stops.
 alter table public.notification_prefs add column if not exists alarm_handover_to uuid references auth.users (id) on delete set null;
 alter table public.notification_prefs add column if not exists alarm_handover_until date;
+
+-- ============================================================
+-- 20270120000001_supplement_alarm.sql
+-- ============================================================
+
+-- Supplements can ring as alarms on Android (when the phone has "Supplements" ticked). On by default for each
+-- supplement; turn one off from its ⋯ menu.
+alter table public.supplements add column if not exists ring_alarm boolean not null default true;

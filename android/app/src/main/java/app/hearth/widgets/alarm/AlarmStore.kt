@@ -10,7 +10,7 @@ object AlarmStore {
 
     @Synchronized fun alarms(ctx: Context): List<Alarm> = p(ctx).getString("alarms", null)?.let { runCatching { AlarmJson.parse(JSONObject(it)) }.getOrNull() } ?: emptyList()
     @Synchronized fun saveAlarms(ctx: Context, list: List<Alarm>) = p(ctx).edit { putString("alarms", AlarmJson.toJson(list).toString()) }
-    fun find(ctx: Context, id: String) = if (id.startsWith("wake:")) Wake.alarm(ctx, id.removePrefix("wake:")) else alarms(ctx).firstOrNull { it.id == id }
+    fun find(ctx: Context, id: String) = if (id.startsWith("wake:")) Wake.alarm(ctx, id.removePrefix("wake:")) else settings(ctx).forPhone(alarms(ctx)).firstOrNull { it.id == id }
 
     /** The app language (en, hi, mr), for reading alarms aloud. */
     fun lang(ctx: Context): String = p(ctx).getString("lang", "en") ?: "en"

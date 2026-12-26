@@ -521,6 +521,14 @@ test("supplements: add two, take the morning stack at once, delete them", async 
   const morning = page.locator("div").filter({ has: page.getByText(/^Morning/) }).filter({ has: page.getByRole("button", { name: /^Take all/ }) }).last();
   await morning.getByRole("button", { name: /^Take all/ }).click();
   for (const name of names) await expect(page.getByRole("button", { name: new RegExp(name) }).first()).toHaveAttribute("aria-pressed", "true");
+  // Each supplement can be kept off the phone's alarms.
+  await page.getByRole("button", { name: `Actions for ${names[0]}` }).click();
+  await page.getByRole("button", { name: "Don't ring as a phone alarm" }).click();
+  await expectToast(page, /Won't ring as an alarm/);
+  await page.getByRole("button", { name: `Actions for ${names[0]}` }).click();
+  await expect(page.getByRole("button", { name: "Ring as a phone alarm" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.reload();
   for (const name of names) {
     await page.getByRole("button", { name: `Actions for ${name}` }).click();
     await page.getByRole("button", { name: `Delete ${name}` }).click();

@@ -1,8 +1,10 @@
-import { addDays, localTime, todayIn, zonedIso } from "@/lib/dates";
+import { addDays, localDate, localTime, todayIn, zonedIso } from "@/lib/dates";
 import { json, widgetRoute, type WidgetCtx } from "@/lib/widget/auth";
 import { enabledModules } from "@/lib/widget/summary";
 import { planAlarms } from "@/modules/alarms/plan";
-import type { FitnessClass, Medicine, MedicineDose } from "@/lib/types";
+import type { FitnessClass, Medicine, MedicineDose, Supplement } from "@/lib/types";
+import { isDueOn } from "@/modules/schedule";
+import { supplementRepeat, timingTimes } from "@/modules/supplements/meta";
 import { isLang, makeT, type T } from "@/lib/i18n/core";
 import type { PlannedTest } from "@/modules/medical/planned";
 
@@ -18,13 +20,21 @@ export const GET = widgetRoute(async (ctx) => {
   if (!enabled) return json({ error: "You're no longer in this household" }, 403);
   const today = todayIn(ctx.tz);
   const none = Promise.resolve({ data: [] as unknown[] });
-  const [meds, doses, tests, classes, profile] = await Promise.all([
+  const [meds, doses, tests, classes, profile, supps, suppLogs] = await Promise.all([
     enabled.has("medicines") ? ctx.db.from("medicines").select("*").eq("owner_id", ctx.userId).eq("active", true) : none,
     enabled.has("medicines") ? ctx.db.from("medicine_doses").select("medicine_id, scheduled_date, scheduled_time").eq("owner_id", ctx.userId).gte("scheduled_date", today).lte("scheduled_date", addDays(today, 1)) : none,
     enabled.has("medical_records") ? ctx.db.from("planned_tests").select("*").eq("owner_id", ctx.userId).gte("due_on", today).lte("due_on", addDays(today, 2)) : none,
     enabled.has("fitness") ? ctx.db.from("fitness_classes").select("*").eq("owner_id", ctx.userId).eq("active", true) : none,
-    ctx.db.from("profiles").select("language").eq("id", ctx.userId).maybeSingle(),
+    ctx.db.from("profiles").select("language, supplement_times").eq("id", ctx.userId).maybeSingle(),
+    enabled.has("supplements") ? ctx.db.from("supplements").select("*").eq("owner_id", ctx.userId).eq("active", true) : none,
+    enabled.has("supplements") ? ctx.db.from("supplement_logs").select("supplement_id, log_date").eq("owner_id", ctx.userId).gte("log_date", today) : none,
   ]);
+  // Supplements that ring: their timing's clock time, and the days (today, tomorrow) they're due.
+  const sTimes = timingTimes((profile.data as { supplement_times?: Record<string, string> | null } | null)?.supplement_times ?? null);
+  const supplements = ((supps.data ?? []) as (Supplement & { created_at: string })[])
+    .filter((x) => x.ring_alarm !== false && sTimes[x.timing])
+    .map((x) => ({ id: x.id, name: x.name, dose: x.dose, time: sTimes[x.timing]!, dueOn: [today, addDays(today, 1)].filter((d) => isDueOn(supplementRepeat(x, (iso) => localDate(iso, ctx.tz)), d)), pill_shape: (x as { pill_shape?: string | null }).pill_shape, pill_color: (x as { pill_color?: string | null }).pill_color, stock_count: x.stock_count }));
+  const suppTaken = new Set(((suppLogs.data ?? []) as { supplement_id: string; log_date: string }[]).map((l) => `${l.supplement_id}|${l.log_date}`));
   const lang = (profile.data as { language?: string } | null)?.language;
   const alarms = planAlarms({
     today,
@@ -33,6 +43,8 @@ export const GET = widgetRoute(async (ctx) => {
     doses: (doses.data ?? []) as Pick<MedicineDose, "medicine_id" | "scheduled_date" | "scheduled_time">[],
     tests: (tests.data ?? []) as PlannedTest[],
     classes: (classes.data ?? []) as FitnessClass[],
+    supplements,
+    suppTaken,
     privacy: ctx.privacy,
     tr: makeT(isLang(lang) ? lang : "en"),
   }).map((a) => ({ ...a, at: Date.parse(zonedIso(a.date, a.time, ctx.tz)) }));

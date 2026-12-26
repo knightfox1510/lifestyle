@@ -105,7 +105,7 @@ object Ringer {
             .setTimeoutAfter(3 * 60_000L)
         // Only the ringing one opens the full-screen alarm; the quiet copy must not open it again.
         if (channel == CHANNEL) b.setFullScreenIntent(full, true)
-        if (a.isDose) b.addAction(action("TAKEN", "Taken")).addAction(action("SNOOZE", "Snooze")).addAction(action("SKIP", "Skip"))
+        if (a.isDose) { b.addAction(action("TAKEN", "Taken")).addAction(action("SNOOZE", "Snooze")); if (a.items.any { !it.supp }) b.addAction(action("SKIP", "Skip")) }
         else b.addAction(action("DISMISS", "OK")).addAction(action("SNOOZE", "Snooze"))
         return b
     }

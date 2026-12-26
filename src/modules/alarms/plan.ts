@@ -15,7 +15,7 @@ import { fill, type T } from "@/lib/i18n/meta";
 
 const english: T = (text, vars) => fill(text, vars);
 
-export type AlarmKind = "dose" | "dose_change" | "fast" | "leave" | "class";
+export type AlarmKind = "dose" | "supp" | "dose_change" | "fast" | "leave" | "class";
 export type AlarmItem = {
   medicineId: string; time: string; date: string; label: string; dose: string; note: string | null;
   /** How it looks (the pill drawing on the alarm): shape name and colour hex. */
@@ -26,6 +26,8 @@ export type AlarmItem = {
   last: boolean;
   /** Set on a carer's phone: whose dose it is (Taken logs it for them). */
   ownerId?: string;
+  /** A supplement (medicineId is then the supplement's id): Taken ticks it, Skip leaves it. */
+  supp?: boolean;
 };
 /** `speak`: what the alarm reads aloud, in the person's language (names left out on a private phone). */
 export type PlannedAlarm = { id: string; kind: AlarmKind; date: string; time: string; title: string; body: string; items: AlarmItem[]; speak: string };
@@ -45,6 +47,9 @@ export function planAlarms(o: {
   doses: Pick<MedicineDose, "medicine_id" | "scheduled_date" | "scheduled_time">[];
   tests: PlannedTest[];
   classes?: FitnessClass[];
+  /** Supplements due on each day with the clock time of their timing, and which are already ticked ("id|date"). */
+  supplements?: { id: string; name: string; dose: string | null; time: string; dueOn: string[]; pill_shape?: string | null; pill_color?: string | null; stock_count?: number | null }[];
+  suppTaken?: Set<string>;
   /** "private": no medicine names or test titles on the lock screen. */
   privacy: "private" | "full";
   days?: number;
@@ -95,6 +100,27 @@ export function planAlarms(o: {
         time,
         title: items.length === 1 ? items[0].label : tr("{n} medicines", { n: items.length }),
         body: items.length === 1 ? items[0].dose : items.map((i) => `${i.label} · ${i.dose}`).join("\n"),
+        items: items.sort((a, b) => a.label.localeCompare(b.label)),
+      });
+    }
+
+    // Supplements: one alarm per time (its own kind, so a phone can leave them out). The phone joins it with a
+    // medicine alarm at the same minute, so the two never ring separately.
+    const suppByTime = new Map<string, AlarmItem[]>();
+    for (const x of o.supplements ?? []) {
+      if (!x.dueOn.includes(date) || !future(date, x.time) || o.suppTaken?.has(`${x.id}|${date}`)) continue;
+      suppByTime.set(x.time, [...(suppByTime.get(x.time) ?? []), {
+        medicineId: x.id, time: x.time, date, supp: true,
+        label: full ? x.name : tr("Supplement"), dose: x.dose ?? "", note: null,
+        shape: isShape(x.pill_shape) ? x.pill_shape : "round", color: PILL_HEX[isColor(x.pill_color) ? x.pill_color : "white"],
+        stock: x.stock_count == null ? null : Number(x.stock_count), low: x.stock_count != null && Number(x.stock_count) <= 3, last: false,
+      }]);
+    }
+    for (const [time, items] of [...suppByTime.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      out.push({
+        id: `supp:${date}:${time}`, kind: "supp", date, time,
+        title: items.length === 1 ? items[0].label : tr("{n} supplements", { n: items.length }),
+        body: items.map((i) => [i.label, i.dose].filter(Boolean).join(" · ")).join("\n"),
         items: items.sort((a, b) => a.label.localeCompare(b.label)),
       });
     }
@@ -152,6 +178,7 @@ export function planAlarms(o: {
 
 /** What the alarm says aloud: short, natural, in the person's language. */
 function speakText(a: Omit<PlannedAlarm, "speak">, tr: T, full: boolean): string {
+  if (a.kind === "supp") return full && a.items.length <= 3 ? `${tr("Time for your supplements")}: ${a.items.map((i) => i.label).join(", ")}.` : `${tr("Time for your supplements")}.`;
   if (a.kind !== "dose") return `${a.title}. ${a.body}`.replace(/\s+/g, " ").trim();
   // A private phone says no names out loud either.
   if (!full) return `${tr("Time for your medicine")}.`;
