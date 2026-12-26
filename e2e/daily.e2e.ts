@@ -443,3 +443,23 @@ test("settings: health targets are linked from Settings, and Settings paths are 
   await page.locator("#ai").getByRole("link", { name: "Settings → Sharing" }).click();
   await expect(page).toHaveURL(/\/settings\/sharing$/);
 });
+
+// Today's medicines card: near the top, with the amount, and one tap to take a dose.
+test("today: the medicines card shows a dose with its amount and takes it in one tap", async ({ page }) => {
+  const name = `E2E card ${Date.now()}`;
+  await page.goto("/medicines/manage");
+  await page.getByText("+ Add a medicine or course").click();
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Dose time 1").fill("00:01");
+  await page.getByRole("button", { name: "Add medicine" }).click();
+  await expectToast(page, /./);
+  await page.goto("/");
+  const card = page.getByRole("region", { name: "Medicines today" });
+  await expect(card).toBeVisible();
+  const row = card.locator("li").filter({ hasText: name });
+  await expect(row.getByText("1 tablet")).toBeVisible();
+  await row.getByRole("button", { name: `Take ${name}` }).click();
+  await expectToast(page, new RegExp(`${name} taken`));
+  // Taken: once its time is all done, the time folds into the "✓" line and the row leaves the open list.
+  await expect(row.getByRole("button", { name: `Take ${name}` })).toHaveCount(0);
+});
