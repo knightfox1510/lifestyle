@@ -43,5 +43,10 @@ drop trigger if exists medicines_drop_watches on public.medicines;
 create trigger medicines_drop_watches after delete on public.medicines for each row execute function public.drop_family_watches();
 drop trigger if exists supplements_drop_watches on public.supplements;
 create trigger supplements_drop_watches after delete on public.supplements for each row execute function public.drop_family_watches();
-drop trigger if exists planned_tests_drop_watches on public.planned_tests;
-create trigger planned_tests_drop_watches after delete on public.planned_tests for each row execute function public.drop_family_watches();
+-- (Planned tests may not exist yet on a database brought up to date with the update file.)
+do $$ begin
+  if to_regclass('public.planned_tests') is not null then
+    drop trigger if exists planned_tests_drop_watches on public.planned_tests;
+    create trigger planned_tests_drop_watches after delete on public.planned_tests for each row execute function public.drop_family_watches();
+  end if;
+end $$;
