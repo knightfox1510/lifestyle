@@ -48,6 +48,7 @@ import { TodaySky } from "@/components/today/sky";
 import { MoreCards } from "@/components/today/more-cards";
 import { FESTIVE_COOKIE, festivalOn, isFestival } from "@/modules/today/festival";
 import { DayStrip } from "@/components/today/day-strip";
+import { DAY_RANGE_COOKIE, type DayRangeMode } from "@/modules/day-range";
 import { DayBlocks, blocksFor } from "@/components/today/blocks";
 import { SipButton } from "@/components/today/sip-button";
 import { loadMeetings, type MeetingsResult } from "@/lib/calendar/feed";
@@ -82,6 +83,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const past = viewDate < today;
   // Festival skies (on unless turned off in Settings). ?sky=diwali or ?sky=christmas previews one any day.
   const festiveOff = (await cookies()).get(FESTIVE_COOKIE)?.value === "off";
+  const dayRangeMode: DayRangeMode = (await cookies()).get(DAY_RANGE_COOKIE)?.value === "full" ? "full" : "day";
   const festival = isFestival(skyParam) ? skyParam : festiveOff ? null : festivalOn(viewDate);
   const now = past ? "23:59" : localTime(new Date(), tz);
   const locale = `${session.profile.language ?? "en"}-IN`;
@@ -271,6 +273,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         }
       />
       {medsCard && !closedToday ? <MedsCard groups={medsCard.groups} suppGroups={medsCard.suppGroups} done={medsCard.done} total={medsCard.total} ownerId={session.userId} date={today} /> : null}
+      {/* (The medicines card, when shown, is the one tucked into the sky; the timeline then sits below it.) */}
       {isSelf && (meetings.length || focusToday.length || day.events.length || cal.connected) ? (
         <DayStrip
           meetings={meetings.map((m) => ({ start: m.startDate < viewDate ? 0 : hhmmToMin(m.start), end: m.endDate > viewDate ? 1440 : hhmmToMin(m.end), title: m.title }))}
@@ -279,6 +282,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           now={past ? null : nowMin}
           past={past}
           t={t}
+          mode={dayRangeMode}
+          tuck={!(medsCard && !closedToday)}
         />
       ) : null}
       {/* Wide screens: your day on the left, what's next and the people on the right. */}
@@ -359,7 +364,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
               past,
               t,
               nextDose: [...day.dueDoses.map((d) => d.time), ...day.dueSupplements.map((x) => x.time ?? "")].filter((x) => x && x >= now).sort()[0] ?? null,
-              lateDose: medsCard && medsCard.late.length ? { name: medsCard.late[0].name, time: medsCard.late[0].time, count: medsCard.late.length } : null,
+              lateDose: medsCard && medsCard.lateAll.length ? { name: medsCard.lateAll[0].name, time: medsCard.lateAll[0].time, count: medsCard.lateAll.length } : null,
               nextMeal: (["breakfast", "lunch", "dinner"] as const).filter((m) => !day.mealsToday.includes(m)).map((m) => t(m === "breakfast" ? "Breakfast" : m === "lunch" ? "Lunch" : "Dinner").toLowerCase())[0] ?? null,
               focus: showYear ? { minutes: minutesOn(focusRows, today, tz), goal: yearNext?.goal.title ?? null } : null,
               free: cal.connected ? { minutes: freeMin, best: bestFree ? clockOf(bestFree.start) : null } : null,

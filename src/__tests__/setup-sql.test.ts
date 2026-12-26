@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildAllInOne } from "../../scripts/build-setup-sql.mjs";
 
@@ -14,6 +14,10 @@ describe("supabase/setup/update-existing-database.sql", () => {
     for (const thing of ["home_view", "close_day", "planner", "close_day_time", "partner_updates", "public.cheers", "public.milestones", "public.activity_days", "ai_model", "'other'", "public.accept_invite", "nutrients_source", "running_low", "pantry_item_id"]) {
       expect(update, thing).toContain(thing);
     }
+  });
+  it("includes every migration since the food list (add a new migration here too, under its file name)", () => {
+    const files = readdirSync(new URL("../../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql") && f >= "20270112000001");
+    for (const f of files) expect(update, f).toContain(`-- ${f}`);
   });
   it("only uses re-runnable statements", () => {
     expect(update).not.toMatch(/add column (?!if not exists)/i);

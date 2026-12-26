@@ -40,5 +40,10 @@ export function buildMedsCard(doses: CardDose[], supps: CardSupp[], now: string)
   const total = doses.length + supps.length;
   const done = doses.filter((d) => d.status).length + supps.filter((s) => s.taken).length;
   const late = groups.filter((g) => g.state === "late").flatMap((g) => g.doses.filter((d) => !d.status));
-  return { groups, suppGroups, total, done, late };
+  // Everything late, medicines first, for the tile: "2 late · Thyronorm 07:00".
+  const lateAll = [
+    ...late.map((d) => ({ name: d.name, time: d.time })),
+    ...suppGroups.filter((g) => g.state === "late").flatMap((g) => g.items.filter((i) => !i.taken).map((i) => ({ name: i.name, time: g.time ?? "" }))),
+  ];
+  return { groups, suppGroups, total, done, late, lateAll };
 }
