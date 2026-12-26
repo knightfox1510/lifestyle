@@ -36,3 +36,16 @@ export function supplementRepeat(x: { days_of_week?: number[] | null; repeat_eve
     start: x.schedule_start ?? (x.created_at ? (tzDate ? tzDate(x.created_at) : x.created_at.slice(0, 10)) : null),
   };
 }
+
+/**
+ * How long a supplement's stock lasts, counting one per dose on the days it's due (from `dueDays`, the next 60 days
+ * it's due). Null without a stock count. Goes on the refill list at ten days or less, like medicines.
+ */
+export function supplementRefill(stock: number | null, dueDays: string[], today: string, leadDays = 3) {
+  if (stock === null) return null;
+  const i = dueDays.findIndex((_, n) => n >= stock);
+  const daysLeft = i === -1 ? null : Math.max(0, Math.round((Date.parse(dueDays[i]) - Date.parse(today)) / 864e5));
+  const perWeek = dueDays.filter((d) => Date.parse(d) - Date.parse(today) < 7 * 864e5).length;
+  const orderBy = daysLeft === null ? null : new Date(Date.parse(today) + Math.max(0, daysLeft - leadDays) * 864e5).toISOString().slice(0, 10);
+  return { stock, daysLeft, orderBy, monthSupply: perWeek ? Math.ceil((perWeek * 30) / 7) : null, low: daysLeft !== null && daysLeft <= 5 };
+}

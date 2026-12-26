@@ -10,7 +10,9 @@ import { addSupplement } from "./actions";
 
 const DAILY: FrequencyValue = { frequency: "daily", days: [0, 1, 2, 3, 4, 5, 6], every: 14 };
 
-export function AddSupplementForm({ ownerId, today }: { ownerId: string; today: string }) {
+/** Add a supplement: behind a "+ Add a supplement" button, open by itself when the stack is empty. */
+export function AddSupplementForm({ ownerId, today, startOpen = false }: { ownerId: string; today: string; startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
   const [freq, setFreq] = useState<FrequencyValue>(DAILY);
   const [start, setStart] = useState(today);
   const [state, action] = useActionState(async (prev: Awaited<ReturnType<typeof addSupplement>> | null, form: FormData) => {
@@ -19,6 +21,13 @@ export function AddSupplementForm({ ownerId, today }: { ownerId: string; today: 
     return r;
   }, null);
   const cols = repeatColumns(freq);
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="w-full rounded-2xl border border-dashed border-border px-4 py-3 text-left text-sm text-fg-muted hover:bg-surface">
+        + Add a supplement
+      </button>
+    );
+  }
   return (
     <Card>
       <form action={action} className="space-y-3">
@@ -58,6 +67,7 @@ export function AddSupplementForm({ ownerId, today }: { ownerId: string; today: 
         </div>
         <div className="flex items-center gap-3">
           <SubmitButton>Add</SubmitButton>
+          <button type="button" onClick={() => setOpen(false)} className="text-sm text-fg-muted hover:text-fg">Close</button>
           <ActionMessage state={state} />
         </div>
       </form>

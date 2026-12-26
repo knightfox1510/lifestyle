@@ -504,3 +504,26 @@ test("manage medicines: stop from the ⋯ menu, resume from Stopped", async ({ p
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expectToast(page, /Medicine deleted/);
 });
+
+// Supplements: add behind a button, the morning stack taken in one tap, then removed from the ⋯ menu.
+test("supplements: add two, take the morning stack at once, delete them", async ({ page }) => {
+  const stamp = Date.now();
+  const names = [`E2E supp A ${stamp}`, `E2E supp B ${stamp}`];
+  await page.goto("/supplements");
+  for (const name of names) {
+    // The form opens by itself when the stack is empty.
+    if (await page.getByRole("button", { name: "+ Add a supplement" }).isVisible()) await page.getByRole("button", { name: "+ Add a supplement" }).click();
+    await page.getByLabel("Add supplement").fill(name);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByRole("button", { name, exact: true }).or(page.getByRole("button", { name: new RegExp(name) })).first()).toBeVisible();
+    await page.reload();
+  }
+  const morning = page.locator("div").filter({ has: page.getByText(/^Morning/) }).filter({ has: page.getByRole("button", { name: /^Take all/ }) }).last();
+  await morning.getByRole("button", { name: /^Take all/ }).click();
+  for (const name of names) await expect(page.getByRole("button", { name: new RegExp(name) }).first()).toHaveAttribute("aria-pressed", "true");
+  for (const name of names) {
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("button", { name: `Delete ${name}` }).click();
+    await expect(page.getByRole("button", { name: `Actions for ${name}` })).toHaveCount(0);
+  }
+});

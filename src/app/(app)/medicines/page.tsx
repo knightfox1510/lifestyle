@@ -10,7 +10,7 @@ import { stepOn } from "@/modules/medicines/cycle";
 import { doseLabel, isCurrentOn, isUpcomingOn, refillInfo, slotsForDay } from "@/modules/medicines/logic";
 import { DoseButtons, AsNeededButton } from "./dose-buttons";
 import { SupplementTakeButton } from "@/app/(app)/supplements/take-button";
-import { TIMING_LABEL, supplementRepeat, timingTimes } from "@/modules/supplements/meta";
+import { TIMING_LABEL, supplementRefill, supplementRepeat, timingTimes } from "@/modules/supplements/meta";
 import type { Supplement } from "@/lib/types";
 import { isDueOn } from "@/modules/schedule";
 import { updateDose } from "./actions";
@@ -63,6 +63,13 @@ export default async function MedicinesTodayPage({ searchParams }: PageProps<"/m
     .filter((x) => x.r && (x.r.low || (x.r.daysLeft !== null && x.r.daysLeft <= 10)))
     .sort((a, b) => (a.r!.daysLeft ?? 999) - (b.r!.daysLeft ?? 999))
     .map(({ m, r }) => ({ id: m.id, name: m.name, strength: m.strength, unit: m.dose_unit, stock: r!.stock, daysLeft: r!.daysLeft, orderBy: r!.orderBy, monthSupply: r!.monthSupply, pillShape: (m as { pill_shape?: string | null }).pill_shape ?? null, pillColor: (m as { pill_color?: string | null }).pill_color ?? null }));
+  // Supplements with a stock count join the refill list (one per dose on the days they're due).
+  for (const x of (suppRes.data ?? []) as (Supplement & { created_at: string })[]) {
+    const due = Array.from({ length: 60 }, (_, i) => addDays(today, i)).filter((d) => isDueOn(supplementRepeat(x, (iso) => localDate(iso, tz)), d));
+    const r = supplementRefill(x.stock_count, due, today);
+    if (r && r.daysLeft !== null && r.daysLeft <= 10) refills.push({ id: x.id, name: x.name, strength: x.dose, unit: "dose", stock: r.stock, daysLeft: r.daysLeft, orderBy: r.orderBy, monthSupply: r.monthSupply, pillShape: (x as { pill_shape?: string | null }).pill_shape ?? null, pillColor: (x as { pill_color?: string | null }).pill_color ?? null });
+  }
+  refills.sort((a, b) => (a.daysLeft ?? 999) - (b.daysLeft ?? 999));
   const now = localTime(new Date(), tz);
   const done = slots.filter((s) => s.dose).length;
   const serious = meds.length ? (await medicineChecksFor(session, ownerId)).findings.filter((f) => f.severity === "high") : [];
