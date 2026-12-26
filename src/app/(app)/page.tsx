@@ -48,7 +48,7 @@ import { TodaySky } from "@/components/today/sky";
 import { MoreCards } from "@/components/today/more-cards";
 import { FESTIVE_COOKIE, festivalOn, isFestival } from "@/modules/today/festival";
 import { DayStrip } from "@/components/today/day-strip";
-import { DAY_RANGE_COOKIE, type DayRangeMode } from "@/modules/day-range";
+import { DAY_RANGE_COOKIE, dayRange, type DayRangeMode } from "@/modules/day-range";
 import { DayBlocks, blocksFor } from "@/components/today/blocks";
 import { SipButton } from "@/components/today/sip-button";
 import { loadMeetings, type MeetingsResult } from "@/lib/calendar/feed";
@@ -173,13 +173,17 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const busy = busyBlocks(meetings, viewDate);
   const busyMin = busy.reduce((a, b) => a + b.end - b.start, 0);
   const nowMin = hhmmToMin(now);
-  const free = cal.connected ? freeBlocks(busy, Math.max(8 * 60, nowMin)) : [];
-  const freeMin = free.reduce((a, b) => a + b.end - b.start, 0);
-  const bestFree = [...free].sort((a, b) => b.end - b.start - (a.end - a.start))[0];
   const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`);
   const clockOf = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   const focusRows = (yearFocus.data ?? []) as FocusSession[];
   const focusToday = focusRows.filter((f) => f.ended_at && localDate(f.started_at, tz) === today);
+  // The day timeline and Free time share one window: Day (8 to 20, widened to fit) or 24h, chosen on the timeline.
+  const stripMeetings = meetings.map((m) => ({ start: m.startDate < viewDate ? 0 : hhmmToMin(m.start), end: m.endDate > viewDate ? 1440 : hhmmToMin(m.end), title: m.title }));
+  const stripFocus = focusToday.map((f) => { const st = hhmmToMin(localTime(f.started_at, tz)); return { start: st, end: st + Math.max(5, Math.round((Date.parse(f.ended_at!) - Date.parse(f.started_at)) / 60000)) }; });
+  const range = dayRange(dayRangeMode, [...stripMeetings.flatMap((m) => [m.start, m.end]), ...stripFocus.flatMap((f) => [f.start, f.end]), ...day.events.map((e) => hhmmToMin(e.time))]);
+  const free = cal.connected ? freeBlocks(busy, Math.max(range.from, nowMin), range.to) : [];
+  const freeMin = free.reduce((a, b) => a + b.end - b.start, 0);
+  const bestFree = [...free].sort((a, b) => b.end - b.start - (a.end - a.start))[0];
   const yearOverall = overallProgress(yearGoals);
   const yearNext = nextMilestones(yearGoals, today, 1)[0];
   const yearTaskRows = ((yearTasks.data ?? []) as Pick<Task, "id" | "done_at" | "title" | "planned_start" | "est_minutes" | "goal_id" | "parent_id">[]).filter((r) => !r.parent_id);
@@ -276,8 +280,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       {/* (The medicines card, when shown, is the one tucked into the sky; the timeline then sits below it.) */}
       {isSelf && (meetings.length || focusToday.length || day.events.length || cal.connected) ? (
         <DayStrip
-          meetings={meetings.map((m) => ({ start: m.startDate < viewDate ? 0 : hhmmToMin(m.start), end: m.endDate > viewDate ? 1440 : hhmmToMin(m.end), title: m.title }))}
-          focus={focusToday.map((f) => { const st = hhmmToMin(localTime(f.started_at, tz)); return { start: st, end: st + Math.max(5, Math.round((Date.parse(f.ended_at!) - Date.parse(f.started_at)) / 60000)) }; })}
+          meetings={stripMeetings}
+          focus={stripFocus}
           events={day.events}
           now={past ? null : nowMin}
           past={past}
