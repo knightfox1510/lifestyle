@@ -1032,6 +1032,8 @@ export const PHRASES: Record<string, { hi: string; mr: string }> = {
   "{title} at {time}": { hi: "{time} पर {title}", mr: "{time} ला {title}" },
   "For {name}": { hi: "{name} के लिए", mr: "{name} साठी" },
   "{what} (for {name})": { hi: "{what} ({name} के लिए)", mr: "{what} ({name} साठी)" },
+  "Phone alarms & widgets": { hi: "फ़ोन अलार्म और विजेट", mr: "फोन अलार्म आणि विजेट्स" },
+  "Medicine alarms that ring on silent, and home screen widgets (Android).": { hi: "दवा के अलार्म जो साइलेंट पर भी बजें, और होम स्क्रीन विजेट (Android)।", mr: "सायलेंटवरही वाजणारे औषधाचे अलार्म, आणि होम स्क्रीन विजेट्स (Android)." },
   "Plan and chores": { hi: "योजना और घरेलू काम", mr: "योजना आणि घरकामे" },
   "Steps due or late, a day still to plan and chores due (morning), and a journal prompt in the evening.": { hi: "देय या देर से कदम, योजना बनाने को बचा दिन और बाकी घरेलू काम (सुबह), और शाम को जर्नल का सुझाव।", mr: "देय किंवा उशिरा पावले, आखायचा राहिलेला दिवस आणि बाकी घरकामे (सकाळी), आणि संध्याकाळी जर्नलची आठवण." },
   "Start with one goal that matters. Give it a few steps and it shows up on Today and on your plan.": { hi: "एक ज़रूरी लक्ष्य से शुरू करें। कुछ कदम जोड़ें और वह Today और आपकी योजना में दिखेगा।", mr: "एका महत्त्वाच्या ध्येयाने सुरुवात करा. काही पावले जोडा आणि ते Today आणि तुमच्या योजनेत दिसेल." },

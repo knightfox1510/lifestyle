@@ -70,6 +70,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Its own icon in the app list, so alarm settings are one tap away (not only via a long-press). -->
+        <activity-alias
+            android:name=".AlarmsLauncher"
+            android:exported="true"
+            android:label="@string/alarms_launcher"
+            android:icon="@mipmap/ic_launcher"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".AddGroceryActivity"
             android:exported="false"

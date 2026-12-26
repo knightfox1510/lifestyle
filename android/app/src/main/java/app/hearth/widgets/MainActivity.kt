@@ -106,7 +106,7 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
         val h = Pairing.normalizeHost(host)
         val t = token.trim()
         if (h == null) { error = "Enter your Daybeat address, like https://hearth.example.com"; return }
-        if (!Pairing.looksLikeToken(t)) { error = "That key doesn't look right. Copy it again from Settings → Phone widgets."; return }
+        if (!Pairing.looksLikeToken(t)) { error = "That key doesn't look right. Copy it again from Settings → Phone alarms & widgets."; return }
         busy = true; error = null
         scope.launch {
             val c = Creds(h, t)
@@ -136,16 +136,16 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(24.dp))
-        Text("Daybeat widgets", style = MaterialTheme.typography.headlineMedium)
+        Text("Alarms & widgets", style = MaterialTheme.typography.headlineMedium)
         Text(
-            if (paired) "Paired${who?.let { " as $it" } ?: ""}. Your widgets update by themselves." else "Water, today's goals, doses and groceries on your home screen.",
+            if (paired) "Paired${who?.let { " as $it" } ?: ""}. Alarms are below; your widgets update by themselves." else "Pair once to get medicine alarms that ring even on silent, and water, doses and groceries on your home screen.",
             style = MaterialTheme.typography.bodyMedium,
         )
 
         if (!paired) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("In Daybeat open Settings → Phone widgets → Pair this phone, then tap “Open in the widget app”. Or type them here.", style = MaterialTheme.typography.bodySmall)
+                    Text("In Daybeat open Settings → Phone alarms & widgets → Pair this phone, then tap “Open in the widget app”. Or type them here.", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(host, { host = it }, label = { Text("Daybeat address") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                     OutlinedTextField(token, { token = it }, label = { Text("Key (starts with hw_)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -184,7 +184,7 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("This phone", style = MaterialTheme.typography.titleMedium)
-                    Text(if (Store.needsRepair(ctx)) "Daybeat no longer accepts this key. Remove it and pair again." else "Medicine names are shown or hidden from Settings → Phone widgets in Daybeat.", style = MaterialTheme.typography.bodySmall)
+                    Text(if (Store.needsRepair(ctx)) "Daybeat no longer accepts this key. Remove it and pair again." else "Medicine names are shown or hidden from Settings → Phone alarms & widgets in Daybeat.", style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(
                         onClick = {
                             scope.launch {

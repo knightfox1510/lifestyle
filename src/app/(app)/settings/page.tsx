@@ -56,7 +56,7 @@ export default async function SettingsPage() {
             { href: "/settings/notifications", name: t("Notifications"), hint: t("Turn on push for this device; choose reminders and quiet hours."), icon: <Bell />, tint: "var(--sun)" },
             { href: "/digest", name: t("Weekly summary"), hint: t("AI recap of your week, every Sunday evening."), icon: <Sparkles />, tint: "var(--accent)" },
             { href: "/settings/calendar", name: t("Work calendar"), hint: t("Connect Outlook so Daybeat can plan your day around meetings."), icon: <CalendarDays />, tint: "var(--cat-water)" },
-            { href: "/settings/widgets", name: t("Phone widgets"), hint: t("Pair your phone for home and lock screen widgets."), icon: <Smartphone />, tint: "var(--cat-meds)" },
+            { href: "/settings/widgets", name: t("Phone alarms & widgets"), hint: t("Medicine alarms that ring on silent, and home screen widgets (Android)."), icon: <Smartphone />, tint: "var(--cat-meds)" },
             { href: "/customize", name: t("Home widgets"), hint: t("Pick and arrange the quick-log widgets on Home."), icon: <LayoutGrid />, tint: "var(--cat-food)" },
             { href: "/settings/privacy", name: t("Privacy & data"), hint: t("App lock, download your data, delete your account."), icon: <Lock />, tint: "var(--fg-muted)" },
           ]}
