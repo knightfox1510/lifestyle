@@ -38,6 +38,8 @@ import { DayBars, WeekStrip } from "@/components/today/day-views";
 import { NextUp } from "@/components/today/next-up";
 import { PartnerCard } from "@/components/today/partner-card";
 import { PlannedTestsCard } from "@/components/today/planned-tests-card";
+import { MedsCard } from "@/components/today/meds-card";
+import { buildMedsCard } from "@/modules/medicines/today-card";
 import { FutureDay } from "@/components/today/future-day";
 import type { PlannedTest } from "@/modules/medical/planned";
 import { Celebrate } from "@/components/today/celebrate";
@@ -202,10 +204,12 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const tomorrowMeals = ((planRows ?? []) as { id: string; meal: "breakfast" | "lunch" | "dinner" | "snack"; title: string; for_user: string | null }[])
     .filter((m) => !m.for_user || m.for_user === session.userId)
     .sort((a, b) => ["breakfast", "lunch", "snack", "dinner"].indexOf(a.meal) - ["breakfast", "lunch", "snack", "dinner"].indexOf(b.meal));
+  // Today's medicines get their own card near the top; Next up then leaves them out.
+  const medsCard = isSelf && !past && (day.medsCard.doses.length || day.medsCard.supplements.length) ? buildMedsCard(day.medsCard.doses, day.medsCard.supplements, now) : null;
   const items = !isSelf ? [] : past ? missedOn(missed) : withTasks(nextUp({
         now,
-        dueDoses: day.dueDoses,
-        dueSupplements: day.dueSupplements,
+        dueDoses: medsCard ? [] : day.dueDoses,
+        dueSupplements: medsCard ? [] : day.dueSupplements,
         water: { ml: day.waterMl, target: water.target, start: water.start, end: water.end },
         mealsLogged: can("food_diary") ? day.mealsToday : null,
         checkinDone: can("checkin") ? day.checkinToday : null,
@@ -266,6 +270,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </div>
         }
       />
+      {medsCard && !closedToday ? <MedsCard groups={medsCard.groups} suppGroups={medsCard.suppGroups} done={medsCard.done} total={medsCard.total} ownerId={session.userId} date={today} /> : null}
       {isSelf && (meetings.length || focusToday.length || day.events.length || cal.connected) ? (
         <DayStrip
           meetings={meetings.map((m) => ({ start: m.startDate < viewDate ? 0 : hhmmToMin(m.start), end: m.endDate > viewDate ? 1440 : hhmmToMin(m.end), title: m.title }))}
@@ -354,6 +359,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
               past,
               t,
               nextDose: [...day.dueDoses.map((d) => d.time), ...day.dueSupplements.map((x) => x.time ?? "")].filter((x) => x && x >= now).sort()[0] ?? null,
+              lateDose: medsCard && medsCard.late.length ? { name: medsCard.late[0].name, time: medsCard.late[0].time, count: medsCard.late.length } : null,
               nextMeal: (["breakfast", "lunch", "dinner"] as const).filter((m) => !day.mealsToday.includes(m)).map((m) => t(m === "breakfast" ? "Breakfast" : m === "lunch" ? "Lunch" : "Dinner").toLowerCase())[0] ?? null,
               focus: showYear ? { minutes: minutesOn(focusRows, today, tz), goal: yearNext?.goal.title ?? null } : null,
               free: cal.connected ? { minutes: freeMin, best: bestFree ? clockOf(bestFree.start) : null } : null,

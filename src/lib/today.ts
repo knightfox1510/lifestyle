@@ -5,7 +5,8 @@ import { addDays, lastNDays, localDate, localTime, startOfLocalDayIso } from "@/
 import type { Medicine, MedicineDose, NotificationPrefs, Supplement, SupplementLog } from "@/lib/types";
 import { supplementRepeat, timingTimes } from "@/modules/supplements/meta";
 import { isDueOn } from "@/modules/schedule";
-import { slotsForDay } from "@/modules/medicines/logic";
+import { doseLabel, slotsForDay } from "@/modules/medicines/logic";
+import { stepOn } from "@/modules/medicines/cycle";
 import { MAIN_MEALS, dayClosed, rings, type Ring } from "@/modules/engagement/rings";
 import { dayGoalInputs, skipKey } from "@/modules/engagement/day-goals";
 
@@ -111,6 +112,22 @@ export async function loadDays(
       supplements: suppsOn(tomorrow).map((x) => ({ name: x.name, time: times[x.timing], ...look(x) })),
     },
     dueDoses: todaySlots.filter((s) => !s.dose && !skippedToday.has(skipKey.dose(s.medicine.id, s.time))).map((s) => ({ medicineId: s.medicine.id, name: s.medicine.name, strength: s.medicine.strength, time: s.time, ...look(s.medicine) })),
+    /** Everything due today for the medicines card on Today: each dose with its amount, and the supplements. */
+    medsCard: {
+      doses: todaySlots.filter((s) => !skippedToday.has(skipKey.dose(s.medicine.id, s.time))).map((s) => {
+        const st = stepOn(s.medicine, today);
+        return {
+          medicineId: s.medicine.id, name: s.medicine.name, strength: s.medicine.strength, time: s.time,
+          amount: doseLabel(s.medicine, today),
+          note: [s.medicine.instructions, st ? `day ${st.day} of ${st.of}` : null].filter(Boolean).join(" · ") || null,
+          ...look(s.medicine), doseId: s.dose?.id ?? null, status: s.dose?.status ?? null,
+        };
+      }),
+      supplements: suppsOn(today).filter((x) => !skippedToday.has(skipKey.supp(x.id))).map((x) => ({
+        supplementId: x.id, name: x.name, dose: x.dose, timing: x.timing, time: times[x.timing] ?? null,
+        taken: suppLogs.some((l) => l.supplement_id === x.id && l.log_date === today), ...look(x),
+      })),
+    },
     /** Supplements not ticked yet today, with the clock time of their timing (null = any time). */
     dueSupplements: suppsOn(today)
       .filter((x) => !suppLogs.some((l) => l.supplement_id === x.id && l.log_date === today) && !skippedToday.has(skipKey.supp(x.id)))

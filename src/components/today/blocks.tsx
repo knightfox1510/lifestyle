@@ -77,6 +77,8 @@ export function blocksFor(opts: {
   past: boolean;
   t: T;
   nextDose: string | null;
+  /** The first late dose and how many are late, so the tile never says "next at 13:30" over a missed 07:00. */
+  lateDose?: { name: string; time: string; count: number } | null;
   nextMeal: string | null;
   focus: { minutes: number; goal: string | null } | null;
   free: { minutes: number; best: string | null } | null;
@@ -101,7 +103,7 @@ export function blocksFor(opts: {
     } else if (r.key === "food") {
       out.push({ key: "food", tone: "orange", label: t("Meals"), value: `${r.value}/${r.target}`, sub: done ? t("All logged") : opts.nextMeal ? t("next: {meal}", { meal: opts.nextMeal }) : t("Say it or snap it"), href: `/food${opts.dateQuery}`, art: "bowl", done });
     } else if (r.key === "meds") {
-      out.push({ key: "meds", tone: "green", label: t("Meds & supplements"), value: `${r.value}/${r.target}`, sub: done ? t("All taken") : opts.nextDose ? t("next at {time}", { time: opts.nextDose }) : t("Some still to take"), href: `/medicines${opts.dateQuery}`, art: "pill", done });
+      out.push({ key: "meds", tone: "green", label: t("Meds & supplements"), value: `${r.value}/${r.target}`, sub: done ? t("All taken") : opts.lateDose ? t("{n} late · {name} {time}", { n: opts.lateDose.count, name: opts.lateDose.name, time: opts.lateDose.time }) : opts.nextDose ? t("next at {time}", { time: opts.nextDose }) : t("Some still to take"), href: `/medicines${opts.dateQuery}`, art: "pill", done });
     } else {
       out.push({ key: "check", tone: "yellow", label: t("Check-in"), value: done ? t("Done") : opts.past ? t("Not done") : t("Tonight"), sub: done ? t("Thanks for checking in") : t("Ten seconds: mood, energy, sleep"), href: opts.past ? `/checkin${opts.dateQuery}` : "/close", art: "moon", done });
     }
