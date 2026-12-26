@@ -480,3 +480,27 @@ test("medicines page: doses first, one Safety checks tab", async ({ page }) => {
   await expect(row.getByText("1 tablet")).toBeVisible();
   await expect(page.getByText("23:58", { exact: true }).first()).toBeVisible();
 });
+
+// Manage: actions behind ⋯, stopped medicines folded into "Stopped (n)" and resumable from there.
+test("manage medicines: stop from the ⋯ menu, resume from Stopped", async ({ page }) => {
+  const name = `E2E stop ${Date.now()}`;
+  await page.goto("/medicines/manage");
+  await page.getByText("+ Add a medicine or course").click();
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Dose time 1").fill("08:00");
+  await page.getByRole("button", { name: "Add medicine" }).click();
+  await expectToast(page, /./);
+  await page.getByRole("button", { name: `Actions for ${name}` }).first().click();
+  await page.getByRole("button", { name: "Stop taking" }).click();
+  const stopped = page.locator("details").filter({ has: page.getByText(/^Stopped \(\d+\)$/) });
+  await stopped.locator("summary").click();
+  const row = stopped.locator("li").filter({ hasText: name });
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: "Resume" }).click();
+  await expect(stopped.locator("li").filter({ hasText: name })).toHaveCount(0);
+  // Clean up.
+  await page.getByRole("button", { name: `Actions for ${name}` }).first().click();
+  await page.getByRole("button", { name: "Delete" }).first().click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expectToast(page, /Medicine deleted/);
+});
