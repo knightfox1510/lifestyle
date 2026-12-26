@@ -97,20 +97,6 @@ export default async function MedicinesTodayPage({ searchParams }: PageProps<"/m
           <Link href="/medicines/checks" className="font-medium underline">{t("See checks")}</Link>
         </Notice>
       ) : null}
-      {refills.length ? <RefillList items={refills} person={session.subject.display_name} /> : null}
-      {lowStock.length && !refills.length ? (
-        <Notice tone="danger">
-          ⚠️ {t("Running low:")}{" "}
-          {lowStock.map(({ m, r }, i) => (
-            <span key={m.id}>
-              {i ? ", " : ""}
-              <strong>{m.name}</strong> ({r!.stock} left{r!.daysLeft !== null ? `, ~${r!.daysLeft} days` : ""})
-            </span>
-          ))}
-          . {t("Restock from the Medicines tab.")}
-        </Notice>
-      ) : null}
-
       <Card tone="green">
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="font-semibold">{isToday ? t("Today's doses") : t("Doses on {date}", { date: shortDate(date) })}</h2>
@@ -121,20 +107,27 @@ export default async function MedicinesTodayPage({ searchParams }: PageProps<"/m
         {slots.length === 0 ? (
           <p className="text-sm text-fg-muted">{isToday ? t("Nothing scheduled today.") : t("Nothing scheduled that day.")}</p>
         ) : (
+          <div className="space-y-3">
+          {[...new Set(slots.map((x) => x.time))].map((time) => {
+            const group = slots.filter((x) => x.time === time);
+            const open = group.filter((x) => !x.dose);
+            const late = isToday && open.length > 0 && time < now;
+            return (
+          <div key={time}>
+            <p className="mb-1 flex items-center gap-2 text-[13px] font-semibold">
+              <span className="font-mono">{time}</span>
+              {late ? <Badge tone="danger">{t("late")}</Badge> : open.length === 0 ? <span className="font-normal text-fg-muted">✓ {t("done")}</span> : null}
+            </p>
           <ul className="divide-y divide-border">
-            {slots.map((s) => {
-              const overdue = isToday && !s.dose && s.time < now;
+            {group.map((s) => {
               return (
-                <li key={`${s.medicine.id}-${s.time}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                  <PillIcon shape={(s.medicine as { pill_shape?: string | null }).pill_shape} color={(s.medicine as { pill_color?: string | null }).pill_color} size={30} />
+                <li key={`${s.medicine.id}-${s.time}`} className="flex items-center gap-2.5 py-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className="shrink-0"><PillIcon shape={(s.medicine as { pill_shape?: string | null }).pill_shape} color={(s.medicine as { pill_color?: string | null }).pill_color} size={30} /></span>
                   <div className="min-w-0">
-                    <p className="font-medium">
-                      <span className="mr-2 font-mono text-sm text-fg-muted">{s.time}</span>
-                      {s.medicine.name} {s.medicine.strength ? <span className="text-fg-muted">{s.medicine.strength}</span> : null}
-                    </p>
+                    <p className="truncate font-medium">{s.medicine.name} {s.medicine.strength ? <span className="font-normal text-fg-muted">{s.medicine.strength}</span> : null}</p>
                     <p className="text-xs text-fg-muted">
-                      {doseLabel(s.medicine, date)}
+                      <strong className="font-semibold text-fg">{doseLabel(s.medicine, date)}</strong>
                       {(() => {
                         const st = stepOn(s.medicine, date);
                         const when = (d: string) => (d === addDays(date, 1) ? t("tomorrow") : shortDate(d));
@@ -145,13 +138,11 @@ export default async function MedicinesTodayPage({ searchParams }: PageProps<"/m
                     </p>
                   </div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="flex shrink-0 items-center justify-end gap-1.5">
                     {s.dose ? (
                       <Badge tone={s.dose.status === "taken" ? "accent" : "warn"}>
-                        {s.dose.status === "taken" ? `✓ ${t("taken")} ${localTime(s.dose.taken_at, tz)}` : t("skipped")}
+                        {s.dose.status === "taken" ? `✓ ${localTime(s.dose.taken_at, tz)}` : t("skipped")}
                       </Badge>
-                    ) : overdue ? (
-                      <Badge tone="danger">{t("due")}</Badge>
                     ) : null}
                     {canWrite && s.dose ? (
                       <EditRecord
@@ -172,6 +163,10 @@ export default async function MedicinesTodayPage({ searchParams }: PageProps<"/m
               );
             })}
           </ul>
+          </div>
+            );
+          })}
+          </div>
         )}
       </Card>
 
@@ -187,15 +182,16 @@ export default async function MedicinesTodayPage({ searchParams }: PageProps<"/m
               const takenAt = suppTaken.get(x.id);
               const late = isToday && !takenAt && time !== null && time < now;
               return (
-                <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                  <div className="min-w-0">
-                    <p className="font-medium">
+                <li key={x.id} className="flex items-center gap-2.5 py-2">
+                  <span className="shrink-0"><PillIcon shape={(x as { pill_shape?: string | null }).pill_shape} color={(x as { pill_color?: string | null }).pill_color} size={28} /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">
                       <span className="mr-2 font-mono text-sm text-fg-muted">{time ?? "—"}</span>
-                      {x.name} {x.dose ? <span className="text-fg-muted">{x.dose}</span> : null}
+                      {x.name} {x.dose ? <span className="font-normal text-fg-muted">{x.dose}</span> : null}
                     </p>
                     <p className="text-xs text-fg-muted">{t(TIMING_LABEL[x.timing])}{takenAt ? ` · ${t("taken")} ${localTime(takenAt, tz)}` : ""}</p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     {late ? <Badge tone="warn">{t("due")}</Badge> : null}
                     {suppWrite ? <SupplementTakeButton key={`${x.id}-${date}-${Boolean(takenAt)}`} supplementId={x.id} ownerId={ownerId} date={date} name={x.name} taken={Boolean(takenAt)} /> : takenAt ? <Badge tone="accent">✓</Badge> : null}
                   </div>
@@ -230,6 +226,38 @@ export default async function MedicinesTodayPage({ searchParams }: PageProps<"/m
             })}
           </ul>
         </Card>
+      ) : null}
+
+      {/* Refills: below today's doses, as one line that opens; open by itself when an order is due within 2 days. */}
+      {refills.length || lowStock.length ? (
+        <details open={refills.some((r) => r.orderBy !== null && r.orderBy <= addDays(today, 2))} className="group rounded-[20px] bg-surface shadow-[0_0_0_1px_var(--border)] [&_summary::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3">
+            <span aria-hidden className="text-lg">💊</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{t("Refills")}</span>
+              <span className="block truncate text-[13px] text-fg-muted">
+                {refills.length ? t("{n} to reorder · first by {date}", { n: refills.length, date: refills[0].orderBy ? shortDate(refills[0].orderBy) : "—" }) : t("{n} running low", { n: lowStock.length })}
+              </span>
+            </span>
+            <span aria-hidden className="text-fg-muted transition-transform group-open:rotate-90">›</span>
+          </summary>
+          <div className="space-y-3 px-3 pb-3">
+      {refills.length ? <RefillList items={refills} person={session.subject.display_name} /> : null}
+      {lowStock.length && !refills.length ? (
+        <Notice tone="danger">
+          ⚠️ {t("Running low:")}{" "}
+          {lowStock.map(({ m, r }, i) => (
+            <span key={m.id}>
+              {i ? ", " : ""}
+              <strong>{m.name}</strong> ({r!.stock} left{r!.daysLeft !== null ? `, ~${r!.daysLeft} days` : ""})
+            </span>
+          ))}
+          . {t("Restock from the Medicines tab.")}
+        </Notice>
+      ) : null}
+
+          </div>
+        </details>
       ) : null}
 
       {upcoming.length ? (

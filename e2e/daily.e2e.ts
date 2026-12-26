@@ -463,3 +463,20 @@ test("today: the medicines card shows a dose with its amount and takes it in one
   // Taken: once its time is all done, the time folds into the "✓" line and the row leaves the open list.
   await expect(row.getByRole("button", { name: `Take ${name}` })).toHaveCount(0);
 });
+
+// Medicines page: one row of tabs, doses first under a time heading.
+test("medicines page: doses first, one Safety checks tab", async ({ page }) => {
+  const name = `E2E page ${Date.now()}`;
+  await page.goto("/medicines/manage");
+  await page.getByText("+ Add a medicine or course").click();
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Dose time 1").fill("23:58");
+  await page.getByRole("button", { name: "Add medicine" }).click();
+  await expectToast(page, /./);
+  await page.goto("/medicines");
+  await expect(page.getByRole("link", { name: "Safety checks" })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Today's doses" })).toBeVisible();
+  const row = page.locator("li").filter({ hasText: name });
+  await expect(row.getByText("1 tablet")).toBeVisible();
+  await expect(page.getByText("23:58", { exact: true }).first()).toBeVisible();
+});
