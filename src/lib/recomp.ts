@@ -1,0 +1,81 @@
+import "server-only";
+
+import type { AppSession } from "@/lib/session";
+import { addDays, localDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
+import type { DayMode, Person, PlanDay, Setup, Targets } from "@/modules/recomp/plan";
+
+export type BodyPlan = {
+  owner_id: string;
+  setup: Setup;
+  person: Person;
+  targets: Targets;
+  overrides: Partial<Pick<Targets, "kcal" | "protein" | "steps">>;
+  week: PlanDay[];
+  day_modes: Record<string, DayMode>;
+  started_on: string;
+  active: boolean;
+  updated_at: string;
+};
+
+/** The person's numbers the plan starts from: latest weight, the Body goal, age/sex/height, last 4 weeks of steps. */
+export async function planPerson(session: AppSession, ownerId: string): Promise<Person & { known: { weight: boolean; profile: boolean } }> {
+  const db = session.supabase;
+  const today = todayIn(session.profile.timezone);
+  const none = Promise.resolve({ data: null });
+  const [w, g, prof, steps] = await Promise.all([
+    db.from("body_metrics").select("weight_kg").eq("owner_id", ownerId).not("weight_kg", "is", null).order("measured_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("body_goals").select("target_weight_kg").eq("owner_id", ownerId).maybeSingle(),
+    session.isModuleEnabled("medical_records") && session.accessTo("medical_records", ownerId) !== "none" ? db.from("medical_profiles").select("height_cm, sex, date_of_birth").eq("owner_id", ownerId).maybeSingle() : none,
+    session.isModuleEnabled("wearables") && session.accessTo("wearables", ownerId) !== "none" ? db.from("wearable_daily").select("steps").eq("owner_id", ownerId).gte("day", addDays(today, -28)).not("steps", "is", null) : Promise.resolve({ data: [] }),
+  ]);
+  const p = prof.data as { height_cm: number | null; sex: Person["sex"]; date_of_birth: string | null } | null;
+  const s = ((steps.data ?? []) as { steps: number }[]).map((x) => x.steps).filter((n) => n > 300);
+  const age = p?.date_of_birth ? Math.floor((Date.parse(today) - Date.parse(p.date_of_birth)) / (365.25 * 864e5)) : null;
+  return {
+    sex: p?.sex ?? null,
+    age,
+    heightCm: p?.height_cm ?? null,
+    weightKg: Number(w.data?.weight_kg ?? 0) || 0,
+    targetKg: g.data?.target_weight_kg != null ? Number(g.data.target_weight_kg) : null,
+    avgSteps: s.length >= 5 ? Math.round(s.reduce((a, b) => a + b, 0) / s.length) : null,
+    known: { weight: Boolean(w.data?.weight_kg), profile: Boolean(p?.sex && p?.height_cm && p?.date_of_birth) },
+  };
+}
+
+export async function loadPlan(session: AppSession, ownerId: string): Promise<BodyPlan | null> {
+  if (!session.isModuleEnabled("body_recomp") || session.accessTo("body_recomp", ownerId) === "none") return null;
+  const { data, error } = await session.supabase.from("body_plans").select("*").eq("owner_id", ownerId).eq("active", true).maybeSingle();
+  if (error) return null; // not set up on this database yet
+  return data as BodyPlan | null;
+}
+
+/** The targets in force: the plan's, with the person's own tweaks on top. */
+export const effectiveTargets = (p: BodyPlan): Targets => ({ ...p.targets, ...p.overrides });
+
+/** Week of the plan (1 = the week it started). */
+export const planWeekNo = (p: BodyPlan, today: string) => Math.max(1, Math.floor((Date.parse(today) - Date.parse(p.started_on)) / (7 * 864e5)) + 1);
+
+/** Monday = 0. */
+export const dowOf = (date: string) => (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7;
+
+/** What today looks like so far: eaten calories and protein, steps and burn from the band (null when not tracked). */
+export async function planToday(session: AppSession, ownerId: string) {
+  const tz = session.profile.timezone;
+  const today = todayIn(tz);
+  const db = session.supabase;
+  const [food, band] = await Promise.all([
+    session.isModuleEnabled("food_diary") && session.accessTo("food_diary", ownerId) !== "none"
+      ? db.from("food_entries").select("calories, protein_g, eaten_at").eq("owner_id", ownerId).gte("eaten_at", startOfLocalDayIso(today)).limit(200)
+      : Promise.resolve({ data: null }),
+    session.isModuleEnabled("wearables") && session.accessTo("wearables", ownerId) !== "none" ? db.from("wearable_daily").select("steps, calories_burned").eq("owner_id", ownerId).eq("day", today).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  const rows = ((food.data ?? null) as { calories: number | null; protein_g: number | null; eaten_at: string }[] | null)?.filter((r) => localDate(r.eaten_at, tz) === today) ?? null;
+  const b = band.data as { steps: number | null; calories_burned: number | null } | null;
+  return {
+    today,
+    kcal: rows ? rows.reduce((a, r) => a + (r.calories ?? 0), 0) : null,
+    protein: rows ? Math.round(rows.reduce((a, r) => a + Number(r.protein_g ?? 0), 0)) : null,
+    steps: b?.steps ?? null,
+    burn: b?.calories_burned ?? null,
+  };
+}

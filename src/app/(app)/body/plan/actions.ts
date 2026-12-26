@@ -1,0 +1,126 @@
+"use server";
+
+import { z } from "zod";
+import { errorMessage, refreshModule, requireWrite } from "@/lib/guards";
+import type { ActionResult } from "@/lib/types";
+import { todayIn, addDays } from "@/lib/dates";
+import { ACTIVITIES, DAY_MODES, planTargets, planWeek, type Setup } from "@/modules/recomp/plan";
+import { loadPlan } from "@/lib/recomp";
+
+const EQUIP = ["dumbbell", "kettlebell", "band", "bar", "bench", "mat", "barbell", "cardio"] as const;
+const setupSchema = z.object({
+  goal: z.enum(["lose", "gain", "recomp"]),
+  pace: z.union([z.literal(0.25), z.literal(0.5), z.literal(0.75)]),
+  where: z.array(z.enum(["gym", "home", "outdoors", "classes"])).min(1).max(4),
+  equipment: z.array(z.enum(EQUIP)).max(EQUIP.length),
+  days: z.number().int().min(2).max(6),
+  minutes: z.number().int().min(20).max(90),
+  activities: z.array(z.enum(ACTIVITIES)).max(ACTIVITIES.length),
+  limits: z.array(z.enum(["knee", "back", "shoulder", "wrist"])).max(4),
+  notes: z.string().trim().max(300).optional(),
+});
+const personSchema = z.object({
+  sex: z.enum(["female", "male", "other"]).nullable(),
+  age: z.number().int().min(16).max(90).nullable(),
+  heightCm: z.number().min(120).max(220).nullable(),
+  weightKg: z.number().min(30).max(250),
+  targetKg: z.number().min(30).max(250).nullable(),
+  avgSteps: z.number().int().min(0).max(40000).nullable(),
+});
+
+/**
+ * Make (or remake) the plan from what the person has. Targets are calculated here, with the safety limits. With
+ * `applyFood`, the calories, protein and water become their Food targets too.
+ */
+export async function savePlan(ownerId: string, raw: { setup: unknown; person: unknown; applyFood: boolean }): Promise<ActionResult> {
+  const s = setupSchema.safeParse(raw.setup);
+  const p = personSchema.safeParse(raw.person);
+  if (!s.success || !p.success) return { error: "Check the plan details." };
+  if (p.data.age !== null && p.data.age < 18) return { error: "Plans like this are for adults (18+). Please talk to a doctor or coach." };
+  try {
+    const session = await requireWrite("body_recomp", ownerId);
+    const setup = s.data as Setup;
+    const targets = planTargets(p.data, setup);
+    const week = planWeek(setup);
+    const prev = await loadPlan(session, ownerId);
+    const { error } = await session.supabase.from("body_plans").upsert(
+      {
+        owner_id: ownerId, household_id: session.household.id, setup, person: p.data, targets, week, active: true,
+        overrides: {}, day_modes: prev?.day_modes ?? {},
+        // A remake keeps the week count going only if it's a tweak of the same goal.
+        started_on: prev && prev.setup.goal === setup.goal ? prev.started_on : todayIn(session.profile.timezone),
+      },
+      { onConflict: "owner_id" },
+    );
+    if (error) return { error: "Couldn't save the plan." };
+    if (p.data.targetKg) await session.supabase.from("body_goals").upsert({ owner_id: ownerId, household_id: session.household.id, target_weight_kg: p.data.targetKg }, { onConflict: "owner_id" });
+    if (raw.applyFood && session.isModuleEnabled("food_diary") && session.accessTo("food_diary", ownerId) === "write") {
+      await session.supabase.from("nutrition_goals").upsert(
+        { owner_id: ownerId, household_id: session.household.id, calories: targets.kcal, protein_g: targets.protein, water_ml: targets.waterMl, goal: setup.goal, rationale: `From your Body plan: about ${targets.maintenance} kcal burned a day, ${targets.paceKg} kg a week.` },
+        { onConflict: "owner_id" },
+      );
+    }
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refreshModule("/body");
+  refreshModule("/");
+  return { ok: true, message: "Plan saved." };
+}
+
+/** Change one number by hand. Calories never below the plan's safe floor. */
+export async function tweakPlan(ownerId: string, raw: unknown): Promise<ActionResult> {
+  const t = z.object({ kcal: z.number().int().min(1000).max(5000).optional(), protein: z.number().int().min(40).max(300).optional(), steps: z.number().int().min(1000).max(30000).optional() }).safeParse(raw);
+  if (!t.success) return { error: "Check the numbers." };
+  try {
+    const session = await requireWrite("body_recomp", ownerId);
+    const plan = await loadPlan(session, ownerId);
+    if (!plan) return { error: "No plan yet." };
+    if (t.data.kcal !== undefined && t.data.kcal < plan.targets.floor) return { error: `${plan.targets.floor} kcal is the least that's safe for you.` };
+    const overrides = { ...plan.overrides, ...t.data };
+    for (const k of ["kcal", "protein", "steps"] as const) if (overrides[k] === plan.targets[k]) delete overrides[k];
+    await session.supabase.from("body_plans").update({ overrides }).eq("owner_id", ownerId);
+    if (t.data.kcal || t.data.protein) {
+      if (session.isModuleEnabled("food_diary") && session.accessTo("food_diary", ownerId) === "write") {
+        await session.supabase.from("nutrition_goals").upsert({ owner_id: ownerId, household_id: session.household.id, ...(t.data.kcal ? { calories: t.data.kcal } : {}), ...(t.data.protein ? { protein_g: t.data.protein } : {}) }, { onConflict: "owner_id" });
+      }
+    }
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refreshModule("/body");
+  refreshModule("/");
+  return { ok: true, message: "Updated." };
+}
+
+/** "Today is different": eating out, travel, unwell… for one day (null clears it). Kept for 3 weeks. */
+export async function setDayMode(ownerId: string, date: string, mode: string | null): Promise<ActionResult> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (mode !== null && !(DAY_MODES as readonly string[]).includes(mode))) return { error: "Invalid day." };
+  try {
+    const session = await requireWrite("body_recomp", ownerId);
+    const plan = await loadPlan(session, ownerId);
+    if (!plan) return { error: "No plan yet." };
+    const keep = addDays(todayIn(session.profile.timezone), -21);
+    const modes = Object.fromEntries(Object.entries(plan.day_modes ?? {}).filter(([d]) => d >= keep && d !== date));
+    if (mode) modes[date] = mode as never;
+    await session.supabase.from("body_plans").update({ day_modes: modes }).eq("owner_id", ownerId);
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refreshModule("/");
+  refreshModule("/body");
+  return { ok: true };
+}
+
+/** Stop following the plan (targets stay as they are). */
+export async function endPlan(ownerId: string): Promise<ActionResult> {
+  try {
+    const session = await requireWrite("body_recomp", ownerId);
+    await session.supabase.from("body_plans").update({ active: false }).eq("owner_id", ownerId);
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refreshModule("/body");
+  refreshModule("/");
+  return { ok: true, message: "Plan stopped. Your food targets stay as they are." };
+}

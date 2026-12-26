@@ -1,0 +1,79 @@
+import Link from "next/link";
+import { buttonClass } from "@/components/ui";
+import type { getT } from "@/lib/i18n/server";
+import { type BodyPlan, dowOf, effectiveTargets, planWeekNo } from "@/lib/recomp";
+import { dayWithMode, MODE_LABEL } from "@/modules/recomp/plan";
+import { ClearDayMode, DayModePicker } from "@/app/(app)/body/plan/plan-controls";
+
+type T = Awaited<ReturnType<typeof getT>>;
+type Now = { today: string; kcal: number | null; protein: number | null; steps: number | null; burn: number | null };
+
+/**
+ * The body plan on Today, while it's active: today's workout, and calories, protein, steps and burn so far against
+ * today's targets, each saying what closes the gap. "Today is different?" adjusts the day (eating out, travel…).
+ */
+export function PlanTodayCard({ plan, now, ownerId, canWrite, t, tuck = false }: { plan: BodyPlan; now: Now; ownerId: string; canWrite: boolean; t: T; tuck?: boolean }) {
+  const tg = effectiveTargets(plan);
+  const week = planWeekNo(plan, now.today);
+  const mode = plan.day_modes?.[now.today] ?? null;
+  const day = dayWithMode(tg, plan.week[dowOf(now.today)], mode, week);
+  const steps = mode ? day.steps : plan.overrides.steps ?? day.steps;
+  const bar = (label: string, have: number | null, target: number, unit: string, hint: (left: number) => string, color: string) => {
+    const pct = have === null || target <= 0 ? 0 : Math.min(100, Math.round((have / target) * 100));
+    return (
+      <div key={label} className="space-y-1">
+        <div className="flex items-baseline justify-between text-[13px]">
+          <span className="font-semibold">{label}</span>
+          <span className="tabular-nums text-fg-muted">{have === null ? `${target.toLocaleString()} ${unit}` : `${have.toLocaleString()} / ${target.toLocaleString()} ${unit}`}</span>
+        </div>
+        <div className="h-2 rounded-full bg-surface-2"><div className="h-2 rounded-full" style={{ width: `${pct}%`, background: color }} /></div>
+        <p className="text-[12px] text-fg-muted">{have === null ? t("Not tracked today") : hint(target - have)}</p>
+      </div>
+    );
+  };
+  const w = day.workout;
+  return (
+    <section aria-label={t("Your plan today")} className={`relative z-10 space-y-3 rounded-[22px] bg-surface p-4 shadow-[0_6px_20px_rgba(60,40,20,.10),0_0_0_1px_var(--border)] ${tuck ? "-mt-12" : ""}`}>
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="font-semibold">{t("Your plan today")} <span className="text-[13px] font-normal text-fg-muted">· {t("week {n}", { n: Math.min(week, plan.targets.weeks) })}</span></h2>
+        <Link href="/body/plan" className="text-[13px] font-medium text-accent">{t("Plan")} →</Link>
+      </div>
+
+      {mode ? (
+        <div className="space-y-1 rounded-2xl bg-yellow/25 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[13px] font-semibold">{t(MODE_LABEL[mode])}</p>
+            {canWrite ? <ClearDayMode ownerId={ownerId} date={now.today} /> : null}
+          </div>
+          <ul className="list-disc space-y-0.5 pl-4 text-[12px] text-fg-muted">{day.tips.map((x) => <li key={x}>{t(x)}</li>)}</ul>
+        </div>
+      ) : null}
+
+      <div className="flex items-center gap-3 rounded-2xl bg-accent-soft/60 p-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold">{w.kind === "rest" ? t("Rest day") : t(w.title)}</p>
+          <p className="truncate text-[12px] text-fg-muted">
+            {w.kind === "rest" ? t("Recover: sleep well, a short walk is fine") : `${t("{n} min", { n: w.minutes })}${w.exercises?.length ? ` · ${w.exercises.slice(0, 3).map((e) => e.name).join(", ")}${w.exercises.length > 3 ? ` +${w.exercises.length - 3}` : ""}` : ""}`}
+          </p>
+        </div>
+        {w.kind === "strength" ? <Link href="/fitness/strength" className={buttonClass("primary", "sm")}>{t("Log it")}</Link> : w.kind !== "rest" ? <Link href="/fitness" className={buttonClass("secondary", "sm")}>{t("Log it")}</Link> : null}
+      </div>
+
+      <div className="space-y-2.5">
+        {bar(t("Calories"), now.kcal, day.kcal, "kcal", (left) => (left >= 0 ? t("{n} kcal left today", { n: left.toLocaleString() }) : t("{n} kcal over: a lighter next meal and a walk even it out", { n: (-left).toLocaleString() })), "var(--orange)")}
+        {bar(t("Protein"), now.protein, day.protein, "g", (left) => (left > 0 ? t("{n} g to go: curd, paneer, eggs, dal or a shake", { n: left }) : t("Protein done for today")), "var(--accent)")}
+        {steps > 0 ? bar(t("Steps"), now.steps, steps, "", (left) => (left > 0 ? t("{n} to go: about a {m}-minute walk", { n: left.toLocaleString(), m: Math.max(5, Math.round(left / 100)) }) : t("Steps done")), "var(--blue)") : null}
+      </div>
+
+      {canWrite ? (
+        <details className="group [&_summary::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center justify-between text-[13px] font-medium text-fg-muted">
+            {mode ? t("Change today") : t("Today is different?")}
+            <span aria-hidden className="transition-transform group-open:rotate-90">›</span>
+          </summary>
+          <div className="pt-2"><DayModePicker ownerId={ownerId} date={now.today} mode={mode} showPeriod={plan.person.sex !== "male"} /></div>
+        </details>
+      ) : null}
+    </section>
+  );
+}
