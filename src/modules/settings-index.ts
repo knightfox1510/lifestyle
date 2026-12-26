@@ -13,7 +13,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Light or dark", hint: "Look & theme", href: "/settings/look", words: "dark mode night theme" },
   { title: "Look", hint: "Look & theme", href: "/settings/look", words: "theme winter strength books garden ocean colours" },
   { title: "Festival skies", hint: "Look & theme", href: "/settings/look", words: "christmas diwali snow lanterns" },
-  { title: "My features", hint: "Hide what you don't use", href: "/settings/features", words: "hide menus modules simplify" },
+  { title: "Features", hint: "On or off for you, or for everyone", href: "/settings/features", words: "hide menus modules simplify my features turn off household" },
   { title: "Work calendar", hint: "Connect Outlook", href: "/settings/calendar", words: "outlook meetings ics calendar" },
   { title: "Notifications", hint: "Reminders and push on this device", href: "/settings/notifications", words: "push reminders alerts" },
   { title: "Medicine reminders", hint: "Notifications", href: "/settings/notifications", words: "dose pill tablet reminder", module: "medicines" },
