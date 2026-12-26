@@ -42,7 +42,7 @@ export default async function MeHub() {
           { href: "/settings", name: t("Settings"), hint: t("Reminders, alarms, family, AI, privacy") },
           { href: "/help", name: t("Help & feedback"), hint: t("Quick answers, or tell us anything") },
           { href: "/settings/notifications", name: t("Notifications"), hint: t("Reminders, water, close your day") },
-          { href: "/settings/features", name: t("My features"), hint: t("Hide what you don't use") },
+          { href: "/settings/features", name: t("Features"), hint: t("On or off for you, or for everyone") },
           { href: "/settings/sharing", name: t("Sharing"), hint: t("What your partner can see") },
           { href: "/settings/household", name: t("Household"), hint: t("Members, invites, features on/off") },
           { href: "/customize", name: t("Home widgets"), hint: t("Extra cards under your day") },

@@ -5,7 +5,7 @@ import { InviteCreator } from "./invite-creator";
 import { SoloButton } from "@/components/solo-toggle";
 import { RenameHousehold } from "./forms";
 import Link from "next/link";
-import { leaveHousehold, removeMember, revokeInvite, setModuleEnabled, switchHousehold } from "../actions";
+import { leaveHousehold, removeMember, revokeInvite, switchHousehold } from "../actions";
 import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Household" };
@@ -27,7 +27,8 @@ export default async function HouseholdSettingsPage() {
   ]);
 
   const enabled = new Map(session.modules.map((m) => [m.module_key, m.enabled]));
-  const groups = [...new Set(MODULES.map((m) => m.group))];
+  const available = MODULES.filter((m) => m.href && m.status === "available").length;
+  const onCount = MODULES.filter((m) => m.href && m.status === "available" && (enabled.get(m.key) ?? false)).length;
 
   return (
     <>
@@ -83,53 +84,12 @@ export default async function HouseholdSettingsPage() {
           ) : null}
         </Card>
 
-        <Card className="space-y-4">
-          <div>
-            <h2 className="font-semibold">Features</h2>
-            <p className="text-sm text-fg-muted">Turn features on or off for everyone in this household.</p>
-          </div>
-          {groups.map((g) => (
-            <div key={g}>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-fg-muted">{g}</p>
-              <ul className="divide-y divide-border">
-                {MODULES.filter((m) => m.group === g).map((m) => {
-                  const on = m.status === "available" && (enabled.get(m.key) ?? false);
-                  return (
-                    <li key={m.key} className="flex items-center justify-between gap-3 py-2.5">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">
-                          <span aria-hidden>{m.icon}</span> {m.name} {m.sensitive ? <Badge>private by default</Badge> : null}
-                        </p>
-                        <p className="text-xs text-fg-muted">{m.description}</p>
-                      </div>
-                      {m.status === "available" ? (
-                        <form action={setModuleEnabled.bind(null, m.key, !on)}>
-                          <button
-                            role="switch"
-                            aria-checked={on}
-                            aria-label={`${m.name} ${on ? "on" : "off"}`}
-                            className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-accent" : "bg-border"}`}
-                          >
-                            <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
-                          </button>
-                        </form>
-                      ) : (
-                        <Badge>Phase {m.phase}</Badge>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </Card>
-
         <Card className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-semibold">AI</h2>
-            <p className="text-sm text-fg-muted">Plus or your own Gemini key, models, limits and budget.</p>
+            <h2 className="font-semibold">Features</h2>
+            <p className="text-sm text-fg-muted">{onCount} of {available} on for this household. Turn them on or off for everyone, or just for your own menus, in one place.</p>
           </div>
-          <Link href="/settings/ai" className={buttonClass("secondary", "sm")}>AI settings</Link>
+          <Link href="/settings/features" className={buttonClass("secondary", "sm")}>Choose features</Link>
         </Card>
 
         <Card className="space-y-2">

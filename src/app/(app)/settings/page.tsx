@@ -39,7 +39,7 @@ export default async function SettingsPage() {
           items={[
             { href: "/settings/profile", name: t("Profile & language"), hint: [p.display_name, lang, p.timezone].filter(Boolean).join(" · "), icon: <UserRound />, tint: "var(--accent)" },
             { href: "/settings/look", name: t("Look & theme"), hint: `${t(lookName)} · ${t("light or dark")}`, icon: <Palette />, tint: "var(--sun)" },
-            { href: "/settings/features", name: t("My features"), hint: t("Hide what you don't use from your own menus and Today."), icon: <SlidersHorizontal />, tint: "var(--cat-check)" },
+            { href: "/settings/features", name: t("Features"), hint: t("On or off for you, or for everyone in the household."), icon: <SlidersHorizontal />, tint: "var(--cat-check)" },
             { href: "/settings/calendar", name: t("Work calendar"), hint: t("Connect Outlook so Daybeat can plan your day around meetings."), icon: <CalendarDays />, tint: "var(--cat-water)" },
           ]}
         />

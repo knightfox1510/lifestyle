@@ -95,6 +95,21 @@ test("my features: starter packs are offered", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Fat loss and strength/ })).toBeVisible();
 });
 
+// Features: one screen for "on my menus" and "for everyone".
+test("features: turn one off for everyone and back on, in one place", async ({ page }) => {
+  await page.goto("/settings/features");
+  const row = page.locator("li").filter({ hasText: "Watchlist" }).first();
+  await expect(row.getByRole("switch", { name: "Watchlist on my menus" })).toBeVisible();
+  await row.getByRole("button", { name: "Turn off for everyone" }).click();
+  await expectToast(page, /Watchlist is off for everyone/);
+  await expect(row.getByRole("button", { name: "Off for everyone · turn on" })).toBeVisible();
+  await expect(row.getByRole("switch")).toHaveCount(0);
+  await row.getByRole("button", { name: "Off for everyone · turn on" }).click();
+  await expect(row.getByRole("button", { name: "Turn off for everyone" })).toBeVisible();
+  await page.goto("/settings/household");
+  await expect(page.getByRole("link", { name: "Choose features" })).toBeVisible();
+});
+
 test("my targets: one page for every target", async ({ page }) => {
   await page.goto("/targets");
   await expect(page.getByRole("heading", { name: /My targets/ })).toBeVisible();
@@ -194,11 +209,12 @@ test("referral: the Plus page shows your link, and a friend's link lands on the 
 
 test("cycle: switch to pregnant with a due date, then back to tracking periods", async ({ page }) => {
   // New households start with the cycle tracker off: switch it on first.
-  await page.goto("/settings/household");
-  const off = page.getByRole("switch", { name: "Cycle tracker off" });
-  if (await off.count()) {
-    await off.click();
-    await expect(page.getByRole("switch", { name: "Cycle tracker on" })).toBeVisible();
+  await page.goto("/settings/features");
+  const row = page.locator("li").filter({ hasText: "Cycle tracker" }).first();
+  const turnOn = row.getByRole("button", { name: "Off for everyone · turn on" });
+  if (await turnOn.count()) {
+    await turnOn.click();
+    await expect(row.getByRole("button", { name: "Turn off for everyone" })).toBeVisible();
   }
   await page.goto("/cycle");
   await page.getByRole("radio", { name: /Pregnant/ }).click();

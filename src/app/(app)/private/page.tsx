@@ -190,7 +190,7 @@ export default async function PrivatePage() {
       {isSelf ? (
         <Card className="space-y-2 !p-4">
           <p className="text-sm font-semibold">Privacy</p>
-          <p className="text-xs text-fg-muted">This log is yours alone. Your partner sees it only if you share “Private log” in Settings → Sharing, and even then can&apos;t add or change anything. It never shows on Today, in reminders or in the weekly summary; the Drinks tile in Log saves straight here, and Food and Today show only the drinks&apos; calories, as &ldquo;Empty calories&rdquo;. To hide it from your menus entirely, switch it off in Settings → My features. To ask for your fingerprint or a PIN before this screen opens on this device, use Settings → Privacy &amp; data → App lock → Only private screens.</p>
+          <p className="text-xs text-fg-muted">This log is yours alone. Your partner sees it only if you share “Private log” in Settings → Sharing, and even then can&apos;t add or change anything. It never shows on Today, in reminders or in the weekly summary; the Drinks tile in Log saves straight here, and Food and Today show only the drinks&apos; calories, as &ldquo;Empty calories&rdquo;. To hide it from your menus entirely, switch it off in Settings → Features. To ask for your fingerprint or a PIN before this screen opens on this device, use Settings → Privacy &amp; data → App lock → Only private screens.</p>
           <AlcoholAiToggle on={aiOn} />
         </Card>
       ) : null}
