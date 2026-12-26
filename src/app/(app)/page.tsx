@@ -48,6 +48,8 @@ import { TodaySky } from "@/components/today/sky";
 import { MoreCards } from "@/components/today/more-cards";
 import { FESTIVE_COOKIE, festivalOn, isFestival } from "@/modules/today/festival";
 import { DayStrip } from "@/components/today/day-strip";
+import { PlanTodayCard } from "@/components/today/plan-card";
+import { loadPlan, planToday } from "@/lib/recomp";
 import { DAY_RANGE_COOKIE, dayRange, type DayRangeMode } from "@/modules/day-range";
 import { fillRows } from "@/modules/widgets";
 import { DayBlocks, blocksFor } from "@/components/today/blocks";
@@ -232,6 +234,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
   // What's already above isn't repeated below: today's doses and supplements are in the medicines card, water
   // has its tile (with +); a widget asked for twice shows once.
+  // The body plan, while it's active: on Today every day (yours only, today only).
+  const bodyPlan = isSelf && !past && session.isShown("body_recomp") ? await loadPlan(session, session.userId) : null;
+  const planNow = bodyPlan ? await planToday(session, session.userId) : null;
   const shownAbove = new Set([
     ...(medsCard && !closedToday ? ["medicines.today", "supplements.today"] : []),
     ...(isSelf && !past && rs.some((r) => r.key === "water") ? ["core.water"] : []),
@@ -286,6 +291,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       />
       {medsCard && !closedToday ? <MedsCard groups={medsCard.groups} suppGroups={medsCard.suppGroups} done={medsCard.done} total={medsCard.total} ownerId={session.userId} date={today} /> : null}
       {/* (The medicines card, when shown, is the one tucked into the sky; the timeline then sits below it.) */}
+      {bodyPlan && planNow ? <PlanTodayCard plan={bodyPlan} now={planNow} ownerId={session.userId} canWrite t={t} tuck={!(medsCard && !closedToday)} /> : null}
       {isSelf && (meetings.length || focusToday.length || day.events.length || cal.connected) ? (
         <DayStrip
           meetings={stripMeetings}
@@ -295,7 +301,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           past={past}
           t={t}
           mode={dayRangeMode}
-          tuck={!(medsCard && !closedToday)}
+          tuck={!(medsCard && !closedToday) && !(bodyPlan && planNow)}
         />
       ) : null}
       {/* Wide screens: your day on the left, what's next and the people on the right. */}

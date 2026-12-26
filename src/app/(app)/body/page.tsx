@@ -11,6 +11,7 @@ import { deleteBodyMetric, updateBodyMetric } from "./actions";
 import { EditRecord, type EditField } from "@/components/edit-record";
 import Link from "next/link";
 import { getT } from "@/lib/i18n/server";
+import { loadPlan } from "@/lib/recomp";
 import { Block, StatChips } from "@/components/blocks";
 import { Climb } from "@/components/body/climb";
 import { BodyMap } from "@/components/body/body-map";
@@ -157,8 +158,24 @@ export default async function BodyPage() {
   const mv = await moversP;
   const FACTOR_ICON = { sleep: "😴", steps: "👟", protein: "🥚", lifting: "🏋️", calories: "🍽️" } as const;
   const kgw = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(2)} kg`;
+  const plan = await loadPlan(session, ownerId);
   return (
     <div className="space-y-4">
+      {/* The plan: an invitation until there is one, then a short line to it. */}
+      {!plan && canWrite ? (
+        <Link href="/body/plan" className="pressable flex items-center gap-3 rounded-[22px] bg-ink px-4 py-3.5 text-cream">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">{t("Make a plan for your goal")}</span>
+            <span className="block text-[12px] opacity-75">{t("Calories, protein, steps and workouts that fit what you have, on Today every day.")}</span>
+          </span>
+          <span aria-hidden>→</span>
+        </Link>
+      ) : plan ? (
+        <Link href="/body/plan" className="pressable flex items-center justify-between gap-3 rounded-2xl bg-accent-soft px-4 py-3 text-[14px]">
+          <span><strong>{t("Your plan")}</strong> · {plan.targets.kcal.toLocaleString()} kcal · {plan.targets.protein} g {t("protein")}</span>
+          <span aria-hidden>→</span>
+        </Link>
+      ) : null}
       <Block tone={VERDICT.tone}>
         <p className="text-[12px] font-semibold uppercase tracking-[0.06em] opacity-80">{t("Fat loss and recomposition")}</p>
         <p className="font-display mt-1 text-[28px] leading-[1.02]">{VERDICT.title}<span className="text-orange">.</span></p>

@@ -559,3 +559,46 @@ test("today: opening the app again doesn't re-announce rings already closed", as
     expect(await page.evaluate(() => (window as unknown as { __stamps: string[] }).__stamps)).toEqual([]);
   }
 });
+
+// Body plan: make it from what you have, see it on Today, mark a day as different, change it, stop it.
+test("body plan: setup, on Today, unwell day, change and stop", async ({ page }) => {
+  await page.goto("/body/plan");
+  // Start clean if an earlier run left a plan.
+  if (await page.getByRole("button", { name: "Stop this plan" }).isVisible()) {
+    await page.getByRole("button", { name: "Stop this plan" }).click();
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await expectToast(page, /Plan stopped/);
+    await page.goto("/body/plan");
+  }
+  await page.getByLabel("Weight now (kg)").fill("82");
+  await page.getByLabel("Goal weight (kg)").fill("72");
+  await page.getByLabel("Height (cm)").fill("172");
+  await page.getByLabel("Age").fill("34");
+  await page.getByLabel("Sex (for the burn estimate)").selectOption("male");
+  await page.getByLabel("Steps a day now").fill("6000");
+  // The preview follows the choices before anything is saved.
+  await expect(page.getByRole("region", { name: "Preview" })).toContainText("kcal");
+  await page.getByRole("button", { name: "Make my plan" }).click();
+  await expect(page.getByText(/Week 1 of/)).toBeVisible();
+  await expect(page.getByText("Why these numbers")).toBeVisible();
+
+  await page.goto("/");
+  const card = page.getByRole("region", { name: "Your plan today" });
+  await expect(card).toBeVisible();
+  await card.getByText("Today is different?").click();
+  await card.getByRole("button", { name: "Unwell" }).click();
+  await expect(card.getByText("Rest day")).toBeVisible();
+  await expect(card.getByText(/No workout, no step goal/)).toBeVisible();
+  await card.getByRole("button", { name: "Back to normal" }).click();
+  await expect(card.getByText(/No workout, no step goal/)).toHaveCount(0);
+
+  await card.getByRole("link", { name: /Plan/ }).click();
+  await page.getByRole("link", { name: "Change plan" }).click();
+  await page.getByRole("button", { name: "3 days" }).click();
+  await page.getByRole("button", { name: "Update my plan" }).click();
+  await expect(page.getByText(/Full body/).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Stop this plan" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expectToast(page, /Plan stopped/);
+});
