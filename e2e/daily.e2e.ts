@@ -535,3 +535,27 @@ test("supplements: add two, take the morning stack at once, delete them", async 
     await expect(page.getByRole("button", { name: `Actions for ${name}` })).toHaveCount(0);
   }
 });
+
+// A ring already full is announced once per day on a device, not again each time the app opens.
+test("today: opening the app again doesn't re-announce rings already closed", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __stamps: string[] };
+    w.__stamps = [];
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll("body *")) {
+        if (el.childElementCount === 0 && /ring closed/.test(el.textContent ?? "") && !(el as HTMLElement).dataset.seenStamp) {
+          (el as HTMLElement).dataset.seenStamp = "1";
+          w.__stamps.push(el.textContent ?? "");
+        }
+      }
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  for (let i = 0; i < 2; i++) {
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(1000);
+    expect(await page.evaluate(() => (window as unknown as { __stamps: string[] }).__stamps)).toEqual([]);
+  }
+});

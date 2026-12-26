@@ -42,18 +42,21 @@ export function Medal({ badge, fresh = false, size = 64 }: { badge: Badge; fresh
 export function BadgesShelf({ list }: { list: Badge[] }) {
   const t = useT();
   const earned = list.filter((b) => b.earned).map((b) => b.key);
-  const raw = useSyncExternalStore(subscribe, read, () => "[]");
-  const seen = raw === null ? null : (JSON.parse(raw) as string[]);
+  // While hydrating this device's list isn't known yet ("?"): nothing counts as new until it's read.
+  const raw = useSyncExternalStore(subscribe, read, () => "?");
+  const known = raw !== "?";
+  const seen = raw === null || !known ? null : (JSON.parse(raw) as string[]);
   const fresh = seen === null ? [] : earned.filter((k) => !seen.includes(k));
   const freshKey = fresh.join(",");
   useEffect(() => {
+    if (!known) return;
     if (seen === null) return save(earned);
     if (!freshKey) return;
     haptic([15, 50, 15, 50, 25]);
     const id = setTimeout(() => save(earned), 5000);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [freshKey, seen === null]);
+  }, [freshKey, seen === null, known]);
 
   return (
     <div className="space-y-5">

@@ -136,7 +136,7 @@ private fun AlarmScreen(a: Alarm, lang: String, onAnswer: (String, Set<String>?)
             else -> when (a.kind) { "dose" -> "MEDICINE"; "dose_change" -> "DOSE CHANGE"; "fast" -> "FASTING"; "leave" -> "PLANNED TEST"; "class" -> "CLASS"; "wake" -> "WAKE UP"; else -> "DAYBEAT" }
         }
         Text(t(label), color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-        val title = if (meds.isNotEmpty() && supps.isNotEmpty()) t("{a} medicines + {b} supplements", "a" to meds.size, "b" to supps.size) else a.title
+        val title = if (meds.isNotEmpty() && supps.isNotEmpty()) AlarmText.mixTitle(lang, meds.size, supps.size) else a.title
         Text(title, color = Paper, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 32.sp)
         if (a.isDose && a.items.size > 1) {
             Spacer(Modifier.height(4.dp))
