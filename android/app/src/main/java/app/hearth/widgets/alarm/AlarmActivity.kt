@@ -106,10 +106,10 @@ private fun AlarmScreen(a: Alarm, onAnswer: (String) -> Unit) {
         Box(Modifier.size(120.dp).clip(CircleShape).background(Mint), contentAlignment = Alignment.Center) {
             val first = a.items.firstOrNull()
             if (a.isDose && first != null) PillDrawing(first.shape, first.color, 84.dp)
-            else Text(when (a.kind) { "fast" -> "🍽"; "leave", "class" -> "🚶"; "dose_change" -> "↕"; else -> "⏰" }, fontSize = 48.sp)
+            else Text(when (a.kind) { "fast" -> "🍽"; "leave", "class" -> "🚶"; "dose_change" -> "↕"; "wake" -> "☀"; else -> "⏰" }, fontSize = 48.sp)
         }
         Spacer(Modifier.height(20.dp))
-        Text(when (a.kind) { "dose" -> "MEDICINE"; "dose_change" -> "DOSE CHANGE"; "fast" -> "FASTING"; "leave" -> "PLANNED TEST"; "class" -> "CLASS"; else -> "DAYBEAT" }, color = Mint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        Text(when (a.kind) { "dose" -> "MEDICINE"; "dose_change" -> "DOSE CHANGE"; "fast" -> "FASTING"; "leave" -> "PLANNED TEST"; "class" -> "CLASS"; "wake" -> "WAKE UP"; else -> "DAYBEAT" }, color = Mint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         Text(a.title, color = Paper, fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 34.sp)
         if (a.isDose && a.items.size > 1) {
             Spacer(Modifier.height(12.dp))

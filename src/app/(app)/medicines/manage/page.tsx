@@ -56,7 +56,7 @@ export default async function ManageMedicinesPage({ searchParams }: PageProps<"/
                       {m.name} {m.strength ? <span className="text-fg-muted">{m.strength}</span> : null}
                     </p>
                     <p className="text-xs text-fg-muted">
-                      {m.dose_steps && m.dose_steps.length >= 2 ? describeCycle(m.dose_steps, m.dose_unit, m.dose_steps_repeat !== false) : doseLabel(m)} · {m.times.length ? m.times.join(", ") : "as needed"}
+                      {m.dose_steps && m.dose_steps.length >= 2 ? describeCycle(m.dose_steps, m.dose_unit, m.dose_steps_repeat !== false) : doseLabel(m)} · {m.times.length ? m.times.join(", ") : "as needed"}{m.weekend_times?.length ? ` (weekends ${m.weekend_times.join(", ")})` : ""}
                       {m.times.length && (m.days_of_week || m.repeat_every_days) ? ` · ${describeRepeat({ days_of_week: m.days_of_week, repeat_every_days: m.repeat_every_days })}${m.repeat_every_days ? `, next ${shortDate(nextDueOn({ days_of_week: null, repeat_every_days: m.repeat_every_days, start: m.start_date }, today) ?? today)}` : ""}` : ""}
                       {m.end_date ? ` · until ${formatDate(m.end_date)}` : ""}
                     </p>

@@ -135,6 +135,23 @@ fun AlarmSettingsCard() {
                     }
                     Switch(s.readAloud, { save(s.copy(readAloud = it)) })
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Wake-up alarm", style = MaterialTheme.typography.bodyMedium)
+                        Text("Says what's first today", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(s.wakeOn, { save(s.copy(wakeOn = it)) })
+                }
+                if (s.wakeOn) {
+                    Text("Weekdays", style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("06:00", "06:30", "07:00", "07:30", "08:00").forEach { t -> FilterChip(s.wakeWeekday == t, { save(s.copy(wakeWeekday = t)) }, label = { Text(t) }) }
+                    }
+                    Text("Saturday and Sunday", style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("07:00", "07:30", "08:00", "08:30", "09:00").forEach { t -> FilterChip(s.wakeWeekend == t, { save(s.copy(wakeWeekend = t)) }, label = { Text(t) }) }
+                    }
+                }
                 Text("If there's no answer, ring", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 3, 5).forEach { n -> FilterChip(s.rings == n, { save(s.copy(rings = n)) }, label = { Text(if (n == 1) "Once" else "$n times") }) }
@@ -143,6 +160,7 @@ fun AlarmSettingsCard() {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(5, 10, 15).forEach { n -> FilterChip(s.snoozeMinutes == n, { save(s.copy(snoozeMinutes = n)) }, label = { Text("$n min") }) }
                 }
+                Text("Unwell? Hand your medicine alarms to family for a few days in Daybeat → Settings → Notifications.", style = MaterialTheme.typography.bodySmall)
                 Text("To tell family when a dose is still not taken, turn on “Tell family if a dose is late” in Daybeat → Settings → Notifications.", style = MaterialTheme.typography.bodySmall)
                 Text(next?.let { "Next alarm: " + SimpleDateFormat("EEE HH:mm", Locale.getDefault()).format(Date(it.at)) + " · " + it.title } ?: "No alarms in the next two days.", style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(

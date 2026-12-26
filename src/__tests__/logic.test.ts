@@ -161,3 +161,15 @@ describe("grocery categories", () => {
     expect(guessCategory("Mystery item")).toBe("other");
   });
 });
+
+describe("weekend times", () => {
+  it("uses the weekend times on Saturday and Sunday, the usual ones otherwise", async () => {
+    const { timesOn, slotsForDay } = await import("@/modules/medicines/logic");
+    const m = { id: "m", owner_id: "o", created_by: "o", household_id: "h", name: "Thyronorm", strength: null, form: "tablet", dose_amount: 1, dose_unit: "tablet", instructions: null, times: ["08:00"], weekend_times: ["09:30"], days_of_week: null, start_date: "2027-01-01", end_date: null, stock_count: null, refill_threshold: null, reason: null, prescribed_by: null, active: true, include_in_ai: true } as unknown as import("@/lib/types").Medicine;
+    expect(timesOn(m, "2027-01-08")).toEqual(["08:00"]); // Friday
+    expect(timesOn(m, "2027-01-09")).toEqual(["09:30"]); // Saturday
+    expect(timesOn(m, "2027-01-10")).toEqual(["09:30"]); // Sunday
+    expect(timesOn({ ...m, weekend_times: null }, "2027-01-09")).toEqual(["08:00"]);
+    expect(slotsForDay([{ ...m, form: "tablet" }] as never, [], "2027-01-09").map((s) => s.time)).toEqual(["09:30"]);
+  });
+});

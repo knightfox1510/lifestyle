@@ -4,6 +4,8 @@ import app.hearth.widgets.alarm.Alarm
 import app.hearth.widgets.alarm.AlarmItem
 import app.hearth.widgets.alarm.AlarmJson
 import app.hearth.widgets.alarm.AlarmSettings
+import app.hearth.widgets.alarm.Wake
+import java.util.Calendar
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -55,5 +57,28 @@ class AlarmsTest {
         assertEquals(listOf("fast", "leave", "late"), AlarmSettings(on = true).toSchedule(all, 1000).map { it.id })
         assertEquals(listOf("late"), AlarmSettings(on = true, kinds = setOf("dose")).toSchedule(all, 1000).map { it.id })
         assertEquals(listOf("fast"), AlarmSettings(on = true).toSchedule(all, 1000, max = 1).map { it.id })
+    }
+
+    @Test fun wakeUsesTheWeekendTimeOnSaturdayAndSunday() {
+        val s = AlarmSettings(wakeWeekday = "06:30", wakeWeekend = "08:30")
+        assertEquals("06:30", Wake.timeFor(s, Calendar.FRIDAY))
+        assertEquals("08:30", Wake.timeFor(s, Calendar.SATURDAY))
+        assertEquals("08:30", Wake.timeFor(s, Calendar.SUNDAY))
+    }
+
+    @Test fun wakeSaysWhatsFirstThatMorning() {
+        val a = { id: String, date: String, time: String, title: String -> Alarm(id, "dose", 0, date, time, title, "", emptyList()) }
+        val plan = listOf(a("1", "2027-01-10", "06:00", "Too early"), a("2", "2027-01-10", "08:00", "2 medicines"), a("3", "2027-01-10", "10:00", "HbA1c at 10:00"), a("4", "2027-01-10", "15:00", "Afternoon"), a("5", "2027-01-11", "08:00", "Tomorrow"))
+        assertEquals("Good morning" to "First up: 08:00 2 medicines; 10:00 HbA1c at 10:00", Wake.summary(plan, "2027-01-10", "07:00", "en"))
+        assertEquals("Nothing planned this morning.", Wake.summary(emptyList(), "2027-01-10", "07:00", "en").second)
+        assertEquals("सुप्रभात", Wake.summary(plan, "2027-01-10", "07:00", "hi").first)
+    }
+
+    @Test fun carerItemsKeepTheirOwner() {
+        val json = JSONObject("""{"alarms":[{"id":"care:o:dose:2027-01-10:08:00","kind":"dose","at":1,"date":"2027-01-10","time":"08:00","title":"For Riya: Thyronorm","body":"2 tablets","speak":"",
+          "items":[{"medicineId":"a","time":"08:00","date":"2027-01-10","label":"Thyronorm","dose":"2 tablets","note":null,"ownerId":"owner-1"}]}]}""")
+        val a = AlarmJson.parse(json).single()
+        assertEquals("owner-1", a.items.single().ownerId)
+        assertEquals(a, AlarmJson.parse(AlarmJson.toJson(listOf(a))).single())
     }
 }

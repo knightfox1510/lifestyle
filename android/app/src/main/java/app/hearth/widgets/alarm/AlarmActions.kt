@@ -23,7 +23,10 @@ object AlarmActions {
             }
             "TAKEN", "SKIP" -> alarm?.items?.forEach { item ->
                 // Queued like a widget tap: delivered when online, retried if not.
-                Sync.tap(ctx, "/api/widget/dose", JSONObject().put("medicineId", item.medicineId).put("time", item.time).put("status", if (verb == "TAKEN") "taken" else "skipped")) { it }
+                val body = JSONObject().put("medicineId", item.medicineId).put("time", item.time).put("status", if (verb == "TAKEN") "taken" else "skipped")
+                // A carer's alarm: logged for the person it belongs to (the server checks the hand-over).
+                item.ownerId?.let { body.put("ownerId", it) }
+                Sync.tap(ctx, "/api/widget/dose", body) { it }
             }
         }
         AlarmScheduler.cancel(ctx, id)

@@ -4625,3 +4625,21 @@ create policy "planned_tests: delete" on public.planned_tests for delete to auth
 -- household members the person already shares Medicines with, and never names the medicine.
 alter table public.notification_prefs add column if not exists dose_alert_family boolean not null default false;
 alter table public.notification_prefs add column if not exists dose_alert_after smallint not null default 60 check (dose_alert_after between 15 and 240);
+
+-- ============================================================
+-- 20270118000001_weekend_times.sql
+-- ============================================================
+
+-- Different dose times at weekends (Saturday and Sunday), e.g. 08:00 on weekdays and 09:30 at weekends.
+-- Null or empty: the same times every day.
+alter table public.medicines add column if not exists weekend_times text[]
+  check (weekend_times is null or (cardinality(weekend_times) <= 8 and array_to_string(weekend_times, ',') ~ '^(([01][0-9]|2[0-3]):[0-5][0-9])(,([01][0-9]|2[0-3]):[0-5][0-9])*$'));
+
+-- ============================================================
+-- 20270119000001_alarm_handover.sql
+-- ============================================================
+
+-- Carer hand-over: while someone is unwell, their medicine alarms also ring on a family member's Android phone
+-- (one they share Medicines with, with write access, so Taken logs it for them). Until a date, then it stops.
+alter table public.notification_prefs add column if not exists alarm_handover_to uuid references auth.users (id) on delete set null;
+alter table public.notification_prefs add column if not exists alarm_handover_until date;

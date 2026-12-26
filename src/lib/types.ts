@@ -198,6 +198,8 @@ export type Medicine = {
   dose_steps?: { amount: number; days: number }[] | null;
   /** Start the steps again after the last (true), or stay on the last step (a taper). */
   dose_steps_repeat?: boolean | null;
+  /** Different times on Saturday and Sunday (e.g. a later morning dose); null = the same every day. */
+  weekend_times?: string[] | null;
 };
 
 export type MedicineDose = {

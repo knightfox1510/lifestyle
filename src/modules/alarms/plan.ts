@@ -5,7 +5,7 @@
  */
 import type { Medicine, MedicineDose } from "@/lib/types";
 import { addDays, dayOfWeek } from "@/lib/dates";
-import { doseLabel, isScheduledOn } from "@/modules/medicines/logic";
+import { doseLabel, isScheduledOn, timesOn } from "@/modules/medicines/logic";
 import { doseChangeTomorrow, stepOn } from "@/modules/medicines/cycle";
 import type { PlannedTest } from "@/modules/medical/planned";
 import type { FitnessClass } from "@/lib/types";
@@ -24,6 +24,8 @@ export type AlarmItem = {
   stock: number | null; low: boolean;
   /** The last dose of a course (its end date, last time of the day). */
   last: boolean;
+  /** Set on a carer's phone: whose dose it is (Taken logs it for them). */
+  ownerId?: string;
 };
 /** `speak`: what the alarm reads aloud, in the person's language (names left out on a private phone). */
 export type PlannedAlarm = { id: string; kind: AlarmKind; date: string; time: string; title: string; body: string; items: AlarmItem[]; speak: string };
@@ -61,13 +63,13 @@ export function planAlarms(o: {
     const byTime = new Map<string, AlarmItem[]>();
     for (const m of o.medicines) {
       if (!isScheduledOn(m, date)) continue;
-      for (const time of m.times) {
+      for (const time of timesOn(m, date)) {
         if (!future(date, time) || logged.has(`${m.id}|${date}|${time}`)) continue;
         const st = stepOn(m, date);
         const prev = stepOn(m, addDays(date, -1));
         const changed = st && prev && st.amount !== prev.amount;
         const look = m as Medicine & { pill_shape?: string | null; pill_color?: string | null };
-        const last = Boolean(m.end_date && m.end_date === date && time === [...m.times].sort().at(-1));
+        const last = Boolean(m.end_date && m.end_date === date && time === [...timesOn(m, date)].sort().at(-1));
         const refill = refillInfo(m, o.today);
         const item: AlarmItem = {
           medicineId: m.id,

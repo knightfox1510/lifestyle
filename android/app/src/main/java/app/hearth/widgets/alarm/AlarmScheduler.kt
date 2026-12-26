@@ -47,7 +47,8 @@ object AlarmScheduler {
     fun apply(ctx: Context) {
         val settings = AlarmStore.settings(ctx)
         val answered = AlarmStore.answered(ctx)
-        val want = settings.toSchedule(AlarmStore.alarms(ctx), System.currentTimeMillis()).filter { it.id !in answered }
+        val now = System.currentTimeMillis()
+        val want = (settings.toSchedule(AlarmStore.alarms(ctx), now) + Wake.upcoming(ctx, settings, now)).filter { it.id !in answered }
         val wantIds = want.map { it.id }.toSet()
         for (old in AlarmStore.scheduledIds(ctx) - wantIds) cancel(ctx, old)
         for (a in want) set(ctx, a.id, a.at, 0)

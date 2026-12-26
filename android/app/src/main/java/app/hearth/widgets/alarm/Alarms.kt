@@ -11,6 +11,8 @@ data class AlarmItem(
     /** Stock left, and whether it's time to reorder. */
     val stock: Int? = null, val low: Boolean = false,
     val last: Boolean = false,
+    /** On a carer's phone: whose dose it is, so Taken logs it for them. */
+    val ownerId: String? = null,
 )
 
 /** An alarm the server planned: kinds are dose, dose_change, fast and leave. [at] is epoch millis. */
@@ -37,6 +39,7 @@ object AlarmJson {
                     it.getString("medicineId"), it.getString("time"), it.getString("date"), it.getString("label"), it.getString("dose"), str(it, "note"),
                     shape = it.optString("shape", "round"), color = it.optString("color", "#F4F1EA"),
                     stock = if (it.isNull("stock") || !it.has("stock")) null else it.optInt("stock"), low = it.optBoolean("low"), last = it.optBoolean("last"),
+                    ownerId = str(it, "ownerId"),
                 )
             },
         )
@@ -48,7 +51,7 @@ object AlarmJson {
                 .put("items", JSONArray().apply {
                     a.items.forEach {
                         put(JSONObject().put("medicineId", it.medicineId).put("time", it.time).put("date", it.date).put("label", it.label).put("dose", it.dose).put("note", it.note ?: JSONObject.NULL)
-                            .put("shape", it.shape).put("color", it.color).put("stock", it.stock ?: JSONObject.NULL).put("low", it.low).put("last", it.last))
+                            .put("shape", it.shape).put("color", it.color).put("stock", it.stock ?: JSONObject.NULL).put("low", it.low).put("last", it.last).put("ownerId", it.ownerId ?: JSONObject.NULL))
                     }
                 }))
         }
@@ -64,6 +67,10 @@ data class AlarmSettings(
     val snoozeMinutes: Int = 10,
     /** Say what it's for out loud (in the app language), between rings. */
     val readAloud: Boolean = true,
+    /** A wake-up alarm that says what's first today. Times are "HH:MM"; weekends are Saturday and Sunday. */
+    val wakeOn: Boolean = false,
+    val wakeWeekday: String = "07:00",
+    val wakeWeekend: String = "08:30",
 ) {
     fun rings(a: Alarm) = on && a.kind in kinds
 

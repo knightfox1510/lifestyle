@@ -3,7 +3,7 @@
  * people the person shares Medicines with get one quiet heads-up per time. Never says which medicine. Pure.
  */
 import type { Medicine, MedicineDose } from "@/lib/types";
-import { isScheduledOn } from "@/modules/medicines/logic";
+import { isScheduledOn, timesOn } from "@/modules/medicines/logic";
 import { inWindow, toMinutes } from "@/modules/notifications/timing";
 
 export type LateSlot = { time: string; medicineIds: string[] };
@@ -20,7 +20,7 @@ export function lateDoses(o: {
   const byTime = new Map<string, string[]>();
   for (const m of o.medicines) {
     if (!isScheduledOn(m, o.today)) continue;
-    for (const t of m.times) {
+    for (const t of timesOn(m, o.today)) {
       const marked = o.doses.some((d) => d.medicine_id === m.id && d.scheduled_time === t);
       if (marked || o.skipped.has(`dose:${m.id}:${t}`)) continue;
       // Only on the run that falls `after` minutes past the dose (the job runs every 5 minutes; one message per time).

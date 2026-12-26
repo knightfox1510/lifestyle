@@ -376,3 +376,24 @@ test("settings: tell family if a dose is late saves", async ({ page }) => {
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Saved.").first()).toBeVisible();
 });
+
+// Different times at weekends: saved, shown on the medicine list.
+test("medicine: different times at weekends", async ({ page }) => {
+  const name = `E2E weekend ${Date.now()}`;
+  await page.goto("/medicines/manage");
+  await page.getByText("+ Add a medicine or course").click();
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Different times at weekends").check();
+  await page.getByLabel("Weekend time 1").fill("09:30");
+  await page.getByRole("button", { name: "Add medicine" }).click();
+  await expectToast(page, /./);
+  await expect(page.locator("li").filter({ hasText: name }).getByText(/08:00 \(weekends 09:30\)/)).toBeVisible();
+});
+
+// Hand-over: the card is there; with nobody given edit access yet it says how to set that up.
+test("settings: hand my alarms to someone", async ({ page }) => {
+  await page.goto("/settings/notifications");
+  const card = page.locator("#handover");
+  await expect(card.getByRole("heading", { name: "Hand my alarms to someone" })).toBeVisible();
+  await expect(card.getByText(/edit access to your Medicines|Hand to/).first()).toBeVisible();
+});
