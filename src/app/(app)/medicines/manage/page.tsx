@@ -13,6 +13,8 @@ import { DeleteMedicineButton } from "./delete-button";
 import { ItemMenu } from "@/components/item-menu";
 import { PillIcon } from "@/components/pill-icon";
 import { getT } from "@/lib/i18n/server";
+import { FamilyAlert } from "@/components/family-alert/family-alert";
+import { familyAlerts } from "@/components/family-alert/load";
 
 export const metadata = { title: "Manage medicines" };
 
@@ -35,6 +37,7 @@ export default async function ManageMedicinesPage({ searchParams }: PageProps<"/
   const current = meds.filter((m) => m.active);
   const stopped = meds.filter((m) => !m.active);
   const t = await getT(session);
+  const fam = await familyAlerts(session, ownerId, "medicine");
 
   return (
     <div className="space-y-4">
@@ -75,6 +78,7 @@ export default async function ManageMedicinesPage({ searchParams }: PageProps<"/
                       {!m.include_in_ai ? <Badge>hidden from AI</Badge> : null}
                       {m.nutrients && Object.keys(m.nutrients).length ? <Badge tone="accent">counts in nutrients</Badge> : null}
                     </div>
+                    <div className="mt-1"><FamilyAlert kind="medicine" itemId={m.id} itemName={m.name} people={fam.people} watches={fam.watches} /></div>
                   </div>
                   {canWrite ? (
                     <ItemMenu label={m.name}>

@@ -13,6 +13,7 @@ import { LabRowActions } from "./lab-row-actions";
 import { ActionForm } from "@/components/action-form";
 import { BloodReport } from "@/components/medical/blood-report";
 import { PlannedSection } from "./planned-section";
+import { familyAlerts } from "@/components/family-alert/load";
 import { PlanTestButton } from "./planned-tests";
 import type { PlannedTest } from "@/modules/medical/planned";
 import { addDays } from "@/lib/dates";
@@ -97,7 +98,7 @@ export default async function LabsPage({ searchParams }: PageProps<"/medical/lab
 
   return (
     <div data-wide className="space-y-4">
-      <PlannedSection tests={planned} ownerId={ownerId} today={today} canWrite={canWrite} userId={session.userId} t={t} />
+      <PlannedSection tests={planned} ownerId={ownerId} today={today} canWrite={canWrite} userId={session.userId} t={t} fam={await familyAlerts(session, ownerId, "test")} />
       <BloodReport results={results} retests={retests} figure={figure} t={t} />
       <p className="text-sm text-fg-muted">
         {t("Upload blood work or other reports under")} <Link href="/medical/documents" className="text-accent underline">{t("Papers & reports")}</Link>{" "}

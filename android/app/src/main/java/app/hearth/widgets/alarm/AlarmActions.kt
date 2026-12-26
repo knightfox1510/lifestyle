@@ -36,7 +36,7 @@ object AlarmActions {
     /** Queued like a widget tap: delivered when online, retried if not. */
     private suspend fun log(ctx: Context, item: AlarmItem, status: String) {
         if (item.supp) {
-            Sync.tap(ctx, "/api/widget/supplement", JSONObject().put("supplementId", item.medicineId)) { it }
+            Sync.tap(ctx, "/api/widget/supplement", JSONObject().put("supplementId", item.medicineId).apply { item.ownerId?.let { put("ownerId", it) } }) { it }
             return
         }
         val body = JSONObject().put("medicineId", item.medicineId).put("time", item.time).put("status", status)

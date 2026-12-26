@@ -23,6 +23,8 @@ data class AlarmItem(
 /** An alarm the server planned: kinds are dose, supp, dose_change, fast, leave and class. [at] is epoch millis. */
 data class Alarm(val id: String, val kind: String, val at: Long, val date: String, val time: String, val title: String, val body: String, val items: List<AlarmItem>, val speak: String = "") {
     val isDose get() = kind == "dose" || kind == "supp"
+    /** Set by a family member on their own item ("Alert family"). */
+    val isFamily get() = id.startsWith("watch:")
 }
 
 object AlarmJson {
@@ -77,8 +79,10 @@ data class AlarmSettings(
     val wakeOn: Boolean = false,
     val wakeWeekday: String = "07:00",
     val wakeWeekend: String = "08:30",
+    /** Family alerts: items a family member chose to ring on this phone too (on unless turned off here). */
+    val family: Boolean = true,
 ) {
-    fun rings(a: Alarm) = on && a.kind in kinds
+    fun rings(a: Alarm) = on && if (a.isFamily) family else a.kind in kinds
 
     /**
      * The plan as this phone rings it: supplements left out unless ticked, and a supplement alarm at the same minute
@@ -86,12 +90,14 @@ data class AlarmSettings(
      */
     fun forPhone(all: List<Alarm>): List<Alarm> {
         if ("supp" !in kinds) return all.filter { it.kind != "supp" }
-        val doses = all.filter { it.kind == "dose" && "dose" in kinds }.associateBy { it.at }
-        val joined = all.filter { it.kind == "supp" && doses[it.at] != null }.associateBy { it.at }
+        // Only this person's own alarms join (not a carer's or a family alert, which are someone else's).
+        val own = { a: Alarm -> a.id.startsWith("dose:") || a.id.startsWith("supp:") }
+        val doses = all.filter { it.kind == "dose" && "dose" in kinds && own(it) }.associateBy { it.at }
+        val joined = all.filter { it.kind == "supp" && own(it) && doses[it.at] != null }.associateBy { it.at }
         return all.mapNotNull { a ->
             when {
-                a.kind == "supp" && a.at in joined -> null
-                a.kind == "dose" && a.at in joined -> joined.getValue(a.at).let { s -> a.copy(items = a.items + s.items, body = a.body + "\n" + s.body, speak = listOf(a.speak, s.speak).filter { it.isNotBlank() }.joinToString(" ")) }
+                a.kind == "supp" && own(a) && a.at in joined -> null
+                a.kind == "dose" && own(a) && a.at in joined -> joined.getValue(a.at).let { s -> a.copy(items = a.items + s.items, body = a.body + "\n" + s.body, speak = listOf(a.speak, s.speak).filter { it.isNotBlank() }.joinToString(" ")) }
                 else -> a
             }
         }

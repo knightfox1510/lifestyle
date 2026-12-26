@@ -6,6 +6,7 @@ import { notifyUser } from "@/lib/push";
 import { makeT, isLang } from "@/lib/i18n/core";
 import { lateDoses } from "@/modules/alarms/family";
 import type { Medicine } from "@/lib/types";
+import { watchPlans } from "@/lib/family-watch";
 
 /**
  * For each person who turned on "Tell family if a dose is late": the household members they share Medicines with
@@ -64,6 +65,44 @@ export async function runFamilyDoseAlerts(admin: SupabaseClient, now = new Date(
       }
     } catch (err) {
       console.error("family dose alert failed", p.user_id, err);
+    }
+  }
+  return sent;
+}
+
+/**
+ * Family alerts on chosen items, as a push (for phones without the Android alarm, or as well as it): what fell due in
+ * the last five minutes for each watcher. One per alarm (the notification log drops repeats). A medicine they may log
+ * for the owner gets "{name} took it".
+ */
+export async function runWatchAlerts(admin: SupabaseClient, now = new Date()): Promise<number> {
+  const { data } = await admin.from("family_watches").select("watcher_id, household_id");
+  const pairs = [...new Set(((data ?? []) as { watcher_id: string; household_id: string }[]).map((r) => `${r.watcher_id}|${r.household_id}`))];
+  let sent = 0;
+  for (const pair of pairs) {
+    const [watcherId, householdId] = pair.split("|");
+    try {
+      const { data: wp } = await admin.from("profiles").select("language").eq("id", watcherId).maybeSingle();
+      const tr = makeT(isLang(wp?.language) ? wp!.language : "en");
+      const since = new Date(now.getTime() - 5 * 60_000);
+      const due = (await watchPlans(admin, watcherId, householdId, tr, since)).filter((a) => a.at > since.getTime() && a.at <= now.getTime());
+      for (const a of due) {
+        const ownerId = a.id.split(":")[1];
+        const meds = a.items.filter((i) => !i.supp && i.ownerId);
+        const r = await notifyUser(admin, watcherId, {
+          kind: "family_watch",
+          refKey: a.id,
+          title: `${a.kind === "fast" || a.kind === "leave" ? "🩺" : "💊"} ${a.title}`,
+          body: a.body.split("\n")[0] ?? "",
+          url: a.kind === "fast" || a.kind === "leave" ? "/medical" : "/medicines",
+          ...(meds.length && meds.length === a.items.length
+            ? { actions: [{ action: "dose-taken", title: tr("Taken") }], data: { ownerId, medicineIds: meds.map((i) => i.medicineId).join(","), time: meds[0].time, date: meds[0].date } }
+            : {}),
+        });
+        if (r === "sent") sent += 1;
+      }
+    } catch (err) {
+      console.error("family watch alert failed", watcherId, err);
     }
   }
   return sent;

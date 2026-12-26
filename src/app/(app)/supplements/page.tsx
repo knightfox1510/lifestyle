@@ -17,6 +17,8 @@ import { SUPPLEMENT_TIMINGS } from "@/lib/types";
 import { SupplementNutrientsEditor } from "./nutrients-editor";
 import { NUTRIENT_META, formatNutrient, type NutrientKey } from "@/modules/nutrition/nutrients";
 import { getT } from "@/lib/i18n/server";
+import { FamilyAlert } from "@/components/family-alert/family-alert";
+import { familyAlerts } from "@/components/family-alert/load";
 import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Supplements" };
@@ -53,6 +55,7 @@ export default async function SupplementsPage() {
   };
 
   const paused = all.filter((s) => !s.active);
+  const fam = await familyAlerts(session, ownerId, "supplement");
   const stackCard = (s: Supplement & { created_at: string }) => {
     const n = Object.entries(s.nutrients ?? {}).filter(([, v]) => Number(v) > 0);
     const due = days.filter((d) => dueOn(s, d) && d < today);
@@ -70,6 +73,7 @@ export default async function SupplementsPage() {
                 {left ? <Badge tone={left.low ? "danger" : "neutral"}>{s.stock_count} left{left.daysLeft !== null ? ` · ~${left.daysLeft}d` : ""}</Badge> : null}
                 {!s.include_in_ai ? <Badge>hidden from AI</Badge> : null}
               </div>
+              {s.active ? <div className="mt-1"><FamilyAlert kind="supplement" itemId={s.id} itemName={s.name} people={fam.people} watches={fam.watches} /></div> : null}
             </div>
             {canWrite ? (
               <span className="flex shrink-0 items-center">

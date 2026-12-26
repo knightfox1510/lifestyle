@@ -116,4 +116,18 @@ class AlarmsTest {
         assertEquals(25, AlarmText.lateMinutes(0 + 1, 25 * 60_000L + 1))
         assertNull(AlarmText.lateMinutes(1000, 1000 + 60_000L))
     }
+
+    @Test fun familyAlertsRingUnlessTurnedOffAndNeverJoinYourOwn() {
+        val plan = listOf(
+            Alarm("dose:2027-01-10:08:00", "dose", 5000, "2027-01-10", "08:00", "Metformin", "", listOf(item("met"))),
+            Alarm("watch:riya:with:supp:2027-01-10:08:00", "supp", 5000, "2027-01-10", "08:00", "Vitamin D3 (for Riya)", "", listOf(item("d3", true).copy(ownerId = "riya"))),
+            Alarm("watch:riya:late30:fast:t1:2027-01-11", "family", 6000, "2027-01-10", "22:00", "Riya: HbA1c", "", emptyList()),
+        )
+        val s = AlarmSettings(on = true, kinds = setOf("dose", "supp"))
+        val out = s.toSchedule(plan, 1000)
+        // Ringing even though "family" isn't a kind ticked here, and kept apart from your own 08:00 dose.
+        assertEquals(listOf("dose:2027-01-10:08:00", "watch:riya:with:supp:2027-01-10:08:00", "watch:riya:late30:fast:t1:2027-01-11"), out.map { it.id })
+        assertEquals(1, out[0].items.size)
+        assertEquals(listOf("dose:2027-01-10:08:00"), s.copy(family = false).toSchedule(plan, 1000).map { it.id })
+    }
 }
