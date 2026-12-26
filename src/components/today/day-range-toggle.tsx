@@ -6,13 +6,17 @@ import { cx } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
 import { DAY_RANGE_COOKIE, type DayRangeMode } from "@/modules/day-range";
 
+const save = (m: DayRangeMode) => {
+  document.cookie = `${DAY_RANGE_COOKIE}=${m}; path=/; max-age=31536000; samesite=lax`;
+};
+
 /** Day (8 to 20, widened to fit) or 24h for Today's timeline; kept on this device for a year. */
 export function DayRangeToggle({ mode }: { mode: DayRangeMode }) {
   const t = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
   const pick = (m: DayRangeMode) => {
-    document.cookie = `${DAY_RANGE_COOKIE}=${m}; path=/; max-age=31536000; samesite=lax`;
+    save(m);
     start(() => router.refresh());
   };
   return (
