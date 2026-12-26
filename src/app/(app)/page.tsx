@@ -49,6 +49,7 @@ import { MoreCards } from "@/components/today/more-cards";
 import { FESTIVE_COOKIE, festivalOn, isFestival } from "@/modules/today/festival";
 import { DayStrip } from "@/components/today/day-strip";
 import { DAY_RANGE_COOKIE, dayRange, type DayRangeMode } from "@/modules/day-range";
+import { fillRows } from "@/modules/widgets";
 import { DayBlocks, blocksFor } from "@/components/today/blocks";
 import { SipButton } from "@/components/today/sip-button";
 import { loadMeetings, type MeetingsResult } from "@/lib/calendar/feed";
@@ -229,7 +230,14 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     (w) => w.key !== "core.today",
   );
 
-  const used = WIDGET_GROUPS.filter((g) => layout.some((w) => groupOf(w.key) === g)).length;
+  // What's already above isn't repeated below: today's doses and supplements are in the medicines card, water
+  // has its tile (with +); a widget asked for twice shows once.
+  const shownAbove = new Set([
+    ...(medsCard && !closedToday ? ["medicines.today", "supplements.today"] : []),
+    ...(isSelf && !past && rs.some((r) => r.key === "water") ? ["core.water"] : []),
+  ]);
+  const moreLayout = fillRows(layout.filter((w, i) => !shownAbove.has(w.key) && layout.findIndex((x) => x.key === w.key) === i));
+  const used = WIDGET_GROUPS.filter((g) => moreLayout.some((w) => groupOf(w.key) === g)).length;
 
   return (
     <PullToRefresh>
@@ -526,7 +534,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <Link href="/customize" className="text-[13px] text-fg-muted hover:text-fg">{t("Edit")}</Link>
         </div>
         {(() => {
-          const groups = WIDGET_GROUPS.map((g) => ({ g, mine: layout.filter((w) => groupOf(w.key) === g) })).filter((x) => x.mine.length);
+          const groups = WIDGET_GROUPS.map((g) => ({ g, mine: fillRows(moreLayout.filter((w) => groupOf(w.key) === g)) })).filter((x) => x.mine.length);
           const render = ({ g, mine }: (typeof groups)[number]) => (
             <div key={g} className="space-y-2">
               {used > 1 ? <h3 className="flex items-center gap-1.5 px-1 text-[12px] font-medium text-fg-muted"><span aria-hidden className="size-1.5 rounded-full bg-accent" />{t(g)}</h3> : null}
