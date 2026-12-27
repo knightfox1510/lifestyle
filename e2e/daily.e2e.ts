@@ -703,3 +703,23 @@ test("food: one row of tabs, the diary's other pages as links, your targets on M
   await page.goto("/food/goals");
   await expect(page).toHaveURL(/\/targets#food$/);
 });
+
+// Your day so far: what you logged, in order; "When?" moves a late log to when it really happened.
+test("today: the day so far, and When? for a late log", async ({ page }) => {
+  await page.goto("/food");
+  await page.getByRole("button", { name: "+250 ml" }).first().click();
+  await expectToast(page, /\+250 ml/);
+  await page.goto("/");
+  const log = page.getByRole("region", { name: "Your day so far" });
+  await expect(log).toBeVisible();
+  const more = log.getByText(/^Show \d+ more$/);
+  if (await more.isVisible()) await more.click();
+  const water = log.locator("li").filter({ hasText: /^.*Water \d+ ml/ }).last();
+  await expect(water).toBeVisible();
+  await water.getByRole("button", { name: /Change when/ }).click();
+  await water.getByLabel("Time").fill("00:00");
+  await water.getByRole("button", { name: "Set" }).click();
+  await expectToast(page, /Moved to 00:00/);
+  if (await more.isVisible()) await more.click();
+  await expect(log.locator("li").filter({ hasText: /Water/ }).first()).toContainText("12 am");
+});

@@ -48,6 +48,8 @@ import { TodaySky } from "@/components/today/sky";
 import { MoreCards } from "@/components/today/more-cards";
 import { FESTIVE_COOKIE, festivalOn, isFestival } from "@/modules/today/festival";
 import { DayStrip } from "@/components/today/day-strip";
+import { DayLogCard } from "@/components/today/day-log-card";
+import { loadDayLog } from "@/lib/day-log";
 import { loadPlan } from "@/lib/recomp";
 import { loadBodyToday } from "@/lib/body-today";
 import { BodyLine } from "@/components/body-today";
@@ -239,7 +241,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const bodyPlan = isSelf && !past && session.isShown("body_recomp") ? await loadPlan(session, session.userId) : null;
   // The weekly check-in: on Today on Sunday and Monday, until it's applied or dismissed for this week.
   // Your body today (readiness, sleep, steps, weight): near the top instead of folded under "More on your day".
-  const bodyToday = isSelf && !past ? await loadBodyToday(session, session.userId, { plan: bodyPlan }).catch(() => null) : null;
+  const [bodyToday, dayLog] = await Promise.all([
+    isSelf && !past ? loadBodyToday(session, session.userId, { plan: bodyPlan }).catch(() => null) : Promise.resolve(null),
+    isSelf ? loadDayLog(session, viewDate).catch(() => null) : Promise.resolve(null),
+  ]);
   const shownAbove = new Set([
     ...(bodyToday ? ["body_recomp.weight", "wearables.today"] : []),
     ...(medsCard && !closedToday ? ["medicines.today", "supplements.today"] : []),
@@ -309,6 +314,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       ) : null}
       {/* Your body has its own tab now: one line here opens it. */}
       {bodyToday ? <BodyLine b={bodyToday} t={t} /> : null}
+      {/* Everything you logged, in the order it happened (with "When?" for late logs). */}
+      {dayLog ? <DayLogCard entries={dayLog} date={viewDate} today={!past} t={t} /> : null}
       {/* Wide screens: your day on the left, what's next and the people on the right. */}
       {/* Phones and tablets: one column ordered by what matters now (contextual nudges → how the day is going → what's next →
           setting up → the year → people). Wide screens: your day on the left, what's next and people on the right. */}
