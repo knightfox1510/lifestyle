@@ -106,6 +106,18 @@ export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, f
         <button key={`d${d}`} type="button" aria-pressed={days.includes(d)} disabled={closed.has(d)} onClick={() => toggleDay(d)} className={cx("min-h-10 min-w-12 rounded-full border px-3 text-sm disabled:opacity-40", days.includes(d) ? "border-accent bg-accent-soft font-semibold" : "border-border bg-surface hover:bg-surface-2")}>{t(l)}</button>
       )), days.length < 2 ? "Pick at least two days." : t("{n} days a week. Rest and walks fill the others.", { n: days.length })) : null}
       {show("schedule") ? group("When you like to train", TIMES.map(([v, l]) => chip((s.time ?? "any") === v, l, () => setS({ ...s, time: v }), v)), "Used to place sessions around your meetings and meals.") : null}
+      {show("schedule") ? (
+        <fieldset className="grid grid-cols-2 gap-3 rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
+          <legend className="col-span-2 float-left mb-1 text-sm font-semibold">{t("Your usual day")}</legend>
+          <Field label={t("Wake up")}><Input type="time" value={s.wakeAt ?? "07:00"} onChange={(e) => setS({ ...s, wakeAt: e.target.value || undefined })} /></Field>
+          <Field label={t("Bed")}><Input type="time" value={s.bedAt ?? "23:00"} onChange={(e) => setS({ ...s, bedAt: e.target.value || undefined })} /></Field>
+          {s.where.includes("gym") ? <>
+            <Field label={t("Gym opens")}><Input type="time" value={s.gymOpen ?? ""} onChange={(e) => setS({ ...s, gymOpen: e.target.value || undefined })} /></Field>
+            <Field label={t("Gym closes")}><Input type="time" value={s.gymClose ?? ""} onChange={(e) => setS({ ...s, gymClose: e.target.value || undefined })} /></Field>
+          </> : null}
+          <p className="col-span-2 text-xs text-fg-muted">{t("Body → Today plans your meals, walks and session around these and your meetings.")}</p>
+        </fieldset>
+      ) : null}
       {show("schedule") ? group("Time a session", [20, 30, 45, 60].map((m) => chip(s.minutes === m, t("{n} min", { n: m }), () => setS({ ...s, minutes: m }), String(m)))) : null}
       {show("training") ? group("Activities you enjoy", ACTIVITIES.map((a) => chip(s.activities.includes(a), ACT_LABEL[a], () => toggle("activities", a), a)), "Used on your free days, so the plan fits how you like to move.") : null}
       {show("food") ? group("What you eat", DIETS.map(([v, l]) => chip((s.diet ?? "any") === v, l, () => setS({ ...s, diet: v }), v))) : null}

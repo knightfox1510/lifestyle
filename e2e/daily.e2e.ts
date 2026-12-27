@@ -605,6 +605,10 @@ test("body plan: setup, on Today, unwell day, days, move and delete", async ({ p
   await page.goto("/my-body");
   await expect(page.getByRole("heading", { name: "Calories today" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your body's day" })).toBeVisible();
+  // The day planned: meals, walks for the steps and bed, at times that fit the day (usual times without a calendar).
+  const planned = page.getByRole("heading", { name: "Your day, planned" }).locator("xpath=../..");
+  await expect(planned.getByText(/^Bed by /)).toBeVisible();
+  await expect(planned.getByRole("link", { name: "Set your wake, bed and gym times" })).toBeVisible();
   // Today's session (the plan's) and this week's muscles sit on Body → Today; the coming week on Plan.
   await expect(page.getByRole("region", { name: "Muscles this week" })).toBeVisible();
   const card = page.getByRole("region", { name: "Your plan today" });

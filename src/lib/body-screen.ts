@@ -191,6 +191,15 @@ export async function loadBodyScreen(session: AppSession) {
     sleep: fresh?.sleep_minutes ?? null,
     eaten, target, burned: todayRow?.calories_burned ?? null, waterMl,
     session: w, hard, doneToday,
+    /** When each meal was first logged today (minutes from midnight), for the day's schedule. */
+    mealsAt: todays.reduce<Partial<Record<"breakfast" | "lunch" | "snack" | "dinner", number>>>((a, e) => {
+      if (e.meal === "other") return a;
+      const [hh, mm] = localTime(e.eaten_at, tz).split(":").map(Number);
+      const m = hh * 60 + mm;
+      const k = e.meal as "breakfast" | "lunch" | "snack" | "dinner";
+      a[k] = Math.min(a[k] ?? 1440, m);
+      return a;
+    }, {}),
     next, timeline, groups,
     on: { food: on("food_diary"), wear: on("wearables"), body: on("body_recomp"), fit: on("fitness") },
   };
