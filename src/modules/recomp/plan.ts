@@ -22,8 +22,11 @@ export type Setup = {
   minutes: number; // per session, 20–90
   activities: Activity[];
   limits: Limit[];
-  /** Anything else, in their words (shown to the AI for meals, never used for numbers). */
+  /** Anything else, in their words (never used for numbers). */
   notes?: string;
+  /** Food: diet and the cuisines they cook (from Food's settings when set). */
+  diet?: import("./meals").Diet;
+  cuisines?: import("./meals").Cuisine[];
 };
 
 export type Person = {

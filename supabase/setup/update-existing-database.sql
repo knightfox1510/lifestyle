@@ -2431,3 +2431,9 @@ create policy "body_plans: update" on public.body_plans for update to authentica
   with check (public.has_module_access(owner_id, 'body_recomp', 'write') and public.is_household_member(household_id));
 drop policy if exists "body_plans: owner delete" on public.body_plans;
 create policy "body_plans: owner delete" on public.body_plans for delete to authenticated using (owner_id = auth.uid());
+
+-- ============================================================
+-- 20270124000001_body_plan_meals.sql
+-- ============================================================
+-- The plan's meals: swaps the person chose, per day and meal ({"2027-01-04": {"lunch": "rajma_chawal"}}), kept a week.
+alter table public.body_plans add column if not exists meal_picks jsonb not null default '{}' check (jsonb_typeof(meal_picks) = 'object');
