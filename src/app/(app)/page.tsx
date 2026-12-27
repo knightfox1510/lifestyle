@@ -291,7 +291,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       />
       {medsCard && !closedToday ? <MedsCard groups={medsCard.groups} suppGroups={medsCard.suppGroups} done={medsCard.done} total={medsCard.total} ownerId={session.userId} date={today} /> : null}
       {/* (The medicines card, when shown, is the one tucked into the sky; the timeline then sits below it.) */}
-      {bodyPlan && planNow ? <PlanTodayCard plan={bodyPlan} now={planNow} ownerId={session.userId} canWrite t={t} tuck={!(medsCard && !closedToday)} /> : null}
+      {bodyPlan && planNow ? <PlanTodayCard plan={bodyPlan} now={planNow} ownerId={session.userId} canWrite canLogFood={session.isModuleEnabled("food_diary") && session.isShown("food_diary")} t={t} tuck={!(medsCard && !closedToday)} /> : null}
       {isSelf && (meetings.length || focusToday.length || day.events.length || cal.connected) ? (
         <DayStrip
           meetings={stripMeetings}

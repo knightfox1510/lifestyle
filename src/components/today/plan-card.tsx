@@ -1,18 +1,20 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/ui";
 import type { getT } from "@/lib/i18n/server";
-import { type BodyPlan, dowOf, effectiveTargets, planWeekNo } from "@/lib/recomp";
+import { type BodyPlan, dowOf, effectiveTargets, planMeals, planWeekNo } from "@/lib/recomp";
+import { MealList } from "@/app/(app)/body/plan/meal-list";
+import type { Slot } from "@/modules/recomp/meals";
 import { dayWithMode, MODE_LABEL } from "@/modules/recomp/plan";
 import { ClearDayMode, DayModePicker } from "@/app/(app)/body/plan/plan-controls";
 
 type T = Awaited<ReturnType<typeof getT>>;
-type Now = { today: string; kcal: number | null; protein: number | null; steps: number | null; burn: number | null };
+type Now = { today: string; kcal: number | null; protein: number | null; steps: number | null; burn: number | null; bySlot: Partial<Record<Slot, { kcal: number; protein: number }>> | null };
 
 /**
  * The body plan on Today, while it's active: today's workout, and calories, protein, steps and burn so far against
  * today's targets, each saying what closes the gap. "Today is different?" adjusts the day (eating out, travel…).
  */
-export function PlanTodayCard({ plan, now, ownerId, canWrite, t, tuck = false }: { plan: BodyPlan; now: Now; ownerId: string; canWrite: boolean; t: T; tuck?: boolean }) {
+export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuck = false }: { plan: BodyPlan; now: Now; ownerId: string; canWrite: boolean; canLogFood: boolean; t: T; tuck?: boolean }) {
   const tg = effectiveTargets(plan);
   const week = planWeekNo(plan, now.today);
   const mode = plan.day_modes?.[now.today] ?? null;
@@ -32,6 +34,7 @@ export function PlanTodayCard({ plan, now, ownerId, canWrite, t, tuck = false }:
     );
   };
   const w = day.workout;
+  const meals = mode === "unwell" ? null : planMeals(plan, now.today, { kcal: day.kcal, protein: day.protein, training: w.kind === "strength", eatingOut: mode === "eating_out" || mode === "party" }, now.bySlot);
   return (
     <section aria-label={t("Your plan today")} className={`relative z-10 space-y-3 rounded-[22px] bg-surface p-4 shadow-[0_6px_20px_rgba(60,40,20,.10),0_0_0_1px_var(--border)] ${tuck ? "-mt-12" : ""}`}>
       <div className="flex items-baseline justify-between gap-2">
@@ -58,6 +61,8 @@ export function PlanTodayCard({ plan, now, ownerId, canWrite, t, tuck = false }:
         </div>
         {w.kind === "strength" ? <Link href="/fitness/strength" className={buttonClass("primary", "sm")}>{t("Log it")}</Link> : w.kind !== "rest" ? <Link href="/fitness" className={buttonClass("secondary", "sm")}>{t("Log it")}</Link> : null}
       </div>
+
+      {meals ? <MealList slots={meals.slots} extras={meals.extras} ownerId={ownerId} date={now.today} canSwap={canWrite} canLog={canLogFood} compact /> : null}
 
       <div className="space-y-2.5">
         {bar(t("Calories"), now.kcal, day.kcal, "kcal", (left) => (left >= 0 ? t("{n} kcal left today", { n: left.toLocaleString() }) : t("{n} kcal over: a lighter next meal and a walk even it out", { n: (-left).toLocaleString() })), "var(--orange)")}

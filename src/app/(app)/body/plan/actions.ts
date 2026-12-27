@@ -6,6 +6,7 @@ import type { ActionResult } from "@/lib/types";
 import { todayIn, addDays } from "@/lib/dates";
 import { ACTIVITIES, DAY_MODES, planTargets, planWeek, type Setup } from "@/modules/recomp/plan";
 import { loadPlan } from "@/lib/recomp";
+import { MEAL_BY_ID, SLOTS, type Slot } from "@/modules/recomp/meals";
 
 const EQUIP = ["dumbbell", "kettlebell", "band", "bar", "bench", "mat", "barbell", "cardio"] as const;
 const setupSchema = z.object({
@@ -18,7 +19,10 @@ const setupSchema = z.object({
   activities: z.array(z.enum(ACTIVITIES)).max(ACTIVITIES.length),
   limits: z.array(z.enum(["knee", "back", "shoulder", "wrist"])).max(4),
   notes: z.string().trim().max(300).optional(),
+  diet: z.enum(["any", "vegetarian", "eggetarian", "vegan", "jain", "pescatarian", "non_vegetarian"]).optional(),
+  cuisines: z.array(z.enum(["north", "south", "west"])).max(3).optional(),
 });
+const CUISINE_NAME = { north: "North Indian", south: "South Indian", west: "Maharashtrian / Gujarati" } as const;
 const personSchema = z.object({
   sex: z.enum(["female", "male", "other"]).nullable(),
   age: z.number().int().min(16).max(90).nullable(),
@@ -56,7 +60,12 @@ export async function savePlan(ownerId: string, raw: { setup: unknown; person: u
     if (p.data.targetKg) await session.supabase.from("body_goals").upsert({ owner_id: ownerId, household_id: session.household.id, target_weight_kg: p.data.targetKg }, { onConflict: "owner_id" });
     if (raw.applyFood && session.isModuleEnabled("food_diary") && session.accessTo("food_diary", ownerId) === "write") {
       await session.supabase.from("nutrition_goals").upsert(
-        { owner_id: ownerId, household_id: session.household.id, calories: targets.kcal, protein_g: targets.protein, water_ml: targets.waterMl, goal: setup.goal, rationale: `From your Body plan: about ${targets.maintenance} kcal burned a day, ${targets.paceKg} kg a week.` },
+        {
+          owner_id: ownerId, household_id: session.household.id, calories: targets.kcal, protein_g: targets.protein, water_ml: targets.waterMl, goal: setup.goal,
+          ...(setup.diet ? { diet_type: setup.diet } : {}),
+          ...(setup.cuisines?.length ? { cuisines: setup.cuisines.map((c) => CUISINE_NAME[c as keyof typeof CUISINE_NAME]) } : {}),
+          rationale: `From your Body plan: about ${targets.maintenance} kcal burned a day, ${targets.paceKg} kg a week.`,
+        },
         { onConflict: "owner_id" },
       );
     }
@@ -123,4 +132,46 @@ export async function endPlan(ownerId: string): Promise<ActionResult> {
   refreshModule("/body");
   refreshModule("/");
   return { ok: true, message: "Plan stopped. Your food targets stay as they are." };
+}
+
+/** Swap one of today's plan meals (null goes back to the plan's own choice). Kept a week. */
+export async function setMealPick(ownerId: string, date: string, slot: string, mealId: string | null): Promise<ActionResult> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(SLOTS as string[]).includes(slot) || (mealId !== null && !MEAL_BY_ID.has(mealId))) return { error: "Invalid meal." };
+  try {
+    const session = await requireWrite("body_recomp", ownerId);
+    const plan = await loadPlan(session, ownerId);
+    if (!plan) return { error: "No plan yet." };
+    const keep = addDays(todayIn(session.profile.timezone), -7);
+    const picks = Object.fromEntries(Object.entries(plan.meal_picks ?? {}).filter(([d]) => d >= keep));
+    const day = { ...(picks[date] ?? {}) };
+    if (mealId) day[slot as Slot] = mealId; else delete day[slot as Slot];
+    picks[date] = day;
+    const { error } = await session.supabase.from("body_plans").update({ meal_picks: picks }).eq("owner_id", ownerId);
+    if (error) return { error: "Couldn't save the swap." };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refreshModule("/");
+  refreshModule("/body");
+  return { ok: true };
+}
+
+/** Log a plan meal in Food, as planned (its portion, calories and macros). Today only. */
+export async function logPlanMeal(ownerId: string, slot: string, mealId: string): Promise<ActionResult> {
+  const meal = MEAL_BY_ID.get(mealId);
+  if (!meal || !(SLOTS as string[]).includes(slot)) return { error: "Invalid meal." };
+  try {
+    const session = await requireWrite("food_diary", ownerId);
+    const { data, error } = await session.supabase
+      .from("food_entries")
+      .insert({ owner_id: ownerId, household_id: session.household.id, meal: slot, description: meal.name, quantity: meal.portion.slice(0, 60), calories: meal.kcal, protein_g: meal.protein, carbs_g: meal.carbs, fat_g: meal.fat, source: "manual", notes: "From your Body plan" })
+      .select("id")
+      .single();
+    if (error) return { error: "Couldn't log it." };
+    refreshModule("/food");
+    refreshModule("/");
+    return { ok: true, id: data.id as string, message: `${meal.name} logged.` };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
 }

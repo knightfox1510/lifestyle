@@ -576,11 +576,25 @@ test("body plan: setup, on Today, unwell day, change and stop", async ({ page })
   await page.getByLabel("Age").fill("34");
   await page.getByLabel("Sex (for the burn estimate)").selectOption("male");
   await page.getByLabel("Steps a day now").fill("6000");
+  await page.getByRole("button", { name: "Vegetarian + eggs" }).click();
   // The preview follows the choices before anything is saved.
   await expect(page.getByRole("region", { name: "Preview" })).toContainText("kcal");
   await page.getByRole("button", { name: "Make my plan" }).click();
   await expect(page.getByText(/Week 1 of/)).toBeVisible();
   await expect(page.getByText("Why these numbers")).toBeVisible();
+
+  // Food today: four meals that suit the diet; swap lunch, log breakfast (then undo).
+  const food = page.locator("div").filter({ has: page.getByRole("heading", { name: "Food today" }) }).filter({ has: page.getByRole("button", { name: "Swap" }) }).last();
+  await expect(food.getByText(/^about .* kcal · .* g protein$/)).toBeVisible();
+  await expect(food).not.toContainText(/[Cc]hicken|[Ff]ish/);
+  await food.getByRole("button", { name: "Swap" }).nth(1).click();
+  const options = food.getByRole("list", { name: /Swap Lunch/ }).getByRole("button");
+  const choice = (await options.first().innerText()).split("\n")[0];
+  await options.first().click();
+  await expect(food.getByText(choice, { exact: true })).toBeVisible();
+  await food.getByRole("button", { name: /^Log / }).first().click();
+  await expectToast(page, /logged/);
+  await page.getByRole("button", { name: "Undo" }).last().click();
 
   await page.goto("/");
   const card = page.getByRole("region", { name: "Your plan today" });

@@ -3,6 +3,7 @@ import "server-only";
 import type { AppSession } from "@/lib/session";
 import { addDays, localDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import type { DayMode, Person, PlanDay, Setup, Targets } from "@/modules/recomp/plan";
+import { dayMeals, type Slot } from "@/modules/recomp/meals";
 
 export type BodyPlan = {
   owner_id: string;
@@ -12,6 +13,7 @@ export type BodyPlan = {
   overrides: Partial<Pick<Targets, "kcal" | "protein" | "steps">>;
   week: PlanDay[];
   day_modes: Record<string, DayMode>;
+  meal_picks?: Record<string, Partial<Record<Slot, string>>>;
   started_on: string;
   active: boolean;
   updated_at: string;
@@ -65,11 +67,17 @@ export async function planToday(session: AppSession, ownerId: string) {
   const db = session.supabase;
   const [food, band] = await Promise.all([
     session.isModuleEnabled("food_diary") && session.accessTo("food_diary", ownerId) !== "none"
-      ? db.from("food_entries").select("calories, protein_g, eaten_at").eq("owner_id", ownerId).gte("eaten_at", startOfLocalDayIso(today)).limit(200)
+      ? db.from("food_entries").select("calories, protein_g, eaten_at, meal").eq("owner_id", ownerId).gte("eaten_at", startOfLocalDayIso(today)).limit(200)
       : Promise.resolve({ data: null }),
     session.isModuleEnabled("wearables") && session.accessTo("wearables", ownerId) !== "none" ? db.from("wearable_daily").select("steps, calories_burned").eq("owner_id", ownerId).eq("day", today).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  const rows = ((food.data ?? null) as { calories: number | null; protein_g: number | null; eaten_at: string }[] | null)?.filter((r) => localDate(r.eaten_at, tz) === today) ?? null;
+  const rows = ((food.data ?? null) as { calories: number | null; protein_g: number | null; eaten_at: string; meal: Slot }[] | null)?.filter((r) => localDate(r.eaten_at, tz) === today) ?? null;
+  // What's been logged for each meal today (the plan's meals still to come share what's left).
+  const bySlot: Partial<Record<Slot, { kcal: number; protein: number }>> = {};
+  for (const r of rows ?? []) {
+    const cur = bySlot[r.meal] ?? { kcal: 0, protein: 0 };
+    bySlot[r.meal] = { kcal: cur.kcal + (r.calories ?? 0), protein: Math.round(cur.protein + Number(r.protein_g ?? 0)) };
+  }
   const b = band.data as { steps: number | null; calories_burned: number | null } | null;
   return {
     today,
@@ -77,5 +85,14 @@ export async function planToday(session: AppSession, ownerId: string) {
     protein: rows ? Math.round(rows.reduce((a, r) => a + Number(r.protein_g ?? 0), 0)) : null,
     steps: b?.steps ?? null,
     burn: b?.calories_burned ?? null,
+    bySlot: rows ? bySlot : null,
   };
+}
+
+/** Today's meals for the plan: targets for the day (after any "today is different"), swaps chosen, what's logged. */
+export function planMeals(plan: BodyPlan, today: string, day: { kcal: number; protein: number; training: boolean; eatingOut: boolean }, bySlot: Partial<Record<Slot, { kcal: number; protein: number }>> | null) {
+  return dayMeals({
+    kcal: day.kcal, protein: day.protein, diet: plan.setup.diet ?? "any", cuisines: plan.setup.cuisines ?? [], date: today,
+    picks: plan.meal_picks?.[today], eaten: bySlot ?? {}, eatingOut: day.eatingOut, training: day.training,
+  });
 }

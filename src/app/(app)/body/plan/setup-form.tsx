@@ -7,20 +7,23 @@ import { useT } from "@/lib/i18n/client";
 import { useToast } from "@/components/toaster";
 import { ACTIVITIES, planTargets, type Activity, type Limit, type Person, type Setup, type Where } from "@/modules/recomp/plan";
 import type { Equipment } from "@/modules/fitness/library";
+import type { Cuisine, Diet } from "@/modules/recomp/meals";
 import { savePlan } from "./actions";
 
 const WHERE: [Where, string][] = [["gym", "Gym"], ["home", "Home"], ["outdoors", "Outdoors"], ["classes", "Classes"]];
 const EQUIP: [Equipment, string][] = [["dumbbell", "Dumbbells"], ["band", "Resistance bands"], ["bar", "Pull-up bar"], ["kettlebell", "Kettlebell"], ["bench", "Bench"], ["mat", "Yoga mat"], ["barbell", "Barbell"], ["cardio", "Treadmill or cycle"]];
 const ACT_LABEL: Record<Activity, string> = { walking: "Walking", running: "Running", cycling: "Cycling", swimming: "Swimming", badminton: "Badminton", cricket: "Cricket", football: "Football", tennis: "Tennis", yoga: "Yoga", dance: "Dance" };
+const DIETS: [Diet, string][] = [["vegetarian", "Vegetarian"], ["eggetarian", "Vegetarian + eggs"], ["non_vegetarian", "Non-veg"], ["pescatarian", "Fish and eggs"], ["vegan", "Vegan"], ["jain", "Jain"], ["any", "Anything"]];
+const CUISINES: [Cuisine, string][] = [["north", "North Indian"], ["south", "South Indian"], ["west", "Maharashtrian / Gujarati"]];
 const LIMITS: [Limit, string][] = [["knee", "Knee"], ["back", "Lower back"], ["shoulder", "Shoulder"], ["wrist", "Wrist"]];
 
 /** One-time setup (and "Change plan"): what they have, their numbers, and a live preview of the targets. */
-export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood }: { ownerId: string; initialSetup: Setup | null; initialPerson: Person; canFood: boolean }) {
+export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, foodDefaults }: { ownerId: string; initialSetup: Setup | null; initialPerson: Person; canFood: boolean; foodDefaults: { diet: Diet; cuisines: Cuisine[] } }) {
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
   const [pending, start] = useTransition();
-  const [s, setS] = useState<Setup>(initialSetup ?? { goal: "lose", pace: 0.5, where: ["gym"], equipment: [], days: 4, minutes: 45, activities: ["walking"], limits: [], notes: "" });
+  const [s, setS] = useState<Setup>(initialSetup ?? { goal: "lose", pace: 0.5, where: ["gym"], equipment: [], days: 4, minutes: 45, activities: ["walking"], limits: [], notes: "", diet: foodDefaults.diet, cuisines: foodDefaults.cuisines });
   const [p, setP] = useState<Person>(initialPerson);
   const [applyFood, setApplyFood] = useState(true);
   const preview = useMemo(() => (p.weightKg >= 30 ? planTargets(p, s) : null), [p, s]);
@@ -72,6 +75,8 @@ export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood }:
       {group("Strength days a week", [2, 3, 4, 5, 6].map((d) => chip(s.days === d, t("{n} days", { n: d }), () => setS({ ...s, days: d }), String(d))))}
       {group("Time a session", [20, 30, 45, 60].map((m) => chip(s.minutes === m, t("{n} min", { n: m }), () => setS({ ...s, minutes: m }), String(m))))}
       {group("Activities you enjoy", ACTIVITIES.map((a) => chip(s.activities.includes(a), ACT_LABEL[a], () => toggle("activities", a), a)), "Used on your free days, so the plan fits how you like to move.")}
+      {group("What you eat", DIETS.map(([v, l]) => chip((s.diet ?? "any") === v, l, () => setS({ ...s, diet: v }), v)))}
+      {group("Cuisine you cook", CUISINES.map(([v, l]) => chip((s.cuisines ?? []).includes(v), l, () => setS({ ...s, cuisines: (s.cuisines ?? []).includes(v) ? (s.cuisines ?? []).filter((x) => x !== v) : [...(s.cuisines ?? []), v] }), v)), "Meals are suggested from these first; swap any of them.")}
       {group("Anything to work around?", LIMITS.map(([v, l]) => chip(s.limits.includes(v), l, () => toggle("limits", v), v)), "Moves that load these are swapped for safer ones. For pain or an injury, check with a doctor or physio.")}
 
       {preview ? (

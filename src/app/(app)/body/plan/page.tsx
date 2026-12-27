@@ -3,8 +3,10 @@ import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 import { buttonClass, Card, EmptyState } from "@/components/ui";
 import { todayIn, shortDate, addDays } from "@/lib/dates";
-import { dowOf, effectiveTargets, loadPlan, planPerson, planWeekNo } from "@/lib/recomp";
-import { stepsForWeek } from "@/modules/recomp/plan";
+import { dowOf, effectiveTargets, loadPlan, planMeals, planPerson, planToday, planWeekNo } from "@/lib/recomp";
+import { dayWithMode, stepsForWeek } from "@/modules/recomp/plan";
+import { MealList } from "./meal-list";
+import type { Cuisine, Diet } from "@/modules/recomp/meals";
 import { PlanSetupForm } from "./setup-form";
 import { DayModePicker, StopPlan, TweakTargets } from "./plan-controls";
 
@@ -21,6 +23,10 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
   const [plan, person] = await Promise.all([loadPlan(session, ownerId), planPerson(session, ownerId)]);
   const today = todayIn(session.profile.timezone);
   const canFood = session.isModuleEnabled("food_diary") && session.accessTo("food_diary", ownerId) === "write";
+  // Diet and cuisines from Food's settings, for a first plan.
+  const { data: ng } = canFood || session.accessTo("food_diary", ownerId) !== "none" ? await session.supabase.from("nutrition_goals").select("diet_type, cuisines").eq("owner_id", ownerId).maybeSingle() : { data: null };
+  const foodDiet = (ng?.diet_type as Diet | undefined) ?? "any";
+  const foodCuisines = ((ng?.cuisines as string[] | null) ?? []).map((c) => (/south|tamil|kerala|andhra|karnataka/i.test(c) ? "south" : /maharash|gujar|west|konkan|goa/i.test(c) ? "west" : /north|punjab|delhi|mughlai|up\b/i.test(c) ? "north" : null)).filter(Boolean) as Cuisine[];
 
   if (!plan || edit) {
     if (!canWrite) return <EmptyState title={t("No plan yet")}>{t("They haven't made a body plan.")}</EmptyState>;
@@ -31,7 +37,7 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
           <h2 className="font-display text-[24px] leading-tight">{plan ? t("Change your plan") : t("What do you have to work with?")}</h2>
           <p className="text-sm text-fg-muted">{t("The plan only uses what you choose here: your numbers, where you train, your time and what you enjoy. Change it any time.")}</p>
         </div>
-        <PlanSetupForm ownerId={ownerId} initialSetup={plan?.setup ?? null} initialPerson={plan ? { ...plan.person, weightKg: p.weightKg || plan.person.weightKg, targetKg: p.targetKg ?? plan.person.targetKg } : p} canFood={canFood} />
+        <PlanSetupForm ownerId={ownerId} initialSetup={plan ? { ...plan.setup, diet: plan.setup.diet ?? foodDiet, cuisines: plan.setup.cuisines ?? foodCuisines } : null} foodDefaults={{ diet: foodDiet, cuisines: foodCuisines }} initialPerson={plan ? { ...plan.person, weightKg: p.weightKg || plan.person.weightKg, targetKg: p.targetKg ?? plan.person.targetKg } : p} canFood={canFood} />
         {plan ? <Link href="/body/plan" className="block text-center text-sm text-fg-muted underline">{t("Cancel")}</Link> : null}
       </div>
     );
@@ -43,6 +49,9 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
   const dir = plan.setup.goal === "gain" ? "→" : "→";
   const todayDow = dowOf(today);
   const mode = plan.day_modes?.[today] ?? null;
+  const now = await planToday(session, ownerId);
+  const day = dayWithMode(tg, plan.week[todayDow], mode, week);
+  const meals = mode === "unwell" ? null : planMeals(plan, today, { kcal: day.kcal, protein: day.protein, training: day.workout.kind === "strength", eatingOut: mode === "eating_out" || mode === "party" }, now.bySlot);
 
   return (
     <div className="space-y-4">
@@ -77,6 +86,17 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
           <h3 className="text-sm font-semibold">{t("Today is different?")}</h3>
           <DayModePicker ownerId={ownerId} date={today} mode={mode} showPeriod={plan.person.sex !== "male"} />
           <p className="text-xs text-fg-muted">{t("Today's targets and workout change on Today; tomorrow is back to normal.")}</p>
+        </Card>
+      ) : null}
+
+      {meals ? (
+        <Card className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-sm font-semibold">{t("Food today")}</h3>
+            <span className="text-[12px] text-fg-muted">{t("about {k} kcal · {p} g protein", { k: meals.planned.kcal.toLocaleString(), p: meals.planned.protein })}</span>
+          </div>
+          <MealList slots={meals.slots} extras={meals.extras} ownerId={ownerId} date={today} canSwap={canWrite} canLog={canFood} />
+          <p className="text-xs text-fg-muted">{t("Ate something else? Log it in Food as usual, and the meals still to come adjust to what's left.")}</p>
         </Card>
       ) : null}
 
