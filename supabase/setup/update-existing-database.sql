@@ -2457,3 +2457,8 @@ alter table public.health_connect_syncs add column if not exists data_kinds text
 -- 20270127000001_steps_target.sql
 -- A daily step target of your own (My targets), for when there's no body plan setting one.
 alter table public.profiles add column if not exists steps_target integer check (steps_target between 1000 and 50000);
+
+-- 20270128000001_naps.sql
+-- Naps from the band, kept apart from the night's sleep (which readiness and "last night" use).
+alter table public.wearable_daily add column if not exists nap_minutes smallint check (nap_minutes between 0 and 600);
+alter table public.wearable_daily add column if not exists nap_at time;

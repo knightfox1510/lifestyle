@@ -23,6 +23,8 @@ const daySchema = z.object({
   active_minutes: n(1440).optional(),
   calories_burned: n(20000).optional(),
   hrv_ms: n(500).optional(),
+  nap_minutes: n(600).optional(),
+  nap_at: z.string().regex(/^\d{2}:\d{2}$/).optional(),
 });
 
 export async function saveManualDay(_: ActionResult | null, form: FormData): Promise<ActionResult> {

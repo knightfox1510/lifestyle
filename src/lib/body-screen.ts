@@ -8,7 +8,7 @@ import { dayWithMode, type PlanDay } from "@/modules/recomp/plan";
 import { waterSettings } from "@/lib/today";
 import { nextUp, type NextUp } from "@/modules/body/next-up";
 
-type Wear = { day: string; steps: number | null; sleep_minutes: number | null; deep_sleep_minutes: number | null; hrv_ms: number | null; resting_hr: number | null; active_minutes: number | null; calories_burned: number | null };
+type Wear = { day: string; steps: number | null; sleep_minutes: number | null; deep_sleep_minutes: number | null; hrv_ms: number | null; resting_hr: number | null; active_minutes: number | null; calories_burned: number | null; nap_minutes?: number | null; nap_at?: string | null };
 type Food = { eaten_at: string; meal: string; description: string; calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null; fiber_g: number | null };
 type Metric = { measured_at: string; weight_kg: number | null; body_fat_pct: number | null; waist_cm: number | null };
 
@@ -37,7 +37,7 @@ export async function loadBodyScreen(session: AppSession) {
   const none = Promise.resolve({ data: null });
   const monday = addDays(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
   const [wear, food, goals, metrics, water, workouts, lifts, plan, waterTarget] = await Promise.all([
-    on("wearables") ? session.supabase.from("wearable_daily").select("day, steps, sleep_minutes, deep_sleep_minutes, hrv_ms, resting_hr, active_minutes, calories_burned").eq("owner_id", me).gte("day", addDays(today, -70)).order("day") : none,
+    on("wearables") ? session.supabase.from("wearable_daily").select("*").eq("owner_id", me).gte("day", addDays(today, -70)).order("day") : none,
     on("food_diary") ? session.supabase.from("food_entries").select("eaten_at, meal, description, calories, protein_g, carbs_g, fat_g, fiber_g").eq("owner_id", me).gte("eaten_at", startOfLocalDayIso(addDays(today, -13))).limit(3000) : none,
     on("food_diary") ? session.supabase.from("nutrition_goals").select("calories, protein_g, carbs_g, fat_g, fiber_g").eq("owner_id", me).maybeSingle() : none,
     on("body_recomp") ? session.supabase.from("body_metrics").select("measured_at, weight_kg, body_fat_pct, waist_cm").eq("owner_id", me).gte("measured_at", startOfLocalDayIso(addDays(today, -60))).order("measured_at") : none,
@@ -119,6 +119,10 @@ export async function loadBodyScreen(session: AppSession) {
     const t = localTime(xs[0].eaten_at, tz);
     const [h, m] = t.split(":").map(Number);
     timeline.push({ at: t, sort: h + m / 60, title: `${slot[0].toUpperCase()}${slot.slice(1)} · ${sum(xs, "calories")} kcal · ${sum(xs, "protein_g")} g protein`, detail: xs.map((e) => e.description).join(", ").slice(0, 90), state: "done" });
+  }
+  if (todayRow?.nap_minutes) {
+    const [h, m] = (todayRow.nap_at ?? "14:00").split(":").map(Number);
+    timeline.push({ at: todayRow.nap_at?.slice(0, 5) ?? "Today", sort: h + m / 60, title: `Nap · ${todayRow.nap_minutes} min`, detail: null, state: "done" });
   }
   if (weight && weight.day === today) { const t = localTime(weight.measured_at, tz); const [h, m] = t.split(":").map(Number); timeline.push({ at: t, sort: h + m / 60, title: `Weighed in · ${Number(weight.weight_kg)} kg`, detail: null, state: "done" }); }
   if (doneToday) timeline.push({ at: "Today", sort: hourNow - 0.01, title: "Workout done", detail: (() => {
