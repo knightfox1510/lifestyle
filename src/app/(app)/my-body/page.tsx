@@ -13,6 +13,10 @@ import { loadTraining } from "@/lib/body-training";
 import { PlanTodayCard } from "@/components/today/plan-card";
 import { TakeItEasy } from "@/app/(app)/body/plan/plan-controls";
 import { reasonLine, readinessWord } from "@/components/body-today";
+import { loadDaySchedule } from "@/lib/day-schedule";
+import { clock } from "@/modules/recomp/schedule";
+
+const DOT: Record<string, string> = { breakfast: "var(--mint)", lunch: "var(--mint)", snack: "var(--mint)", dinner: "var(--mint)", walk: "var(--orange)", workout: "var(--accent)", steps: "var(--orange)", bed: "#5a9ef0" };
 
 export const metadata = { title: "Body" };
 
@@ -43,7 +47,10 @@ export default async function BodyScreen() {
   const t = await getT(session);
   const b = await loadBodyScreen(session);
   const now = b.plan ? await planToday(session, session.userId) : null;
-  const training = b.on.fit || b.plan ? await loadTraining(session, b.today, b.plan, b.session) : null;
+  const [training, plan] = await Promise.all([
+    b.on.fit || b.plan ? loadTraining(session, b.today, b.plan, b.session) : Promise.resolve(null),
+    b.plan || b.on.food ? loadDaySchedule(session, { today: b.today, plan: b.plan, session: b.session, doneToday: b.doneToday, stepsTarget: b.steps.target, stepsNow: b.steps.value, mealsAt: b.mealsAt }) : Promise.resolve(null),
+  ]);
   // The weekly check-in lives here now (Sunday and Monday, until applied or dismissed).
   const checkinWeek = b.plan ? planWeekNo(b.plan, b.today) : 0;
   const checkin = b.plan && [6, 0].includes(dowOf(b.today)) && !b.plan.checkins?.some((x) => x.week === checkinWeek) ? await planCheckin(session, b.plan, b.today) : null;
@@ -88,6 +95,30 @@ export default async function BodyScreen() {
             </ul>
           ) : null}
         </section>
+      ) : null}
+
+      {plan && plan.items.length > 0 ? (
+        <Card className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-[13px] font-semibold">{t("Your day, planned")}</h2>
+            <span className="text-[12px] text-fg-muted">{plan.calendar === "connected" ? (plan.meetings ? t("around {n} meetings", { n: plan.meetings }) : t("no meetings today")) : null}</span>
+          </div>
+          <ol className="space-y-1.5">
+            {plan.items.map((x, i) => (
+              <li key={`${x.kind}-${i}`} className={`flex items-start gap-3 ${x.done ? "opacity-55" : ""}`}>
+                <span className="w-16 shrink-0 pt-0.5 text-right text-[12px] tabular-nums text-fg-muted">{clock(x.at)}</span>
+                <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: DOT[x.kind] }} />
+                <span className="min-w-0 flex-1 text-[13.5px]">
+                  <span className="font-medium">{x.done ? "✓ " : ""}{t(x.title, x.vars)}</span>
+                  {x.why ? <span className="text-fg-muted"> · {t(x.why, x.whyVars)}</span> : null}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {plan.calendar === "none" ? <p className="text-xs text-fg-muted">{t("Usual times for now.")} <Link href="/settings/calendar" className="font-medium text-accent">{t("Connect your calendar")}</Link> {t("to plan around your meetings.")}</p> : null}
+          {plan.calendar === "error" ? <p className="text-xs text-fg-muted">{t("Couldn't read your calendar just now: usual times.")}</p> : null}
+          {b.plan && !b.plan.setup.bedAt ? <p className="text-xs text-fg-muted"><Link href="/body/plan?edit=schedule" className="font-medium text-accent">{t("Set your wake, bed and gym times")}</Link></p> : null}
+        </Card>
       ) : null}
 
       {b.on.food ? (

@@ -30,6 +30,11 @@ export type Setup = {
   /** Weekdays you usually have a drink, and how many. */
   drinkDays?: number[];
   drinks?: number;
+  /** Usual wake and bed times, and gym opening hours ("HH:MM"), for the day's schedule. */
+  wakeAt?: string;
+  bedAt?: string;
+  gymOpen?: string;
+  gymClose?: string;
   /** When you like to train. */
   time?: "morning" | "lunch" | "evening" | "any";
   minutes: number; // per session, 20–90
