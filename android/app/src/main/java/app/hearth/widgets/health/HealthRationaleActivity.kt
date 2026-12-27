@@ -30,7 +30,7 @@ class HealthRationaleActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text("How Daybeat uses Health Connect", style = MaterialTheme.typography.headlineSmall)
-                        Text("Daybeat reads daily totals of steps, sleep (and deep sleep), heart rate, resting heart rate, HRV, calories burned and workout minutes that your band's app (such as Zepp) writes to Health Connect.")
+                        Text("Daybeat reads daily totals of steps, sleep (and deep sleep), heart rate, resting heart rate, HRV, calories burned and workouts that your band's app (such as Zepp) writes to Health Connect.")
                         Text("Every few hours it sends one line per day to your own Daybeat account, where they show on Steps & sleep and feed your body plan. Raw readings stay on your phone. Nothing is written back to Health Connect, and nothing is shared beyond the people you share Steps & sleep with in Daybeat.")
                         Text("You can stop it any time: turn it off in the Daybeat app, or remove Daybeat's access in Health Connect.")
                         Button(onClick = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$host/privacy"))) }) { Text("Read the full privacy policy") }

@@ -13,12 +13,24 @@ import { GoalsCard } from "./goals-card";
 import { getT } from "@/lib/i18n/server";
 import { StatChips } from "@/components/blocks";
 import { SessionGrid, TrainingWeek } from "@/components/fitness/training-week";
-import { sessionGrid, weekSessions } from "@/modules/fitness/week";
+import { sessionGrid, weekSessions, type PlanSession } from "@/modules/fitness/week";
+import { dowOf, effectiveTargets, loadPlan, planWeekNo } from "@/lib/recomp";
+import { dayWithMode } from "@/modules/recomp/plan";
 import { loadMeetings } from "@/lib/calendar/feed";
 import { busyBlocks } from "@/modules/calendar/day";
 import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Workouts" };
+
+/** The same workout logged again on a day (title, kind and minutes alike), kept together in the order logged. */
+function groupRepeats(logs: WorkoutLog[]): WorkoutLog[][] {
+  const groups = new Map<string, WorkoutLog[]>();
+  for (const x of logs) {
+    const k = `${x.kind}|${x.title}|${x.duration_minutes ?? ""}|${x.intensity ?? ""}|${x.status}`;
+    groups.set(k, [...(groups.get(k) ?? []), x]);
+  }
+  return [...groups.values()];
+}
 
 export default async function FitnessPage() {
   const session = await getSession();
@@ -60,9 +72,20 @@ export default async function FitnessPage() {
         return r.connected ? busyBlocks(r.meetings, d).reduce((a, b) => a + b.end - b.start, 0) : 0;
       }))
     : null;
-  const sessions = weekSessions({ week, today, classes, logs, liftDays });
-  const doneThisWeek = sessions.flat().filter((x) => x.state === "done").length;
-  const plannedThisWeek = sessions.flat().filter((x) => x.state !== "skipped").length;
+  // The body plan's sessions this week (from the day it started), after any "today is different".
+  const bodyPlan = await loadPlan(session, ownerId);
+  const planSessions: PlanSession[] = bodyPlan
+    ? week.flatMap((d) => {
+        if (d < bodyPlan.started_on) return [];
+        const w = dayWithMode(effectiveTargets(bodyPlan), bodyPlan.week[dowOf(d)], bodyPlan.day_modes?.[d] ?? null, planWeekNo(bodyPlan, d)).workout;
+        if (w.kind !== "strength" && w.kind !== "activity") return [];
+        const group = w.kind === "strength" ? "strength" : w.activity === "yoga" ? "mobility" : w.activity && ["walking", "running", "cycling", "swimming", "dance"].includes(w.activity) ? "cardio" : "sport";
+        return [{ date: d, title: t(w.title), minutes: w.minutes, group }];
+      })
+    : [];
+  const sessions = weekSessions({ week, today, classes, logs, liftDays, plan: planSessions });
+  const doneThisWeek = sessions.flat().filter((x) => x.state === "done").reduce((a, x) => a + (x.count ?? 1), 0);
+  const plannedThisWeek = sessions.flat().filter((x) => x.state !== "skipped").reduce((a, x) => a + (x.count ?? 1), 0);
   const anyGoal = goals.find((x) => x.kind === "any")?.times_per_week ?? goals.reduce((a, x) => a + x.times_per_week, 0);
   const target = Math.max(plannedThisWeek, anyGoal);
   const grid = sessionGrid({ weeks, logs, liftDays });
@@ -70,13 +93,41 @@ export default async function FitnessPage() {
   const dayLetter = (d: string) => new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
   const weekLabel = (w: string) => new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${w}T12:00:00Z`));
 
+  const renderLog = (x: WorkoutLog) => (
+                  <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span>
+                      {KIND_META[x.kind].icon} {x.title}
+                      {x.external_id?.startsWith("hc:") ? <span className="text-xs text-fg-muted" title="From Health Connect"> · ⌚</span> : null}
+                      <span className="text-xs text-fg-muted">{x.duration_minutes ? ` · ${x.duration_minutes} min` : ""}{x.intensity ? ` · effort ${x.intensity}/5` : ""}</span>
+                    </span>
+                    {canWrite ? (
+                      <EditRecord
+                        fields={[
+                          { name: "performed_on", label: "Date", type: "date" },
+                          { name: "kind", label: "Type", type: "select", options: WORKOUT_KINDS.map((k) => ({ value: k, label: `${KIND_META[k].icon} ${KIND_META[k].label}` })) },
+                          { name: "title", label: "What", type: "text", maxLength: 100 },
+                          { name: "duration_minutes", label: "Minutes", type: "number", min: 1, max: 600, step: 1 },
+                          { name: "intensity", label: "Effort (1–5)", type: "number", min: 1, max: 5, step: 1 },
+                          { name: "notes", label: "Notes", type: "textarea", maxLength: 500 },
+                        ]}
+                        values={{ performed_on: x.performed_on, kind: x.kind, title: x.title, duration_minutes: x.duration_minutes, intensity: x.intensity, notes: x.notes }}
+                        onSave={updateWorkout.bind(null, x.id, ownerId)}
+                      />
+                    ) : null}
+                    {ownerId === session.userId ? (
+                      <ActionForm action={deleteWorkout.bind(null, x.id)}>
+                        <button className="text-xs text-fg-muted hover:text-danger" aria-label="Delete workout">✕</button>
+                      </ActionForm>
+                    ) : null}
+                  </li>);
+
   return (
     <div className="space-y-4">
       <StatChips
         items={[
           { tone: "orange", value: target ? `${doneThisWeek}/${target}` : String(doneThisWeek), label: t("sessions") },
-          { tone: "blue", value: String(thisWeek.reduce((a, x) => a + (x.duration_minutes ?? 0), 0) + liftMinutes), label: liftMinutes ? t("min, lifts est.") : t("minutes") },
-          { tone: "green", value: String([...liftDays].filter((d) => d >= monday).length), label: t("lifting days") },
+          { tone: "blue", value: `${liftMinutes ? "~" : ""}${thisWeek.reduce((a, x) => a + (x.duration_minutes ?? 0), 0) + liftMinutes}`, label: t("minutes") },
+          { tone: "green", value: String([...liftDays].filter((d) => d >= monday).length), label: t("lift days") },
           { tone: "lilac", value: String(logs.filter((x) => x.status === "skipped" && x.performed_on >= monday).length), label: t("skipped") },
         ]}
       />
@@ -84,7 +135,7 @@ export default async function FitnessPage() {
       <Card className="space-y-2.5">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-[13px] font-semibold">{t("Your training week")}</h2>
-          <span className="text-[12px] text-fg-muted">{meetingMin ? t("blue bar: meetings from Outlook") : t("dashed: planned")}</span>
+          <span className="text-[12px] text-fg-muted">{meetingMin ? t("blue bar: meetings from Outlook") : planSessions.length ? t("dashed: planned, ◆ body plan") : t("dashed: planned")}</span>
         </div>
         <TrainingWeek week={week} today={today} sessions={sessions} meetingMin={meetingMin} dayLabel={dayLetter} t={t} />
       </Card>
@@ -127,34 +178,25 @@ export default async function FitnessPage() {
                     </li>
                   );
                 })}
-                {extra.map((x) => (
-                  <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span>
-                      {KIND_META[x.kind].icon} {x.title}
-                      {x.external_id?.startsWith("hc:") ? <span className="text-xs text-fg-muted" title="From Health Connect"> · ⌚</span> : null}
-                      <span className="text-xs text-fg-muted">{x.duration_minutes ? ` · ${x.duration_minutes} min` : ""}{x.intensity ? ` · effort ${x.intensity}/5` : ""}</span>
-                    </span>
-                    {canWrite ? (
-                      <EditRecord
-                        fields={[
-                          { name: "performed_on", label: "Date", type: "date" },
-                          { name: "kind", label: "Type", type: "select", options: WORKOUT_KINDS.map((k) => ({ value: k, label: `${KIND_META[k].icon} ${KIND_META[k].label}` })) },
-                          { name: "title", label: "What", type: "text", maxLength: 100 },
-                          { name: "duration_minutes", label: "Minutes", type: "number", min: 1, max: 600, step: 1 },
-                          { name: "intensity", label: "Effort (1–5)", type: "number", min: 1, max: 5, step: 1 },
-                          { name: "notes", label: "Notes", type: "textarea", maxLength: 500 },
-                        ]}
-                        values={{ performed_on: x.performed_on, kind: x.kind, title: x.title, duration_minutes: x.duration_minutes, intensity: x.intensity, notes: x.notes }}
-                        onSave={updateWorkout.bind(null, x.id, ownerId)}
-                      />
-                    ) : null}
-                    {ownerId === session.userId ? (
-                      <ActionForm action={deleteWorkout.bind(null, x.id)}>
-                        <button className="text-xs text-fg-muted hover:text-danger" aria-label="Delete workout">✕</button>
-                      </ActionForm>
-                    ) : null}
-                  </li>
-                ))}
+                {groupRepeats(extra).map((g) =>
+                  g.length === 1 ? (
+                    renderLog(g[0])
+                  ) : (
+                    <li key={g[0].id}>
+                      <details className="group">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm">
+                          <span>
+                            {KIND_META[g[0].kind].icon} {g[0].title}
+                            <span className="text-xs text-fg-muted">{g[0].duration_minutes ? ` · ${g[0].duration_minutes} min` : ""}</span>
+                            <span className="ml-1.5 rounded-full bg-surface-2 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums">× {g.length}</span>
+                          </span>
+                          <span className="text-xs text-fg-muted group-open:hidden">{t("Show each")}</span>
+                        </summary>
+                        <ul className="mt-2 space-y-2 border-l-2 border-border pl-3">{g.map((x) => renderLog(x))}</ul>
+                      </details>
+                    </li>
+                  ),
+                )}
               </ul>
             </Card>
           );

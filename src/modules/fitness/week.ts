@@ -14,13 +14,16 @@ export function groupOf(kind: WorkoutKind): SessionGroup {
   return "sport";
 }
 
-export type DaySession = { key: string; title: string; group: SessionGroup; time: string | null; minutes: number | null; state: "done" | "skipped" | "planned" | "missed" };
+export type DaySession = { key: string; title: string; group: SessionGroup; time: string | null; minutes: number | null; state: "done" | "skipped" | "planned" | "missed"; /** The same workout logged more than once that day. */ count?: number; /** From the body plan. */ plan?: boolean };
+
+/** A session the body plan has on a date (strength or an activity; walks are the step target, not a session). */
+export type PlanSession = { date: string; title: string; minutes: number; group: SessionGroup };
 
 /**
  * Each day of the week: scheduled classes (done, skipped, still planned, or missed if the day has passed),
  * other workouts you logged, and a strength session for days you logged lifts but no gym workout.
  */
-export function weekSessions(o: { week: string[]; today: string; classes: FitnessClass[]; logs: Pick<WorkoutLog, "id" | "performed_on" | "class_id" | "kind" | "title" | "status" | "duration_minutes">[]; liftDays: Set<string> }): DaySession[][] {
+export function weekSessions(o: { week: string[]; today: string; classes: FitnessClass[]; logs: Pick<WorkoutLog, "id" | "performed_on" | "class_id" | "kind" | "title" | "status" | "duration_minutes">[]; liftDays: Set<string>; plan?: PlanSession[] }): DaySession[][] {
   return o.week.map((d) => {
     const out: DaySession[] = [];
     for (const c of classesOn(o.classes, d)) {
@@ -28,10 +31,18 @@ export function weekSessions(o: { week: string[]; today: string; classes: Fitnes
       out.push({ key: `c${c.id}`, title: c.name, group: groupOf(c.kind), time: c.start_time, minutes: c.duration_minutes, state: log ? log.status : d < o.today ? "missed" : "planned" });
     }
     for (const l of o.logs.filter((x) => x.performed_on === d && !x.class_id)) {
-      out.push({ key: `l${l.id}`, title: l.title, group: groupOf(l.kind), time: null, minutes: l.duration_minutes, state: l.status });
+      // The same workout logged again that day (five 20-minute walks) is one entry, "× 5".
+      const same = out.find((s) => s.key.startsWith("l") && s.title === l.title && s.minutes === l.duration_minutes && s.state === l.status && s.group === groupOf(l.kind));
+      if (same) same.count = (same.count ?? 1) + 1;
+      else out.push({ key: `l${l.id}`, title: l.title, group: groupOf(l.kind), time: null, minutes: l.duration_minutes, state: l.status });
     }
     if (o.liftDays.has(d) && !out.some((s) => s.group === "strength" && s.state === "done")) {
       out.push({ key: `lift${d}`, title: "Lift", group: "strength", time: null, minutes: null, state: "done" });
+    }
+    // The body plan's session, unless something of the same kind was done (or is booked) that day.
+    for (const p of (o.plan ?? []).filter((x) => x.date === d)) {
+      if (out.some((s) => s.group === p.group && s.state !== "skipped" && s.state !== "missed")) continue;
+      out.push({ key: `plan${d}`, title: p.title, group: p.group, time: null, minutes: p.minutes, state: d < o.today ? "missed" : "planned", plan: true });
     }
     return out;
   });
