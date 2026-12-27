@@ -8,7 +8,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { exerciseName, pickDbEntry, summarizeHealthConnect, type HcSession, type HcSummary } from "@/modules/wearables/health-connect";
+import { classifySession, pickDbEntry, summarizeHealthConnect, type HcSession, type HcSummary } from "@/modules/wearables/health-connect";
 import { entryDataRange, inflateEntry, listZip, type ReadRange } from "@/modules/wearables/zip-entry";
 import { addDays } from "@/lib/dates";
 
@@ -137,17 +137,29 @@ export async function saveHealthConnect(db: SupabaseClient, ownerId: string, hou
  * time), edits made in Daybeat are kept, and a day where that kind of workout
  * was already logged by hand isn't doubled.
  */
-export async function saveSessions(db: SupabaseClient, ownerId: string, householdId: string, sessions: HcSession[]) {
-  if (!sessions.length) return 0;
+export async function saveSessions(db: SupabaseClient, ownerId: string, householdId: string, input: HcSession[]) {
+  if (!input.length) return 0;
+  // What each session was: its type, else its own title, else the steps taken during it (Zepp writes many as "other").
+  const sessions = input.map((x) => { const c = classifySession(x); return { ...x, kind: c.kind, name: c.title }; });
   const first = sessions.reduce((a, x) => (x.day < a ? x.day : a), sessions[0].day);
   const { data: manual } = await db.from("workout_logs").select("performed_on, kind").eq("owner_id", ownerId).is("external_id", null).eq("status", "done").gte("performed_on", first);
   const had = new Set(((manual ?? []) as { performed_on: string; kind: string }[]).map((m) => `${m.performed_on}:${m.kind}`));
   // Imported workouts the person deleted stay deleted.
   const { data: gone } = await db.from("workout_dismissed").select("external_id").eq("owner_id", ownerId);
   const dismissed = new Set(((gone ?? []) as { external_id: string }[]).map((g) => g.external_id));
+  // Workouts saved before as a plain "Workout" (kind other) that now say what they were: set them right, unless the
+  // person already changed them by hand.
+  const ids = sessions.filter((x) => x.kind !== "other").map((x) => `hc:${x.start}`);
+  if (ids.length) {
+    const { data: plain } = await db.from("workout_logs").select("id, external_id").eq("owner_id", ownerId).eq("kind", "other").eq("title", "Workout").in("external_id", ids);
+    for (const p of (plain ?? []) as { id: string; external_id: string }[]) {
+      const x = sessions.find((s) => `hc:${s.start}` === p.external_id)!;
+      await db.from("workout_logs").update({ kind: x.kind, title: x.name }).eq("id", p.id).eq("owner_id", ownerId);
+    }
+  }
   const rows = sessions
     .filter((x) => !had.has(`${x.day}:${x.kind}`) && !dismissed.has(`hc:${x.start}`))
-    .map((x) => ({ owner_id: ownerId, household_id: householdId, performed_on: x.day, kind: x.kind, title: exerciseName(x.type), status: "done", duration_minutes: x.minutes, external_id: `hc:${x.start}`, notes: "From Health Connect" }));
+    .map((x) => ({ owner_id: ownerId, household_id: householdId, performed_on: x.day, kind: x.kind, title: x.name, status: "done", duration_minutes: x.minutes, external_id: `hc:${x.start}`, notes: "From Health Connect" }));
   let saved = 0;
   for (let i = 0; i < rows.length; i += 500) {
     const { data, error } = await db.from("workout_logs").upsert(rows.slice(i, i + 500), { onConflict: "owner_id,external_id", ignoreDuplicates: true }).select("id");

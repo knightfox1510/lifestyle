@@ -24,7 +24,7 @@ data class HealthDay(
 
 /** A sleep session as read: when it ended (local date), which app wrote it, minutes asleep and deep minutes. */
 /** A workout the band or phone recorded: Health Connect's exercise type, start (epoch ms) and length. */
-data class Workout(val date: LocalDate, val startMs: Long, val minutes: Int, val type: Int)
+data class Workout(val date: LocalDate, val startMs: Long, val minutes: Int, val type: Int, val title: String? = null, val steps: Long? = null)
 
 data class SleepSession(val wakeDate: LocalDate, val app: String, val asleepMinutes: Int, val deepMinutes: Int)
 
@@ -89,7 +89,11 @@ object HealthDays {
             .put("sources", JSONArray(sources.distinct().take(20)))
             .put("kinds", JSONArray(kinds.distinct().take(20)))
             .put("sessions", JSONArray().apply {
-                workouts.takeLast(200).forEach { w -> put(JSONObject().put("date", w.date.toString()).put("start", w.startMs).put("minutes", w.minutes).put("type", w.type)) }
+                workouts.takeLast(200).forEach { w -> put(JSONObject().put("date", w.date.toString()).put("start", w.startMs).put("minutes", w.minutes).put("type", w.type).apply {
+                    // Zepp writes many sessions as the generic "other workout": its title and the steps taken say what it was.
+                    w.title?.takeIf { it.isNotBlank() }?.let { put("title", it.take(80)) }
+                    w.steps?.let { put("steps", it) }
+                }) }
             })
 
     /** The last day with steps, for "no new data from your band since…". */

@@ -28,7 +28,7 @@ export type HcDay = {
 };
 export type HcWeight = { day: string; at: string; weight_kg: number };
 /** One workout session (gym, walk, run…) as a band or phone recorded it. */
-export type HcSession = { day: string; start: number; minutes: number; type: number; kind: HcWorkoutKind };
+export type HcSession = { day: string; start: number; minutes: number; type: number; kind: HcWorkoutKind; /** The app's own name for it ("Outdoor walking"), when it gave one. */ title?: string | null; /** Steps during the session, when known. */ steps?: number | null };
 export type HcSummary = { days: HcDay[]; weights: HcWeight[]; sessions: HcSession[]; found: string[]; missing: string[]; tables: string[] };
 
 export type HcWorkoutKind = "gym" | "yoga" | "pilates" | "swim" | "run" | "walk" | "cycle" | "dance" | "sport" | "class" | "other";
@@ -53,6 +53,42 @@ const EXERCISE_NAME: Record<number, string> = {
   2: "Badminton", 5: "Basketball", 8: "Cycling", 9: "Exercise bike", 10: "Boot camp", 11: "Boxing", 13: "Calisthenics", 14: "Cricket", 16: "Dancing", 25: "Elliptical", 26: "Exercise class", 36: "HIIT", 37: "Hiking", 44: "Martial arts", 48: "Pilates", 54: "Rowing machine", 56: "Running", 57: "Treadmill run", 64: "Football", 66: "Squash", 68: "Stair climbing", 69: "Stair climber", 70: "Strength training", 71: "Stretching", 73: "Open-water swim", 74: "Pool swim", 75: "Table tennis", 76: "Tennis", 78: "Volleyball", 79: "Walking", 81: "Weightlifting", 83: "Yoga",
 };
 export const exerciseName = (type: number) => EXERCISE_NAME[type] ?? "Workout";
+
+/** A workout's kind from its own title ("Outdoor walking", "Badminton", "Indoor cycling"). Null when it says nothing useful. */
+const TITLE_KIND: [RegExp, HcWorkoutKind, string][] = [
+  [/\b(walk|walking|hike|hiking|trek)/i, "walk", "Walking"],
+  [/\b(run|running|jog|jogging|treadmill)/i, "run", "Running"],
+  [/\b(cycl|bike|biking|spinning)/i, "cycle", "Cycling"],
+  [/\b(swim)/i, "swim", "Swimming"],
+  [/\b(yoga|stretch)/i, "yoga", "Yoga"],
+  [/\bpilates/i, "pilates", "Pilates"],
+  [/\b(strength|weight|gym|lifting|hiit|functional|core|crossfit|calisthenics)/i, "gym", "Strength training"],
+  [/\b(dance|dancing|zumba)/i, "dance", "Dancing"],
+  [/\b(badminton|cricket|football|soccer|tennis|squash|basketball|volleyball|table tennis|pickleball|boxing|martial)/i, "sport", ""],
+  [/\b(elliptical|rowing|stair|climb)/i, "gym", ""],
+];
+export function kindFromTitle(title: string | null | undefined): { kind: HcWorkoutKind; name: string } | null {
+  const t = (title ?? "").trim();
+  if (!t) return null;
+  for (const [re, kind, name] of TITLE_KIND) if (re.test(t)) return { kind, name: name || t.slice(0, 60) };
+  return null;
+}
+
+/**
+ * What a session was: the exercise type when it's a specific one; else its own title; else, from the steps taken
+ * during it, a walk (about 60–140 steps a minute) or a run (more); else a plain workout. Zepp writes many sessions as
+ * Health Connect's generic "other workout", so the title and steps carry what the type doesn't.
+ */
+export function classifySession(s: { type: number; title?: string | null; steps?: number | null; minutes: number }): { kind: HcWorkoutKind; title: string } {
+  const known = EXERCISE_KIND[s.type];
+  if (known) return { kind: known, title: exerciseName(s.type) };
+  const byTitle = kindFromTitle(s.title);
+  if (byTitle) return { kind: byTitle.kind, title: byTitle.name };
+  const cadence = s.steps != null && s.minutes > 0 ? s.steps / s.minutes : null;
+  if (cadence !== null && cadence >= 140) return { kind: "run", title: "Running" };
+  if (cadence !== null && cadence >= 60) return { kind: "walk", title: "Walking" };
+  return { kind: "other", title: s.title?.trim().slice(0, 60) || "Workout" };
+}
 
 /** Sessions shorter than this (auto-detected strolls) aren't counted as workouts. */
 export const MIN_SESSION_MINUTES = 10;
@@ -262,9 +298,10 @@ export function summarizeHealthConnect(query: Query, tz: string, opts: { sinceDa
     if (s && e) {
       const off = pick(c, "start_zone_offset", "zone_offset");
       const ty = pick(c, "exercise_type", "type");
+      const ti = pick(c, "title");
       const acc = new Map<string, number>();
       const raw: (HcSession & { end: number })[] = [];
-      for (const r of query(`SELECT "${s}" AS s, "${e}" AS e${off ? `, "${off}" AS o` : ""}${ty ? `, "${ty}" AS ty` : ""} FROM "${ex}"${after(s)}`)) {
+      for (const r of query(`SELECT "${s}" AS s, "${e}" AS e${off ? `, "${off}" AS o` : ""}${ty ? `, "${ty}" AS ty` : ""}${ti ? `, "${ti}" AS ti` : ""} FROM "${ex}"${after(s)}`)) {
         const ms0 = num(r.s);
         const ms1 = num(r.e);
         if (ms0 == null || ms1 == null || ms1 <= ms0) continue;
@@ -273,14 +310,15 @@ export function summarizeHealthConnect(query: Query, tz: string, opts: { sinceDa
         acc.set(d, (acc.get(d) ?? 0) + (ms1 - ms0) / MIN);
         const minutes = Math.round((ms1 - ms0) / MIN);
         const type = Number(r.ty ?? 0) || 0;
-        if (minutes >= MIN_SESSION_MINUTES && minutes <= 600) raw.push({ day: d, start: ms0, end: ms1, minutes, type, kind: exerciseKind(type) });
+        const title = typeof r.ti === "string" && r.ti.trim() ? r.ti.trim().slice(0, 80) : null;
+        if (minutes >= MIN_SESSION_MINUTES && minutes <= 600) raw.push({ day: d, start: ms0, end: ms1, minutes, type, title, kind: classifySession({ type, title, minutes }).kind });
       }
       for (const [d, m] of acc) get(d).active_minutes = Math.min(1440, Math.round(m));
       // The same session written by two apps (band + phone): of overlapping sessions of one kind, keep the first.
       raw.sort((a, b) => a.start - b.start);
       for (const x of raw) {
         const dupe = sessions.some((y) => y.kind === x.kind && Math.min(x.end, y.start + y.minutes * MIN) - Math.max(x.start, y.start) > 0.5 * Math.min(x.minutes, y.minutes) * MIN);
-        if (!dupe) sessions.push({ day: x.day, start: x.start, minutes: x.minutes, type: x.type, kind: x.kind });
+        if (!dupe) sessions.push({ day: x.day, start: x.start, minutes: x.minutes, type: x.type, kind: x.kind, title: x.title });
       }
       found.push("workouts");
     }

@@ -25,6 +25,11 @@ class HealthDaysTest {
         val json = HealthDays.toJson(emptyList(), emptyList(), emptyList(), got)
         assertEquals(2, json.getJSONArray("sessions").length())
         assertEquals(t0, json.getJSONArray("sessions").getJSONObject(0).getLong("start"))
+        // A generic session carries its title and steps for the server to tell what it was.
+        val other = HealthDays.toJson(emptyList(), emptyList(), emptyList(), listOf(Workout(d, t0, 24, 0, "Outdoor Walking", 2600L)))
+        val o = other.getJSONArray("sessions").getJSONObject(0)
+        assertEquals("Outdoor Walking", o.getString("title"))
+        assertEquals(2600L, o.getLong("steps"))
     }
 
     @Test fun sleepCountsOnTheWakeDayAndTheBiggerAppWins() {
