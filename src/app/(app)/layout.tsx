@@ -42,16 +42,20 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const t = makeT(lang);
   const enabled = MODULES.filter((m) => m.href && session.isShown(m.key));
   // The same four groups as the phone tabs (Plan, Health, Food, Family), then You at the foot.
+  // Body: the Body tab's own pages (its overview, progress, workouts, steps & sleep), split out of Health.
+  const BODY_KEYS = ["body_recomp", "fitness", "wearables"];
+  const bodyOn = ["body_recomp", "wearables", "fitness", "food_diary"].some((m) => session.isModuleEnabled(m) && session.isShown(m));
   const groupOrder = ["Plan", "Health", "Food & kitchen", "Home & family"] as const;
   const extra: Partial<Record<(typeof groupOrder)[number], { after: string; item: NavItem }>> = {
     // Routines sit with Habits: both are things you do every day.
     Health: { after: "/habits", item: { href: "/routines", label: t("Routines"), icon: "routines" } },
   };
   const groups: NavGroup[] = [
-    { title: null, items: [{ href: "/", label: t("Today"), icon: "today" }, ...(["body_recomp", "wearables", "fitness", "food_diary"].some((m) => session.isModuleEnabled(m) && session.isShown(m)) ? [{ href: "/my-body", label: t("Body"), icon: "activity" }] : []), { href: "/assistant", label: t("Ask AI"), icon: "ai" }] },
+    { title: null, items: [{ href: "/", label: t("Today"), icon: "today" }, { href: "/assistant", label: t("Ask AI"), icon: "ai" }] },
+    ...(bodyOn ? [{ title: t("Body"), items: [{ href: "/my-body", label: t("Your body today"), icon: "activity" }, ...enabled.filter((m) => BODY_KEYS.includes(m.key)).map((m) => ({ href: m.href!, label: t(m.key === "body_recomp" ? "Progress" : m.name), icon: m.key }))] }] : []),
     ...groupOrder
       .map((g) => {
-        const items: NavItem[] = enabled.filter((m) => m.group === g).map((m) => ({ href: m.href!, label: t(m.name), icon: m.key }));
+        const items: NavItem[] = enabled.filter((m) => m.group === g && !BODY_KEYS.includes(m.key)).map((m) => ({ href: m.href!, label: t(m.name), icon: m.key }));
         const x = extra[g];
         if (x) { const i = items.findIndex((it) => it.href === x.after); items.splice(i < 0 ? items.length : i + 1, 0, x.item); }
         return { title: t(g), items };
@@ -71,7 +75,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     { href: "/", label: t("Today"), icon: "today" },
     ...(session.isShown("goals") ? [{ href: "/plan", label: t("Plan"), icon: "goals", match: TAB_MATCH.plan }] : []),
     // Body: your body's whole day on one screen (shown when any body feature is on).
-    ...(["body_recomp", "wearables", "fitness", "food_diary"].some((m) => session.isModuleEnabled(m) && session.isShown(m)) ? [{ href: "/my-body", label: t("Body"), icon: "activity" }] : []),
+    ...(bodyOn ? [{ href: "/my-body", label: t("Body"), icon: "activity", match: TAB_MATCH.body }] : []),
     { href: "/health", label: t("Health"), icon: "health", match: TAB_MATCH.health },
     { href: session.isModuleEnabled("food_diary") ? "/food" : "/groceries", label: t("Food"), icon: "food", match: TAB_MATCH.food },
     { href: "/me", label: t("Family"), icon: "me", match: TAB_MATCH.family },

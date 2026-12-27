@@ -4,6 +4,7 @@
  * supplements; bladder ↔ pelvic floor ↔ cycle) is one tap.
  */
 export type AreaKey = "food" | "meds" | "pelvic" | "body" | "planner";
+/** `module`: the feature that must be shown for the item to appear ("" = always). */
 export type AreaItem = { href: string; label: string; module: string };
 
 export const AREAS: Record<AreaKey, AreaItem[]> = {
@@ -31,11 +32,13 @@ export const AREAS: Record<AreaKey, AreaItem[]> = {
     { href: "/pelvic-floor", label: "Pelvic floor", module: "pelvic_floor" },
     { href: "/cycle", label: "Cycle", module: "cycle" },
   ],
+  // Everything about your body lives under the Body tab; targets are reached from Plan and the avatar menu.
   body: [
+    { href: "/my-body", label: "Today", module: "" },
     { href: "/body", label: "Progress", module: "body_recomp" },
-    { href: "/targets", label: "Targets", module: "body_recomp" },
     { href: "/fitness", label: "Workouts", module: "fitness" },
     { href: "/wearables", label: "Steps & sleep", module: "wearables" },
+    { href: "/body/plan", label: "Plan", module: "body_recomp" },
   ],
 };
 
@@ -49,7 +52,8 @@ export function activeAreaHref(path: string, items: { href: string }[]) {
 /** Path prefixes for the phone tab bar, so "Health" / "Food" stay highlighted inside their features. */
 export const TAB_MATCH = {
   plan: ["/plan", "/journal", "/jars", "/library"],
-  health: ["/health", "/medical", "/medicines", "/supplements", "/bladder", "/pelvic-floor", "/cycle", "/private", "/checkin", "/habits", "/routines", "/targets", "/body", "/fitness", "/wearables"],
+  body: ["/my-body", "/body", "/fitness", "/wearables", "/targets"],
+  health: ["/health", "/medical", "/medicines", "/supplements", "/bladder", "/pelvic-floor", "/cycle", "/private", "/checkin", "/habits", "/routines"],
   food: ["/food", "/groceries", "/pantry", "/recipes", "/dining"],
   family: ["/me", "/us", "/child", "/chores", "/maintenance", "/occasions", "/watchlist", "/travel", "/documents", "/subscriptions", "/settings", "/digest", "/customize", "/notifications", "/badges", "/quiet", "/help"],
 } as const;

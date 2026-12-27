@@ -5,15 +5,13 @@ import { MODULES } from "@/modules/registry";
 import { getT } from "@/lib/i18n/server";
 import { hubStatuses } from "@/lib/hub-status";
 import { HealthScoreCard } from "@/components/health-score";
-import { BodyTodayCard } from "@/components/body-today";
-import { loadBodyToday } from "@/lib/body-today";
 import Link from "next/link";
 import { loadPatternDays } from "@/lib/patterns-data";
 import { findPatterns } from "@/modules/patterns";
 import { loadDays, waterSettings } from "@/lib/today";
 import { waterAccess } from "@/lib/water";
 import { todayIn } from "@/lib/dates";
-import { ClipboardList, FileText, FlaskConical, ShieldCheck, Target, Sunrise } from "lucide-react";
+import { ClipboardList, FileText, FlaskConical, ShieldCheck, Sunrise } from "lucide-react";
 
 export const metadata = { title: "Health" };
 
@@ -35,16 +33,13 @@ export default async function HealthHub() {
     supplementTimes: session.profile.supplement_times,
   }), loadPatternDays(session, subject)]);
   const patterns = findPatterns(patternDays).found;
-  // The pages people open most, one tap from the Health tab; and the body's day on top.
+  // The pages people open most, one tap from the Health tab. (Your body has its own tab now.)
   const jumps = [
-    { href: "/body", label: t("Body"), m: "body_recomp" },
-    { href: "/wearables", label: t("Steps & sleep"), m: "wearables" },
-    { href: "/fitness", label: t("Workouts"), m: "fitness" },
-    { href: "/targets", label: t("Targets"), m: "body_recomp" },
     { href: "/medicines", label: t("Medicines"), m: "medicines" },
     { href: "/supplements", label: t("Supplements"), m: "supplements" },
+    { href: "/checkin", label: t("Check-in"), m: "checkin" },
+    { href: "/medical/labs", label: t("Blood work & labs"), m: "medical_records" },
   ].filter((j) => can(j.m));
-  const body = await loadBodyToday(session, subject);
   const tile = (keys: string[]) =>
     keys
       .map((k) => MODULES.find((m) => m.key === k))
@@ -54,14 +49,12 @@ export default async function HealthHub() {
   const sections: [string, string[]][] = [
     ["Every day", ["medicines", "supplements", "checkin", "habits"]],
     ["Bladder & pelvic health", ["bladder_diary", "pelvic_floor", "cycle"]],
-    ["Body & activity", ["body_recomp", "fitness", "wearables"]],
     ["Records", ["medical_records"]],
   ];
   const placed = new Set(sections.flatMap(([, k]) => k));
-  const more = MODULES.filter((m) => m.group === "Health" && !placed.has(m.key)).map((m) => m.key);
+  // Body, workouts and steps & sleep live under the Body tab.
+  const more = MODULES.filter((m) => m.group === "Health" && !placed.has(m.key) && !["body_recomp", "fitness", "wearables"].includes(m.key)).map((m) => m.key);
   const tools = [
-    // Your targets (weight goal, calories and protein, workouts, water) and routines live with health on phones too.
-    { href: "/targets", name: t("My targets"), hint: t("Weight goal, calories and protein, workouts a week, water"), icon: <Target />, tint: "var(--accent)" },
     ...(session.isShown("habits") ? [{ href: "/routines", name: t("Routines"), hint: t("Morning and evening checklists in one go"), icon: <Sunrise />, tint: "var(--sun)" }] : []),
     ...(session.isShown("medical_records") ? [{ href: "/medical/visit", name: t("Doctor visit summary"), hint: t("One page to show or send your doctor"), icon: <FileText />, tint: "var(--accent)" }] : []),
     ...(session.isShown("medicines") ? [{ href: "/medicines/checks", name: t("Safety checks"), hint: t("Interactions, duplicates and timing"), icon: <ShieldCheck />, tint: "var(--cat-meds)" }] : []),
@@ -78,7 +71,6 @@ export default async function HealthHub() {
           ))}
         </nav>
       ) : null}
-      {body ? <BodyTodayCard b={body} t={t} title={isSelf ? undefined : t("Their body today")} /> : null}
       <HealthScoreCard statuses={days.statuses} t={t} />
       <Link href="/health/patterns" className="pressable block rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] hover:bg-surface-2/50">
         <p className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Patterns")}</p>

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 import { ScreenHero } from "@/components/blocks";
+import { AreaNav } from "@/components/area-nav";
+import { AREAS } from "@/modules/areas";
 import { Card, EmptyState } from "@/components/ui";
 import { loadBodyScreen } from "@/lib/body-screen";
 import { dowOf, planCheckin, planToday, planWeekNo } from "@/lib/recomp";
@@ -68,6 +70,7 @@ export default async function BodyScreen() {
           {kcalPct !== null ? <Ring pct={kcalPct} color="var(--mint)" value={`${kcalPct}%`} label={t("Calories")} /> : null}
         </div>
       </ScreenHero>
+      <AreaNav items={AREAS.body.filter((i) => !i.module || session.isShown(i.module)).map((i) => ({ href: i.href, label: t(i.label) }))} />
 
       {first ? (
         <section aria-label={t("Next up")} className="rounded-[22px] bg-yellow p-4 text-yellow-ink">
@@ -155,11 +158,6 @@ export default async function BodyScreen() {
       ))}
       <p className="px-1 text-[12px] text-fg-muted">{t("Lines show the last 14 days; the shaded band is your usual range. Tap a row for its page.")}</p>
 
-      <nav aria-label={t("More about your body")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-        {[{ href: "/body", label: t("Progress") }, { href: "/fitness", label: t("Workouts") }, { href: "/wearables", label: t("Steps & sleep") }, { href: "/targets", label: t("Targets") }, ...(b.plan ? [{ href: "/body/plan", label: t("Plan") }] : [])].map((l) => (
-          <Link key={l.href} href={l.href} className="pressable shrink-0 rounded-full bg-surface px-3.5 py-2 text-[13px] font-medium shadow-[0_0_0_1px_var(--border)]">{l.label}</Link>
-        ))}
-      </nav>
     </div>
   );
 }
