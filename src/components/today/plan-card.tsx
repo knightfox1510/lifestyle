@@ -14,7 +14,7 @@ type Now = { today: string; kcal: number | null; protein: number | null; steps: 
  * The body plan on Today, while it's active: today's workout, and calories, protein, steps and burn so far against
  * today's targets, each saying what closes the gap. "Today is different?" adjusts the day (eating out, travel…).
  */
-export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuck = false, ready = null, bars = true }: { plan: BodyPlan; now: Now; ownerId: string; canWrite: boolean; canLogFood: boolean; t: T; tuck?: boolean; /** Readiness from last night, with what pulled it down. */ ready?: { score: number; word: string; reason: string | null } | null; /** Calories, protein and steps bars (off where the screen shows them already). */ bars?: boolean }) {
+export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuck = false, ready = null, bars = true, workout = true }: { plan: BodyPlan; now: Now; ownerId: string; canWrite: boolean; canLogFood: boolean; t: T; tuck?: boolean; /** Readiness from last night, with what pulled it down. */ ready?: { score: number; word: string; reason: string | null } | null; /** Calories, protein and steps bars (off where the screen shows them already). */ bars?: boolean; /** Today's session row (off where a session card shows it). */ workout?: boolean }) {
   const tg = effectiveTargets(plan);
   const week = planWeekNo(plan, now.today);
   const mode = plan.day_modes?.[now.today] ?? null;
@@ -62,7 +62,7 @@ export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuc
         </div>
       ) : null}
 
-      <div className="flex items-center gap-3 rounded-2xl bg-accent-soft/60 p-3">
+      {workout ? <div className="flex items-center gap-3 rounded-2xl bg-accent-soft/60 p-3">
         <div className="min-w-0 flex-1">
           <p className="text-[15px] font-semibold">{w.kind === "rest" ? t("Rest day") : t(w.title)}</p>
           <p className="truncate text-[12px] text-fg-muted">
@@ -70,7 +70,7 @@ export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuc
           </p>
         </div>
         {w.kind === "strength" ? <Link href="/fitness/strength" className={buttonClass("primary", "sm")}>{t("Log it")}</Link> : w.kind !== "rest" ? <Link href="/fitness" className={buttonClass("secondary", "sm")}>{t("Log it")}</Link> : null}
-      </div>
+      </div> : null}
 
       {meals ? <MealList slots={meals.slots} extras={meals.extras} ownerId={ownerId} date={now.today} canSwap={canWrite} canLog={canLogFood} compact /> : null}
 

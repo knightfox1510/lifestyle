@@ -605,16 +605,20 @@ test("body plan: setup, on Today, unwell day, change and stop", async ({ page })
   await page.goto("/my-body");
   await expect(page.getByRole("heading", { name: "Calories today" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your body's day" })).toBeVisible();
+  // Today's session (the plan's) and this week's muscles sit on Body → Today; the coming week on Plan.
+  await expect(page.getByRole("region", { name: "Muscles this week" })).toBeVisible();
   const card = page.getByRole("region", { name: "Your plan today" });
   await expect(card).toBeVisible();
   await card.getByText("Today is different?").click();
   await card.getByRole("button", { name: "Unwell" }).click();
-  await expect(card.getByText("Rest day")).toBeVisible();
+  // The session shows in its own card on the Body tab.
+  await expect(page.getByText("Rest day").first()).toBeVisible();
   await expect(card.getByText(/No workout, no step goal/)).toBeVisible();
   await card.getByRole("button", { name: "Back to normal" }).click();
   await expect(card.getByText(/No workout, no step goal/)).toHaveCount(0);
 
   await card.getByRole("link", { name: /Plan/ }).click();
+  await expect(page.getByRole("heading", { name: "Your coming week" })).toBeVisible();
   await page.getByRole("link", { name: "Change plan" }).click();
   await page.getByRole("button", { name: "3 days" }).click();
   await page.getByRole("button", { name: "Update my plan" }).click();

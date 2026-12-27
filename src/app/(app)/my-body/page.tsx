@@ -8,6 +8,8 @@ import { Card, EmptyState } from "@/components/ui";
 import { loadBodyScreen } from "@/lib/body-screen";
 import { dowOf, planCheckin, planToday, planWeekNo } from "@/lib/recomp";
 import { CheckinCard } from "@/components/today/checkin-card";
+import { SessionCard, WeekMusclesCard } from "@/components/body/training-cards";
+import { loadTraining } from "@/lib/body-training";
 import { PlanTodayCard } from "@/components/today/plan-card";
 import { TakeItEasy } from "@/app/(app)/body/plan/plan-controls";
 import { reasonLine, readinessWord } from "@/components/body-today";
@@ -41,6 +43,7 @@ export default async function BodyScreen() {
   const t = await getT(session);
   const b = await loadBodyScreen(session);
   const now = b.plan ? await planToday(session, session.userId) : null;
+  const training = b.on.fit || b.plan ? await loadTraining(session, b.today, b.plan, b.session) : null;
   // The weekly check-in lives here now (Sunday and Monday, until applied or dismissed).
   const checkinWeek = b.plan ? planWeekNo(b.plan, b.today) : 0;
   const checkin = b.plan && [6, 0].includes(dowOf(b.today)) && !b.plan.checkins?.some((x) => x.week === checkinWeek) ? await planCheckin(session, b.plan, b.today) : null;
@@ -111,7 +114,9 @@ export default async function BodyScreen() {
       ) : null}
 
       {checkin && b.plan ? <CheckinCard c={checkin} week={checkinWeek} record={null} ownerId={session.userId} canWrite t={t} /> : null}
-      {b.plan && now ? <PlanTodayCard plan={b.plan} now={now} ownerId={session.userId} canWrite canLogFood={b.on.food} t={t} bars={false} /> : null}
+      {b.session && training ? <SessionCard w={b.session} moves={training.moves} main={training.main} help={training.help} done={b.doneToday} t={t} /> : null}
+      {b.plan && now ? <PlanTodayCard plan={b.plan} now={now} ownerId={session.userId} canWrite canLogFood={b.on.food} t={t} bars={false} workout={false} /> : null}
+      {training && training.rows.length ? <WeekMusclesCard rows={training.rows} gaps={training.gaps} t={t} /> : null}
 
       <Card className="space-y-2">
         <h2 className="text-[13px] font-semibold">{t("Your body's day")}</h2>
