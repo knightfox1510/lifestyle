@@ -616,3 +616,13 @@ test("body plan: setup, on Today, unwell day, change and stop", async ({ page })
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expectToast(page, /Plan stopped/);
 });
+
+test("steps & sleep: titled like its tab, other ways to add data fold away", async ({ page }) => {
+  await page.goto("/wearables");
+  await expect(page.getByRole("heading", { level: 1, name: /Steps & sleep/ })).toBeVisible();
+  const more = page.locator("details").filter({ hasText: "More ways to add data" });
+  await expect(more).toHaveCount(1);
+  // Open when the phone sync isn't current; folded when it is.
+  if (!(await more.evaluate((d) => (d as HTMLDetailsElement).open))) await more.locator("summary").click();
+  await expect(page.getByRole("heading", { name: "Add a day by hand" })).toBeVisible();
+});

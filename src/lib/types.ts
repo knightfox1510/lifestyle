@@ -810,6 +810,7 @@ export type WearableDay = {
   active_minutes: number | null;
   calories_burned: number | null;
   hrv_ms: number | null;
+  updated_at: string;
 };
 
 export type CustomFood = {

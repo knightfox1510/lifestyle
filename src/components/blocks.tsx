@@ -78,7 +78,7 @@ function Scene({ variant }: { variant: "hills" | "peaks" }) {
  * A screen's top, as in the mockup: a soft sky, hills (or peaks with flags) and a big display title
  * with an orange full stop. It bleeds to the screen edges on phones.
  */
-export function ScreenHero({ kicker, title, subtitle, scene = "hills", children, height = 150, inline = false }: { kicker?: string; title: ReactNode; subtitle?: ReactNode; scene?: "hills" | "peaks"; children?: ReactNode; height?: number; /** A card inside the page instead of the screen top. */ inline?: boolean }) {
+export function ScreenHero({ kicker, title, subtitle, scene = "hills", children, height = 150, inline = false, compact = false }: { kicker?: string; title: ReactNode; subtitle?: ReactNode; scene?: "hills" | "peaks"; children?: ReactNode; height?: number; /** A card inside the page instead of the screen top. */ inline?: boolean; /** On phones: no subtitle and a shorter scene, so the data starts higher (tabbed screens people check daily). */ compact?: boolean }) {
   const Tag = inline ? "section" : "header";
   return (
     <Tag className={cx("relative overflow-hidden px-5 pt-5", inline ? "rounded-[22px] shadow-[0_0_0_1px_var(--border)]" : "-mx-4 -mt-6 mb-4 max-sm:pt-4 sm:min-h-[var(--hero-h)] md:mx-0 md:mt-0 md:rounded-[26px]")} style={{ minHeight: inline ? height : undefined, ["--hero-h" as string]: `${height}px`, background: "linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 60%, var(--bg) 100%)" }}>
@@ -88,14 +88,14 @@ export function ScreenHero({ kicker, title, subtitle, scene = "hills", children,
       <Scene variant={scene} />
       {/* The title keeps clear of the sun (top right); long titles wrap instead of running under it. */}
       {/* On phones the scene is shorter, so the page's own content starts higher; full size from sm up. */}
-      <div className={cx("relative", scene === "peaks" ? (inline ? "pb-28" : "pb-16 sm:pb-28") : inline ? "pb-16" : "pb-9 sm:pb-16 md:pb-24")}>
+      <div className={cx("relative", scene === "peaks" ? (inline ? "pb-28" : compact ? "pb-9 sm:pb-28" : "pb-16 sm:pb-28") : inline ? "pb-16" : compact ? "pb-6 sm:pb-16 md:pb-24" : "pb-9 sm:pb-16 md:pb-24")}>
         {kicker ? <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-fg/70">{kicker}</p> : null}
         {inline ? (
           <h2 className="pr-[72px] font-display text-[32px] leading-[0.95]">{title}<span className="text-orange">.</span></h2>
         ) : (
           <h1 className="pr-[60px] text-[34px] leading-[0.95] tracking-[-0.04em] sm:pr-[72px] sm:text-[40px]">{title}<span className="text-orange">.</span></h1>
         )}
-        {subtitle ? <p className="mt-2 max-w-[36ch] pr-[72px] text-[13px] text-fg/75 sm:pr-0">{subtitle}</p> : null}
+        {subtitle ? <p className={cx("mt-2 max-w-[36ch] pr-[72px] text-[13px] text-fg/75 sm:pr-0", compact && "max-sm:hidden")}>{subtitle}</p> : null}
         {children}
       </div>
     </Tag>

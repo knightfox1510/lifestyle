@@ -41,6 +41,7 @@ export function ColumnChart({
   height = 160,
   labelEvery,
   markers,
+  listMarkers = true,
   compare,
   compareLabel,
   best,
@@ -58,6 +59,8 @@ export function ColumnChart({
   labelEvery?: number;
   /** Dashed rules on given columns, e.g. "Surgery" on that day. */
   markers?: { key: string; label: string }[];
+  /** List the markers' notes under the chart (off when another chart above already lists the same notes). */
+  listMarkers?: boolean;
   /** The previous period's value for each column (e.g. same weekday last week): a dashed line, and "vs last week" above the chart. */
   compare?: (number | null)[];
   compareLabel?: string;
@@ -191,7 +194,7 @@ export function ColumnChart({
           </div>
         </div>
       </div>
-      {markerGroups.length ? (
+      {markerGroups.length && listMarkers ? (
         <ol className="space-y-0.5 text-xs text-fg-muted">
           {markerGroups.map((g, gi) => (
             <li key={g.key} className="flex gap-1.5">

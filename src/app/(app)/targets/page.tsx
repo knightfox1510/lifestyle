@@ -43,7 +43,7 @@ export default async function TargetsPage() {
   ];
   return (
     <div className="space-y-4">
-      <ScreenHero title={t("My targets")} subtitle={t("Everything you're aiming for, in one place. Change any of it here.")} />
+      <ScreenHero title={t("My targets")} subtitle={t("Everything you're aiming for, in one place. Change any of it here.")} compact />
       <StatChips items={chips} />
       {on("body_recomp") ? (
         <section id="weight" className="scroll-mt-20 space-y-1.5">

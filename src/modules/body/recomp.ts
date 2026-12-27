@@ -66,6 +66,26 @@ export function readiness(days: { day: string; hrv_ms: number | null; resting_hr
   };
 }
 
+export type ReadinessReason = { kind: "sleep" | "hrv" | "rhr"; value: number; /** sleep: minutes vs 7 h; hrv: % vs usual; rhr: bpm vs usual */ diff: number; effect: "good" | "neutral" | "bad" };
+
+/** Why readiness is what it is: each part that went in, worst first. */
+export function readinessReasons(r: { hrv: number | null; hrvBase: number | null; rhr: number | null; rhrBase: number | null; sleep: number | null }): ReadinessReason[] {
+  const out: (ReadinessReason & { weight: number })[] = [];
+  if (r.sleep !== null) {
+    const diff = r.sleep - 420;
+    out.push({ kind: "sleep", value: r.sleep, diff, effect: diff >= 0 ? "good" : diff > -30 ? "neutral" : "bad", weight: diff / 6 });
+  }
+  if (r.hrv !== null && r.hrvBase) {
+    const diff = Math.round(((r.hrv - r.hrvBase) / r.hrvBase) * 100);
+    out.push({ kind: "hrv", value: r.hrv, diff, effect: diff >= 8 ? "good" : diff > -8 ? "neutral" : "bad", weight: diff });
+  }
+  if (r.rhr !== null && r.rhrBase) {
+    const diff = r.rhr - r.rhrBase;
+    out.push({ kind: "rhr", value: r.rhr, diff, effect: diff <= -3 ? "good" : diff < 3 ? "neutral" : "bad", weight: -diff * 4 });
+  }
+  return out.sort((a, b) => a.weight - b.weight).map((x) => ({ kind: x.kind, value: x.value, diff: x.diff, effect: x.effect }));
+}
+
 /** Your normal range from earlier days: mean ± one standard deviation (null with fewer than 7 values). */
 export function normalBand(values: (number | null)[]): { mean: number; low: number; high: number } | null {
   const v = values.filter((x): x is number => x !== null);

@@ -79,6 +79,18 @@ export function StopPlan({ ownerId }: { ownerId: string }) {
   );
 }
 
+/** Readiness is low: turn today's session into an easy day (a walk, yoga or mobility). */
+export function TakeItEasy({ ownerId, date }: { ownerId: string; date: string }) {
+  const t = useT();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <Button size="sm" variant="secondary" disabled={pending} onClick={() => start(async () => { await setDayMode(ownerId, date, "easy"); router.refresh(); })}>
+      {t("Take it easy today")}
+    </Button>
+  );
+}
+
 /** "Back to normal" on today's different-day note. */
 export function ClearDayMode({ ownerId, date }: { ownerId: string; date: string }) {
   const t = useT();
