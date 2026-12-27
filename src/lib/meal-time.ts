@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { AppSession } from "@/lib/session";
-import { addDays, localTime, startOfLocalDayIso, todayIn, zonedIso } from "@/lib/dates";
+import { addDays, localTime, todayIn, zonedIso } from "@/lib/dates";
 import { hhmm, lateMealAt, usualTime, type MealSlot } from "@/modules/day/meal-time";
 
 const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -17,7 +17,7 @@ export async function lateEatenAt(session: AppSession, ownerId: string, meal: st
   if (lateMealAt(meal, now, null) === null) return null;
   const today = todayIn(tz);
   const { data } = await session.supabase.from("food_entries").select("eaten_at").eq("owner_id", ownerId).eq("meal", meal)
-    .gte("eaten_at", startOfLocalDayIso(addDays(today, -30))).lt("eaten_at", startOfLocalDayIso(today)).limit(300);
+    .gte("eaten_at", zonedIso(addDays(today, -30), "00:00", tz)).lt("eaten_at", zonedIso(today, "00:00", tz)).limit(300);
   const history = ((data ?? []) as { eaten_at: string }[]).map((e) => mins(localTime(e.eaten_at, tz)));
   const at = lateMealAt(meal, now, usualTime(history, meal as MealSlot));
   if (at === null) return null;

@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { AppSession } from "@/lib/session";
-import { addDays, localTime, startOfLocalDayIso } from "@/lib/dates";
+import { addDays, localTime, zonedIso } from "@/lib/dates";
 
 export type LogKind = "food" | "water" | "dose" | "supplement" | "weight" | "workout" | "lifts" | "sleep" | "nap";
 export type LogEntry = {
@@ -26,8 +26,9 @@ export async function loadDayLog(session: AppSession, date: string): Promise<Log
   const tz = session.profile.timezone;
   const db = session.supabase;
   const on = (m: string) => session.isModuleEnabled(m) && session.isShown(m);
-  const from = startOfLocalDayIso(date);
-  const to = startOfLocalDayIso(addDays(date, 1));
+  // The day's exact bounds in your time zone (not the padded start the other loaders filter afterwards).
+  const from = zonedIso(date, "00:00", tz);
+  const to = zonedIso(addDays(date, 1), "00:00", tz);
   const none = Promise.resolve({ data: [] as unknown[] });
   const [food, water, doses, supps, weights, workouts, lifts, wear] = await Promise.all([
     on("food_diary") ? db.from("food_entries").select("id, eaten_at, meal, description, calories").eq("owner_id", me).gte("eaten_at", from).lt("eaten_at", to).order("eaten_at").limit(200) : none,
