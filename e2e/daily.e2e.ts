@@ -645,6 +645,21 @@ test("body plan: setup, on Today, unwell day, days, move and delete", async ({ p
   await target.click();
   await expectToast(page, /Moved/);
 
+  // Food rules by day: every day a fasting day (so today is one wherever the test runs), and drinks tonight.
+  await page.locator("li").filter({ hasText: "What you eat" }).getByRole("link", { name: "Edit" }).click();
+  const fasting = page.getByRole("group", { name: "Fasting on" });
+  for (const d of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) await fasting.getByRole("button", { name: d }).click();
+  await page.getByRole("button", { name: "Update my plan" }).click();
+  await expect(page.getByText("Fasting", { exact: true }).first()).toBeVisible();
+  await page.goto("/my-body");
+  const today = page.getByRole("region", { name: "Your plan today" });
+  await expect(today.getByText(/Fasting today: vrat meals/)).toBeVisible();
+  await today.getByText("Today is different?").click();
+  await today.getByRole("button", { name: "Drinks tonight" }).click();
+  await expect(today.getByText(/Drinks tonight: about 300 kcal set aside/)).toBeVisible();
+  await today.getByRole("button", { name: "Back to normal" }).click();
+  await page.goto("/body/plan");
+
   await page.getByRole("button", { name: "Stop or delete" }).click();
   await page.getByRole("button", { name: "Delete for good" }).click();
   await expectToast(page, /Plan deleted/);

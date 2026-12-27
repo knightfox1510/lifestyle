@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/ui";
 import type { getT } from "@/lib/i18n/server";
-import { type BodyPlan, planMeals, planWeekNo, planDayOn } from "@/lib/recomp";
+import { type BodyPlan, planMeals, planWeekNo, planDayOn, foodRulesOn } from "@/lib/recomp";
 import { MealList } from "@/app/(app)/body/plan/meal-list";
 import type { Slot } from "@/modules/recomp/meals";
 import { MODE_LABEL } from "@/modules/recomp/plan";
@@ -33,6 +33,7 @@ export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuc
     );
   };
   const w = day.workout;
+  const food = foodRulesOn(plan, now.today);
   const meals = mode === "unwell" ? null : planMeals(plan, now.today, { kcal: day.kcal, protein: day.protein, training: w.kind === "strength", eatingOut: mode === "eating_out" || mode === "party" }, now.bySlot);
   return (
     <section aria-label={t("Your plan today")} className={`relative z-10 space-y-3 rounded-[22px] bg-surface p-4 shadow-[0_6px_20px_rgba(60,40,20,.10),0_0_0_1px_var(--border)] ${tuck ? "-mt-12" : ""}`}>
@@ -71,6 +72,13 @@ export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuc
         {w.kind === "strength" ? <Link href="/fitness/strength" className={buttonClass("primary", "sm")}>{t("Log it")}</Link> : w.kind !== "rest" ? <Link href="/fitness" className={buttonClass("secondary", "sm")}>{t("Log it")}</Link> : null}
       </div> : null}
 
+      {meals && (food.rule || meals.drinksKcal) ? (
+        <p className="rounded-xl bg-surface-2/70 px-3 py-2 text-[12.5px]">
+          {food.rule === "veg" ? t("No non-veg today: the meals are vegetarian.") : food.rule === "fast" ? t("Fasting today: vrat meals, no grains or pulses.") : null}
+          {food.rule && meals.drinksKcal ? " " : null}
+          {meals.drinksKcal ? t("Drinks tonight: about {k} kcal set aside from the meals ({n} drinks). Water between each one, and a walk after dinner.", { k: meals.drinksKcal, n: food.drinks }) : null}
+        </p>
+      ) : null}
       {meals ? <MealList slots={meals.slots} extras={meals.extras} ownerId={ownerId} date={now.today} canSwap={canWrite} canLog={canLogFood} compact /> : null}
 
       {bars ? <div className="space-y-2.5">

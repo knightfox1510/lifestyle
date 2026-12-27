@@ -38,6 +38,8 @@ export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, f
     const next = cur.includes(d) ? cur.filter((y) => y !== d) : [...cur, d].sort();
     return next.length > 6 ? x : { ...x, trainDays: next, days: Math.max(2, Math.min(6, next.length)) };
   });
+  const toggleIn = (k: "vegDays" | "fastDays" | "drinkDays", d: number) =>
+    setS((x) => ({ ...x, [k]: (x[k] ?? []).includes(d) ? (x[k] ?? []).filter((y) => y !== d) : [...(x[k] ?? []), d].sort() }));
   const toggleClosed = (d: number) => setS((x) => {
     const cur = x.closedDays ?? [];
     const closedNext = cur.includes(d) ? cur.filter((y) => y !== d) : [...cur, d].sort();
@@ -107,6 +109,10 @@ export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, f
       {show("schedule") ? group("Time a session", [20, 30, 45, 60].map((m) => chip(s.minutes === m, t("{n} min", { n: m }), () => setS({ ...s, minutes: m }), String(m)))) : null}
       {show("training") ? group("Activities you enjoy", ACTIVITIES.map((a) => chip(s.activities.includes(a), ACT_LABEL[a], () => toggle("activities", a), a)), "Used on your free days, so the plan fits how you like to move.") : null}
       {show("food") ? group("What you eat", DIETS.map(([v, l]) => chip((s.diet ?? "any") === v, l, () => setS({ ...s, diet: v }), v))) : null}
+      {show("food") ? group("No non-veg on", WEEKDAYS.map((l, d) => chip((s.vegDays ?? []).includes(d), l, () => toggleIn("vegDays", d), `v${d}`)), "No meat, fish or eggs on these days: the meals and protein ideas follow.") : null}
+      {show("food") ? group("Fasting on", WEEKDAYS.map((l, d) => chip((s.fastDays ?? []).includes(d), l, () => toggleIn("fastDays", d), `f${d}`)), "Vrat meals on these days: sabudana, rajgira, samak, paneer, curd and fruit; no grains or pulses.") : null}
+      {show("food") ? group("Drinks on", WEEKDAYS.map((l, d) => chip((s.drinkDays ?? []).includes(d), l, () => toggleIn("drinkDays", d), `a${d}`)), "Any other day, pick \"Drinks tonight\" under \"Today is different?\".") : null}
+      {show("food") && (s.drinkDays?.length ?? 0) > 0 ? group("How many drinks, usually", [1, 2, 3, 4].map((n) => chip((s.drinks ?? 2) === n, t("{n} drinks", { n }), () => setS({ ...s, drinks: n }), `n${n}`)), t("About {k} kcal set aside from the meals that day; protein stays the same.", { k: (s.drinks ?? 2) * 150 })) : null}
       {show("food") ? group("Cuisine you cook", CUISINES.map(([v, l]) => chip((s.cuisines ?? []).includes(v), l, () => setS({ ...s, cuisines: (s.cuisines ?? []).includes(v) ? (s.cuisines ?? []).filter((x) => x !== v) : [...(s.cuisines ?? []), v] }), v)), "Meals are suggested from these first; swap any of them.") : null}
       {show("training") ? group("Anything to work around?", LIMITS.map(([v, l]) => chip(s.limits.includes(v), l, () => toggle("limits", v), v)), "Moves that load these are swapped for safer ones. For pain or an injury, check with a doctor or physio.") : null}
 

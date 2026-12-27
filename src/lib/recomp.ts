@@ -3,7 +3,7 @@ import "server-only";
 import type { AppSession } from "@/lib/session";
 import { addDays, localDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import type { DayMode, Person, PlanDay, Setup, Targets } from "@/modules/recomp/plan";
-import { dayMeals, type Slot } from "@/modules/recomp/meals";
+import { dayMeals, type DayRule, type Slot } from "@/modules/recomp/meals";
 import { weekCheckin, type Checkin } from "@/modules/recomp/checkin";
 import { dayWithMode, stepsForWeek } from "@/modules/recomp/plan";
 
@@ -118,10 +118,23 @@ export function planMealsOn(plan: BodyPlan, date: string, bySlot: Partial<Record
 }
 
 /** Today's meals for the plan: targets for the day (after any "today is different"), swaps chosen, what's logged. */
+/**
+ * The food rules on a date, from the plan: a no-non-veg or fasting weekday, and drinks (a usual drinks day or
+ * "Drinks tonight"). A fasting day wins over a no-non-veg one.
+ */
+export function foodRulesOn(plan: BodyPlan, date: string): { rule: DayRule; drinks: number } {
+  const dow = dowOf(date);
+  const s = plan.setup;
+  const rule: DayRule = s.fastDays?.includes(dow) ? "fast" : s.vegDays?.includes(dow) ? "veg" : null;
+  const drinking = plan.day_modes?.[date] === "drinks" || Boolean(s.drinkDays?.includes(dow));
+  return { rule, drinks: drinking ? Math.max(1, Math.min(6, s.drinks ?? 2)) : 0 };
+}
+
 export function planMeals(plan: BodyPlan, today: string, day: { kcal: number; protein: number; training: boolean; eatingOut: boolean }, bySlot: Partial<Record<Slot, { kcal: number; protein: number }>> | null) {
+  const { rule, drinks } = foodRulesOn(plan, today);
   return dayMeals({
     kcal: day.kcal, protein: day.protein, diet: plan.setup.diet ?? "any", cuisines: plan.setup.cuisines ?? [], date: today,
-    picks: plan.meal_picks?.[today], eaten: bySlot ?? {}, eatingOut: day.eatingOut, training: day.training,
+    picks: plan.meal_picks?.[today], eaten: bySlot ?? {}, eatingOut: day.eatingOut, training: day.training, rule, drinks,
   });
 }
 

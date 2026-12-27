@@ -11,10 +11,10 @@ type Level = "vegan" | "veg" | "egg" | "nonveg";
 export type Cuisine = "north" | "south" | "west" | "any";
 export type Diet = "any" | "vegetarian" | "eggetarian" | "vegan" | "jain" | "pescatarian" | "non_vegetarian";
 
-export type Meal = { id: string; name: string; portion: string; slots: Slot[]; kcal: number; protein: number; carbs: number; fat: number; level: Level; jain?: boolean; fish?: boolean; cuisine: Cuisine };
+export type Meal = { id: string; name: string; portion: string; slots: Slot[]; kcal: number; protein: number; carbs: number; fat: number; level: Level; jain?: boolean; fish?: boolean; /** Fine on a fasting (vrat) day: no grains or pulses. */ fast?: boolean; cuisine: Cuisine };
 
 const m = (id: string, name: string, portion: string, slots: string, kcal: number, protein: number, carbs: number, fat: number, level: Level, cuisine: Cuisine, flags = ""): Meal => ({
-  id, name, portion, slots: slots.split(",") as Slot[], kcal, protein, carbs, fat, level, cuisine, jain: flags.includes("jain"), fish: flags.includes("fish"),
+  id, name, portion, slots: slots.split(",") as Slot[], kcal, protein, carbs, fat, level, cuisine, jain: flags.includes("jain"), fish: flags.includes("fish"), fast: flags.includes("fast"),
 });
 
 export const MEALS: Meal[] = [
@@ -27,7 +27,7 @@ export const MEALS: Meal[] = [
   m("omelette_toast_milk", "Two-egg omelette, toast and milk", "2 eggs, 2 slices, 1 glass", "breakfast", 450, 30, 40, 18, "egg", "any"),
   m("paneer_bhurji_roti", "Paneer bhurji with rotis", "1 katori bhurji, 2 rotis", "breakfast,dinner", 480, 26, 42, 22, "veg", "north"),
   m("oats_milk_nuts", "Oats with milk, banana and nuts", "1 bowl", "breakfast", 420, 16, 60, 13, "veg", "any", "jain"),
-  m("curd_bowl", "Hung curd bowl with fruit and seeds", "1 bowl", "breakfast,snack", 320, 20, 34, 11, "veg", "any", "jain"),
+  m("curd_bowl", "Hung curd bowl with fruit and seeds", "1 bowl", "breakfast,snack", 320, 20, 34, 11, "veg", "any", "jain,fast"),
   m("sprouts_chaas", "Sprouts chaat and buttermilk", "1 bowl, 1 glass", "breakfast,snack", 300, 16, 42, 6, "veg", "west"),
   m("dosa_sambar", "Dosa with sambar and chutney", "2 dosas, 1 katori sambar", "breakfast,dinner", 450, 12, 66, 14, "vegan", "south"),
   m("tofu_bhurji_toast", "Tofu bhurji with toast", "1 katori, 2 slices", "breakfast", 380, 24, 34, 15, "vegan", "any"),
@@ -58,12 +58,12 @@ export const MEALS: Meal[] = [
   m("shake_milk", "Protein shake with milk", "1 scoop, 1 glass", "snack", 250, 30, 18, 6, "veg", "any", "jain"),
   m("shake_water", "Protein shake with water", "1 scoop", "snack", 130, 24, 4, 2, "veg", "any", "jain"),
   m("plant_shake", "Plant or yeast protein shake", "1 scoop", "snack", 130, 24, 5, 2, "vegan", "any", "jain"),
-  m("fruit_nuts", "A fruit and a handful of nuts", "1 fruit, 10–12 nuts", "snack", 200, 6, 22, 11, "vegan", "any", "jain"),
+  m("fruit_nuts", "A fruit and a handful of nuts", "1 fruit, 10–12 nuts", "snack", 200, 6, 22, 11, "vegan", "any", "jain,fast"),
   m("paneer_tikka_snack", "Paneer tikka", "100 g", "snack", 260, 18, 6, 18, "veg", "north"),
   m("sprouts_salad", "Sprouts salad", "1 bowl", "snack", 180, 11, 26, 3, "vegan", "any"),
-  m("hung_curd", "A katori of hung curd", "1 katori", "snack", 150, 12, 8, 7, "veg", "any", "jain"),
+  m("hung_curd", "A katori of hung curd", "1 katori", "snack", 150, 12, 8, 7, "veg", "any", "jain,fast"),
   m("chicken_tikka_snack", "Chicken tikka", "100 g", "snack", 200, 28, 4, 8, "nonveg", "north"),
-  m("makhana_tea", "Roasted makhana and tea", "1 bowl, 1 cup", "snack", 170, 6, 26, 5, "veg", "any", "jain"),
+  m("makhana_tea", "Roasted makhana and tea", "1 bowl, 1 cup", "snack", 170, 6, 26, 5, "veg", "any", "jain,fast"),
   m("soymilk_banana", "Soy milk and a banana", "1 glass, 1 banana", "snack", 230, 9, 40, 5, "vegan", "any", "jain"),
   m("dhokla", "Dhokla with green chutney", "4 pieces", "snack", 200, 8, 30, 5, "vegan", "west"),
   // Dinner
@@ -78,16 +78,22 @@ export const MEALS: Meal[] = [
   m("soya_pulao_raita", "Soya chunk pulao with raita", "1 plate, 1 katori raita", "dinner", 480, 28, 64, 11, "veg", "north"),
   m("bhakri_usal", "Bhakri with usal and salad", "1 bhakri, 1 katori usal", "dinner", 420, 18, 62, 10, "vegan", "west"),
   m("jain_paneer_roti", "Jain paneer sabzi with a roti", "1 katori, 1 roti", "dinner", 450, 24, 30, 25, "veg", "any", "jain"),
+  // Fasting (vrat) days: no grains or pulses.
+  m("sabudana_khichdi_curd", "Sabudana khichdi with peanuts and curd", "1 plate, 1 katori curd", "breakfast,lunch", 450, 12, 66, 15, "veg", "west", "fast"),
+  m("rajgira_roti_paneer", "Rajgira rotis with paneer and curd", "2 rotis, 100 g paneer, 1 katori curd", "lunch,dinner", 560, 30, 50, 26, "veg", "any", "fast"),
+  m("samak_khichdi_curd", "Samak rice khichdi with curd", "1 plate, 1 katori curd", "lunch,dinner", 430, 13, 66, 12, "veg", "any", "fast"),
+  m("paneer_sweet_potato", "Paneer and sweet potato chaat", "100 g paneer, 1 sweet potato", "breakfast,snack,dinner", 380, 20, 34, 18, "veg", "any", "fast"),
+  m("kuttu_cheela_curd", "Kuttu cheela with curd", "2 cheelas, 1 katori curd", "breakfast,dinner", 360, 14, 46, 12, "veg", "north", "fast"),
 ];
 /** Small add-ons that close a day's gap: logged as a snack. */
 export const EXTRAS: Meal[] = [
-  m("x_milk", "A glass of milk", "1 glass (200 ml)", "snack", 120, 7, 10, 6, "veg", "any", "jain"),
+  m("x_milk", "A glass of milk", "1 glass (200 ml)", "snack", 120, 7, 10, 6, "veg", "any", "jain,fast"),
   m("x_eggs", "Two boiled eggs", "2 eggs", "snack", 140, 12, 1, 10, "egg", "any"),
-  m("x_curd", "A katori of curd", "1 katori", "snack", 100, 6, 6, 5, "veg", "any", "jain"),
+  m("x_curd", "A katori of curd", "1 katori", "snack", 100, 6, 6, 5, "veg", "any", "jain,fast"),
   m("x_roti", "One more roti", "1 roti", "snack", 100, 3, 20, 1, "vegan", "any", "jain"),
-  m("x_paneer", "Paneer cubes", "50 g", "snack", 130, 9, 2, 10, "veg", "any", "jain"),
+  m("x_paneer", "Paneer cubes", "50 g", "snack", 130, 9, 2, 10, "veg", "any", "jain,fast"),
   m("x_chana", "Roasted chana", "1 handful", "snack", 120, 7, 18, 2, "vegan", "any", "jain"),
-  m("x_fruit", "A fruit", "1 apple, guava or banana", "snack", 80, 1, 20, 0, "vegan", "any", "jain"),
+  m("x_fruit", "A fruit", "1 apple, guava or banana", "snack", 80, 1, 20, 0, "vegan", "any", "jain,fast"),
   m("x_soymilk", "A glass of soy milk", "1 glass", "snack", 100, 7, 6, 4, "vegan", "any", "jain"),
   m("x_tofu", "Tofu", "100 g", "snack", 145, 15, 3, 8, "vegan", "any", "jain"),
   m("x_chicken", "Grilled chicken", "100 g", "snack", 165, 31, 0, 4, "nonveg", "any"),
@@ -109,6 +115,18 @@ export function suits(x: Meal, diet: Diet): boolean {
     default: return true;
   }
 }
+
+/** A day's food rule from the plan: no non-veg (meat, fish or eggs) or a fasting (vrat) day. */
+export type DayRule = "veg" | "fast" | null;
+
+/** The diet for a day with a rule: a no-non-veg day caps it at vegetarian (vegan and Jain stay as they are). */
+export function dietOn(diet: Diet, rule: DayRule): Diet {
+  if (rule !== "veg") return diet;
+  return diet === "vegan" || diet === "jain" || diet === "vegetarian" ? diet : "vegetarian";
+}
+
+/** Calories to set aside for drinks: about 150 kcal each (a beer, a glass of wine, or a peg with a mixer). */
+export const KCAL_PER_DRINK = 150;
 
 /** A stable small number from a string, for day-to-day variety that doesn't change on reload. */
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -133,11 +151,11 @@ export type DayMealSlot = {
  * Up to three add-ons that bring the day close to its targets: protein-rich ones while protein is short, otherwise
  * the one that best fits the calories left. Nothing when the day is within 120 kcal and 10 g of protein.
  */
-export function topUp(gapKcal: number, gapProtein: number, diet: Diet): Meal[] {
+export function topUp(gapKcal: number, gapProtein: number, diet: Diet, fasting = false): Meal[] {
   const out: Meal[] = [];
   let k = gapKcal;
   let p = gapProtein;
-  const pool = EXTRAS.filter((x) => suits(x, diet));
+  const pool = EXTRAS.filter((x) => suits(x, diet) && (!fasting || x.fast));
   while (out.length < 3 && (k > 120 || p > 10)) {
     const fits = pool.filter((x) => !out.includes(x) && x.kcal <= Math.max(k + 60, 140));
     if (!fits.length) break;
@@ -156,9 +174,16 @@ export function dayMeals(o: {
   eatingOut?: boolean;
   /** Strength day: the snack leans to a shake or other quick protein. */
   training?: boolean;
-}): { slots: DayMealSlot[]; extras: Meal[]; planned: { kcal: number; protein: number } } {
+  /** A no-non-veg or fasting day. */
+  rule?: DayRule;
+  /** Drinks tonight: their calories come out of the meals (protein stays). */
+  drinks?: number;
+}): { slots: DayMealSlot[]; extras: Meal[]; planned: { kcal: number; protein: number }; drinksKcal: number } {
   const eaten = o.eaten ?? {};
-  const pool = MEALS.filter((x) => suits(x, o.diet));
+  const diet = dietOn(o.diet, o.rule ?? null);
+  const fits = (x: Meal) => suits(x, diet) && (o.rule !== "fast" || Boolean(x.fast));
+  const pool = MEALS.filter(fits);
+  const drinksKcal = Math.max(0, Math.min(6, o.drinks ?? 0)) * KCAL_PER_DRINK;
   const byCuisine = (list: Meal[]) => {
     const own = list.filter((x) => x.cuisine === "any" || o.cuisines.includes(x.cuisine));
     return own.length >= 3 || !o.cuisines.length ? (o.cuisines.length ? own : list) : list;
@@ -169,7 +194,7 @@ export function dayMeals(o: {
   // Eating out keeps about a third of the day for the restaurant (or what's left of it, whichever is more).
   const outKcal = o.eatingOut && !eaten.dinner ? Math.max(Math.round(o.kcal * 0.38), 0) : 0;
   const share = left.reduce((a, s) => a + SLOT_SHARE[s], 0) || 1;
-  const kcalLeft = Math.max(0, o.kcal - eatenKcal - outKcal);
+  const kcalLeft = Math.max(0, o.kcal - eatenKcal - outKcal - drinksKcal);
   const proteinLeft = Math.max(0, o.protein - eatenProtein - (outKcal ? 25 : 0));
 
   const slots: DayMealSlot[] = SLOTS.map((slot) => {
@@ -181,12 +206,12 @@ export function dayMeals(o: {
     const options = byCuisine(pool.filter((x) => x.slots.includes(slot))).sort((a, b) => score(a) - score(b));
     const picked = o.picks?.[slot] ? MEAL_BY_ID.get(o.picks[slot]!) : undefined;
     const top = options.slice(0, 3);
-    const meal = picked && suits(picked, o.diet) ? picked : top.length ? top[hash(`${o.date}:${slot}`) % top.length] : null;
+    const meal = picked && fits(picked) ? picked : top.length ? top[hash(`${o.date}:${slot}`) % top.length] : null;
     return { slot, state: "planned", budget, meal, alternatives: options.filter((x) => x.id !== meal?.id).slice(0, 6) };
   });
   const base = slots.reduce((a, s) => ({ kcal: a.kcal + (s.eaten?.kcal ?? s.meal?.kcal ?? s.budget), protein: a.protein + (s.eaten?.protein ?? s.meal?.protein ?? (s.state === "out" ? 25 : 0)) }), { kcal: 0, protein: 0 });
   // Extras only while there are meals still to plan around (not once the day is all logged).
-  const extras = left.length ? topUp(o.kcal - base.kcal, o.protein - base.protein, o.diet) : [];
+  const extras = left.length ? topUp(o.kcal - drinksKcal - base.kcal, o.protein - base.protein, diet, o.rule === "fast") : [];
   const planned = extras.reduce((a, x) => ({ kcal: a.kcal + x.kcal, protein: a.protein + x.protein }), base);
-  return { slots, extras, planned };
+  return { slots, extras, planned, drinksKcal };
 }
