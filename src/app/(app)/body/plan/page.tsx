@@ -5,7 +5,7 @@ import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 import { buttonClass, Card, EmptyState } from "@/components/ui";
 import { todayIn, shortDate, addDays } from "@/lib/dates";
-import { dowOf, effectiveTargets, loadPlan, planCheckin, planPerson, planWeekNo, planDayOn } from "@/lib/recomp";
+import { dowOf, effectiveTargets, loadPlan, planCheckin, planPerson, planWeekNo, planDayOn, foodRulesOn } from "@/lib/recomp";
 import { MODE_LABEL, stepsForWeek, strengthDays } from "@/modules/recomp/plan";
 import { CheckinCard } from "@/components/today/checkin-card";
 import type { Cuisine, Diet } from "@/modules/recomp/meals";
@@ -61,7 +61,7 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
   const coming = Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((date) => {
     const m = plan.day_modes?.[date] ?? null;
     const w = planDayOn(plan, date, m).workout;
-    return { date, w, mode: m, muscles: sessionMuscles(w.exercises).main.slice(0, 4) };
+    return { date, w, mode: m, muscles: sessionMuscles(w.exercises).main.slice(0, 4), food: foodRulesOn(plan, date) };
   });
   const planned = plannedSets(coming.map((c) => c.w));
   const gymOnly = plan.setup.where.includes("gym") && !plan.setup.where.includes("home");
@@ -105,7 +105,7 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
           <span className="text-[12px] text-fg-muted">{t("{n} sessions", { n: coming.filter((c) => c.w.kind === "strength" || c.w.kind === "activity").length })}</span>
         </div>
         <ul className="divide-y divide-border">
-          {coming.map(({ date, w, mode: m, muscles }) => (
+          {coming.map(({ date, w, mode: m, muscles, food }) => (
             <li key={date} className={date === today ? "-mx-2 rounded-xl bg-accent-soft/50 px-2" : ""}>
               <details className="group py-2.5 [&_summary::-webkit-details-marker]:hidden">
                 <summary className="flex cursor-pointer list-none items-start gap-3">
@@ -114,7 +114,14 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
                   <span className="min-w-0 flex-1">
                     <span className="block text-[14px] font-medium">{t(w.title)}{w.minutes ? <span className="font-normal text-fg-muted"> · {t("{n} min", { n: w.minutes })}</span> : null}</span>
                     {muscles.length ? <span className="mt-1 flex flex-wrap gap-1">{muscles.map((x) => <span key={x} className="rounded-full bg-surface-2 px-2 py-0.5 text-[11.5px]">{t(MUSCLE_LABEL[x])}</span>)}</span> : <span className="block text-[12px] text-fg-muted">{w.kind === "rest" ? t("Recover: sleep well, a short walk is fine") : null}</span>}
-                    {m ? <span className="mt-1 block text-[12px] text-fg-muted">{t(MODE_LABEL[m])}</span> : null}
+                    {m && m !== "drinks" ? <span className="mt-1 block text-[12px] text-fg-muted">{t(MODE_LABEL[m])}</span> : null}
+                    {food.rule || food.drinks ? (
+                      <span className="mt-1 flex flex-wrap gap-1 text-[11.5px]">
+                        {food.rule === "veg" ? <span className="rounded-full bg-green/15 px-2 py-0.5">{t("No non-veg")}</span> : null}
+                        {food.rule === "fast" ? <span className="rounded-full bg-yellow/25 px-2 py-0.5">{t("Fasting")}</span> : null}
+                        {food.drinks ? <span className="rounded-full bg-lilac/30 px-2 py-0.5">{t("Drinks · about {k} kcal", { k: food.drinks * 150 })}</span> : null}
+                      </span>
+                    ) : null}
                   </span>
                   <span aria-hidden className="mt-1 text-fg-muted transition-transform group-open:rotate-90">›</span>
                 </summary>
@@ -148,7 +155,7 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
             ["you", t("You and your goal"), `${plan.person.weightKg} → ${plan.person.targetKg ?? plan.targets.blockTargetKg} kg · ${t("{n} kg a week", { n: plan.targets.paceKg })}`],
             ["schedule", t("Days and times"), [strengthDays(plan.setup).map((d) => t(DAY_NAMES[d])).join(", "), plan.setup.closedDays?.length && plan.setup.where.includes("gym") ? t("gym closed {days}", { days: plan.setup.closedDays.map((d) => t(DAY_NAMES[d])).join(", ") }) : null, plan.setup.time && plan.setup.time !== "any" ? t(TIME_LABEL[plan.setup.time]) : null, t("{n} min", { n: plan.setup.minutes })].filter(Boolean).join(" · ")],
             ["training", t("Where and how you train"), [plan.setup.where.map((x) => t(WHERE_LABEL[x])).join(", "), plan.setup.limits.length ? t("go easy on {x}", { x: plan.setup.limits.join(", ") }) : null].filter(Boolean).join(" · ")],
-            ["food", t("What you eat"), [t(DIET_LABEL[plan.setup.diet ?? "any"]), ...(plan.setup.cuisines ?? []).map((c) => t(CUISINE_LABEL[c]))].join(" · ")],
+            ["food", t("What you eat"), [t(DIET_LABEL[plan.setup.diet ?? "any"]), ...(plan.setup.cuisines ?? []).map((c) => t(CUISINE_LABEL[c])), plan.setup.vegDays?.length ? t("no non-veg {days}", { days: plan.setup.vegDays.map((d) => t(DAY_NAMES[d])).join(", ") }) : null, plan.setup.fastDays?.length ? t("fasting {days}", { days: plan.setup.fastDays.map((d) => t(DAY_NAMES[d])).join(", ") }) : null, plan.setup.drinkDays?.length ? t("drinks {days}", { days: plan.setup.drinkDays.map((d) => t(DAY_NAMES[d])).join(", ") }) : null].filter(Boolean).join(" · ")],
           ] as const).map(([part, title, value]) => (
             <li key={part} className="flex items-center gap-3 py-2.5">
               <span className="min-w-0 flex-1"><span className="block font-medium">{title}</span><span className="block truncate text-[12px] text-fg-muted">{value}</span></span>

@@ -18,7 +18,8 @@ import { IRRITANT_META, type Irritant } from "@/modules/nutrition/irritants";
 import type { LabResult } from "@/lib/types";
 import { MealAdd } from "./meal-add";
 import { MealList } from "@/app/(app)/body/plan/meal-list";
-import { loadPlan, planMealsOn } from "@/lib/recomp";
+import { foodRulesOn, loadPlan, planMealsOn } from "@/lib/recomp";
+import { dietOn } from "@/modules/recomp/meals";
 import type { Slot } from "@/modules/recomp/meals";
 import { AgainChips } from "./quick-search";
 import { FoodAddPanel } from "./food-add-panel";
@@ -154,16 +155,18 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
   const proteinGoal = goals?.protein_g ?? (lastW?.weight_kg ? proteinTarget(Number(lastW.weight_kg)) : null);
   // Short on protein today, past noon: three ideas, from your own repeat foods first.
   const gapNow = proteinGoal && date === today && localTime(new Date(), session.profile.timezone) >= "12:00" ? Math.round(proteinGoal - tot.protein_g) : 0;
+  const bodyPlan = date === today && session.isShown("body_recomp") ? await loadPlan(session, ownerId) : null;
+  // A no-non-veg or fasting day in the body plan keeps the protein ideas vegetarian too.
+  const todayRule = bodyPlan ? foodRulesOn(bodyPlan, today).rule : null;
   const ideas = gapNow >= 10
     ? proteinIdeas(
         (((await session.supabase.from("food_entries").select("description, protein_g, calories").eq("owner_id", ownerId).gte("eaten_at", startOfLocalDayIso(addDays(today, -60))).gte("protein_g", 8).limit(2000)).data ?? []) as { description: string; protein_g: number | null; calories: number | null }[]),
         gapNow,
-        (goals?.diet_type ?? "any") as Diet,
+        todayRule ? dietOn((goals?.diet_type ?? "any") as Diet, "veg") : ((goals?.diet_type ?? "any") as Diet),
       )
     : [];
   const trainingDay = (liftsToday ?? 0) + (workoutsToday ?? 0) > 0;
   // The body plan's meal for each empty slot today (with Swap and Log it), so the diary and the plan agree.
-  const bodyPlan = date === today && session.isShown("body_recomp") ? await loadPlan(session, ownerId) : null;
   const planSlots = bodyPlan
     ? planMealsOn(bodyPlan, today, entries.reduce<Partial<Record<Slot, { kcal: number; protein: number }>>>((a, e) => {
         if (e.meal === "other") return a;

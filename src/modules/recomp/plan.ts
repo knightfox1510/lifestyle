@@ -23,6 +23,13 @@ export type Setup = {
   trainDays?: number[];
   /** Days the gym is closed: no gym session lands on them. */
   closedDays?: number[];
+  /** Weekdays with no non-veg (meat, fish or eggs); Monday = 0. */
+  vegDays?: number[];
+  /** Fasting (vrat) weekdays: meals without grains or pulses. */
+  fastDays?: number[];
+  /** Weekdays you usually have a drink, and how many. */
+  drinkDays?: number[];
+  drinks?: number;
   /** When you like to train. */
   time?: "morning" | "lunch" | "evening" | "any";
   minutes: number; // per session, 20–90
@@ -225,10 +232,11 @@ export function planWeek(s: Setup): PlanDay[] {
 // ---------------------------------------------------------------- real-life days --
 
 /** A day that isn't like the plan: how today's targets change, and what to do. Undone tomorrow. */
-export const DAY_MODES = ["eating_out", "missed_workout", "travel", "unwell", "easy", "party", "short_on_time", "period"] as const;
+export const DAY_MODES = ["eating_out", "drinks", "missed_workout", "travel", "unwell", "easy", "party", "short_on_time", "period"] as const;
 export type DayMode = (typeof DAY_MODES)[number];
 export const MODE_LABEL: Record<DayMode, string> = {
   eating_out: "Eating out",
+  drinks: "Drinks tonight",
   missed_workout: "Missed my workout",
   travel: "Travelling",
   unwell: "Unwell",
@@ -256,6 +264,9 @@ export function dayWithMode(t: Targets, day: PlanDay, mode: DayMode | null, week
     case "easy":
       // Low readiness (poor sleep, HRV down, resting heart rate up): keep moving, skip the hard session.
       return { ...base, workout: day.kind === "rest" || day.kind === "walk" ? day : { dow: day.dow, kind: "walk", title: "Easy day: a walk, yoga or mobility", minutes: 30 }, tips: ["Your body hasn't recovered yet, so swap the hard session for an easy walk, yoga or mobility.", "Steps and food stay the same. Get to bed a little earlier tonight.", "The session comes back next time it's on the plan."] };
+    case "drinks":
+      // The calories for the drinks come out of the meals (see dayMeals); protein, steps and the session stay.
+      return { ...base, tips: ["Eat dinner before or with the drinks, and have a glass of water between each one.", "Pick spirits with soda or diet mixers, or a light beer; skip the fried snacks with them.", "A 15-minute walk after dinner. No hard session tomorrow morning: sleep is worse after drinking."] };
     case "party":
       return { ...base, kcal: t.kcal + 400, tips: ["Today allows about 400 kcal more. Enjoy it.", "Eat a protein-rich snack before you go, so you arrive less hungry.", "Back to the usual tomorrow. One day doesn't undo a week."] };
     case "short_on_time":

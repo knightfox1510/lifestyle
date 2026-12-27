@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MEALS, dayMeals, suits, topUp } from "./meals";
+import { MEALS, dayMeals, dietOn, suits, topUp, type Cuisine, type Meal } from "./meals";
 
 describe("plan meals", () => {
   it("a day adds up close to the targets, with variety from day to day", () => {
@@ -54,5 +54,31 @@ describe("plan meals", () => {
   it("on a training day the snack leans to quick protein", () => {
     const d = dayMeals({ kcal: 2050, protein: 130, diet: "vegetarian", cuisines: [], date: "2027-01-04", training: true });
     expect(d.slots[2].meal!.protein).toBeGreaterThanOrEqual(12);
+  });
+});
+
+describe("food rules by day", () => {
+  const base = { kcal: 1900, protein: 130, cuisines: [] as Cuisine[], date: "2027-01-05" };
+  const ids = (d: ReturnType<typeof dayMeals>) => [...d.slots.map((s) => s.meal), ...d.extras].filter(Boolean) as Meal[];
+  it("a no-non-veg day has no meat, fish or eggs, whatever the usual diet", () => {
+    for (const date of ["2027-01-05", "2027-01-06", "2027-01-07"]) {
+      const d = dayMeals({ ...base, date, diet: "non_vegetarian", rule: "veg" });
+      for (const x of ids(d)) expect(["vegan", "veg"]).toContain(x.level);
+    }
+    expect(dietOn("eggetarian", "veg")).toBe("vegetarian");
+    expect(dietOn("vegan", "veg")).toBe("vegan");
+    expect(dietOn("eggetarian", null)).toBe("eggetarian");
+  });
+  it("a fasting day only uses vrat foods", () => {
+    const d = dayMeals({ ...base, diet: "eggetarian", rule: "fast" });
+    for (const x of ids(d)) expect(x.fast).toBe(true);
+    expect(d.slots.every((s) => s.meal)).toBe(true);
+  });
+  it("drinks come out of the meals, not the protein", () => {
+    const plain = dayMeals({ ...base, diet: "vegetarian" });
+    const drinks = dayMeals({ ...base, diet: "vegetarian", drinks: 2 });
+    expect(drinks.drinksKcal).toBe(300);
+    const budget = (d: typeof plain) => d.slots.reduce((a, s) => a + s.budget, 0);
+    expect(budget(plain) - budget(drinks)).toBeGreaterThanOrEqual(290);
   });
 });
