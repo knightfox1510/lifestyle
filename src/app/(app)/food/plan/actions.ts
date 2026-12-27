@@ -3,7 +3,8 @@
 import { z } from "zod";
 import { dbErrorMessage, errorMessage, isMissingColumn, refreshModule } from "@/lib/guards";
 import { getSession } from "@/lib/session";
-import { addDays } from "@/lib/dates";
+import { addDays, todayIn } from "@/lib/dates";
+import { loadPlan, planMealsOn } from "@/lib/recomp";
 import { MEALS } from "@/lib/ai/phase2-schemas";
 import { GROCERY_CATEGORIES, type ActionResult, type MealPlanEntry } from "@/lib/types";
 import { mealTimeOn } from "@/modules/food/meta";
@@ -92,6 +93,40 @@ export async function removePlanEntry(id: string): Promise<ActionResult> {
   if (error) return { error: "Couldn't remove it." };
   refresh();
   return { ok: true };
+}
+
+/**
+ * Fills this week's empty breakfast, lunch, snack and dinner slots (from today on) with your body plan's meals,
+ * your swaps included, as dishes for you with their calories and protein. Slots with anything planned stay as they are.
+ */
+export async function fillFromBodyPlan(weekStart: string): Promise<ActionResult> {
+  if (!isoDate.safeParse(weekStart).success) return { error: "Invalid week." };
+  try {
+    const session = await getSession();
+    const plan = await loadPlan(session, session.userId);
+    if (!plan) return { error: "No body plan yet." };
+    const today = todayIn(session.profile.timezone);
+    const { data: cur } = await session.supabase.from("meal_plan").select("plan_date, meal, for_user").eq("household_id", session.household.id).gte("plan_date", weekStart).lte("plan_date", addDays(weekStart, 6));
+    const taken = new Set(((cur ?? []) as { plan_date: string; meal: string; for_user: string | null }[]).filter((e) => !e.for_user || e.for_user === session.userId).map((e) => `${e.plan_date}|${e.meal}`));
+    const rows = [];
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(weekStart, i);
+      if (d < today) continue;
+      const meals = planMealsOn(plan, d);
+      for (const s of meals?.slots ?? []) {
+        if (!s.meal || taken.has(`${d}|${s.slot}`)) continue;
+        rows.push({ plan_date: d, meal: s.slot, title: s.meal.name, servings: 1, notes: s.meal.portion.slice(0, 300), household_id: session.household.id, created_by: session.userId, for_user: session.userId, kcal_per_serving: s.meal.kcal, protein_g: s.meal.protein });
+      }
+    }
+    if (!rows.length) return { ok: true, message: "Every slot from today on already has something planned." };
+    let { error } = await session.supabase.from("meal_plan").insert(rows);
+    if (isMissingColumn(error)) ({ error } = await session.supabase.from("meal_plan").insert(rows.map(({ plan_date, meal, title, servings, notes, household_id, created_by }) => ({ plan_date, meal, title, servings, notes, household_id, created_by }))));
+    if (error) return { error: dbErrorMessage(error, "Couldn't add the plan's meals.") };
+    refresh();
+    return { ok: true, message: `Added ${rows.length} meals from your body plan.` };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
 }
 
 /** Copies the previous week's plan into this week, skipping dishes already planned in the same slot. */

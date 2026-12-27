@@ -10,7 +10,7 @@ import type { GroceryCategory, Meal } from "@/lib/types";
 import { MEAL_META } from "@/modules/food/meta";
 import { PLAN_MEALS, WEEKDAY_SHORT, mergeIngredients, planDayTotals } from "@/modules/food/plan";
 import { addToGroceryList, saveIdeaAsRecipe } from "@/app/(app)/recipes/actions";
-import { addPlanEntries, copyPreviousWeek, linkPlanRecipe, logPlannedMeal, removePlanEntry, setPlanPortions, setShoppingDay, updatePlanEntry } from "./actions";
+import { addPlanEntries, copyPreviousWeek, fillFromBodyPlan, linkPlanRecipe, logPlannedMeal, removePlanEntry, setPlanPortions, setShoppingDay, updatePlanEntry } from "./actions";
 import { EditRecord } from "@/components/edit-record";
 import { SettingsText } from "@/components/settings-text";
 
@@ -254,6 +254,18 @@ export function CopyWeekButton({ weekStart }: { weekStart: string }) {
   return (
     <Button variant="secondary" size="sm" disabled={pending} onClick={() => start(async () => { const r = await copyPreviousWeek(weekStart); toast(r.error ?? r.message ?? t("Done"), r.error ? { tone: "error" } : undefined); })}>
       {pending ? "…" : `↻ ${t("Copy last week")}`}
+    </Button>
+  );
+}
+
+/** Fill the week's empty slots with your body plan's meals (and your swaps). */
+export function FillFromBodyPlan({ weekStart }: { weekStart: string }) {
+  const t = useT();
+  const { toast } = useToast();
+  const [pending, start] = useTransition();
+  return (
+    <Button variant="secondary" size="sm" disabled={pending} onClick={() => start(async () => { const r = await fillFromBodyPlan(weekStart); toast(r.error ?? r.message ?? t("Done"), r.error ? { tone: "error" } : undefined); })}>
+      {pending ? "…" : `◆ ${t("Fill from my body plan")}`}
     </Button>
   );
 }
