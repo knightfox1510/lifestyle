@@ -50,6 +50,7 @@ import app.hearth.widgets.model.SummaryJson
 import app.hearth.widgets.sync.Scheduler
 import app.hearth.widgets.alarm.AlarmScheduler
 import app.hearth.widgets.alarm.AlarmSettingsCard
+import app.hearth.widgets.health.HealthCard
 import app.hearth.widgets.alarm.AlarmStore
 import app.hearth.widgets.widget.GroceryWidgetReceiver
 import app.hearth.widgets.widget.HearthWidgets
@@ -154,6 +155,7 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
             }
         } else {
             AlarmSettingsCard()
+            HealthCard()
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Add a widget", style = MaterialTheme.typography.titleMedium)
@@ -190,7 +192,7 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
                             scope.launch {
                                 AlarmScheduler.cancelAll(ctx)
                                 withContext(Dispatchers.IO) { Store.clear(ctx); AlarmStore.clear(ctx) }
-                                Scheduler.cancelAll(ctx); HearthWidgets.updateAll(ctx)
+                                Scheduler.cancelAll(ctx); app.hearth.widgets.health.HealthWorker.cancel(ctx); HearthWidgets.updateAll(ctx)
                                 paired = false; who = null
                             }
                         },

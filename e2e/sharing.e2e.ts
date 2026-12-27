@@ -16,6 +16,9 @@ test("the widget API refuses a missing or made-up token", async ({ request }) =>
   expect(fake.status()).toBe(401);
   const post = await request.post("/api/widget/chore", { data: { id: "00000000-0000-4000-8000-000000000000" } });
   expect(post.status()).toBe(401);
+  // Health data from the phone needs a phone login too.
+  const health = await request.post("/api/widget/health", { data: { days: [{ date: "2027-01-04", steps: 100 }] } });
+  expect(health.status()).toBe(401);
 });
 
 test("the export needs a sign-in, and the signed-in one is private and uncached", async ({ page, request }) => {

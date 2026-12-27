@@ -2444,3 +2444,12 @@ alter table public.body_plans add column if not exists meal_picks jsonb not null
 -- Weekly check-ins of the body plan: what each week's check-in proposed and whether it was applied (with the
 -- numbers before, so it can be undone) or dismissed. [{"week": 3, "date": "2027-01-17", "applied": {"kcal": [2050, 2200]}}]
 alter table public.body_plans add column if not exists checkins jsonb not null default '[]' check (jsonb_typeof(checkins) = 'array');
+
+-- ============================================================
+-- 20270126000001_health_connect_app.sql
+-- ============================================================
+-- Health Connect read straight from the Daybeat Android app (not only the Drive export): how the last sync came in,
+-- which apps wrote the data (e.g. Zepp), and which kinds of data it could read.
+alter table public.health_connect_syncs add column if not exists via text check (via in ('drive', 'app'));
+alter table public.health_connect_syncs add column if not exists data_sources text[] not null default '{}';
+alter table public.health_connect_syncs add column if not exists data_kinds text[] not null default '{}';
