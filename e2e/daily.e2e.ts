@@ -583,6 +583,11 @@ test("body plan: setup, on Today, unwell day, change and stop", async ({ page })
   await expect(page.getByText(/Week 1 of/)).toBeVisible();
   await expect(page.getByText("Why these numbers")).toBeVisible();
 
+  // Body doesn't ask for height again: the plan's setup fills it in.
+  await page.goto("/body");
+  await expect(page.locator("#basics")).toContainText("Healthy weight for 172 cm");
+  await page.goto("/body/plan");
+
   // Food today: four meals that suit the diet; swap lunch, log breakfast (then undo).
   const food = page.locator("div").filter({ has: page.getByRole("heading", { name: "Food today" }) }).filter({ has: page.getByRole("button", { name: "Swap" }) }).last();
   await expect(food.getByText(/^about .* kcal · .* g protein$/)).toBeVisible();
