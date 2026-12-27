@@ -645,3 +645,12 @@ test("health tab: one tap to the body pages, and the body's day on top", async (
     await expect(page).toHaveURL(/\/body$/);
   }
 });
+
+test("food: one row of tabs, the diary's other pages as links, your targets on My targets", async ({ page }) => {
+  await page.goto("/food");
+  const more = page.getByRole("navigation", { name: "More in Food" });
+  await more.getByRole("link", { name: "Weekly report" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /Weekly report/ })).toBeVisible();
+  await page.goto("/food/goals");
+  await expect(page).toHaveURL(/\/targets#food$/);
+});

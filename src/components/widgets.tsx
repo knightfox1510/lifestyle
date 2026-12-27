@@ -820,7 +820,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
         { done: session.members.length > 1, label: t("Invite your partner"), href: "/settings/household" },
         { done: (devices ?? 0) > 0, label: t("Turn on notifications on this device"), href: "/settings/notifications" },
         { done: Boolean(mp.data), label: t("Fill in your health profile (helps AI suggestions)"), href: "/medical/profile" },
-        { done: !session.isModuleEnabled("food_diary") || Boolean((ng.data as { calories: number | null } | null)?.calories), label: t("Set your nutrition goals"), href: "/food/goals" },
+        { done: !session.isModuleEnabled("food_diary") || Boolean((ng.data as { calories: number | null } | null)?.calories), label: t("Set your nutrition goals"), href: "/targets#food" },
         { done: !session.isModuleEnabled("medicines") || (meds ?? 0) > 0, label: t("Add your medicines or supplements"), href: "/medicines/manage" },
         { done: session.shares.some((x) => x.owner_id === session.userId) || session.members.length < 2, label: t("Choose what your partner can see"), href: "/settings/sharing" },
       ];

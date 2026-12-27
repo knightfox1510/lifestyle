@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { Card } from "@/components/ui";
 import type { NutritionGoals } from "@/lib/types";
@@ -10,6 +11,8 @@ export const metadata = { title: "Food targets" };
 export default async function GoalsPage() {
   const session = await getSession();
   const ownerId = session.subject.user_id;
+  // Your own targets live on My targets (with weight, steps and water); this page is for someone you share with.
+  if (ownerId === session.userId) redirect("/targets#food");
   const canWrite = session.accessTo("food_diary", ownerId) === "write";
   const facts = await personFacts(session, ownerId);
   return (
