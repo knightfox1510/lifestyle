@@ -16,7 +16,7 @@ import { reasonLine, readinessWord } from "@/components/body-today";
 import { loadDaySchedule } from "@/lib/day-schedule";
 import { clock } from "@/modules/recomp/schedule";
 
-const DOT: Record<string, string> = { breakfast: "var(--mint)", lunch: "var(--mint)", snack: "var(--mint)", dinner: "var(--mint)", walk: "var(--orange)", workout: "var(--accent)", steps: "var(--orange)", bed: "#5a9ef0" };
+const DOT: Record<string, string> = { breakfast: "var(--mint)", lunch: "var(--mint)", snack: "var(--mint)", dinner: "var(--mint)", walk: "var(--orange)", workout: "var(--accent)", steps: "var(--orange)", bed: "#5a9ef0", meeting: "var(--lilac)" };
 
 export const metadata = { title: "Body" };
 
@@ -69,13 +69,13 @@ export default async function BodyScreen() {
   return (
     <div className="space-y-4">
       <ScreenHero
-        kicker={b.ready ? `${t("Readiness")} ${b.ready.score}` : undefined}
+        kicker={b.ready ? `${t("Readiness")} ${b.ready.score}${b.stale ? ` · ${t("from yesterday")}` : ""}` : undefined}
         title={b.ready ? readinessWord(b.ready.score, t) : t("Your body today")}
         subtitle={b.ready ? (b.ready.reason && b.ready.reason.effect === "bad" ? reasonLine(b.ready.reason, t) : b.ready.score >= 70 ? t("A good day for a hard session.") : t("Train as planned, nothing heroic.")) : undefined}
       >
         <div className="mt-4 flex justify-start gap-5">
           {b.ready ? <Ring pct={b.ready.score} color="var(--yellow)" value={String(b.ready.score)} label={t("Readiness")} /> : null}
-          {b.sleep !== null ? <Ring pct={(b.sleep / 420) * 100} color="#5a9ef0" value={hm(b.sleep).replace(" ", "")} label={t("Sleep")} /> : null}
+          {b.sleep !== null ? <Ring pct={(b.sleep / 420) * 100} color="#5a9ef0" value={hm(b.sleep).replace(" ", "")} label={b.stale ? t("Yesterday") : t("Sleep")} /> : null}
           {b.steps.value !== null || b.steps.target ? <Ring pct={b.steps.target ? ((b.steps.value ?? 0) / b.steps.target) * 100 : 0} color="var(--orange)" value={`${((b.steps.value ?? 0) / 1000).toLocaleString("en-IN", { maximumFractionDigits: 1 })}k`} label={t("Steps")} /> : null}
           {kcalPct !== null ? <Ring pct={kcalPct} color="var(--mint)" value={`${kcalPct}%`} label={t("Calories")} /> : null}
         </div>
@@ -101,8 +101,14 @@ export default async function BodyScreen() {
         <Card className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-[13px] font-semibold">{t("Your day, planned")}</h2>
-            <span className="text-[12px] text-fg-muted">{plan.calendar === "connected" ? (plan.meetings ? t("around {n} meetings", { n: plan.meetings }) : t("no meetings today")) : null}</span>
+            <span className="text-[12px] text-fg-muted">{plan.calendar === "connected" ? (plan.meetings === 1 ? t("around 1 meeting") : plan.meetings ? t("around {n} meetings", { n: plan.meetings }) : t("no meetings today")) : null}</span>
           </div>
+          {b.steps.target ? (
+            <div className="space-y-1">
+              <p className="text-[12.5px]">{t("Step goal {goal} · {done} done", { goal: b.steps.target.toLocaleString("en-IN"), done: (b.steps.value ?? 0).toLocaleString("en-IN") })}</p>
+              <div className="h-1.5 rounded-full bg-surface-2"><div className="h-1.5 rounded-full bg-orange" style={{ width: `${Math.min(100, Math.round(((b.steps.value ?? 0) / b.steps.target) * 100))}%` }} /></div>
+            </div>
+          ) : null}
           <ol className="space-y-1.5">
             {plan.items.map((x, i) => (
               <li key={`${x.kind}-${i}`} className={`flex items-start gap-3 ${x.done ? "opacity-55" : ""}`}>
