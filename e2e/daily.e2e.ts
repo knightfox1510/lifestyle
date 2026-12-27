@@ -631,3 +631,17 @@ test("steps & sleep: titled like its tab, other ways to add data fold away", asy
   if (!(await more.evaluate((d) => (d as HTMLDetailsElement).open))) await more.locator("summary").click();
   await expect(page.getByRole("heading", { name: "Add a day by hand" })).toBeVisible();
 });
+
+test("health tab: one tap to the body pages, and the body's day on top", async ({ page }) => {
+  await page.goto("/health");
+  const jumps = page.getByRole("navigation", { name: "Go to" });
+  await jumps.getByRole("link", { name: "Steps & sleep" }).click();
+  await expect(page).toHaveURL(/\/wearables$/);
+  await page.goto("/health");
+  // With a weigh-in logged, the card is there and its Weight tile opens Body.
+  const weight = page.getByRole("region", { name: "Your body today" }).getByRole("link", { name: /Weight/ });
+  if (await weight.count()) {
+    await weight.click();
+    await expect(page).toHaveURL(/\/body$/);
+  }
+});

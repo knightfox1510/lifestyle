@@ -50,6 +50,8 @@ import { FESTIVE_COOKIE, festivalOn, isFestival } from "@/modules/today/festival
 import { DayStrip } from "@/components/today/day-strip";
 import { PlanTodayCard } from "@/components/today/plan-card";
 import { dowOf, loadPlan, planCheckin, planToday, planWeekNo } from "@/lib/recomp";
+import { loadBodyToday } from "@/lib/body-today";
+import { BodyTodayCard, readinessWord, reasonLine } from "@/components/body-today";
 import { CheckinCard } from "@/components/today/checkin-card";
 import { DAY_RANGE_COOKIE, dayRange, type DayRangeMode } from "@/modules/day-range";
 import { fillRows } from "@/modules/widgets";
@@ -241,7 +243,11 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   // The weekly check-in: on Today on Sunday and Monday, until it's applied or dismissed for this week.
   const checkinWeek = bodyPlan ? planWeekNo(bodyPlan, today) : 0;
   const weekCheck = bodyPlan && [6, 0].includes(dowOf(today)) && !bodyPlan.checkins?.some((x) => x.week === checkinWeek) ? await planCheckin(session, bodyPlan, today) : null;
+  // Your body today (readiness, sleep, steps, weight): near the top instead of folded under "More on your day".
+  const bodyToday = isSelf && !past ? await loadBodyToday(session, session.userId, { plan: bodyPlan }).catch(() => null) : null;
+  const planReady = bodyPlan && bodyToday?.ready ? { score: bodyToday.ready.score, word: readinessWord(bodyToday.ready.score, t), reason: bodyToday.ready.reason?.effect === "bad" ? reasonLine(bodyToday.ready.reason, t) : null } : null;
   const shownAbove = new Set([
+    ...(bodyToday ? ["body_recomp.weight", "wearables.today"] : []),
     ...(medsCard && !closedToday ? ["medicines.today", "supplements.today"] : []),
     ...(isSelf && !past && rs.some((r) => r.key === "water") ? ["core.water"] : []),
   ]);
@@ -296,7 +302,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       {medsCard && !closedToday ? <MedsCard groups={medsCard.groups} suppGroups={medsCard.suppGroups} done={medsCard.done} total={medsCard.total} ownerId={session.userId} date={today} /> : null}
       {/* (The medicines card, when shown, is the one tucked into the sky; the timeline then sits below it.) */}
       {weekCheck && bodyPlan ? <CheckinCard c={weekCheck} week={checkinWeek} record={null} ownerId={session.userId} canWrite t={t} /> : null}
-      {bodyPlan && planNow ? <PlanTodayCard plan={bodyPlan} now={planNow} ownerId={session.userId} canWrite canLogFood={session.isModuleEnabled("food_diary") && session.isShown("food_diary")} t={t} tuck={!(medsCard && !closedToday)} /> : null}
+      {bodyPlan && planNow ? <PlanTodayCard plan={bodyPlan} now={planNow} ownerId={session.userId} canWrite canLogFood={session.isModuleEnabled("food_diary") && session.isShown("food_diary")} t={t} tuck={!(medsCard && !closedToday)} ready={planReady} /> : null}
+      {bodyToday ? <BodyTodayCard b={bodyToday} t={t} hide={bodyPlan ? ["ready", "steps", "session"] : []} /> : null}
       {isSelf && (meetings.length || focusToday.length || day.events.length || cal.connected) ? (
         <DayStrip
           meetings={stripMeetings}

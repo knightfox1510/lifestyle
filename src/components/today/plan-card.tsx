@@ -5,7 +5,7 @@ import { type BodyPlan, dowOf, effectiveTargets, planMeals, planWeekNo } from "@
 import { MealList } from "@/app/(app)/body/plan/meal-list";
 import type { Slot } from "@/modules/recomp/meals";
 import { dayWithMode, MODE_LABEL } from "@/modules/recomp/plan";
-import { ClearDayMode, DayModePicker } from "@/app/(app)/body/plan/plan-controls";
+import { ClearDayMode, DayModePicker, TakeItEasy } from "@/app/(app)/body/plan/plan-controls";
 
 type T = Awaited<ReturnType<typeof getT>>;
 type Now = { today: string; kcal: number | null; protein: number | null; steps: number | null; burn: number | null; bySlot: Partial<Record<Slot, { kcal: number; protein: number }>> | null };
@@ -14,7 +14,7 @@ type Now = { today: string; kcal: number | null; protein: number | null; steps: 
  * The body plan on Today, while it's active: today's workout, and calories, protein, steps and burn so far against
  * today's targets, each saying what closes the gap. "Today is different?" adjusts the day (eating out, travel…).
  */
-export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuck = false }: { plan: BodyPlan; now: Now; ownerId: string; canWrite: boolean; canLogFood: boolean; t: T; tuck?: boolean }) {
+export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuck = false, ready = null }: { plan: BodyPlan; now: Now; ownerId: string; canWrite: boolean; canLogFood: boolean; t: T; tuck?: boolean; /** Readiness from last night, with what pulled it down. */ ready?: { score: number; word: string; reason: string | null } | null }) {
   const tg = effectiveTargets(plan);
   const week = planWeekNo(plan, now.today);
   const mode = plan.day_modes?.[now.today] ?? null;
@@ -42,6 +42,16 @@ export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuc
         <Link href="/body/plan" className="text-[13px] font-medium text-accent">{t("Plan")} →</Link>
       </div>
 
+      {ready ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+          <Link href="/wearables" className="flex min-w-0 items-center gap-1.5">
+            <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: ready.score >= 70 ? "var(--green)" : ready.score >= 50 ? "var(--yellow)" : "var(--orange)" }} />
+            <span className="font-semibold">{t("Readiness")} {ready.score}</span>
+            <span className="truncate text-fg-muted">· {ready.reason ?? ready.word}</span>
+          </Link>
+          {canWrite && !mode && ready.score < 60 && (day.workout.kind === "strength" || day.workout.kind === "activity") ? <TakeItEasy ownerId={ownerId} date={now.today} /> : null}
+        </div>
+      ) : null}
       {mode ? (
         <div className="space-y-1 rounded-2xl bg-yellow/25 p-3">
           <div className="flex items-center justify-between gap-2">
