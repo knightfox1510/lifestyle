@@ -1554,6 +1554,7 @@ export const PHRASES: Record<string, { hi: string; mr: string }> = {
   "{s} strength sessions and {a} activities a week.": { hi: "हफ़्ते में {s} स्ट्रेंथ सेशन और {a} गतिविधियाँ।", mr: "आठवड्याला {s} स्ट्रेंथ सेशन आणि {a} उपक्रम." },
   "{s} strength sessions a week.": { hi: "हफ़्ते में {s} स्ट्रेंथ सेशन।", mr: "आठवड्याला {s} स्ट्रेंथ सेशन." },
   "Walks are your step target, not a session. A class counts as that day's activity.": { hi: "सैर आपका कदमों का लक्ष्य है, सेशन नहीं। क्लास उस दिन की गतिविधि गिनी जाती है।", mr: "चालणे हे तुमचे पावलांचे उद्दिष्ट आहे, सेशन नाही. क्लास त्या दिवसाचा उपक्रम मानला जातो." },
+  "Coming up from your plan": { hi: "आपके प्लान से आगे", mr: "तुमच्या प्लॅनमधून पुढे" },
   "Plan and chores": { hi: "योजना और घरेलू काम", mr: "योजना आणि घरकामे" },
   "Steps due or late, a day still to plan and chores due (morning), and a journal prompt in the evening.": { hi: "देय या देर से कदम, योजना बनाने को बचा दिन और बाकी घरेलू काम (सुबह), और शाम को जर्नल का सुझाव।", mr: "देय किंवा उशिरा पावले, आखायचा राहिलेला दिवस आणि बाकी घरकामे (सकाळी), आणि संध्याकाळी जर्नलची आठवण." },
   "Start with one goal that matters. Give it a few steps and it shows up on Today and on your plan.": { hi: "एक ज़रूरी लक्ष्य से शुरू करें। कुछ कदम जोड़ें और वह Today और आपकी योजना में दिखेगा।", mr: "एका महत्त्वाच्या ध्येयाने सुरुवात करा. काही पावले जोडा आणि ते Today आणि तुमच्या योजनेत दिसेल." },

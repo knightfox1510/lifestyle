@@ -85,6 +85,10 @@ export default async function FitnessPage() {
       })
     : [];
   const sessions = weekSessions({ week, today, classes, logs, liftDays, plan: planSessions });
+  // Nothing left of this week in the plan (a Sunday, or a plan that starts later): show the plan's next 7 days.
+  const comingUp = bodyPlan && !planSessions.some((p) => p.date > today)
+    ? Array.from({ length: 7 }, (_, i) => addDays(addDays(today, 1) > bodyPlan.started_on ? addDays(today, 1) : bodyPlan.started_on, i)).map((d) => ({ date: d, w: planDayOn(bodyPlan, d).workout }))
+    : [];
   // Training sessions (walks are the step target, not training), against the plan or your own goals.
   const tally = weekTally(sessions);
   const anyGoal = bodyPlan ? 0 : goals.find((x) => x.kind === "any")?.times_per_week ?? goals.filter((x) => x.kind !== "walk").reduce((a, x) => a + x.times_per_week, 0);
@@ -189,6 +193,28 @@ export default async function FitnessPage() {
         </div>
         <TrainingWeek week={week} today={today} sessions={sessions} meetingMin={meetingMin} dayLabel={dayLetter} t={t} />
       </Card>
+
+      {comingUp.length ? (
+        <Card className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-[13px] font-semibold">{t("Coming up from your plan")}</h2>
+            <Link href="/body/plan" className="text-[13px] font-medium text-accent">{t("Plan")} →</Link>
+          </div>
+          <ul className="divide-y divide-border">
+            {comingUp.map(({ date, w }) => (
+              <li key={date} className="flex items-center gap-3 py-2">
+                <span className="w-12 shrink-0 text-[12px] text-fg-muted">{shortDay(date)} <b className="block text-[15px] font-semibold text-fg">{Number(date.slice(8))}</b></span>
+                <span aria-hidden className={`h-8 w-1 shrink-0 rounded-full ${w.kind === "strength" ? "bg-accent" : w.kind === "activity" ? "bg-orange" : w.kind === "walk" ? "bg-blue" : "bg-border"}`} />
+                <span className="min-w-0 flex-1 text-[13.5px]">
+                  <span className={w.kind === "rest" ? "text-fg-muted" : "font-medium"}>{t(w.title)}</span>
+                  {w.minutes ? <span className="text-fg-muted"> · {t("{n} min", { n: w.minutes })}</span> : null}
+                  {w.exercises?.length ? <span className="block truncate text-[12px] text-fg-muted">{w.exercises.slice(0, 3).map((e) => e.name).join(", ")}{w.exercises.length > 3 ? ` +${w.exercises.length - 3}` : ""}</span> : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       <Card className="space-y-2.5">
         <h2 className="text-[13px] font-semibold">{t("Sessions by type, last 8 weeks")}</h2>

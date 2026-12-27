@@ -583,6 +583,11 @@ test("body plan: setup, on Today, unwell day, days, move and delete", async ({ p
   await expect(page.getByText(/Week 1 of/)).toBeVisible();
   await expect(page.getByText("Why these numbers")).toBeVisible();
 
+  // Workouts always shows what the plan has next: this week's sessions in the grid, or the coming days once the week is done.
+  await page.goto("/fitness");
+  await expect(page.getByText("dashed: planned, ◆ body plan").or(page.getByRole("heading", { name: "Coming up from your plan" })).first()).toBeVisible();
+  await page.goto("/body/plan");
+
   // Body doesn't ask for height again: the plan's setup fills it in.
   await page.goto("/body");
   await expect(page.locator("#basics")).toContainText("Healthy weight for 172 cm");
@@ -637,7 +642,8 @@ test("body plan: setup, on Today, unwell day, days, move and delete", async ({ p
   await page.getByRole("button", { name: "Update my plan" }).click();
   await expect(setup).toContainText("gym closed Mon");
   const week = page.locator("li").filter({ has: page.locator("details") });
-  const monday = week.filter({ hasText: /^Mon/ }).first();
+  // Monday's row reads "Today" on a Monday.
+  const monday = (await week.filter({ hasText: /^Mon/ }).count()) ? week.filter({ hasText: /^Mon/ }).first() : week.filter({ hasText: /^Today/ }).first();
   await expect(monday).not.toContainText("Gym");
 
   // Move one session: swap a gym day with the next walk day; a closed day can't take it.

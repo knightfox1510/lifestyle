@@ -84,7 +84,8 @@ test("badges: the shelf opens and shows earned and locked badges", async ({ page
 
 test("us: the week together shows the garden", async ({ page }) => {
   await page.goto("/us");
-  await expect(page.getByRole("heading", { name: /Our week/ })).toBeVisible();
+  // Early in the week it looks back: "Last week, together".
+  await expect(page.getByRole("heading", { name: /Our week|Last week, together/ })).toBeVisible();
   await expect(page.getByText("Our garden")).toBeVisible();
   await expect(page.getByRole("img", { name: /days this year/ })).toBeVisible();
 });
@@ -284,7 +285,8 @@ test("today: a festival sky can be previewed and turned off", async ({ page }) =
   await page.goto("/?sky=diwali");
   await expect(page.getByText("Happy Diwali")).toBeVisible();
   await page.goto("/?sky=christmas");
-  await expect(page.getByText("Merry Christmas")).toBeVisible();
+  // From 28 December the same sky wishes a happy new year.
+  await expect(page.getByText(/Merry Christmas|Happy New Year/).first()).toBeVisible();
   await page.goto("/settings/look");
   await expect(page.getByText("Festival skies")).toBeVisible();
 });
