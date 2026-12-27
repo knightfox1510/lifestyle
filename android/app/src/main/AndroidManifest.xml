@@ -43,7 +43,7 @@
             android:name=".HearthActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:launchMode="singleTask"
+            android:alwaysRetainTaskState="true"
             android:theme="@style/Theme.Hearth">
             <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://hearth-nine-lake.vercel.app/" />
             <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/hearth_cream" />

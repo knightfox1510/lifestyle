@@ -8,6 +8,7 @@ import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HealthDaysTest {
@@ -30,6 +31,17 @@ class HealthDaysTest {
         val o = other.getJSONArray("sessions").getJSONObject(0)
         assertEquals("Outdoor Walking", o.getString("title"))
         assertEquals(2600L, o.getLong("steps"))
+    }
+
+    @Test fun napsStayOutOfTheNight() {
+        assertTrue(HealthDays.isNap(40, 15))
+        assertFalse(HealthDays.isNap(40, 6)) // a short night that ended at 6 am is still the night
+        assertFalse(HealthDays.isNap(240, 16)) // four hours is not a nap
+        val s = listOf(SleepSession(d, "Zepp", 400, 70), SleepSession(d, "Zepp", 35, 0, nap = true, startClock = "14:10"), SleepSession(d, "Zepp", 20, 0, nap = true, startClock = "17:30"))
+        assertEquals(400, HealthDays.sleepByDay(s)[d]!!.first)
+        assertEquals(55 to "14:10", HealthDays.napsByDay(s)[d])
+        val json = HealthDays.toJson(listOf(HealthDay(d, sleepMinutes = 400, napMinutes = 55, napAt = "14:10")), emptyList(), emptyList())
+        assertEquals(55, json.getJSONArray("days").getJSONObject(0).getInt("nap_minutes"))
     }
 
     @Test fun sleepCountsOnTheWakeDayAndTheBiggerAppWins() {

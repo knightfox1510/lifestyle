@@ -22,6 +22,9 @@ export type HcDay = {
   avg_hr?: number;
   sleep_minutes?: number;
   deep_sleep_minutes?: number;
+  /** Daytime naps, kept out of the night's sleep; when the longest one began (HH:MM). */
+  nap_minutes?: number;
+  nap_at?: string;
   active_minutes?: number;
   calories_burned?: number;
   hrv_ms?: number;
@@ -102,6 +105,21 @@ function dayOf(ms: number, offsetSec: number | null | undefined, tz: string) {
   let f = formatters.get(tz);
   if (!f) formatters.set(tz, (f = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" })));
   return f.format(new Date(ms));
+}
+
+/** Local clock time (HH:MM) of an epoch-ms time, by the record's own offset when stored, else `tz`. */
+const clocks = new Map<string, Intl.DateTimeFormat>();
+export function clockOf(ms: number, offsetSec: number | null | undefined, tz: string) {
+  if (offsetSec != null && Number.isFinite(Number(offsetSec))) return new Date(ms + Number(offsetSec) * 1000).toISOString().slice(11, 16);
+  let f = clocks.get(tz);
+  if (!f) clocks.set(tz, (f = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false })));
+  return f.format(new Date(ms)).replace(/^24/, "00");
+}
+
+/** A nap: under 3 hours, ending between 10 am and 8 pm local time. Kept apart from the night's sleep. */
+export function isNap(startMs: number, endMs: number, endClock: string) {
+  const h = Number(endClock.slice(0, 2));
+  return endMs - startMs < 180 * MIN && h >= 10 && h < 20;
 }
 
 export function summarizeHealthConnect(query: Query, tz: string, opts: { sinceDay?: string } = {}): HcSummary {
@@ -250,6 +268,7 @@ export function summarizeHealthConnect(query: Query, tz: string, opts: { sinceDa
       const app = pick(c, "app_info_id", "app_id");
       const sessions = query(`SELECT "${s}" AS s, "${e}" AS e${off ? `, "${off}" AS o` : ""}${id ? `, "${id}" AS id` : ""}${app ? `, "${app}" AS a` : ""} FROM "${sl}"${after(e)}`);
       const byDay = new Map<string, Map<string, number>>();
+      const naps = new Map<string, { minutes: number; longest: number; at: string }>();
       const sessionDay = new Map<string, string>();
       for (const r of sessions) {
         const ms0 = num(r.s);
@@ -258,12 +277,20 @@ export function summarizeHealthConnect(query: Query, tz: string, opts: { sinceDa
         const d = dayOf(ms1, num(r.o), tz);
         if (r.id != null) sessionDay.set(String(r.id), d);
         if (d < since) continue;
+        // Daytime naps count apart, so "last night" and readiness stay about the night.
+        if (isNap(ms0, ms1, clockOf(ms1, num(r.o), tz))) {
+          const n = naps.get(d) ?? { minutes: 0, longest: 0, at: "" };
+          const m = (ms1 - ms0) / MIN;
+          naps.set(d, { minutes: n.minutes + m, longest: Math.max(n.longest, m), at: m > n.longest ? clockOf(ms0, num(r.o), tz) : n.at });
+          continue;
+        }
         const apps = byDay.get(d) ?? new Map<string, number>();
         const a = String(r.a ?? "");
         apps.set(a, (apps.get(a) ?? 0) + (ms1 - ms0) / MIN);
         byDay.set(d, apps);
       }
       for (const [d, apps] of byDay) get(d).sleep_minutes = Math.min(1440, Math.round(Math.max(...apps.values())));
+      for (const [d, n] of naps) { get(d).nap_minutes = Math.min(600, Math.round(n.minutes)); get(d).nap_at = n.at; }
       found.push("sleep");
       const stages = find(/^sleep_stages/);
       if (stages) {

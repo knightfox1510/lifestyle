@@ -809,6 +809,9 @@ export type WearableDay = {
   avg_hr: number | null;
   sleep_minutes: number | null;
   deep_sleep_minutes: number | null;
+  /** Daytime naps (kept out of sleep_minutes) and when the longest began. */
+  nap_minutes?: number | null;
+  nap_at?: string | null;
   active_minutes: number | null;
   calories_burned: number | null;
   hrv_ms: number | null;

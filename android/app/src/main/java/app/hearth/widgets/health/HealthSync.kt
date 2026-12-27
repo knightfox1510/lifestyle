@@ -146,9 +146,12 @@ object HealthSync {
                 val asleep = if (s.stages.isNotEmpty()) s.stages.filter { it.stage !in awake }.sumOf { java.time.Duration.between(it.startTime, it.endTime).toMinutes() } else java.time.Duration.between(s.startTime, s.endTime).toMinutes()
                 val deep = s.stages.filter { it.stage == SleepSessionRecord.STAGE_TYPE_DEEP }.sumOf { java.time.Duration.between(it.startTime, it.endTime).toMinutes() }
                 sources += HealthDays.appName(s.metadata.dataOrigin.packageName)
-                SleepSession(s.endTime.atZone(zone).toLocalDate(), s.metadata.dataOrigin.packageName, asleep.toInt(), deep.toInt())
+                val end = s.endTime.atZone(zone)
+                val nap = HealthDays.isNap(java.time.Duration.between(s.startTime, s.endTime).toMinutes(), end.hour)
+                SleepSession(end.toLocalDate(), s.metadata.dataOrigin.packageName, asleep.toInt(), deep.toInt(), nap, "%02d:%02d".format(s.startTime.atZone(zone).hour, s.startTime.atZone(zone).minute))
             }
             for ((day, v) in HealthDays.sleepByDay(sessions)) if (day in out) out[day] = out[day]!!.copy(sleepMinutes = v.first, deepSleepMinutes = v.second.takeIf { it > 0 })
+            for ((day, v) in HealthDays.napsByDay(sessions)) if (day in out && v.first > 0) out[day] = out[day]!!.copy(napMinutes = v.first, napAt = v.second)
         }
         if ("hrv" in kinds) {
             val readings = readAll(c, HeartRateVariabilityRmssdRecord::class, first.atStartOfDay(zone).toInstant(), today.plusDays(1).atStartOfDay(zone).toInstant())
@@ -204,7 +207,7 @@ object HealthStatus {
      * Once after an update that reads workouts better (titles and steps), the next sync goes 30 days back so workouts
      * already saved as a plain "Workout" get set right. 7 otherwise.
      */
-    private const val CATCH_UP = 2
+    private const val CATCH_UP = 3
     fun catchUpDays(ctx: Context): Int = if (p(ctx).getInt("catch_up", 0) < CATCH_UP) 30 else 7
     fun caughtUp(ctx: Context) = p(ctx).edit { putInt("catch_up", CATCH_UP) }
     fun saveError(ctx: Context, message: String) = p(ctx).edit { putString("error", message.take(200)) }

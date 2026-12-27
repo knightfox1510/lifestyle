@@ -124,7 +124,7 @@ export default async function WearablesPage() {
       ) : null}
       <div className="grid gap-2.5 sm:grid-cols-2">
         {[
-          { k: "sleep_minutes" as const, title: t("Sleep"), band: bands.sleep, color: "var(--blue)", unit: "", extra: fresh.deep_sleep_minutes ? t("deep {d}", { d: hm(fresh.deep_sleep_minutes) }) : null, note: fresh.sleep_minutes == null ? null : fresh.sleep_minutes >= 420 ? t("7 h or more") : t("{m} min short of 7 h", { m: 420 - fresh.sleep_minutes }) },
+          { k: "sleep_minutes" as const, title: t("Sleep"), band: bands.sleep, color: "var(--blue)", unit: "", extra: [fresh.deep_sleep_minutes ? t("deep {d}", { d: hm(fresh.deep_sleep_minutes) }) : null, last?.day === today && last.nap_minutes ? t("+ nap {d}", { d: hm(last.nap_minutes) }) : null].filter(Boolean).join(" · ") || null, note: fresh.sleep_minutes == null ? null : fresh.sleep_minutes >= 420 ? t("7 h or more") : t("{m} min short of 7 h", { m: 420 - fresh.sleep_minutes }) },
           { k: "hrv_ms" as const, title: t("HRV"), band: bands.hrv, color: "var(--green)", unit: "ms", extra: null, note: null },
           { k: "resting_hr" as const, title: t("Resting HR"), band: bands.rhr, color: "var(--orange)", unit: "bpm", extra: null, note: null },
         ].map((c) => {

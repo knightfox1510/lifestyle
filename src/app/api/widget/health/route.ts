@@ -24,6 +24,8 @@ const day = z.object({
   avg_hr: metric(220),
   sleep_minutes: metric(1440),
   deep_sleep_minutes: metric(1440),
+  nap_minutes: metric(600),
+  nap_at: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   active_minutes: metric(1440),
   calories_burned: metric(20000),
   hrv_ms: metric(500),
@@ -48,7 +50,7 @@ export const POST = widgetRoute(async (ctx, request) => {
     const fields = Object.entries(metrics).filter(([, v]) => v !== undefined && v !== null);
     if (!fields.length) continue;
     const key = fields.map(([k]) => k).sort().join(",");
-    groups.set(key, [...(groups.get(key) ?? []), { owner_id: ctx.userId, household_id: ctx.householdId, day: date, source: "health_connect", ...Object.fromEntries(fields.map(([k, v]) => [k, Math.round(v as number)])) }]);
+    groups.set(key, [...(groups.get(key) ?? []), { owner_id: ctx.userId, household_id: ctx.householdId, day: date, source: "health_connect", ...Object.fromEntries(fields.map(([k, v]) => [k, typeof v === "number" ? Math.round(v) : v])) }]);
   }
   for (const rows of groups.values()) {
     const { error } = await ctx.db.from("wearable_daily").upsert(rows, { onConflict: "owner_id,day" });

@@ -18,6 +18,9 @@ data class HealthDay(
     val activeMinutes: Int? = null,
     val caloriesBurned: Int? = null,
     val hrvMs: Int? = null,
+    /** Daytime naps, kept out of sleepMinutes, and when the longest began ("14:20"). */
+    val napMinutes: Int? = null,
+    val napAt: String? = null,
 ) {
     val empty get() = listOf(steps, sleepMinutes, restingHr, avgHr, activeMinutes, caloriesBurned, hrvMs).all { it == null }
 }
@@ -26,15 +29,24 @@ data class HealthDay(
 /** A workout the band or phone recorded: Health Connect's exercise type, start (epoch ms) and length. */
 data class Workout(val date: LocalDate, val startMs: Long, val minutes: Int, val type: Int, val title: String? = null, val steps: Long? = null)
 
-data class SleepSession(val wakeDate: LocalDate, val app: String, val asleepMinutes: Int, val deepMinutes: Int)
+data class SleepSession(val wakeDate: LocalDate, val app: String, val asleepMinutes: Int, val deepMinutes: Int, val nap: Boolean = false, val startClock: String? = null)
 
 object HealthDays {
     /**
      * Sleep counts on the day you woke up. Two apps can record the same night (the phone and the band): per day the
      * app with the most sleep counts, not the sum, as the Drive import and Health Connect itself do.
      */
+    /** A nap: under 3 hours, ending between 10 am and 8 pm (so "last night" and readiness stay about the night). */
+    fun isNap(minutes: Long, endHour: Int) = minutes < 180 && endHour in 10..19
+
+    /** Naps per day: total minutes and when the longest began. */
+    fun napsByDay(sessions: List<SleepSession>): Map<LocalDate, Pair<Int, String?>> =
+        sessions.filter { it.nap }.groupBy { it.wakeDate }.mapValues { (_, list) ->
+            list.sumOf { it.asleepMinutes }.coerceAtMost(600) to list.maxBy { it.asleepMinutes }.startClock
+        }
+
     fun sleepByDay(sessions: List<SleepSession>): Map<LocalDate, Pair<Int, Int>> =
-        sessions.groupBy { it.wakeDate }.mapValues { (_, list) ->
+        sessions.filterNot { it.nap }.groupBy { it.wakeDate }.mapValues { (_, list) ->
             val perApp = list.groupBy { it.app }.mapValues { (_, s) -> s.sumOf { it.asleepMinutes } to s.sumOf { it.deepMinutes } }
             val best = perApp.values.maxBy { it.first }
             best.first.coerceAtMost(1440) to best.second.coerceAtMost(best.first.coerceAtMost(1440))
@@ -83,6 +95,8 @@ object HealthDays {
                         d.activeMinutes?.let { put("active_minutes", it) }
                         d.caloriesBurned?.let { put("calories_burned", it) }
                         d.hrvMs?.let { put("hrv_ms", it) }
+                        d.napMinutes?.let { put("nap_minutes", it) }
+                        d.napAt?.let { put("nap_at", it) }
                     })
                 }
             })
