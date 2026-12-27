@@ -261,6 +261,7 @@ export function LineChart({
   target,
   targetLabel,
   height = 180,
+  guide,
 }: {
   title: string;
   subtitle?: ReactNode;
@@ -270,18 +271,20 @@ export function LineChart({
   target?: number | null;
   targetLabel?: string;
   height?: number;
+  /** A planned path (e.g. the body plan's weight line): dashed, from one point to another; the chart widens to show it. */
+  guide?: { from: { date: string; value: number }; to: { date: string; value: number }; label: string };
 }) {
   const [pin, setPin] = useState<number | null>(null);
   if (points.length === 0) return null;
   const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
-  const values = [...sorted.map((p) => p.value), ...(target != null ? [target] : []), ...(band?.low != null ? [band.low] : []), ...(band?.high != null ? [band.high] : [])];
+  const values = [...sorted.map((p) => p.value), ...(target != null ? [target] : []), ...(band?.low != null ? [band.low] : []), ...(band?.high != null ? [band.high] : []), ...(guide ? [guide.from.value, guide.to.value] : [])];
   let min = Math.min(...values);
   let max = Math.max(...values);
   const pad = (max - min) * 0.15 || Math.abs(max) * 0.05 || 1;
   min -= pad;
   max += pad;
-  const t0 = new Date(sorted[0].date).getTime();
-  const t1 = new Date(sorted[sorted.length - 1].date).getTime();
+  const t0 = Math.min(new Date(sorted[0].date).getTime(), guide ? new Date(guide.from.date).getTime() : Infinity);
+  const t1 = Math.max(new Date(sorted[sorted.length - 1].date).getTime(), guide ? new Date(guide.to.date).getTime() : -Infinity);
   const x = (d: string) => (t1 === t0 ? 50 : ((new Date(d).getTime() - t0) / (t1 - t0)) * 96 + 2);
   const y = (v: number) => 100 - ((v - min) / (max - min)) * 100;
   const ticks = [min + pad, (min + max) / 2, max - pad];
@@ -294,10 +297,11 @@ export function LineChart({
         <p className="text-sm font-semibold">{title}</p>
         {subtitle ? <p className="text-xs text-fg-muted">{subtitle}</p> : null}
       </figcaption>
-      {band || target != null ? (
+      {band || target != null || guide ? (
         <div className="flex flex-wrap gap-4 text-xs text-fg-muted" aria-hidden>
           {band ? <span className="flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-sm bg-accent-soft ring-1 ring-accent/30" />Reference range</span> : null}
           {target != null ? <span className="flex items-center gap-1.5"><span className="inline-block h-0.5 w-4 bg-series-2" />{targetLabel ?? "Target"}</span> : null}
+          {guide ? <span className="flex items-center gap-1.5"><span className="inline-block w-4 border-t-2 border-dashed border-accent" />{guide.label}</span> : null}
         </div>
       ) : null}
       <div className="flex gap-2">
@@ -324,6 +328,9 @@ export function LineChart({
                 <stop offset="100%" stopColor="var(--series-1)" stopOpacity="0" />
               </linearGradient>
             </defs>
+            {guide ? (
+              <line x1={x(guide.from.date)} y1={y(guide.from.value)} x2={x(guide.to.date)} y2={y(guide.to.value)} stroke="var(--accent)" strokeWidth={2} strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />
+            ) : null}
             {sorted.length > 1 ? (
               <polygon
                 points={`${x(sorted[0].date)},100 ${sorted.map((p) => `${x(p.date)},${y(p.value)}`).join(" ")} ${x(sorted[sorted.length - 1].date)},100`}

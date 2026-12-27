@@ -2437,3 +2437,10 @@ create policy "body_plans: owner delete" on public.body_plans for delete to auth
 -- ============================================================
 -- The plan's meals: swaps the person chose, per day and meal ({"2027-01-04": {"lunch": "rajma_chawal"}}), kept a week.
 alter table public.body_plans add column if not exists meal_picks jsonb not null default '{}' check (jsonb_typeof(meal_picks) = 'object');
+
+-- ============================================================
+-- 20270125000001_body_plan_checkins.sql
+-- ============================================================
+-- Weekly check-ins of the body plan: what each week's check-in proposed and whether it was applied (with the
+-- numbers before, so it can be undone) or dismissed. [{"week": 3, "date": "2027-01-17", "applied": {"kcal": [2050, 2200]}}]
+alter table public.body_plans add column if not exists checkins jsonb not null default '[]' check (jsonb_typeof(checkins) = 'array');

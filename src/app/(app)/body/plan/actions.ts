@@ -4,8 +4,8 @@ import { z } from "zod";
 import { errorMessage, refreshModule, requireWrite } from "@/lib/guards";
 import type { ActionResult } from "@/lib/types";
 import { todayIn, addDays } from "@/lib/dates";
-import { ACTIVITIES, DAY_MODES, planTargets, planWeek, type Setup } from "@/modules/recomp/plan";
-import { loadPlan } from "@/lib/recomp";
+import { ACTIVITIES, DAY_MODES, planTargets, planWeek, stepsForWeek, type Setup } from "@/modules/recomp/plan";
+import { effectiveTargets, loadPlan, planCheckin, planWeekNo, type CheckinRecord } from "@/lib/recomp";
 import { MEAL_BY_ID, SLOTS, type Slot } from "@/modules/recomp/meals";
 
 const EQUIP = ["dumbbell", "kettlebell", "band", "bar", "bench", "mat", "barbell", "cardio"] as const;
@@ -174,4 +174,77 @@ export async function logPlanMeal(ownerId: string, slot: string, mealId: string)
   } catch (e) {
     return { error: errorMessage(e) };
   }
+}
+
+/**
+ * Apply this week's check-in change (worked out again here from the data, never taken from the page): the new
+ * calories or steps become the plan's, and calories go to Food too. Recorded with the numbers before, for Undo.
+ */
+export async function applyCheckin(ownerId: string): Promise<ActionResult> {
+  try {
+    const session = await requireWrite("body_recomp", ownerId);
+    const plan = await loadPlan(session, ownerId);
+    if (!plan) return { error: "No plan yet." };
+    const today = todayIn(session.profile.timezone);
+    const c = await planCheckin(session, plan, today);
+    if (!c?.change) return { error: "Nothing to change this week." };
+    const week = planWeekNo(plan, today);
+    const tg = effectiveTargets(plan);
+    const stepsNow = plan.overrides.steps ?? stepsForWeek(tg, week);
+    const applied: CheckinRecord["applied"] = {};
+    const overrides = { ...plan.overrides };
+    if (c.change.kcal) { applied.kcal = [tg.kcal, c.change.kcal]; overrides.kcal = c.change.kcal; }
+    if (c.change.steps) { applied.steps = [stepsNow, c.change.steps]; overrides.steps = c.change.steps; }
+    const checkins = [...(plan.checkins ?? []).filter((x) => x.week !== week), { week, date: today, applied }].slice(-26);
+    await session.supabase.from("body_plans").update({ overrides, checkins }).eq("owner_id", ownerId);
+    if (c.change.kcal && session.isModuleEnabled("food_diary") && session.accessTo("food_diary", ownerId) === "write") {
+      await session.supabase.from("nutrition_goals").upsert({ owner_id: ownerId, household_id: session.household.id, calories: c.change.kcal }, { onConflict: "owner_id" });
+    }
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refreshModule("/");
+  refreshModule("/body");
+  return { ok: true, message: "Next week's plan is updated." };
+}
+
+/** Undo a week's applied check-in: the numbers go back to what they were. */
+export async function undoCheckin(ownerId: string, week: number): Promise<ActionResult> {
+  try {
+    const session = await requireWrite("body_recomp", ownerId);
+    const plan = await loadPlan(session, ownerId);
+    const rec = plan?.checkins?.find((x) => x.week === week && x.applied);
+    if (!plan || !rec?.applied) return { error: "Nothing to undo." };
+    const overrides = { ...plan.overrides };
+    if (rec.applied.kcal) { if (rec.applied.kcal[0] === plan.targets.kcal) delete overrides.kcal; else overrides.kcal = rec.applied.kcal[0]; }
+    if (rec.applied.steps) delete overrides.steps;
+    const checkins = (plan.checkins ?? []).filter((x) => x.week !== week);
+    await session.supabase.from("body_plans").update({ overrides, checkins }).eq("owner_id", ownerId);
+    if (rec.applied.kcal && session.isModuleEnabled("food_diary") && session.accessTo("food_diary", ownerId) === "write") {
+      await session.supabase.from("nutrition_goals").upsert({ owner_id: ownerId, household_id: session.household.id, calories: rec.applied.kcal[0] }, { onConflict: "owner_id" });
+    }
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refreshModule("/");
+  refreshModule("/body");
+  return { ok: true, message: "Back to how it was." };
+}
+
+/** Keep this week's plan as it is (the check-in stops asking until next week). */
+export async function dismissCheckin(ownerId: string): Promise<ActionResult> {
+  try {
+    const session = await requireWrite("body_recomp", ownerId);
+    const plan = await loadPlan(session, ownerId);
+    if (!plan) return { error: "No plan yet." };
+    const today = todayIn(session.profile.timezone);
+    const week = planWeekNo(plan, today);
+    const checkins = [...(plan.checkins ?? []).filter((x) => x.week !== week), { week, date: today, dismissed: true }].slice(-26);
+    await session.supabase.from("body_plans").update({ checkins }).eq("owner_id", ownerId);
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refreshModule("/");
+  refreshModule("/body");
+  return { ok: true };
 }
