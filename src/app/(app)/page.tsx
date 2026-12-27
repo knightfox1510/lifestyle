@@ -49,7 +49,8 @@ import { MoreCards } from "@/components/today/more-cards";
 import { FESTIVE_COOKIE, festivalOn, isFestival } from "@/modules/today/festival";
 import { DayStrip } from "@/components/today/day-strip";
 import { PlanTodayCard } from "@/components/today/plan-card";
-import { loadPlan, planToday } from "@/lib/recomp";
+import { dowOf, loadPlan, planCheckin, planToday, planWeekNo } from "@/lib/recomp";
+import { CheckinCard } from "@/components/today/checkin-card";
 import { DAY_RANGE_COOKIE, dayRange, type DayRangeMode } from "@/modules/day-range";
 import { fillRows } from "@/modules/widgets";
 import { DayBlocks, blocksFor } from "@/components/today/blocks";
@@ -237,6 +238,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   // The body plan, while it's active: on Today every day (yours only, today only).
   const bodyPlan = isSelf && !past && session.isShown("body_recomp") ? await loadPlan(session, session.userId) : null;
   const planNow = bodyPlan ? await planToday(session, session.userId) : null;
+  // The weekly check-in: on Today on Sunday and Monday, until it's applied or dismissed for this week.
+  const checkinWeek = bodyPlan ? planWeekNo(bodyPlan, today) : 0;
+  const weekCheck = bodyPlan && [6, 0].includes(dowOf(today)) && !bodyPlan.checkins?.some((x) => x.week === checkinWeek) ? await planCheckin(session, bodyPlan, today) : null;
   const shownAbove = new Set([
     ...(medsCard && !closedToday ? ["medicines.today", "supplements.today"] : []),
     ...(isSelf && !past && rs.some((r) => r.key === "water") ? ["core.water"] : []),
@@ -291,6 +295,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       />
       {medsCard && !closedToday ? <MedsCard groups={medsCard.groups} suppGroups={medsCard.suppGroups} done={medsCard.done} total={medsCard.total} ownerId={session.userId} date={today} /> : null}
       {/* (The medicines card, when shown, is the one tucked into the sky; the timeline then sits below it.) */}
+      {weekCheck && bodyPlan ? <CheckinCard c={weekCheck} week={checkinWeek} record={null} ownerId={session.userId} canWrite t={t} /> : null}
       {bodyPlan && planNow ? <PlanTodayCard plan={bodyPlan} now={planNow} ownerId={session.userId} canWrite canLogFood={session.isModuleEnabled("food_diary") && session.isShown("food_diary")} t={t} tuck={!(medsCard && !closedToday)} /> : null}
       {isSelf && (meetings.length || focusToday.length || day.events.length || cal.connected) ? (
         <DayStrip

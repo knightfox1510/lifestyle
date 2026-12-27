@@ -311,6 +311,7 @@ export default async function BodyPage() {
             unit=" kg"
             target={target}
             targetLabel={target !== null ? `Target ${target} kg` : undefined}
+            guide={plan ? { from: { date: plan.started_on, value: plan.person.weightKg }, to: { date: addDays(plan.started_on, plan.targets.weeks * 7), value: plan.targets.blockTargetKg }, label: t("Your plan, {kg} kg by {date}", { kg: plan.targets.blockTargetKg, date: shortDate(addDays(plan.started_on, plan.targets.weeks * 7)) }) } : undefined}
           />
         </Card>
       ) : (

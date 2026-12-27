@@ -3,9 +3,10 @@ import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 import { buttonClass, Card, EmptyState } from "@/components/ui";
 import { todayIn, shortDate, addDays } from "@/lib/dates";
-import { dowOf, effectiveTargets, loadPlan, planMeals, planPerson, planToday, planWeekNo } from "@/lib/recomp";
+import { dowOf, effectiveTargets, loadPlan, planCheckin, planMeals, planPerson, planToday, planWeekNo } from "@/lib/recomp";
 import { dayWithMode, stepsForWeek } from "@/modules/recomp/plan";
 import { MealList } from "./meal-list";
+import { CheckinCard } from "@/components/today/checkin-card";
 import type { Cuisine, Diet } from "@/modules/recomp/meals";
 import { PlanSetupForm } from "./setup-form";
 import { DayModePicker, StopPlan, TweakTargets } from "./plan-controls";
@@ -51,6 +52,8 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
   const mode = plan.day_modes?.[today] ?? null;
   const now = await planToday(session, ownerId);
   const day = dayWithMode(tg, plan.week[todayDow], mode, week);
+  const checkin = await planCheckin(session, plan, today);
+  const checkinRecord = plan.checkins?.find((x) => x.week === week) ?? null;
   const meals = mode === "unwell" ? null : planMeals(plan, today, { kcal: day.kcal, protein: day.protein, training: day.workout.kind === "strength", eatingOut: mode === "eating_out" || mode === "party" }, now.bySlot);
 
   return (
@@ -79,6 +82,7 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
         </div>
         <p className="text-[12px] opacity-90">{t("Water {l} L · sleep {h} h or more", { l: (tg.waterMl / 1000).toFixed(1), h: tg.sleepH })}</p>
       </section>
+      {checkin ? <CheckinCard c={checkin} week={week} record={checkinRecord} ownerId={ownerId} canWrite={canWrite} t={t} /> : null}
       {canWrite ? <TweakTargets ownerId={ownerId} kcal={tg.kcal} protein={tg.protein} steps={stepsNow} floor={tg.floor} /> : null}
 
       {canWrite ? (

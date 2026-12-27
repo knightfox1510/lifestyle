@@ -6,7 +6,7 @@ import { Button, Input, cx } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
 import { useToast } from "@/components/toaster";
 import { DAY_MODES, MODE_LABEL, type DayMode } from "@/modules/recomp/plan";
-import { endPlan, setDayMode, tweakPlan } from "./actions";
+import { applyCheckin, dismissCheckin, endPlan, setDayMode, tweakPlan, undoCheckin } from "./actions";
 
 
 /** "Today is different": one tap changes today's targets and workout; tap again to undo. */
@@ -88,5 +88,30 @@ export function ClearDayMode({ ownerId, date }: { ownerId: string; date: string 
     <Button size="sm" variant="secondary" disabled={pending} onClick={() => start(async () => { await setDayMode(ownerId, date, null); router.refresh(); })}>
       {t("Back to normal")}
     </Button>
+  );
+}
+
+/** The check-in's buttons: apply next week's change or keep the plan as it is; Undo once applied. */
+export function CheckinButtons({ ownerId, week, hasChange, applied }: { ownerId: string; week: number; hasChange: boolean; applied: boolean }) {
+  const t = useT();
+  const router = useRouter();
+  const { toast } = useToast();
+  const [pending, start] = useTransition();
+  const run = (f: () => Promise<{ error?: string; message?: string }>) =>
+    start(async () => {
+      const r = await f();
+      if (r.error) toast(r.error, { tone: "error" });
+      else if (r.message) toast(r.message);
+      router.refresh();
+    });
+  // On the dark check-in card: a mint main button and a light outline one, both easy to see.
+  const main = "inline-flex min-h-10 items-center rounded-full bg-[#5FC4A5] px-4 text-[14px] font-semibold text-[#14120F] disabled:opacity-60";
+  const quiet = "inline-flex min-h-10 items-center rounded-full border border-white/30 px-4 text-[14px] text-cream disabled:opacity-60";
+  if (applied) return <button type="button" className={quiet} disabled={pending} onClick={() => run(() => undoCheckin(ownerId, week))}>{t("Undo")}</button>;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {hasChange ? <button type="button" className={main} disabled={pending} onClick={() => run(() => applyCheckin(ownerId))}>{t("Apply next week")}</button> : null}
+      <button type="button" className={hasChange ? quiet : main} disabled={pending} onClick={() => run(() => dismissCheckin(ownerId))}>{hasChange ? t("Keep as it is") : t("Got it")}</button>
+    </div>
   );
 }

@@ -4,6 +4,11 @@ import type { AppSession } from "@/lib/session";
 import { addDays, localDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import type { DayMode, Person, PlanDay, Setup, Targets } from "@/modules/recomp/plan";
 import { dayMeals, type Slot } from "@/modules/recomp/meals";
+import { weekCheckin, type Checkin } from "@/modules/recomp/checkin";
+import { stepsForWeek } from "@/modules/recomp/plan";
+
+/** A week's check-in as decided: applied (with the numbers before → after, for Undo) or dismissed. */
+export type CheckinRecord = { week: number; date: string; applied?: { kcal?: [number, number]; steps?: [number, number] }; dismissed?: boolean };
 
 export type BodyPlan = {
   owner_id: string;
@@ -14,6 +19,7 @@ export type BodyPlan = {
   week: PlanDay[];
   day_modes: Record<string, DayMode>;
   meal_picks?: Record<string, Partial<Record<Slot, string>>>;
+  checkins?: CheckinRecord[];
   started_on: string;
   active: boolean;
   updated_at: string;
@@ -94,5 +100,52 @@ export function planMeals(plan: BodyPlan, today: string, day: { kcal: number; pr
   return dayMeals({
     kcal: day.kcal, protein: day.protein, diet: plan.setup.diet ?? "any", cuisines: plan.setup.cuisines ?? [], date: today,
     picks: plan.meal_picks?.[today], eaten: bySlot ?? {}, eatingOut: day.eatingOut, training: day.training,
+  });
+}
+
+/**
+ * This week's check-in for the plan: the last 14 days of weigh-ins, 7 days of food and steps, workouts done and
+ * "different" days. Null in the first 4 days of a plan (too soon to say anything).
+ */
+export async function planCheckin(session: AppSession, plan: BodyPlan, today: string): Promise<Checkin | null> {
+  if (Date.parse(today) - Date.parse(plan.started_on) < 4 * 864e5) return null;
+  const db = session.supabase;
+  const ownerId = plan.owner_id;
+  const tz = session.profile.timezone;
+  const from7 = addDays(today, -6);
+  const can = (k: string) => session.isModuleEnabled(k) && session.accessTo(k, ownerId) !== "none";
+  const none = Promise.resolve({ data: [] as unknown[] });
+  const [w, f, st, wl, ss] = await Promise.all([
+    db.from("body_metrics").select("measured_at, weight_kg").eq("owner_id", ownerId).not("weight_kg", "is", null).gte("measured_at", startOfLocalDayIso(addDays(today, -13))).order("measured_at"),
+    can("food_diary") ? db.from("food_entries").select("eaten_at, calories, protein_g").eq("owner_id", ownerId).gte("eaten_at", startOfLocalDayIso(from7)).limit(1000) : none,
+    can("wearables") ? db.from("wearable_daily").select("steps").eq("owner_id", ownerId).gte("day", from7) : none,
+    can("fitness") ? db.from("workout_logs").select("performed_on, kind, status").eq("owner_id", ownerId).gte("performed_on", from7).eq("status", "done") : none,
+    db.from("strength_sets").select("performed_on").eq("owner_id", ownerId).gte("performed_on", from7).limit(500),
+  ]);
+  // A gym day: a gym or class workout logged, or any strength sets that day (each day counted once).
+  const gymDays = new Set([
+    ...((wl.data ?? []) as { performed_on: string; kind: string }[]).filter((x) => x.kind === "gym" || x.kind === "class").map((x) => x.performed_on),
+    ...((ss.data ?? []) as { performed_on: string }[]).map((x) => x.performed_on),
+  ]);
+  const byDay = new Map<string, { kcal: number; protein: number }>();
+  for (const r of (f.data ?? []) as { eaten_at: string; calories: number | null; protein_g: number | null }[]) {
+    const d = localDate(r.eaten_at, tz);
+    const cur = byDay.get(d) ?? { kcal: 0, protein: 0 };
+    byDay.set(d, { kcal: cur.kcal + (r.calories ?? 0), protein: cur.protein + Number(r.protein_g ?? 0) });
+  }
+  // A day counts as logged with at least 800 kcal in it (a forgotten dinner shouldn't look like a deficit).
+  const food = [...byDay.entries()].filter(([d, v]) => d < today && v.kcal >= 800).map(([date, v]) => ({ date, ...v }));
+  const tg = effectiveTargets(plan);
+  const week = planWeekNo(plan, today);
+  return weekCheckin({
+    goal: plan.setup.goal, paceKg: plan.targets.paceKg, startKg: plan.person.weightKg, weekNo: week,
+    targets: { kcal: tg.kcal, protein: tg.protein, steps: plan.overrides.steps ?? stepsForWeek(tg, week), floor: tg.floor, maintenance: tg.maintenance },
+    plannedSessions: plan.week.filter((d) => d.kind === "strength").length,
+    weights: ((w.data ?? []) as { measured_at: string; weight_kg: number }[]).map((x) => ({ date: localDate(x.measured_at, tz), kg: Number(x.weight_kg) })),
+    food,
+    steps: ((st.data ?? []) as { steps: number | null }[]).map((x) => x.steps ?? 0),
+    sessionsDone: gymDays.size,
+    differentDays: Object.keys(plan.day_modes ?? {}).filter((d) => d >= from7 && d <= today).length,
+    today,
   });
 }
