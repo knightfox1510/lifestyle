@@ -29,7 +29,7 @@ export function TrainingWeek({ week, today, sessions, meetingMin, dayLabel, t }:
               {sessions[i].map((s) => (
                 <li
                   key={s.key}
-                  title={`${s.title}${s.time ? ` · ${s.time}` : ""}${s.minutes ? ` · ${s.minutes} min` : ""} · ${t(s.state === "done" ? "Done" : s.state === "planned" ? "Planned" : s.state === "skipped" ? "Skipped" : "Missed")}`}
+                  title={`${s.plan ? `${t("Body plan")}: ` : ""}${s.title}${s.count ? ` × ${s.count}` : ""}${s.time ? ` · ${s.time}` : ""}${s.minutes ? ` · ${s.minutes} min` : ""} · ${t(s.state === "done" ? "Done" : s.state === "planned" ? "Planned" : s.state === "skipped" ? "Skipped" : "Missed")}`}
                   className={cx(
                     "rounded-lg px-0.5 py-1 text-center text-[9.5px] font-semibold leading-tight tracking-tight",
                     s.state === "done" && BLOCK_CLASS[GROUP_TONE[s.group]],
@@ -39,7 +39,8 @@ export function TrainingWeek({ week, today, sessions, meetingMin, dayLabel, t }:
                   style={s.state === "planned" ? { borderColor: `var(--${GROUP_TONE[s.group]})` } : undefined}
                 >
                   {s.time ? <span className="block whitespace-nowrap font-mono text-[8.5px] opacity-80">{s.time}</span> : null}
-                  <span className="block truncate">{s.title}</span>
+                  <span className="block truncate">{s.plan ? "◆ " : ""}{s.title}</span>
+                  {s.count ? <span className="block text-[9px] opacity-80 tabular-nums">× {s.count}</span> : null}
                 </li>
               ))}
             </ul>

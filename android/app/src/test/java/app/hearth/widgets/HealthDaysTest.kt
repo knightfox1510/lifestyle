@@ -3,6 +3,7 @@ package app.hearth.widgets
 import app.hearth.widgets.health.HealthDay
 import app.hearth.widgets.health.HealthDays
 import app.hearth.widgets.health.SleepSession
+import app.hearth.widgets.health.Workout
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +12,20 @@ import org.junit.Test
 
 class HealthDaysTest {
     private val d = LocalDate.parse("2027-01-04")
+
+    @Test fun workoutsDropShortOnesAndOverlaps() {
+        val t0 = 1_800_000_000_000L
+        val got = HealthDays.workouts(listOf(
+            Workout(d, t0, 45, 70), // gym, from the band
+            Workout(d, t0 + 5 * 60_000L, 40, 70), // the same gym session, from the phone
+            Workout(d, t0 + 4 * 3_600_000L, 6, 79), // a 6-minute stroll
+            Workout(d, t0 + 8 * 3_600_000L, 30, 79), // an evening walk
+        ))
+        assertEquals(listOf(45, 30), got.map { it.minutes })
+        val json = HealthDays.toJson(emptyList(), emptyList(), emptyList(), got)
+        assertEquals(2, json.getJSONArray("sessions").length())
+        assertEquals(t0, json.getJSONArray("sessions").getJSONObject(0).getLong("start"))
+    }
 
     @Test fun sleepCountsOnTheWakeDayAndTheBiggerAppWins() {
         val s = HealthDays.sleepByDay(listOf(

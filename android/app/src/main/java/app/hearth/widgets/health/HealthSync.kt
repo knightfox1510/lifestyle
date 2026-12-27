@@ -81,7 +81,7 @@ object HealthSync {
         }
         try {
             val result = read(ctx, kinds, days)
-            val body = HealthDays.toJson(result.days, result.sources, kinds)
+            val body = HealthDays.toJson(result.days, result.sources, kinds, result.workouts)
             Api.post(creds, "/api/widget/health", body.toString())
             val last = HealthDays.lastDataDay(result.days)
             HealthStatus.saveSuccess(ctx, result.sources, last, kinds)
@@ -98,7 +98,7 @@ object HealthSync {
         }
     }
 
-    private data class Read(val days: List<HealthDay>, val sources: List<String>)
+    private data class Read(val days: List<HealthDay>, val sources: List<String>, val workouts: List<Workout>)
 
     private suspend fun read(ctx: Context, kinds: Set<String>, days: Int): Read {
         val c = client(ctx)
@@ -152,7 +152,15 @@ object HealthSync {
                 .map { it.time.atZone(zone).toLocalDate() to it.heartRateVariabilityMillis }
             for ((day, v) in HealthDays.averageByDay(readings)) if (day in out && v in 1..500) out[day] = out[day]!!.copy(hrvMs = v)
         }
-        return Read(out.values.toList(), sources.toList())
+        // Workouts (gym, walks, badminton…) become workouts in Daybeat's Workouts.
+        val workouts = if ("workouts" in kinds) {
+            HealthDays.workouts(
+                readAll(c, ExerciseSessionRecord::class, first.atStartOfDay(zone).toInstant(), today.plusDays(1).atStartOfDay(zone).toInstant()).map { s ->
+                    Workout(s.startTime.atZone(zone).toLocalDate(), s.startTime.toEpochMilli(), java.time.Duration.between(s.startTime, s.endTime).toMinutes().toInt(), s.exerciseType)
+                },
+            )
+        } else emptyList()
+        return Read(out.values.toList(), sources.toList(), workouts)
     }
 
     private suspend fun <T : Record> readAll(c: HealthConnectClient, type: KClass<T>, from: Instant, to: Instant): List<T> {

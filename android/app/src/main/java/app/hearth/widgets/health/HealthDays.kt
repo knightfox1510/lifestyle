@@ -23,6 +23,9 @@ data class HealthDay(
 }
 
 /** A sleep session as read: when it ended (local date), which app wrote it, minutes asleep and deep minutes. */
+/** A workout the band or phone recorded: Health Connect's exercise type, start (epoch ms) and length. */
+data class Workout(val date: LocalDate, val startMs: Long, val minutes: Int, val type: Int)
+
 data class SleepSession(val wakeDate: LocalDate, val app: String, val asleepMinutes: Int, val deepMinutes: Int)
 
 object HealthDays {
@@ -54,7 +57,20 @@ object HealthDays {
     }
 
     /** What's posted to /api/widget/health: only the fields that were read. */
-    fun toJson(days: List<HealthDay>, sources: Collection<String>, kinds: Collection<String>): JSONObject =
+    /**
+     * Workouts worth sending: 10 minutes or more (auto-detected strolls aren't workouts), and of sessions that overlap
+     * by more than half (the band and the phone both recorded it) only the first.
+     */
+    fun workouts(all: List<Workout>): List<Workout> {
+        val out = mutableListOf<Workout>()
+        for (w in all.filter { it.minutes in 10..600 }.sortedBy { it.startMs }) {
+            val dupe = out.any { o -> minOf(w.startMs + w.minutes * 60_000L, o.startMs + o.minutes * 60_000L) - maxOf(w.startMs, o.startMs) > 0.5 * minOf(w.minutes, o.minutes) * 60_000L }
+            if (!dupe) out += w
+        }
+        return out
+    }
+
+    fun toJson(days: List<HealthDay>, sources: Collection<String>, kinds: Collection<String>, workouts: List<Workout> = emptyList()): JSONObject =
         JSONObject()
             .put("days", JSONArray().apply {
                 days.filterNot { it.empty }.sortedBy { it.date }.forEach { d ->
@@ -72,6 +88,9 @@ object HealthDays {
             })
             .put("sources", JSONArray(sources.distinct().take(20)))
             .put("kinds", JSONArray(kinds.distinct().take(20)))
+            .put("sessions", JSONArray().apply {
+                workouts.takeLast(200).forEach { w -> put(JSONObject().put("date", w.date.toString()).put("start", w.startMs).put("minutes", w.minutes).put("type", w.type)) }
+            })
 
     /** The last day with steps, for "no new data from your band since…". */
     fun lastDataDay(days: List<HealthDay>): LocalDate? = days.filter { (it.steps ?: 0) > 0 || it.sleepMinutes != null }.maxOfOrNull { it.date }

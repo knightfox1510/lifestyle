@@ -23,4 +23,20 @@ describe("training week", () => {
     expect(g.cardio).toEqual([0, 1]);
     expect(g.mobility).toEqual([0, 0]);
   });
+  it("shows the same workout logged again that day once, with a count", () => {
+    const walk = (id: string) => ({ id, performed_on: "2026-03-04", class_id: null, kind: "walk" as const, title: "Walk", status: "done" as const, duration_minutes: 20 });
+    const days = weekSessions({ week, today: "2026-03-08", classes: [], logs: [walk("a"), walk("b"), walk("c"), { ...walk("d"), duration_minutes: 45 }], liftDays: new Set() });
+    expect(days[2].map((x) => [x.title, x.minutes, x.count ?? 1])).toEqual([["Walk", 20, 3], ["Walk", 45, 1]]);
+  });
+  it("adds the body plan's sessions unless the same kind was done that day", () => {
+    const plan = [
+      { date: "2026-03-02", title: "Upper body", minutes: 45, group: "strength" as const },
+      { date: "2026-03-03", title: "Lower body", minutes: 45, group: "strength" as const },
+      { date: "2026-03-06", title: "Upper body", minutes: 45, group: "strength" as const },
+    ];
+    const days = weekSessions({ week, today: "2026-03-04", classes: [], logs: [], liftDays: new Set(["2026-03-02"]), plan });
+    expect(days[0].map((x) => x.title)).toEqual(["Lift"]); // lifted: the plan's session is done
+    expect(days[1]).toMatchObject([{ title: "Lower body", state: "missed", plan: true }]);
+    expect(days[4]).toMatchObject([{ title: "Upper body", state: "planned", plan: true }]);
+  });
 });
