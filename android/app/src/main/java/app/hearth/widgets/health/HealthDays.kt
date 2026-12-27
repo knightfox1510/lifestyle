@@ -1,0 +1,78 @@
+package app.hearth.widgets.health
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+
+/**
+ * One day's totals from Health Connect, as Daybeat stores them. Null = not read (no permission or no data), so the
+ * server never overwrites a value it didn't get.
+ */
+data class HealthDay(
+    val date: LocalDate,
+    val steps: Long? = null,
+    val sleepMinutes: Int? = null,
+    val deepSleepMinutes: Int? = null,
+    val restingHr: Int? = null,
+    val avgHr: Int? = null,
+    val activeMinutes: Int? = null,
+    val caloriesBurned: Int? = null,
+    val hrvMs: Int? = null,
+) {
+    val empty get() = listOf(steps, sleepMinutes, restingHr, avgHr, activeMinutes, caloriesBurned, hrvMs).all { it == null }
+}
+
+/** A sleep session as read: when it ended (local date), which app wrote it, minutes asleep and deep minutes. */
+data class SleepSession(val wakeDate: LocalDate, val app: String, val asleepMinutes: Int, val deepMinutes: Int)
+
+object HealthDays {
+    /**
+     * Sleep counts on the day you woke up. Two apps can record the same night (the phone and the band): per day the
+     * app with the most sleep counts, not the sum, as the Drive import and Health Connect itself do.
+     */
+    fun sleepByDay(sessions: List<SleepSession>): Map<LocalDate, Pair<Int, Int>> =
+        sessions.groupBy { it.wakeDate }.mapValues { (_, list) ->
+            val perApp = list.groupBy { it.app }.mapValues { (_, s) -> s.sumOf { it.asleepMinutes } to s.sumOf { it.deepMinutes } }
+            val best = perApp.values.maxBy { it.first }
+            best.first.coerceAtMost(1440) to best.second.coerceAtMost(best.first.coerceAtMost(1440))
+        }
+
+    /** The average of a day's readings (HRV), rounded. */
+    fun averageByDay(readings: List<Pair<LocalDate, Double>>): Map<LocalDate, Int> =
+        readings.groupBy { it.first }.mapValues { (_, r) -> Math.round(r.map { it.second }.average()).toInt() }
+
+    /** A friendly name for the app that wrote the data (shown in Daybeat so you can see Zepp is writing). */
+    fun appName(pkg: String): String = when (pkg) {
+        "com.huami.watch.hmwatchmanager", "com.huami.midong", "com.zepp.health" -> "Zepp"
+        "com.google.android.apps.fitness" -> "Google Fit"
+        "com.sec.android.app.shealth" -> "Samsung Health"
+        "com.fitbit.FitbitMobile" -> "Fitbit"
+        "com.garmin.android.apps.connectmobile" -> "Garmin Connect"
+        "com.xiaomi.wearable", "com.mi.health" -> "Mi Fitness"
+        "com.google.android.apps.healthdata", "android" -> "Phone"
+        else -> pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+    }
+
+    /** What's posted to /api/widget/health: only the fields that were read. */
+    fun toJson(days: List<HealthDay>, sources: Collection<String>, kinds: Collection<String>): JSONObject =
+        JSONObject()
+            .put("days", JSONArray().apply {
+                days.filterNot { it.empty }.sortedBy { it.date }.forEach { d ->
+                    put(JSONObject().put("date", d.date.toString()).apply {
+                        d.steps?.let { put("steps", it) }
+                        d.sleepMinutes?.let { put("sleep_minutes", it) }
+                        d.deepSleepMinutes?.let { put("deep_sleep_minutes", it) }
+                        d.restingHr?.let { put("resting_hr", it) }
+                        d.avgHr?.let { put("avg_hr", it) }
+                        d.activeMinutes?.let { put("active_minutes", it) }
+                        d.caloriesBurned?.let { put("calories_burned", it) }
+                        d.hrvMs?.let { put("hrv_ms", it) }
+                    })
+                }
+            })
+            .put("sources", JSONArray(sources.distinct().take(20)))
+            .put("kinds", JSONArray(kinds.distinct().take(20)))
+
+    /** The last day with steps, for "no new data from your band since…". */
+    fun lastDataDay(days: List<HealthDay>): LocalDate? = days.filter { (it.steps ?: 0) > 0 || it.sleepMinutes != null }.maxOfOrNull { it.date }
+}

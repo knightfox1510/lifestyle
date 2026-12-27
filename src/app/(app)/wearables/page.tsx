@@ -1,9 +1,9 @@
-import { Footprints, HeartPulse, Moon, RefreshCw } from "lucide-react";
+import { Footprints, HeartPulse, Moon, RefreshCw, Smartphone } from "lucide-react";
 import { dayNotes } from "@/lib/day-notes";
 import { headers } from "next/headers";
 import { getSession } from "@/lib/session";
 import { addDays, lastNDays, shortDate, todayIn } from "@/lib/dates";
-import { Card, EmptyState, buttonClass, Section, StatTile } from "@/components/ui";
+import { Card, EmptyState, Notice, buttonClass, Section, StatTile } from "@/components/ui";
 import { ColumnChart, LineChart } from "@/components/charts";
 import type { WearableDay } from "@/lib/types";
 import { CsvImport, ManualDayForm, TokenCreator } from "./client";
@@ -26,7 +26,7 @@ export default async function WearablesPage() {
     session.supabase.from("wearable_daily").select("*").eq("owner_id", ownerId).gte("day", addDays(today, -89)).order("day"),
     isSelf ? session.supabase.from("ingest_tokens").select("id, label, created_at, last_used_at").eq("user_id", session.userId) : Promise.resolve({ data: [] }),
     headers(),
-    isSelf ? session.supabase.from("health_connect_syncs").select("last_run_at, last_status, last_message, last_day, days_imported").eq("user_id", session.userId).maybeSingle() : Promise.resolve({ data: null }),
+    isSelf ? session.supabase.from("health_connect_syncs").select("last_run_at, last_status, last_message, last_day, days_imported, via, data_sources").eq("user_id", session.userId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const rows = (data ?? []) as WearableDay[];
   const byDay = new Map(rows.map((r) => [r.day, r]));
@@ -119,6 +119,7 @@ export default async function WearablesPage() {
 
       {isSelf ? (
         <Section title="Import & sync">
+          <PhoneSyncCard status={(hc.data ?? null) as PhoneSync} />
           <Card className="space-y-3">
             <h2 className="flex items-center gap-2 font-semibold"><span className="grid size-7 place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden><RefreshCw className="size-4" /></span> Health Connect (Android)</h2>
             <HealthConnectSync origin={origin} status={(hc.data ?? null) as SyncStatus} tz={session.profile.timezone} />
@@ -131,8 +132,7 @@ export default async function WearablesPage() {
           <Card className="space-y-3">
             <h2 className="font-semibold">Other automatic sync (webhook)</h2>
             <p className="text-sm text-fg-muted">
-              The Amazfit Helio Strap syncs to the Zepp app, which can write to <strong>Health Connect</strong> on Android (Zepp → Profile → Add accounts → Health Connect). A web app can&apos;t read Health Connect directly, so use any automation app that can read Health Connect and send an HTTP request (for example Tasker, or a &quot;Health Connect to webhook&quot; exporter) to post daily totals to the address below once a day. iPhone users can do the same from Apple Health with a Shortcuts automation.
-            </p>
+              For most people the Daybeat Android app above is the easiest way. This is for anything else: any automation that can read your data and send an HTTP request (for example Tasker on Android, or a Shortcuts automation from Apple Health on iPhone) can post daily totals to the address below once a day.</p>
             <TokenCreator origin={origin} />
             {(tokens.data ?? []).length ? (
               <ul className="divide-y divide-border text-sm">
@@ -148,5 +148,43 @@ export default async function WearablesPage() {
         </Section>
       ) : null}
     </div>
+  );
+}
+
+/** Hours since a time (for "last synced 3 h ago"). */
+const hoursSince = (iso: string) => (Date.now() - Date.parse(iso)) / 36e5;
+
+type PhoneSync = { last_run_at: string | null; last_status: string | null; last_day: string | null; via: string | null; data_sources: string[] | null } | null;
+
+/**
+ * The recommended way: the Daybeat Android app reads Health Connect on the phone every few hours. Shows when it last
+ * synced and which apps wrote the data (so a missing Zepp stands out), or how to set it up.
+ */
+async function PhoneSyncCard({ status }: { status: PhoneSync }) {
+  const t = await getT(await getSession());
+  const fromApp = status?.via === "app" && status.last_run_at;
+  const hoursAgo = fromApp ? hoursSince(status!.last_run_at!) : null;
+  const sources = status?.data_sources ?? [];
+  return (
+    <Card className="space-y-2">
+      <h2 className="flex items-center gap-2 font-semibold"><span className="grid size-7 place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden><Smartphone className="size-4" /></span> {t("Daybeat Android app (recommended)")}</h2>
+      {fromApp ? (
+        <>
+          <p className="text-sm">
+            {t("Last synced {when} from your phone", { when: hoursAgo! < 1 ? t("within the hour") : hoursAgo! < 48 ? t("{n} h ago", { n: Math.round(hoursAgo!) }) : t("{n} days ago", { n: Math.round(hoursAgo! / 24) }) })}
+            {sources.length ? ` · ${t("data from {apps}", { apps: sources.join(", ") })}` : ""}
+            {status!.last_day ? ` · ${t("newest day {day}", { day: status!.last_day })}` : ""}
+          </p>
+          {hoursAgo! > 36 ? <Notice tone="danger">{t("Nothing from the phone for over a day. Open the Daybeat app (it syncs when opened) and check Zepp has synced your band.")}</Notice> : null}
+          {sources.length && !sources.includes("Zepp") ? <Notice tone="danger">{t("No data from Zepp yet. In Zepp, go to Profile, then Add accounts, then Health Connect, and allow everything.")}</Notice> : null}
+        </>
+      ) : (
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-fg-muted">
+          <li>{t("In Zepp, go to Profile, then Add accounts, then Health Connect, and allow everything.")}</li>
+          <li>{t("Install the Daybeat Android app and pair it (Settings, then Phone alarms & widgets).")}</li>
+          <li>{t("In the app, tap Connect Health Connect. It reads your steps, sleep and heart data every few hours, with no exports or scripts.")}</li>
+        </ol>
+      )}
+    </Card>
   );
 }
