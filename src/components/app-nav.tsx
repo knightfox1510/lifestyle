@@ -81,8 +81,10 @@ export function AppNav({
     readFolded,
     () => "",
   ).split("|");
-  const left = tabs.slice(0, 2);
-  const right = tabs.slice(2);
+  // The ＋ sits in the middle: two tabs each side of it with five, three each side with six.
+  const half = Math.floor(tabs.length / 2);
+  const left = tabs.slice(0, half);
+  const right = tabs.slice(half);
 
   const current = tabs.findIndex((x) => activeHref(x.href, x.match));
   // Which tab the page we're on belongs to (for the slide direction).
@@ -163,7 +165,7 @@ export function AppNav({
       >
         {current >= 0 ? (
           // The highlight glides to the tapped tab (the ＋ sits in the middle column).
-          <span aria-hidden className="pointer-events-none absolute inset-y-1.5 px-1.5 transition-[left] duration-300 ease-[cubic-bezier(.3,1.3,.5,1)]" style={{ width: `${100 / cols}%`, left: `${((current < 2 ? current : current + 1) * 100) / cols}%` }}>
+          <span aria-hidden className="pointer-events-none absolute inset-y-1.5 px-1.5 transition-[left] duration-300 ease-[cubic-bezier(.3,1.3,.5,1)]" style={{ width: `${100 / cols}%`, left: `${((current < half ? current : current + 1) * 100) / cols}%` }}>
             <span className="block h-full rounded-2xl bg-yellow" />
           </span>
         ) : null}

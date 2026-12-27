@@ -14,7 +14,7 @@ type Now = { today: string; kcal: number | null; protein: number | null; steps: 
  * The body plan on Today, while it's active: today's workout, and calories, protein, steps and burn so far against
  * today's targets, each saying what closes the gap. "Today is different?" adjusts the day (eating out, travel…).
  */
-export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuck = false, ready = null }: { plan: BodyPlan; now: Now; ownerId: string; canWrite: boolean; canLogFood: boolean; t: T; tuck?: boolean; /** Readiness from last night, with what pulled it down. */ ready?: { score: number; word: string; reason: string | null } | null }) {
+export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuck = false, ready = null, bars = true }: { plan: BodyPlan; now: Now; ownerId: string; canWrite: boolean; canLogFood: boolean; t: T; tuck?: boolean; /** Readiness from last night, with what pulled it down. */ ready?: { score: number; word: string; reason: string | null } | null; /** Calories, protein and steps bars (off where the screen shows them already). */ bars?: boolean }) {
   const tg = effectiveTargets(plan);
   const week = planWeekNo(plan, now.today);
   const mode = plan.day_modes?.[now.today] ?? null;
@@ -74,11 +74,11 @@ export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuc
 
       {meals ? <MealList slots={meals.slots} extras={meals.extras} ownerId={ownerId} date={now.today} canSwap={canWrite} canLog={canLogFood} compact /> : null}
 
-      <div className="space-y-2.5">
+      {bars ? <div className="space-y-2.5">
         {bar(t("Calories"), now.kcal, day.kcal, "kcal", (left) => (left >= 0 ? t("{n} kcal left today", { n: left.toLocaleString() }) : t("{n} kcal over: a lighter next meal and a walk even it out", { n: (-left).toLocaleString() })), "var(--orange)")}
         {bar(t("Protein"), now.protein, day.protein, "g", (left) => (left > 0 ? t("{n} g to go: curd, paneer, eggs, dal or a shake", { n: left }) : t("Protein done for today")), "var(--accent)")}
         {steps > 0 ? bar(t("Steps"), now.steps, steps, "", (left) => (left > 0 ? t("{n} to go: about a {m}-minute walk", { n: left.toLocaleString(), m: Math.max(5, Math.round(left / 100)) }) : t("Steps done")), "var(--blue)") : null}
-      </div>
+      </div> : null}
 
       {canWrite ? (
         <details className="group [&_summary::-webkit-details-marker]:hidden">

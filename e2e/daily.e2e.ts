@@ -601,7 +601,10 @@ test("body plan: setup, on Today, unwell day, change and stop", async ({ page })
   await expectToast(page, /logged/);
   await page.getByRole("button", { name: "Undo" }).last().click();
 
-  await page.goto("/");
+  // The plan lives on the Body tab now, with the day's calories and the body's day.
+  await page.goto("/my-body");
+  await expect(page.getByRole("heading", { name: "Calories today" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your body's day" })).toBeVisible();
   const card = page.getByRole("region", { name: "Your plan today" });
   await expect(card).toBeVisible();
   await card.getByText("Today is different?").click();

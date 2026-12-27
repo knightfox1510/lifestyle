@@ -16,6 +16,25 @@ export function reasonLine(r: ReadinessReason, t: T) {
 
 export const readinessWord = (score: number, t: T) => (score >= 70 ? t("Your body is ready") : score >= 50 ? t("A steady day") : t("Your body needs rest"));
 
+/** Today's one line about your body ("Readiness 58 · Sleep 6h 12m · 5,240 / 8,800 steps · 80.3 kg"), opening the Body tab. */
+export function BodyLine({ b, t }: { b: BodyToday; t: T }) {
+  const parts = [
+    b.ready ? `${t("Readiness")} ${b.ready.score}` : null,
+    b.sleep ? `${t("Sleep")} ${hm(b.sleep.minutes)}` : null,
+    b.steps?.value != null ? `${b.steps.value.toLocaleString("en-IN")}${b.steps.target ? ` / ${b.steps.target.toLocaleString("en-IN")}` : ""} ${t("steps")}` : null,
+    b.weight ? `${b.weight.kg} kg` : null,
+  ].filter(Boolean);
+  if (!parts.length) return null;
+  const tone = b.ready ? (b.ready.score >= 70 ? "var(--green)" : b.ready.score >= 50 ? "var(--yellow)" : "var(--orange)") : "var(--accent)";
+  return (
+    <Link href="/my-body" className="pressable flex items-center gap-2.5 rounded-[18px] bg-surface px-4 py-3 text-[13px] shadow-[0_0_0_1px_var(--border)]">
+      <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: tone }} />
+      <span className="min-w-0 flex-1 truncate"><b className="font-semibold">{t("Body")}</b> · {parts.join(" · ")}</span>
+      <span aria-hidden className="text-fg-muted">→</span>
+    </Link>
+  );
+}
+
 /**
  * "Your body today": readiness, sleep, steps, weight and the plan's session as small tiles, each opening its page.
  * On the Health tab and on Today, so none of it is three taps away.
