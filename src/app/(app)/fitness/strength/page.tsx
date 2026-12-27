@@ -14,6 +14,8 @@ import { RepeatSessions, SetAgain } from "@/components/body/quick-lifts";
 import { ActionForm } from "@/components/action-form";
 import { RecordMomentHost } from "@/components/body/record-moment";
 import { personalBests, prEvents, recordMuscles, type LiftRow } from "@/modules/body/records";
+import { readiness } from "@/modules/body/recomp";
+import { loadAndReadiness } from "@/modules/body/training";
 import { Trophy } from "lucide-react";
 
 export const metadata = { title: "Strength" };
@@ -56,6 +58,20 @@ export default async function StrengthPage() {
   // Per muscle: last trained, sets this week, recovering / ready / due. Per exercise: last session and best.
   const ctx = exerciseContext(rows, today, t);
   const kg = (n: number) => `${Math.round(n).toLocaleString("en-IN")} kg`;
+  // Training load against readiness, 14 days: minutes trained (a set ~3 min) and that morning's readiness.
+  const days14 = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13));
+  const wearOn = session.isModuleEnabled("wearables") && session.accessTo("wearables", ownerId) !== "none";
+  const [{ data: wl }, { data: wr }] = await Promise.all([
+    session.supabase.from("workout_logs").select("performed_on, duration_minutes, status").eq("owner_id", ownerId).eq("status", "done").gte("performed_on", days14[0]),
+    wearOn ? session.supabase.from("wearable_daily").select("day, hrv_ms, resting_hr, sleep_minutes").eq("owner_id", ownerId).gte("day", addDays(today, -80)).order("day") : Promise.resolve({ data: [] }),
+  ]);
+  const minutes = new Map<string, number>();
+  for (const w of (wl ?? []) as { performed_on: string; duration_minutes: number | null }[]) minutes.set(w.performed_on, (minutes.get(w.performed_on) ?? 0) + (w.duration_minutes ?? 0));
+  for (const s of rows.filter((x) => x.performed_on >= days14[0])) minutes.set(s.performed_on, (minutes.get(s.performed_on) ?? 0) + 3);
+  const wear = (wr ?? []) as { day: string; hrv_ms: number | null; resting_hr: number | null; sleep_minutes: number | null }[];
+  const readyBy = new Map<string, number>();
+  for (const d of days14) { const upTo = wear.filter((x) => x.day <= d); if (upTo.at(-1)?.day === d) { const r = readiness(upTo, d); if (r) readyBy.set(d, r.score); } }
+  const lr = loadAndReadiness(days14, minutes, readyBy);
   const lastDay = rows[0]?.performed_on;
   const lastSession = lastDay ? rows.filter((s) => s.performed_on === lastDay) : [];
   // The last few sessions before today, to log again in one tap.
@@ -121,6 +137,30 @@ export default async function StrengthPage() {
               </li>
             ))}
           </ul>
+        </Card>
+      ) : null}
+
+      {readyBy.size >= 5 ? (
+        <Card className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-[13px] font-semibold">{t("Training load and readiness")}</h2>
+            <span className="text-[12px] text-fg-muted">{t("14 days")}</span>
+          </div>
+          <div className="relative h-24" role="img" aria-label={t("Minutes trained each day as bars, readiness as a line")}>
+            <div className="absolute inset-0 flex items-end gap-1">
+              {lr.series.map((s) => <div key={s.day} className="flex-1 rounded-t bg-orange" style={{ height: `${Math.min(100, (s.load / 90) * 100)}%`, opacity: s.load ? 1 : 0 }} />)}
+            </div>
+            <svg viewBox="0 0 140 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden>
+              <polyline fill="none" stroke="var(--yellow)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" points={lr.series.map((s, i) => (s.ready === null ? null : `${i * 10 + 5},${100 - s.ready}`)).filter(Boolean).join(" ")} />
+            </svg>
+          </div>
+          <div className="flex gap-4 text-[12px] text-fg-muted">
+            <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-orange" />{t("Minutes trained")}</span>
+            <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-yellow" />{t("Readiness")}</span>
+          </div>
+          {lr.afterHard !== null && lr.afterEasy !== null ? (
+            <p className="text-[13px]">{lr.afterHard < lr.afterEasy - 5 ? t("After a hard day your readiness is about {h}; after an easy one, {e}. Keep an easy day between hard ones.", { h: lr.afterHard, e: lr.afterEasy }) : t("Readiness holds up after hard days ({h} vs {e} after easy ones): you're recovering well.", { h: lr.afterHard, e: lr.afterEasy })}</p>
+          ) : null}
         </Card>
       ) : null}
 

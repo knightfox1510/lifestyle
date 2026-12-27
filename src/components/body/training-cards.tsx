@@ -1,0 +1,98 @@
+import Link from "next/link";
+import { Card } from "@/components/ui";
+import type { getT } from "@/lib/i18n/server";
+import { SessionFigures } from "@/components/body/session-figures";
+import { MUSCLE_LABEL, type Muscle } from "@/modules/body/muscles";
+import type { Gap } from "@/modules/body/training";
+import type { PlanDay } from "@/modules/recomp/plan";
+
+type T = Awaited<ReturnType<typeof getT>>;
+const DOW = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+export type SessionMove = { name: string; sets: number; reps: string; weight: number | null; up: boolean; last: string | null; muscle: Muscle | null };
+
+/** Today's session: the muscles it works on a front and back figure, each move with today's weight and last time's. */
+export function SessionCard({ w, moves, main, help, done, t }: { w: PlanDay; moves: SessionMove[]; main: Muscle[]; help: Muscle[]; done: boolean; t: T }) {
+  if (w.kind !== "strength") {
+    return (
+      <Card className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-fg-muted">{t("Today's session")}</p>
+          <p className="text-[16px] font-semibold">{w.kind === "rest" ? t("Rest day") : `${t(w.title)} · ${t("{n} min", { n: w.minutes })}`}</p>
+          <p className="text-[12px] text-fg-muted">{w.kind === "rest" ? t("Recover: sleep well, a short walk is fine") : t("Counts toward your workouts this week")}</p>
+        </div>
+        {w.kind !== "rest" ? <Link href="/fitness" className="rounded-full bg-surface-2 px-4 py-2.5 text-[14px] font-semibold">{t("Log it")}</Link> : null}
+      </Card>
+    );
+  }
+  const ups = moves.filter((m) => m.up).length;
+  return (
+    <section aria-label={t("Today's session")} className="space-y-3 rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-[13px] font-semibold">{t("Today's session")} · {t(w.title)}</h2>
+        <span className="text-[12px] text-fg-muted">{done ? t("done today") : t("{n} min", { n: w.minutes })}</span>
+      </div>
+      <SessionFigures main={main} help={help} labels={{ front: t("Front"), back: t("Back"), aria: t("Works {main}; helped by {help}", { main: main.map((m) => t(MUSCLE_LABEL[m])).join(", "), help: help.map((m) => t(MUSCLE_LABEL[m])).join(", ") || "–" }) }} />
+      <div className="flex flex-wrap gap-3 text-[12px] text-fg-muted">
+        <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-green" />{t("Main work")}</span>
+        <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-lilac" />{t("Helps")}</span>
+      </div>
+      <ol className="divide-y divide-border">
+        {moves.map((m, i) => (
+          <li key={`${m.name}-${i}`} className="flex items-center gap-3 py-2.5">
+            <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full text-[12px] text-fg-muted ring-2 ring-inset ring-border">{i + 1}</span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[14.5px] font-semibold">{m.name}</p>
+              <p className="truncate text-[12px] text-fg-muted">{[m.muscle ? t(MUSCLE_LABEL[m.muscle]) : null, m.last ? t("last {x}", { x: m.last }) : t("new")].filter(Boolean).join(" · ")}</p>
+            </div>
+            <div className="shrink-0 text-right">
+              <p className="font-display text-[17px] tabular-nums">{m.weight !== null ? `${m.weight} kg` : "–"}{m.up ? <span className="ml-1 text-[11px] font-sans text-accent">▲</span> : null}</p>
+              <p className="text-[12px] tabular-nums text-fg-muted">{m.sets} × {m.reps}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {ups ? <p className="text-[12px] text-fg-muted">{t("▲ goes up a step: every set reached the top of the range last time.")}</p> : null}
+      <Link href="/fitness/strength" className="block rounded-full bg-accent py-3 text-center text-[15px] font-semibold text-accent-fg">{done ? t("Log more sets") : t("Start session")}</Link>
+    </section>
+  );
+}
+
+/** This week's hard sets per muscle against the 10–20 that grow muscle, with what the rest of the plan adds and the gaps. */
+export function WeekMusclesCard({ rows, gaps, t }: { rows: { muscle: Muscle; done: number; planned: number }[]; gaps: Gap[]; t: T }) {
+  const pct = (n: number) => Math.min(100, (n / 20) * 100);
+  return (
+    <section aria-label={t("Muscles this week")} className="space-y-3 rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-[13px] font-semibold">{t("Muscles this week")}</h2>
+        <Link href="/fitness/strength" className="text-[13px] font-medium text-accent">{t("Body map")} →</Link>
+      </div>
+      <ul className="space-y-1.5">
+        {rows.map((r) => (
+          <li key={r.muscle} className="grid grid-cols-[88px_1fr_64px] items-center gap-2.5 text-[13px]">
+            <span>{t(MUSCLE_LABEL[r.muscle])}</span>
+            <div className="relative h-2.5 rounded-full bg-surface-2">
+              <div aria-hidden className="absolute inset-y-0 left-1/2 right-0 rounded-r-full bg-green/15" />
+              <div aria-hidden className="absolute inset-y-0 left-0 rounded-full bg-green/35" style={{ width: `${pct(r.done + r.planned)}%` }} />
+              <div aria-hidden className="absolute inset-y-0 left-0 rounded-full bg-green" style={{ width: `${pct(r.done)}%` }} />
+            </div>
+            <span className={`text-right tabular-nums ${r.done + r.planned < 6 ? "text-danger" : "text-fg-muted"}`}>{Math.round(r.done)}{r.planned ? `+${Math.round(r.planned)}` : ""}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-[12px] text-fg-muted">{t("Hard sets done, then what the rest of your plan adds. The shaded half is the 10–20 that grow muscle.")}</p>
+      {gaps.length ? (
+        <div className="space-y-1 rounded-2xl bg-yellow p-3 text-yellow-ink">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.06em] opacity-75">{t("Fill the gaps")}</p>
+          <ul className="space-y-1 text-[13px]">
+            {gaps.map((g) => (
+              <li key={g.muscle}>
+                <b className="font-semibold">{t(MUSCLE_LABEL[g.muscle])}</b> · {t("{n} sets so far", { n: Math.round(g.sets) })}
+                {g.move ? <> · {t("add {move} 3 × 10–12", { move: g.move.name })}{g.day ? ` ${t("on {day} ({title})", { day: t(DOW[g.day.dow]), title: t(g.day.title) })}` : ""}</> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
