@@ -206,7 +206,7 @@ export function SeasonCheck({ last }: { last: string | null }) {
       <Sparkles className="size-4" aria-hidden />
       {loading ? "Checking…" : "Any new seasons?"}
       {!loading ? <span className="text-xs text-fg-muted">· web search</span> : null}
-      {last && !loading ? <span className="text-xs text-fg-muted">(checked {new Date(last).toLocaleDateString("en-IN", { day: "numeric", month: "short" })})</span> : null}
+      {last && !loading ? <span suppressHydrationWarning className="text-xs text-fg-muted">(checked {new Date(last).toLocaleDateString("en-IN", { day: "numeric", month: "short" })})</span> : null}
     </button>
   );
 }
