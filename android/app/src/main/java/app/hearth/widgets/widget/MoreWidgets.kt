@@ -29,6 +29,7 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import app.hearth.widgets.model.BodyLines
 import app.hearth.widgets.model.Next
 import app.hearth.widgets.model.Summary
 import app.hearth.widgets.model.hoursMinutes
@@ -179,24 +180,17 @@ class CaloriesWidgetReceiver : HearthReceiver() { override val glanceAppWidget =
 class BodyWidget : HearthWidget() {
     @Composable
     override fun Body(ctx: Context, s: Summary) {
-        val w = s.weight
-        val st = s.steps
-        Column(modifier = GlanceModifier.fillMaxSize().padding(14.dp).clickable(openHearth(ctx, "/body"))) {
-            if (w == null && st == null) { Empty("Body tracking is off"); return@Column }
-            Title("Body")
-            Spacer(GlanceModifier.height(6.dp))
-            if (w != null) {
-                Text(w.kg?.let { "${"%.1f".format(it)} kg" } ?: "No weight yet", style = TextStyle(color = Pal.fg, fontSize = 22.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                if (w.kg != null && w.target != null) {
-                    val diff = w.kg - w.target
-                    Text(if (kotlin.math.abs(diff) < 0.05) "At target" else "${"%.1f".format(kotlin.math.abs(diff))} kg ${if (diff > 0) "to lose" else "to gain"}", style = TextStyle(color = Pal.muted, fontSize = 11.sp), maxLines = 1)
+        val lines = BodyLines.of(s.steps, s.weight, java.time.LocalDate.now().toString())
+        Column(modifier = GlanceModifier.fillMaxSize().padding(14.dp).clickable(openHearth(ctx, "/health"))) {
+            if (s.weight == null && s.steps == null) { Empty("Body tracking is off"); return@Column }
+            Title("Body today")
+            Spacer(GlanceModifier.height(4.dp))
+            if (lines.isEmpty()) Empty("Nothing from your band or scale yet")
+            lines.forEach { l ->
+                Column(modifier = GlanceModifier.fillMaxWidth().clickable(openHearth(ctx, l.path))) {
+                    Line(l.label, l.value, if (l.warn) Pal.danger else Pal.muted)
+                    if (l.progress != null) { Bar(ctx, l.progress, RingColor.FOOD, 140); Spacer(GlanceModifier.height(4.dp)) }
                 }
-            }
-            if (st != null) {
-                Spacer(GlanceModifier.height(6.dp))
-                Line("Steps", st.steps?.let { "%,d".format(it) } ?: "–")
-                Line("Sleep", st.sleepMin?.let { hoursMinutes(it) } ?: "–")
-                if (st.restingHr != null) Line("Resting HR", "${st.restingHr} bpm")
             }
         }
     }

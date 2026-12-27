@@ -85,6 +85,8 @@ object HealthSync {
             Api.post(creds, "/api/widget/health", body.toString())
             val last = HealthDays.lastDataDay(result.days)
             HealthStatus.saveSuccess(ctx, result.sources, last, kinds)
+            // Fresh steps and sleep: refresh the home-screen widgets (Body today) now, not at the next scheduled pull.
+            app.hearth.widgets.sync.Scheduler.refreshNow(ctx)
             Outcome.Sent(result.days.count { !it.empty }, result.sources, last)
         } catch (e: ApiError) {
             HealthStatus.saveError(ctx, e.message ?: "Couldn't send")
