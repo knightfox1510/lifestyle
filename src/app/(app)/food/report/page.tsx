@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getSession } from "@/lib/session";
 import { addDays, shortDate, shortDay } from "@/lib/dates";
-import { Card, EmptyState, buttonClass } from "@/components/ui";
+import { Card, EmptyState, Notice, buttonClass } from "@/components/ui";
 import { ColumnChart } from "@/components/charts";
 import { MicroPanel } from "@/components/micro-panel";
 import { weekNutrition } from "@/lib/nutrition/week";
@@ -18,6 +18,11 @@ export default async function NutritionReportPage({ searchParams }: PageProps<"/
   const r = await weekNutrition(session, session.subject.user_id, typeof week === "string" ? week : undefined);
   const suppByDay = await supplementNutrientsByDay(session, session.subject.user_id, r.days[0], r.days[r.days.length - 1]);
   const suppWeek = supplementTotals(Object.values(suppByDay).map((n) => ({ nutrients: n as Record<string, unknown> })));
+  // Vitamins and minerals only mean something when enough of the food carried that detail.
+  const microPct = r.coverage.total ? Math.round((r.coverage.withData / r.coverage.total) * 100) : 0;
+  // A week far above the calorie goal is usually one mistyped entry (500 g for 50 g): point at the biggest ones.
+  const kcalGoal = r.goals?.calories ?? null;
+  const tooHigh = (r.avg.calories ?? 0) > (kcalGoal ? kcalGoal * 2 : 4500);
 
   return (
     <div className="space-y-4">
@@ -36,7 +41,7 @@ export default async function NutritionReportPage({ searchParams }: PageProps<"/
               const goal = r.goals?.[k];
               return (
                 <Card key={k} className="!p-3.5">
-                  <p className="text-xs text-fg-muted">{NUTRIENT_META[k].label} / day</p>
+                  <p className="text-xs text-fg-muted">{NUTRIENT_META[k].label} / {r.logged < 7 ? "logged day" : "day"}</p>
                   <p className="text-2xl font-display tabular-nums">{formatNutrient(k, r.avg[k])}</p>
                   {goal ? <p className="text-xs text-fg-muted">goal {goal} {NUTRIENT_META[k].unit}</p> : null}
                 </Card>
@@ -44,6 +49,12 @@ export default async function NutritionReportPage({ searchParams }: PageProps<"/
             })}
           </div>
 
+          {r.logged < 7 ? <p className="-mt-2 px-1 text-[12px] text-fg-muted">Averages over the {r.logged} day{r.logged === 1 ? "" : "s"} you logged; days with nothing logged aren&apos;t counted as zero.</p> : null}
+          {tooHigh ? (
+            <Notice tone="danger">
+              That&apos;s far above {kcalGoal ? `your ${kcalGoal.toLocaleString("en-IN")} kcal goal` : "what most people eat"}. Usually one entry has the wrong amount. Biggest this week: {r.top.calories.slice(0, 3).map((x) => `${x.name} (${Math.round(x.n.calories ?? 0).toLocaleString("en-IN")} kcal${x.times > 1 ? ` over ${x.times} times` : ""})`).join(", ")}. Tap one in the diary to fix it.
+            </Notice>
+          ) : null}
           <Card>
             <ColumnChart
               title="Calories by day"
@@ -61,10 +72,20 @@ export default async function NutritionReportPage({ searchParams }: PageProps<"/
             </Link>
           ) : null}
 
-          <Card>
-            <h2 className="mb-2 text-sm font-semibold">Vitamins & minerals</h2>
-            <MicroPanel totals={r.total} targets={r.targets} labLinks={r.labLinks} coverage={r.coverage} days={Math.max(1, r.logged)} supplements={suppWeek} />
-          </Card>
+          {microPct >= 20 ? (
+            <Card>
+              <h2 className="mb-2 text-sm font-semibold">Vitamins & minerals</h2>
+              <MicroPanel totals={r.total} targets={r.targets} labLinks={r.labLinks} coverage={r.coverage} days={Math.max(1, r.logged)} supplements={suppWeek} />
+            </Card>
+          ) : (
+            <details className="group rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
+              <summary className="cursor-pointer list-none text-sm">
+                <span className="font-semibold">Vitamins & minerals</span>{" "}
+                <span className="text-fg-muted">· not enough detail yet ({microPct}% of this week&apos;s items). Log with the nutrient calculator, saved recipes or a scanned label to see them.</span>
+              </summary>
+              <div className="mt-3"><MicroPanel totals={r.total} targets={r.targets} labLinks={r.labLinks} coverage={r.coverage} days={Math.max(1, r.logged)} supplements={suppWeek} /></div>
+            </details>
+          )}
 
           <div className="grid gap-4 md:grid-cols-2">
             <Card>
