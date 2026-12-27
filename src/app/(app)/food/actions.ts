@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { lateEatenAt } from "@/lib/meal-time";
 import { errorMessage, refreshModule, requireWrite } from "@/lib/guards";
 import { getSession } from "@/lib/session";
 import { foodItemSchema, MEALS, nutritionGoalSchema } from "@/lib/ai/phase2-schemas";
@@ -33,8 +34,10 @@ export async function addFoodItems(
   if (dishId != null && !z.uuid().safeParse(dishId).success) return { error: "Invalid dish." };
   const parsed = z.array(foodItemSchema).min(1).max(20).safeParse(items);
   if (!parsed.success || !MEALS.includes(meal) || !when.safeParse(eatenAt).success) return { error: "Some items are invalid." };
+  let late: { iso: string; time: string } | null = null;
   try {
     const session = await requireWrite(MODULE, ownerId);
+    late = eatenAt ? null : await lateEatenAt(session, ownerId, meal);
     const { error } = await session.supabase.from("food_entries").insert(
       parsed.data.map((i) => ({
         ...i,
@@ -42,7 +45,7 @@ export async function addFoodItems(
         source,
         recipe_id: recipeId ?? null,
         dish_id: dishId ?? null,
-        eaten_at: eatenAt ?? new Date().toISOString(),
+        eaten_at: eatenAt ?? late?.iso ?? new Date().toISOString(),
         owner_id: ownerId,
         created_by: session.userId,
         household_id: session.household.id,
@@ -53,7 +56,9 @@ export async function addFoodItems(
     return { error: errorMessage(e) };
   }
   refreshModule("/food");
-  return { ok: true, message: `Added ${parsed.data.length} item${parsed.data.length === 1 ? "" : "s"}.` };
+  refreshModule("/");
+  const added = `Added ${parsed.data.length} item${parsed.data.length === 1 ? "" : "s"}.`;
+  return { ok: true, message: late ? `${added} Set to ${late.time}, your usual ${meal} time; change it on Today.` : added };
 }
 
 const manualSchema = z.object({
@@ -73,11 +78,13 @@ export async function addManualFood(_: ActionResult | null, form: FormData): Pro
   const parsed = manualSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { ownerId, eaten_at, ...values } = parsed.data;
+  let late: { iso: string; time: string } | null = null;
   try {
     const session = await requireWrite(MODULE, ownerId);
+    late = eaten_at ? null : await lateEatenAt(session, ownerId, values.meal);
     const { error } = await session.supabase.from("food_entries").insert({
       ...values,
-      eaten_at: eaten_at ?? new Date().toISOString(),
+      eaten_at: eaten_at ?? late?.iso ?? new Date().toISOString(),
       source: "manual",
       owner_id: ownerId,
       created_by: session.userId,
@@ -88,7 +95,8 @@ export async function addManualFood(_: ActionResult | null, form: FormData): Pro
     return { error: errorMessage(e) };
   }
   refreshModule("/food");
-  return { ok: true, message: "Added." };
+  refreshModule("/");
+  return { ok: true, message: late ? `Added. Set to ${late.time}, your usual ${values.meal} time; change it on Today.` : "Added." };
 }
 
 /** Logs a previous entry again (now, or at `eatenAt`). Returns the new entry's id, for Undo. */
@@ -101,6 +109,7 @@ export async function repeatFood(entryId: string, ownerId: string, meal: (typeof
   }
   const { data } = await session.supabase.from("food_entries").select("*").eq("id", entryId).single();
   if (!data || !MEALS.includes(meal) || !when.safeParse(eatenAt).success) return { error: "That food couldn't be found." };
+  const late = eatenAt ? null : await lateEatenAt(session, ownerId, meal);
   const { data: row, error } = await session.supabase.from("food_entries").insert({
     owner_id: ownerId,
     created_by: session.userId,
@@ -119,11 +128,11 @@ export async function repeatFood(entryId: string, ownerId: string, meal: (typeof
     grams: data.grams,
     accuracy: data.accuracy ?? "estimated",
     irritants: data.irritants ?? [],
-    ...(eatenAt ? { eaten_at: eatenAt } : {}),
+    ...(eatenAt ? { eaten_at: eatenAt } : late ? { eaten_at: late.iso } : {}),
   }).select("id").single();
   if (error || !row) return { error: "Couldn't add it." };
   refreshModule("/food");
-  return { ok: true, id: row.id, message: `${data.description} added to ${meal}${data.calories != null ? ` (${Math.round(Number(data.calories))} kcal)` : ""}.` };
+  return { ok: true, id: row.id, message: `${data.description} added to ${meal}${data.calories != null ? ` (${Math.round(Number(data.calories))} kcal)` : ""}.${late ? ` Set to ${late.time}; change it on Today.` : ""}` };
 }
 
 const targetsSchema = z.array(z.object({ ownerId: z.uuid(), factor: z.number().min(0.25).max(3) })).min(1).max(8);

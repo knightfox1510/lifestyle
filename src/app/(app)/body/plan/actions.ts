@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { lateEatenAt } from "@/lib/meal-time";
 import { errorMessage, refreshModule, requireWrite } from "@/lib/guards";
 import type { ActionResult } from "@/lib/types";
 import { todayIn, addDays } from "@/lib/dates";
@@ -235,15 +236,16 @@ export async function logPlanMeal(ownerId: string, slot: string, mealId: string)
   if (!meal || !(SLOTS as string[]).includes(slot)) return { error: "Invalid meal." };
   try {
     const session = await requireWrite("food_diary", ownerId);
+    const late = await lateEatenAt(session, ownerId, slot);
     const { data, error } = await session.supabase
       .from("food_entries")
-      .insert({ owner_id: ownerId, household_id: session.household.id, meal: slot, description: meal.name, quantity: meal.portion.slice(0, 60), calories: meal.kcal, protein_g: meal.protein, carbs_g: meal.carbs, fat_g: meal.fat, source: "manual", notes: "From your Body plan" })
+      .insert({ owner_id: ownerId, household_id: session.household.id, meal: slot, description: meal.name, quantity: meal.portion.slice(0, 60), calories: meal.kcal, protein_g: meal.protein, carbs_g: meal.carbs, fat_g: meal.fat, source: "manual", notes: "From your Body plan", ...(late ? { eaten_at: late.iso } : {}) })
       .select("id")
       .single();
     if (error) return { error: "Couldn't log it." };
     refreshModule("/food");
     refreshModule("/");
-    return { ok: true, id: data.id as string, message: `${meal.name} logged.` };
+    return { ok: true, id: data.id as string, message: late ? `${meal.name} logged at ${late.time}, your usual ${slot} time; change it on Today.` : `${meal.name} logged.` };
   } catch (e) {
     return { error: errorMessage(e) };
   }
