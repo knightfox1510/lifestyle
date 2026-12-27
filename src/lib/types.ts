@@ -17,6 +17,8 @@ export type Profile = {
   /** When they consented, and to which wording (missing before the update). */
   consent_at?: string | null;
   consent_version?: string | null;
+  /** Daily step target of your own (a body plan sets its own instead). */
+  steps_target?: number | null;
 };
 
 export type Household = {

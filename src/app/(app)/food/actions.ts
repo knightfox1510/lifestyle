@@ -13,6 +13,7 @@ import { removePhotoIfUnused } from "@/lib/photo-cleanup";
 import { inPantry } from "@/modules/pantry/match";
 import { addToGroceryList } from "@/app/(app)/recipes/actions";
 import { dishKey } from "@/modules/food/plan";
+import { loadPlan } from "@/lib/recomp";
 
 const MODULE = "food_diary";
 const when = z.iso.datetime({ offset: true }).optional();
@@ -377,10 +378,20 @@ export async function saveNutritionGoals(_: ActionResult | null, form: FormData)
   const { ownerId, ...values } = parsed.data;
   try {
     const session = await requireWrite(MODULE, ownerId);
+    // With a body plan on, its calories and protein are the same numbers: keep the plan in step (above its safe floor).
+    const plan = session.accessTo("body_recomp", ownerId) === "write" ? await loadPlan(session, ownerId) : null;
+    if (plan && values.calories !== null && values.calories < plan.targets.floor) return { error: `${plan.targets.floor} kcal is the least that's safe for you (from your body plan).` };
     const { error } = await session.supabase
       .from("nutrition_goals")
       .upsert({ ...values, owner_id: ownerId, household_id: session.household.id }, { onConflict: "owner_id" });
     if (error) return { error: "Couldn't save goals." };
+    if (plan) {
+      const overrides = { ...plan.overrides, ...(values.calories !== null ? { kcal: values.calories } : {}), ...(values.protein_g ? { protein: values.protein_g } : {}) };
+      for (const k of ["kcal", "protein"] as const) if (overrides[k] === plan.targets[k]) delete overrides[k];
+      await session.supabase.from("body_plans").update({ overrides }).eq("owner_id", ownerId);
+      refreshModule("/body");
+      refreshModule("/");
+    }
   } catch (e) {
     return { error: errorMessage(e) };
   }

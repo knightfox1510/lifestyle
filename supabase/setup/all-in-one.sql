@@ -4800,3 +4800,10 @@ alter table public.body_plans add column if not exists checkins jsonb not null d
 alter table public.health_connect_syncs add column if not exists via text check (via in ('drive', 'app'));
 alter table public.health_connect_syncs add column if not exists data_sources text[] not null default '{}';
 alter table public.health_connect_syncs add column if not exists data_kinds text[] not null default '{}';
+
+-- ============================================================
+-- 20270127000001_steps_target.sql
+-- ============================================================
+
+-- A daily step target of your own (My targets), for when there's no body plan setting one.
+alter table public.profiles add column if not exists steps_target integer check (steps_target between 1000 and 50000);
