@@ -66,7 +66,9 @@ export default async function WearablesPage() {
   const canPlan = Boolean(plan) && session.accessTo("body_recomp", ownerId) === "write";
   const mode = plan?.day_modes?.[today] ?? null;
   const planDay = plan ? dayWithMode(effectiveTargets(plan), plan.week[dowOf(today)], mode, planWeekNo(plan, today)) : null;
-  const stepTarget = plan ? planStepsToday(plan, today) : null;
+  // No plan: their own step target from My targets.
+  const ownSteps = plan ? null : isSelf ? session.profile.steps_target ?? null : ((await session.supabase.from("profiles").select("steps_target").eq("id", ownerId).maybeSingle()).data as { steps_target?: number | null } | null)?.steps_target ?? null;
+  const stepTarget = plan ? planStepsToday(plan, today) : ownSteps;
   const hardDay = planDay && (planDay.workout.kind === "strength" || planDay.workout.kind === "activity");
 
   // How fresh the data is: the newest save, and (for your own) which apps it came from.
@@ -158,10 +160,13 @@ export default async function WearablesPage() {
           {stepTarget ? (
             <>
               <div className="h-2 rounded-full bg-surface-2"><div className="h-2 rounded-full bg-[var(--cat-food)]" style={{ width: `${Math.min(100, Math.round(((fresh.steps ?? 0) / stepTarget) * 100))}%` }} /></div>
-              <p className="text-[12px] text-fg-muted">{(fresh.steps ?? 0) >= stepTarget ? t("Step target reached") : t("{n} to go for your plan's target", { n: (stepTarget - (fresh.steps ?? 0)).toLocaleString("en-IN") })}</p>
+              <p className="text-[12px] text-fg-muted">{(fresh.steps ?? 0) >= stepTarget ? t("Step target reached") : plan ? t("{n} to go for your plan's target", { n: (stepTarget - (fresh.steps ?? 0)).toLocaleString("en-IN") }) : t("{n} to go for your target", { n: (stepTarget - (fresh.steps ?? 0)).toLocaleString("en-IN") })}</p>
             </>
           ) : (
-            <BandChart values={series("steps")} band={null} color="var(--cat-food)" height={44} label={t("Steps, last 30 days")} />
+            <>
+              <BandChart values={series("steps")} band={null} color="var(--cat-food)" height={44} label={t("Steps, last 30 days")} />
+              {isSelf ? <Link href="/targets#steps" className="text-[12px] font-medium text-accent">{t("Set a step target")} →</Link> : null}
+            </>
           )}
         </Card>
       </div>

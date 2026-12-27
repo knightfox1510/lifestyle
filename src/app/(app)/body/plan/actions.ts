@@ -109,6 +109,8 @@ export async function tweakPlan(ownerId: string, raw: unknown): Promise<ActionRe
   }
   refreshModule("/body");
   refreshModule("/");
+  refreshModule("/targets");
+  refreshModule("/wearables");
   return { ok: true, message: "Updated." };
 }
 

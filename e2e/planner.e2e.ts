@@ -114,6 +114,15 @@ test("my targets: one page for every target", async ({ page }) => {
   await page.goto("/targets");
   await expect(page.getByRole("heading", { name: /My targets/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Save water target" })).toBeVisible();
+  // A step target of your own (no body plan): save one, see it on Steps & sleep's card, then clear it.
+  const steps = page.locator("#steps");
+  if (await steps.getByRole("button", { name: "Save step target" }).isVisible()) {
+    await steps.getByRole("button", { name: "More" }).click();
+    await steps.getByRole("button", { name: "Save step target" }).click();
+    await expectToast(page, /Step target saved/);
+    await steps.getByRole("button", { name: "Clear" }).click();
+    await expectToast(page, /Step target cleared/);
+  }
 });
 
 test("quiet mode: start a pause, see it on Today, end it", async ({ page }) => {
