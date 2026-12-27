@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "app.hearth.widgets"
-    compileSdk = 35
+    // 36: the stable Health Connect library needs it (the app still targets 35).
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.hearth.widgets"
@@ -53,7 +54,7 @@ dependencies {
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     // Reads steps, sleep, heart rate and workouts that Zepp (Amazfit) and other apps write to Health Connect.
-    implementation("androidx.health.connect:connect-client:1.1.0-alpha12")
+    implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("androidx.security:security-crypto:1.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // Opens Hearth full-screen in Chrome (a Trusted Web Activity): the whole app, same speed as the web.

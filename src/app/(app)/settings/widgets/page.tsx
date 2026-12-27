@@ -46,6 +46,19 @@ export default async function WidgetsPage() {
         </Card>
 
         <Card className="space-y-2">
+          <h2 className="font-semibold">Steps, sleep &amp; heart from your band (Health Connect)</h2>
+          <p className="text-sm text-fg-muted">
+            The same Android app reads what Zepp (Amazfit) and other band apps write to Health Connect, every few hours, and sends daily totals to Steps &amp; sleep. No exports or scripts.
+          </p>
+          <ol className="list-decimal space-y-1 pl-5 text-sm">
+            <li>In <strong>Zepp</strong>: Profile → Add accounts → <strong>Health Connect</strong>, and allow everything.</li>
+            <li>Open <strong>Daybeat alarms</strong> (or long-press the Daybeat icon → <strong>Alarms &amp; widgets</strong>) and scroll to <strong>Steps, sleep &amp; heart</strong>, below Alarms.</li>
+            <li>Tap <strong>Connect Health Connect</strong> and allow access, including in the background if it asks.</li>
+          </ol>
+          <a href="hearth-widget://setup" className={buttonClass("secondary", "sm")}>Open it on this phone</a>
+        </Card>
+
+        <Card className="space-y-2">
           <h2 className="font-semibold">Paired phones</h2>
           {rows.length ? (
             <ul className="divide-y divide-border text-sm">

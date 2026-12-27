@@ -23,7 +23,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Water reminders", hint: "Notifications", href: "/settings/notifications", words: "drink water hydration" },
   { title: "Close your day", hint: "Notifications", href: "/settings/notifications", words: "evening nudge" },
   { title: "Emails", hint: "Notifications", href: "/settings/notifications", words: "email newsletter monthly recap" },
-  { title: "Phone alarms & widgets", hint: "Alarms that ring on silent; home screen widgets", href: "/settings/widgets", words: "android alarm ring silent widget pair phone lock screen" },
+  { title: "Phone alarms & widgets", hint: "Alarms that ring on silent; widgets; band sync (Health Connect)", href: "/settings/widgets", words: "android alarm ring silent widget pair phone lock screen health connect zepp amazfit helio band steps sleep sync" },
   { title: "Supplement times", hint: "What morning, bedtime… mean for you", href: "/settings/times", words: "supplements timing schedule", module: "supplements" },
   { title: "Household", hint: "Members, invites, features", href: "/settings/household", words: "family partner invite members household name" },
   { title: "Invite partner", hint: "Household", href: "/settings/household", words: "add member join invite code" },
