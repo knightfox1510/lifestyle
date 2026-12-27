@@ -9,11 +9,12 @@ import { deleteWorkout, updateWorkout } from "./actions";
 import { EditRecord } from "@/components/edit-record";
 import { WORKOUT_KINDS } from "@/lib/types";
 import { goalProgress, withLiftDays, type FitnessGoal } from "@/modules/fitness/goals";
+import Link from "next/link";
 import { GoalsCard } from "./goals-card";
 import { getT } from "@/lib/i18n/server";
 import { StatChips } from "@/components/blocks";
 import { SessionGrid, TrainingWeek } from "@/components/fitness/training-week";
-import { sessionGrid, weekSessions, type PlanSession } from "@/modules/fitness/week";
+import { sessionGrid, weekSessions, weekTally, type PlanSession } from "@/modules/fitness/week";
 import { loadPlan, planDayOn } from "@/lib/recomp";
 
 import { loadMeetings } from "@/lib/calendar/feed";
@@ -84,10 +85,11 @@ export default async function FitnessPage() {
       })
     : [];
   const sessions = weekSessions({ week, today, classes, logs, liftDays, plan: planSessions });
-  const doneThisWeek = sessions.flat().filter((x) => x.state === "done").reduce((a, x) => a + (x.count ?? 1), 0);
-  const plannedThisWeek = sessions.flat().filter((x) => x.state !== "skipped").reduce((a, x) => a + (x.count ?? 1), 0);
-  const anyGoal = goals.find((x) => x.kind === "any")?.times_per_week ?? goals.reduce((a, x) => a + x.times_per_week, 0);
-  const target = Math.max(plannedThisWeek, anyGoal);
+  // Training sessions (walks are the step target, not training), against the plan or your own goals.
+  const tally = weekTally(sessions);
+  const anyGoal = bodyPlan ? 0 : goals.find((x) => x.kind === "any")?.times_per_week ?? goals.filter((x) => x.kind !== "walk").reduce((a, x) => a + x.times_per_week, 0);
+  const target = Math.max(tally.planned, anyGoal);
+  const planCounts = bodyPlan ? { strength: bodyPlan.week.filter((d) => d.kind === "strength").length, activity: bodyPlan.week.filter((d) => d.kind === "activity").length } : null;
   const grid = sessionGrid({ weeks, logs, liftDays });
   const lang = `${session.profile.language ?? "en"}-IN`;
   const dayLetter = (d: string) => new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
@@ -121,40 +123,7 @@ export default async function FitnessPage() {
                     ) : null}
                   </li>);
 
-  return (
-    <div className="space-y-4">
-      <StatChips
-        items={[
-          { tone: "orange", value: target ? `${doneThisWeek}/${target}` : String(doneThisWeek), label: t("sessions") },
-          { tone: "blue", value: `${liftMinutes ? "~" : ""}${thisWeek.reduce((a, x) => a + (x.duration_minutes ?? 0), 0) + liftMinutes}`, label: t("minutes") },
-          { tone: "green", value: String([...liftDays].filter((d) => d >= monday).length), label: t("lift days") },
-          { tone: "lilac", value: String(logs.filter((x) => x.status === "skipped" && x.performed_on >= monday).length), label: t("skipped") },
-        ]}
-      />
-
-      <Card className="space-y-2.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-[13px] font-semibold">{t("Your training week")}</h2>
-          <span className="text-[12px] text-fg-muted">{meetingMin ? t("blue bar: meetings from Outlook") : planSessions.length ? t("dashed: planned, ◆ body plan") : t("dashed: planned")}</span>
-        </div>
-        <TrainingWeek week={week} today={today} sessions={sessions} meetingMin={meetingMin} dayLabel={dayLetter} t={t} />
-      </Card>
-
-      <Card className="space-y-2.5">
-        <h2 className="text-[13px] font-semibold">{t("Sessions by type, last 8 weeks")}</h2>
-        <SessionGrid grid={grid} weeks={weeks} weekLabel={weekLabel} t={t} />
-      </Card>
-
-      <GoalsCard ownerId={ownerId} today={today} goals={goals} canWrite={canWrite} isSelf={ownerId === session.userId} />
-
-      {canWrite ? <WorkoutForm ownerId={ownerId} today={today} /> : null}
-
-      {classes.length === 0 ? (
-        <EmptyState title="No classes scheduled">Add your gym or yoga timings under Schedule to get reminders and a weekly plan.</EmptyState>
-      ) : null}
-
-      <div className="space-y-2">
-        {week.map((d) => {
+  const dayCard = (d: string) => {
           const scheduled = classesOn(classes, d);
           const extra = logs.filter((x) => x.performed_on === d && !x.class_id);
           if (!scheduled.length && !extra.length) return null;
@@ -200,7 +169,64 @@ export default async function FitnessPage() {
               </ul>
             </Card>
           );
-        })}
+  };
+
+  return (
+    <div className="space-y-4">
+      <StatChips
+        items={[
+          { tone: "orange", value: target ? `${tally.done}/${target}` : String(tally.done), label: t("training") },
+          { tone: "green", value: String([...liftDays].filter((d) => d >= monday).length), label: t("lift days") },
+          { tone: "blue", value: String(tally.walks), label: t("walks") },
+          { tone: "lilac", value: `${liftMinutes ? "~" : ""}${thisWeek.filter((x) => x.kind !== "walk").reduce((a, x) => a + (x.duration_minutes ?? 0), 0) + liftMinutes}`, label: t("min trained") },
+        ]}
+      />
+
+      <Card className="space-y-2.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-[13px] font-semibold">{t("Your training week")}</h2>
+          <span className="text-[12px] text-fg-muted">{meetingMin ? t("blue bar: meetings from Outlook") : planSessions.length ? t("dashed: planned, ◆ body plan") : t("dashed: planned")}</span>
+        </div>
+        <TrainingWeek week={week} today={today} sessions={sessions} meetingMin={meetingMin} dayLabel={dayLetter} t={t} />
+      </Card>
+
+      <Card className="space-y-2.5">
+        <h2 className="text-[13px] font-semibold">{t("Sessions by type, last 8 weeks")}</h2>
+        <SessionGrid grid={grid} weeks={weeks} weekLabel={weekLabel} t={t} />
+      </Card>
+
+      {planCounts ? (
+        <Card className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-[13px] font-semibold">{t("Weekly goals")}</h2>
+            <Link href="/body/plan" className="text-[13px] font-medium text-accent">{t("From your body plan")} →</Link>
+          </div>
+          <p className="text-[13px]">{planCounts.activity ? t("{s} strength sessions and {a} activities a week.", { s: planCounts.strength, a: planCounts.activity }) : t("{s} strength sessions a week.", { s: planCounts.strength })} {t("Walks are your step target, not a session. A class counts as that day's activity.")}</p>
+          {goals.length || canWrite ? (
+            <details className="group">
+              <summary className="cursor-pointer list-none text-[13px] font-medium text-fg-muted [&::-webkit-details-marker]:hidden">{goals.length ? t("Your own goals ({n})", { n: goals.length }) : t("Add your own goals")} ›</summary>
+              <div className="mt-2"><GoalsCard ownerId={ownerId} today={today} goals={goals} canWrite={canWrite} isSelf={ownerId === session.userId} /></div>
+            </details>
+          ) : null}
+        </Card>
+      ) : (
+        <GoalsCard ownerId={ownerId} today={today} goals={goals} canWrite={canWrite} isSelf={ownerId === session.userId} />
+      )}
+
+      {canWrite ? <WorkoutForm ownerId={ownerId} today={today} /> : null}
+
+      {classes.length === 0 && !bodyPlan ? (
+        <EmptyState title="No classes scheduled">Add your gym or yoga timings under Schedule to get reminders and a weekly plan.</EmptyState>
+      ) : null}
+
+      <div className="space-y-2">
+        {week.filter((d) => d === today || d === addDays(today, -1)).map((d) => dayCard(d))}
+        {week.some((d) => d !== today && d !== addDays(today, -1) && (classesOn(classes, d).length || logs.some((x) => x.performed_on === d && !x.class_id))) ? (
+          <details className="group space-y-2">
+            <summary className="cursor-pointer list-none rounded-2xl bg-surface-2/60 px-4 py-2.5 text-[13px] font-medium [&::-webkit-details-marker]:hidden">{t("Other days this week")} ›</summary>
+            <div className="mt-2 space-y-2">{week.filter((d) => d !== today && d !== addDays(today, -1)).map((d) => dayCard(d))}</div>
+          </details>
+        ) : null}
       </div>
 
       {done.length ? (
