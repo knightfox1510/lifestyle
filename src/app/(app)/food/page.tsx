@@ -17,6 +17,9 @@ import { labNutrientLinks } from "@/modules/nutrition/labs-link";
 import { IRRITANT_META, type Irritant } from "@/modules/nutrition/irritants";
 import type { LabResult } from "@/lib/types";
 import { MealAdd } from "./meal-add";
+import { MealList } from "@/app/(app)/body/plan/meal-list";
+import { loadPlan, planMealsOn } from "@/lib/recomp";
+import type { Slot } from "@/modules/recomp/meals";
 import { AgainChips } from "./quick-search";
 import { FoodAddPanel } from "./food-add-panel";
 import { SaveMealButton } from "./copy-picker";
@@ -159,6 +162,17 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
       )
     : [];
   const trainingDay = (liftsToday ?? 0) + (workoutsToday ?? 0) > 0;
+  // The body plan's meal for each empty slot today (with Swap and Log it), so the diary and the plan agree.
+  const bodyPlan = date === today && session.isShown("body_recomp") ? await loadPlan(session, ownerId) : null;
+  const planSlots = bodyPlan
+    ? planMealsOn(bodyPlan, today, entries.reduce<Partial<Record<Slot, { kcal: number; protein: number }>>>((a, e) => {
+        if (e.meal === "other") return a;
+        const cur = a[e.meal as Slot] ?? { kcal: 0, protein: 0 };
+        a[e.meal as Slot] = { kcal: cur.kcal + (e.calories ?? 0), protein: Math.round(cur.protein + Number(e.protein_g ?? 0)) };
+        return a;
+      }, {}))?.slots ?? []
+    : [];
+  const canSwapPlan = Boolean(bodyPlan) && session.accessTo("body_recomp", ownerId) === "write";
   const fuel = [
     { key: "kcal", label: t("Calories"), value: tot.calories, goal: goals?.calories ?? null, color: "var(--orange)" },
     { key: "protein", label: t("Protein"), value: tot.protein_g, goal: proteinGoal, color: "var(--green)" },
@@ -320,6 +334,10 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
               ) : (
                 <div className="mb-1 flex items-baseline justify-between">{heading}</div>
               );
+            })()}
+            {(() => {
+              const s = list.length ? null : planSlots.find((x) => x.slot === meal && x.state === "planned" && x.meal);
+              return s ? <div className="mt-2"><MealList slots={[s]} ownerId={ownerId} date={today} canSwap={canSwapPlan} canLog={canWrite} /></div> : null;
             })()}
             {list.length ? (
               <ul className="divide-y divide-border">

@@ -102,6 +102,14 @@ export async function planToday(session: AppSession, ownerId: string) {
   };
 }
 
+/** The plan's meals on any date (its targets after that day's mode); null on an unwell day (eat to appetite). */
+export function planMealsOn(plan: BodyPlan, date: string, bySlot: Partial<Record<Slot, { kcal: number; protein: number }>> | null = null) {
+  const mode = plan.day_modes?.[date] ?? null;
+  if (mode === "unwell") return null;
+  const day = dayWithMode(effectiveTargets(plan), plan.week[dowOf(date)], mode, planWeekNo(plan, date));
+  return planMeals(plan, date, { kcal: day.kcal, protein: day.protein, training: day.workout.kind === "strength", eatingOut: mode === "eating_out" || mode === "party" }, bySlot);
+}
+
 /** Today's meals for the plan: targets for the day (after any "today is different"), swaps chosen, what's logged. */
 export function planMeals(plan: BodyPlan, today: string, day: { kcal: number; protein: number; training: boolean; eatingOut: boolean }, bySlot: Partial<Record<Slot, { kcal: number; protein: number }>> | null) {
   return dayMeals({

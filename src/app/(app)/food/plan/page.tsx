@@ -8,7 +8,8 @@ import { MEAL_META } from "@/modules/food/meta";
 import { PLAN_MEALS, WEEKDAY_SHORT, mergeIngredients, planDayTotals, planWeek, type PlanMacros, type ShopIngredient } from "@/modules/food/plan";
 import { inPantry } from "@/modules/pantry/match";
 import { loadUsuals } from "@/lib/week-plan";
-import { AiWeekPlanner, CopyWeekButton, GroceryListButton, PlannedDish, ShoppingDayPicker, SlotAdd, type PlanPerson } from "./plan-client";
+import { loadPlan } from "@/lib/recomp";
+import { AiWeekPlanner, CopyWeekButton, FillFromBodyPlan, GroceryListButton, PlannedDish, ShoppingDayPicker, SlotAdd, type PlanPerson } from "./plan-client";
 
 export const metadata = { title: "Week plan" };
 
@@ -37,6 +38,7 @@ export default async function WeekPlanPage({ searchParams }: PageProps<"/food/pl
   const people: PlanPerson[] = session.members.map((m) => ({ id: m.user_id, name: m.display_name, kcal: goals.get(m.user_id)?.calories ?? null, protein: goals.get(m.user_id)?.protein_g ?? null }));
   const canLogFor = memberIds.some((id) => session.isModuleEnabled("food_diary") && session.accessTo("food_diary", id) === "write");
   const entries = (plan ?? []) as MealPlanEntry[];
+  const hasBodyPlan = Boolean(await loadPlan(session, session.userId));
   const recipeList = (recipes ?? []) as Recipe[];
   const byId = new Map(recipeList.map((r) => [r.id, r]));
   const pantry = (pantryRes.data ?? []) as Pick<PantryItem, "name" | "used_up_at">[];
@@ -71,6 +73,7 @@ export default async function WeekPlanPage({ searchParams }: PageProps<"/food/pl
           {thisWeek && days[0] !== today ? ` ${t("Next shop: {date}.", { date: `${t(shortDay(addDays(days[0], 7)))} ${shortDate(addDays(days[0], 7))}` })}` : ""}
         </p>
         <div className="flex flex-wrap gap-2">
+          {hasBodyPlan && days[6] >= today ? <FillFromBodyPlan weekStart={days[0]} /> : null}
           <CopyWeekButton weekStart={days[0]} />
           {groceriesOn ? <GroceryListButton items={needed} label={t("Add this week's {n} ingredients to the grocery list", { n: needed.length })} /> : null}
         </div>
@@ -104,47 +107,61 @@ export default async function WeekPlanPage({ searchParams }: PageProps<"/food/pl
                   })()}
                 </p>
               ) : null}
+              {(() => {
+                const slots = (
               <ul className="space-y-2">
-                {PLAN_MEALS.map((m) => {
-                  const here = list.filter((e) => e.meal === m);
-                  return (
-                    <li key={m} className="text-sm">
-                      <div className="flex items-start gap-2">
-                        <span className="w-20 shrink-0 text-xs text-fg-muted">{MEAL_META[m].icon} {t(MEAL_META[m].label)}</span>
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          {here.map((e) => {
-                            const r = e.recipe_id ? byId.get(e.recipe_id) : undefined;
-                            const title = r?.title ?? e.title ?? "";
-                            const m = r ? recipeMacros.get(r.id)! : e;
-                            return (
-                              <PlannedDish
-                                key={e.id}
-                                entry={{ id: e.id, for_user: e.for_user ?? null, portions: e.portions ?? {}, recipe_id: e.recipe_id, logged: Boolean(e.logged_at), servings: e.servings, plan_date: e.plan_date, meal: e.meal }}
-                                title={title}
-                                recipeHref={r ? `/recipes/${r.id}` : null}
+                  {PLAN_MEALS.map((m) => {
+                    const here = list.filter((e) => e.meal === m);
+                    return (
+                      <li key={m} className="text-sm">
+                        <div className="flex items-start gap-2">
+                          <span className="w-20 shrink-0 text-xs text-fg-muted">{MEAL_META[m].icon} {t(MEAL_META[m].label)}</span>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            {here.map((e) => {
+                              const r = e.recipe_id ? byId.get(e.recipe_id) : undefined;
+                              const title = r?.title ?? e.title ?? "";
+                              const m = r ? recipeMacros.get(r.id)! : e;
+                              return (
+                                <PlannedDish
+                                  key={e.id}
+                                  entry={{ id: e.id, for_user: e.for_user ?? null, portions: e.portions ?? {}, recipe_id: e.recipe_id, logged: Boolean(e.logged_at), servings: e.servings, plan_date: e.plan_date, meal: e.meal }}
+                                  title={title}
+                                  recipeHref={r ? `/recipes/${r.id}` : null}
+                                  people={people}
+                                  canLog={canLogFor && d <= today}
+                                  weekStart={days[0]}
+                                  macros={{ kcal: m.kcal_per_serving ?? null, protein: m.protein_g != null ? Number(m.protein_g) : null }}
+                                />
+                              );
+                            })}
+                            {!past ? (
+                              <SlotAdd
+                                date={d}
+                                meal={m}
+                                servings={servings}
+                                usuals={usuals[m].map((u) => u.title).filter((u) => !here.some((e) => (e.title ?? "").toLowerCase() === u.toLowerCase())).slice(0, 6)}
+                                recipes={recipeList.map((r) => ({ id: r.id, title: r.title }))}
                                 people={people}
-                                canLog={canLogFor && d <= today}
-                                weekStart={days[0]}
-                                macros={{ kcal: m.kcal_per_serving ?? null, protein: m.protein_g != null ? Number(m.protein_g) : null }}
                               />
-                            );
-                          })}
-                          {!past ? (
-                            <SlotAdd
-                              date={d}
-                              meal={m}
-                              servings={servings}
-                              usuals={usuals[m].map((u) => u.title).filter((u) => !here.some((e) => (e.title ?? "").toLowerCase() === u.toLowerCase())).slice(0, 6)}
-                              recipes={recipeList.map((r) => ({ id: r.id, title: r.title }))}
-                              people={people}
-                            />
-                          ) : null}
+                            ) : null}
+                          </div>
                         </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+                      </li>
+                    );
+                  })}
+                </ul>
+                );
+                // A later day with nothing planned is one line until opened.
+                return list.length || d === today || past ? slots : (
+                  <details className="group">
+                    <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-fg-muted">
+                      <span>{t("Nothing planned")}</span>
+                      <span className="font-medium text-accent group-open:hidden">＋ {t("Plan it")}</span>
+                    </summary>
+                    <div className="mt-2">{slots}</div>
+                  </details>
+                );
+              })()}
             </Card>
           );
         })}
