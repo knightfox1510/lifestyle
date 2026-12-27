@@ -48,7 +48,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     Health: { after: "/habits", item: { href: "/routines", label: t("Routines"), icon: "routines" } },
   };
   const groups: NavGroup[] = [
-    { title: null, items: [{ href: "/", label: t("Today"), icon: "today" }, { href: "/assistant", label: t("Ask AI"), icon: "ai" }] },
+    { title: null, items: [{ href: "/", label: t("Today"), icon: "today" }, ...(["body_recomp", "wearables", "fitness", "food_diary"].some((m) => session.isModuleEnabled(m) && session.isShown(m)) ? [{ href: "/my-body", label: t("Body"), icon: "activity" }] : []), { href: "/assistant", label: t("Ask AI"), icon: "ai" }] },
     ...groupOrder
       .map((g) => {
         const items: NavItem[] = enabled.filter((m) => m.group === g).map((m) => ({ href: m.href!, label: t(m.name), icon: m.key }));
@@ -70,6 +70,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const tabs: NavItem[] = [
     { href: "/", label: t("Today"), icon: "today" },
     ...(session.isShown("goals") ? [{ href: "/plan", label: t("Plan"), icon: "goals", match: TAB_MATCH.plan }] : []),
+    // Body: your body's whole day on one screen (shown when any body feature is on).
+    ...(["body_recomp", "wearables", "fitness", "food_diary"].some((m) => session.isModuleEnabled(m) && session.isShown(m)) ? [{ href: "/my-body", label: t("Body"), icon: "activity" }] : []),
     { href: "/health", label: t("Health"), icon: "health", match: TAB_MATCH.health },
     { href: session.isModuleEnabled("food_diary") ? "/food" : "/groceries", label: t("Food"), icon: "food", match: TAB_MATCH.food },
     { href: "/me", label: t("Family"), icon: "me", match: TAB_MATCH.family },

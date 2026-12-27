@@ -1,0 +1,165 @@
+import Link from "next/link";
+import { getSession } from "@/lib/session";
+import { getT } from "@/lib/i18n/server";
+import { ScreenHero } from "@/components/blocks";
+import { Card, EmptyState } from "@/components/ui";
+import { loadBodyScreen } from "@/lib/body-screen";
+import { dowOf, planCheckin, planToday, planWeekNo } from "@/lib/recomp";
+import { CheckinCard } from "@/components/today/checkin-card";
+import { PlanTodayCard } from "@/components/today/plan-card";
+import { TakeItEasy } from "@/app/(app)/body/plan/plan-controls";
+import { reasonLine, readinessWord } from "@/components/body-today";
+
+export const metadata = { title: "Body" };
+
+const TONE = { ok: "text-fg-muted", good: "text-accent", bad: "text-danger" } as const;
+
+/** A ring gauge: share of a target, with the number inside. */
+function Ring({ pct, color, value, label }: { pct: number; color: string; value: string; label: string }) {
+  const c = 2 * Math.PI * 26;
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <svg width="68" height="68" viewBox="0 0 68 68" role="img" aria-label={`${label} ${value}`}>
+        <circle cx="34" cy="34" r="26" fill="none" stroke="rgb(255 255 255 / .16)" strokeWidth="7" />
+        <circle cx="34" cy="34" r="26" fill="none" stroke={color} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${(Math.min(100, Math.max(0, pct)) / 100) * c} ${c}`} transform="rotate(-90 34 34)" />
+        <text x="34" y={value.length > 4 ? 38 : 39} textAnchor="middle" className="fill-fg font-display" fontSize={value.length > 4 ? 12 : 15}>{value}</text>
+      </svg>
+      <span className="text-[12px] font-medium text-fg/80">{label}</span>
+    </div>
+  );
+}
+
+/**
+ * Body: everything about your body today on one screen (its own tab). Readiness, sleep and steps up top, the one
+ * thing to do next, calories and macros, the plan's session and meals, your body's day so far, and every number
+ * against your usual, each opening its detail page.
+ */
+export default async function BodyScreen() {
+  const session = await getSession();
+  const t = await getT(session);
+  const b = await loadBodyScreen(session);
+  const now = b.plan ? await planToday(session, session.userId) : null;
+  // The weekly check-in lives here now (Sunday and Monday, until applied or dismissed).
+  const checkinWeek = b.plan ? planWeekNo(b.plan, b.today) : 0;
+  const checkin = b.plan && [6, 0].includes(dowOf(b.today)) && !b.plan.checkins?.some((x) => x.week === checkinWeek) ? await planCheckin(session, b.plan, b.today) : null;
+  const hm = (m: number) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`);
+  const anything = b.on.food || b.on.wear || b.on.body || b.on.fit;
+  if (!anything) return <EmptyState title={t("Nothing to show yet")}>{t("Turn on Steps & sleep, Body or the Food diary in Settings → Features.")}</EmptyState>;
+  const [first, ...then] = b.next;
+  const kcalPct = b.target.kcal ? Math.round((b.eaten.kcal / b.target.kcal) * 100) : null;
+  const macro = (label: string, have: number, goal: number | null, color: string) => (
+    <div key={label}>
+      <div className="flex justify-between text-[12px]"><span className="text-fg-muted">{label}</span><span className="tabular-nums"><b className="font-medium">{have}</b>{goal ? <span className="text-fg-muted">/{goal} g</span> : <span className="text-fg-muted"> g</span>}</span></div>
+      <div className="mt-0.5 h-1.5 rounded-full bg-surface-2"><div className="h-1.5 rounded-full" style={{ width: `${goal ? Math.min(100, Math.round((have / goal) * 100)) : 0}%`, background: color }} /></div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <ScreenHero
+        kicker={b.ready ? `${t("Readiness")} ${b.ready.score}` : undefined}
+        title={b.ready ? readinessWord(b.ready.score, t) : t("Your body today")}
+        subtitle={b.ready ? (b.ready.reason && b.ready.reason.effect === "bad" ? reasonLine(b.ready.reason, t) : b.ready.score >= 70 ? t("A good day for a hard session.") : t("Train as planned, nothing heroic.")) : undefined}
+      >
+        <div className="mt-4 flex justify-start gap-5">
+          {b.ready ? <Ring pct={b.ready.score} color="var(--yellow)" value={String(b.ready.score)} label={t("Readiness")} /> : null}
+          {b.sleep !== null ? <Ring pct={(b.sleep / 420) * 100} color="#5a9ef0" value={hm(b.sleep).replace(" ", "")} label={t("Sleep")} /> : null}
+          {b.steps.value !== null || b.steps.target ? <Ring pct={b.steps.target ? ((b.steps.value ?? 0) / b.steps.target) * 100 : 0} color="var(--orange)" value={`${((b.steps.value ?? 0) / 1000).toLocaleString("en-IN", { maximumFractionDigits: 1 })}k`} label={t("Steps")} /> : null}
+          {kcalPct !== null ? <Ring pct={kcalPct} color="var(--mint)" value={`${kcalPct}%`} label={t("Calories")} /> : null}
+        </div>
+      </ScreenHero>
+
+      {first ? (
+        <section aria-label={t("Next up")} className="rounded-[22px] bg-yellow p-4 text-yellow-ink">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.06em] opacity-75">{t("Next up")}</p>
+          <p className="font-display mt-1 text-[24px] leading-[1.05]">{first.title}</p>
+          <p className="mt-1 text-[13px]">{first.detail}</p>
+          {first.kind === "easy" && b.plan && !b.mode ? <div className="mt-3"><TakeItEasy ownerId={session.userId} date={b.today} /></div> : null}
+          {first.kind === "session" ? <Link href={b.session?.kind === "strength" ? "/fitness/strength" : "/fitness"} className="mt-3 inline-block rounded-full bg-ink px-4 py-2.5 text-[14px] font-semibold text-cream">{t("Start")}</Link> : null}
+          {then.length ? (
+            <ul className="mt-3 space-y-1 border-t border-yellow-ink/15 pt-2 text-[13px]">
+              {then.map((x) => <li key={x.kind}><span className="opacity-70">{t("Then")}:</span> <b className="font-semibold">{x.title}</b> · {x.detail}</li>)}
+            </ul>
+          ) : null}
+        </section>
+      ) : null}
+
+      {b.on.food ? (
+        <Card className="space-y-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-[13px] font-semibold">{t("Calories today")}</h2>
+            <Link href="/food" className="text-[13px] font-medium text-accent">{t("Food diary")} →</Link>
+          </div>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <p className="font-display text-[30px] leading-none tabular-nums">{b.eaten.kcal.toLocaleString("en-IN")}{b.target.kcal ? <span className="font-sans text-[14px] font-normal text-fg-muted"> / {b.target.kcal.toLocaleString("en-IN")} kcal</span> : <span className="font-sans text-[14px] font-normal text-fg-muted"> kcal</span>}</p>
+            <dl className="flex gap-4 text-right text-[12px] tabular-nums">
+              {b.target.kcal ? <div><dt className="text-fg-muted">{b.eaten.kcal > b.target.kcal ? t("over") : t("left")}</dt><dd className="text-[15px] font-semibold">{Math.abs(b.target.kcal - b.eaten.kcal).toLocaleString("en-IN")}</dd></div> : null}
+              {b.burned !== null ? <div><dt className="text-fg-muted">{t("burned")}</dt><dd className="text-[15px] font-semibold">{b.burned.toLocaleString("en-IN")}</dd></div> : null}
+            </dl>
+          </div>
+          {b.target.kcal ? <div className="h-2 rounded-full bg-surface-2"><div className="h-2 rounded-full" style={{ width: `${Math.min(100, kcalPct ?? 0)}%`, background: (kcalPct ?? 0) > 110 ? "var(--danger)" : "var(--orange)" }} /></div> : null}
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+            {macro(t("Protein"), b.eaten.protein, b.target.protein, "var(--accent)")}
+            {macro(t("Carbs"), b.eaten.carbs, b.target.carbs, "var(--blue)")}
+            {macro(t("Fat"), b.eaten.fat, b.target.fat, "var(--yellow)")}
+            {macro(t("Fibre"), b.eaten.fiber, b.target.fiber, "var(--lilac)")}
+          </div>
+        </Card>
+      ) : null}
+
+      {checkin && b.plan ? <CheckinCard c={checkin} week={checkinWeek} record={null} ownerId={session.userId} canWrite t={t} /> : null}
+      {b.plan && now ? <PlanTodayCard plan={b.plan} now={now} ownerId={session.userId} canWrite canLogFood={b.on.food} t={t} bars={false} /> : null}
+
+      <Card className="space-y-2">
+        <h2 className="text-[13px] font-semibold">{t("Your body's day")}</h2>
+        <ol className="space-y-0">
+          {b.timeline.map((x, i) => (
+            <li key={`${x.title}-${i}`} className="flex gap-3">
+              <div className="flex w-5 flex-col items-center">
+                <span aria-hidden className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${x.state === "done" ? "bg-accent text-accent-fg" : x.state === "now" ? "ring-2 ring-inset ring-yellow" : "ring-2 ring-inset ring-border"}`}>{x.state === "done" ? "✓" : ""}</span>
+                {i < b.timeline.length - 1 ? <span aria-hidden className="w-0.5 flex-1 bg-border" /> : null}
+              </div>
+              <div className="min-w-0 flex-1 pb-3">
+                <p className={`text-[12px] ${x.state === "now" ? "font-semibold text-yellow" : "text-fg-muted"}`}>{x.at}<span className="sr-only"> · {x.state === "done" ? t("done") : x.state === "now" ? t("now") : t("still to do")}</span></p>
+                <p className="text-[14px] font-medium leading-snug">{x.title}</p>
+                {x.detail ? <p className="truncate text-[12px] text-fg-muted">{x.detail}</p> : null}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </Card>
+
+      {b.groups.map((g) => (
+        <section key={g.title} aria-label={g.title} className="rounded-[22px] bg-surface px-4 pb-1 pt-3.5 shadow-[0_0_0_1px_var(--border)]">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-fg-muted">{t(g.title)}</h2>
+            {g.note ? <span className="text-[12px] text-fg-muted">{g.note}</span> : null}
+          </div>
+          <ul>
+            {g.rows.map((r) => (
+              <li key={r.key} className="border-b border-border/60 last:border-0">
+                <Link href={r.href} className="grid grid-cols-[96px_1fr_92px] items-center gap-2.5 py-2.5">
+                  <span className="min-w-0"><span className="block text-[12px] text-fg-muted">{t(r.label)}</span><span className="font-display block truncate text-[19px] leading-tight tabular-nums">{r.value}</span></span>
+                  {r.spark ? (
+                    <svg viewBox="0 0 120 30" className="h-[30px] w-full" aria-hidden>
+                      {r.spark.bandH ? <rect x="0" y={r.spark.bandY} width="120" height={r.spark.bandH} rx="4" fill="currentColor" className="text-accent" opacity=".14" /> : null}
+                      <polyline points={r.spark.pts} fill="none" stroke="currentColor" className="text-accent" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  ) : <span />}
+                  <span className={`text-right text-[12px] leading-tight ${TONE[r.tone]}`}>{r.vs}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <p className="px-1 text-[12px] text-fg-muted">{t("Lines show the last 14 days; the shaded band is your usual range. Tap a row for its page.")}</p>
+
+      <nav aria-label={t("More about your body")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        {[{ href: "/body", label: t("Progress") }, { href: "/fitness", label: t("Workouts") }, { href: "/wearables", label: t("Steps & sleep") }, { href: "/targets", label: t("Targets") }, ...(b.plan ? [{ href: "/body/plan", label: t("Plan") }] : [])].map((l) => (
+          <Link key={l.href} href={l.href} className="pressable shrink-0 rounded-full bg-surface px-3.5 py-2 text-[13px] font-medium shadow-[0_0_0_1px_var(--border)]">{l.label}</Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
