@@ -4,7 +4,9 @@ import { addDays, localDate, startOfLocalDayIso } from "@/lib/dates";
 import type { Chore, ChoreLog, FitnessClass, FocusSession, Goal, GoalMilestone, Jar, LibraryItem, Occasion, Task } from "@/lib/types";
 import { weekTally } from "@/modules/chores/logic";
 import { minutesOn } from "@/modules/goals/plan";
-import { proteinTarget, readiness, weeklyRate } from "@/modules/body/recomp";
+import { proteinTarget, readiness, readinessReasons, reasonShort, weeklyRate } from "@/modules/body/recomp";
+import { dowOf, effectiveTargets, planStepsToday, planWeekNo, type BodyPlan } from "@/lib/recomp";
+import { dayWithMode } from "@/modules/recomp/plan";
 import { buildBody, buildChores, buildCooking, buildFitness, buildFood, buildGoals, buildJars, buildPlan, buildReading, buildUpcoming, type ExtraSection, type Extras } from "@/modules/widget/extras";
 import type { WidgetCtx } from "./auth";
 
@@ -22,9 +24,10 @@ export async function loadExtras(ctx: WidgetCtx, want: Set<ExtraSection>, today:
   const [food, goals, weight, bodyGoal, steps, plan, pantry, classes, logs, maint, docs, subs, occ] = await Promise.all([
     on("food") ? db.from("food_entries").select("eaten_at, calories, protein_g, carbs_g, fat_g").eq("owner_id", userId).gte("eaten_at", startOfLocalDayIso(today)) : none,
     on("food") ? db.from("nutrition_goals").select("calories, protein_g").eq("owner_id", userId).maybeSingle() : none,
-    on("weight") ? db.from("body_metrics").select("weight_kg").eq("owner_id", userId).not("weight_kg", "is", null).order("measured_at", { ascending: false }).limit(1) : none,
+    on("weight") ? db.from("body_metrics").select("measured_at, weight_kg").eq("owner_id", userId).not("weight_kg", "is", null).gte("measured_at", startOfLocalDayIso(addDays(today, -30))).order("measured_at", { ascending: false }).limit(60) : none,
     on("weight") ? db.from("body_goals").select("target_weight_kg").eq("owner_id", userId).maybeSingle() : none,
-    on("steps") ? db.from("wearable_daily").select("day, steps, sleep_minutes, resting_hr").eq("owner_id", userId).gte("day", addDays(today, -2)).order("day", { ascending: false }).limit(1) : none,
+    // 70 days: readiness compares last night with the weeks before.
+    on("steps") ? db.from("wearable_daily").select("day, steps, sleep_minutes, deep_sleep_minutes, resting_hr, hrv_ms").eq("owner_id", userId).gte("day", addDays(today, -70)).order("day", { ascending: false }) : none,
     on("cooking") ? db.from("meal_plan").select("meal, recipe_id, title").eq("household_id", householdId).eq("plan_date", today) : none,
     on("cooking") ? db.from("pantry_items").select("name, expires_on").eq("household_id", householdId).is("used_up_at", null).lte("expires_on", addDays(today, 3)).order("expires_on").limit(8) : none,
     on("fitness") ? db.from("fitness_classes").select("*").eq("owner_id", userId).eq("active", true) : none,
@@ -42,14 +45,38 @@ export async function loadExtras(ctx: WidgetCtx, want: Set<ExtraSection>, today:
     const todays = ((food.data ?? []) as { eaten_at: string; calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null }[]).filter((e) => localDate(e.eaten_at, tz) === today);
     out.food = buildFood(todays, goals.data as { calories: number | null; protein_g: number | null } | null);
   }
+  // The body plan (steps target and today's session) and your own step target, for the Body widget.
+  const [bodyPlan, ownTarget] = on("weight") || on("steps")
+    ? await Promise.all([
+        db.from("body_plans").select("*").eq("owner_id", userId).eq("active", true).maybeSingle().then((r) => (r.error ? null : (r.data as BodyPlan | null))),
+        db.from("profiles").select("steps_target").eq("id", userId).maybeSingle().then((r) => ((r.data as { steps_target?: number | null } | null)?.steps_target ?? null)),
+      ])
+    : [null, null];
   if (on("weight")) {
-    const kg = (weight.data as { weight_kg: number | null }[] | null)?.[0]?.weight_kg;
+    const ws = ((weight.data ?? []) as { measured_at: string; weight_kg: number }[]).map((w) => ({ day: localDate(w.measured_at, tz), kg: Number(w.weight_kg) }));
+    const kg = ws[0]?.kg ?? null;
+    const weekAgo = ws[0] ? ws.find((w) => w.day <= addDays(ws[0].day, -6)) : undefined;
     const target = (bodyGoal.data as { target_weight_kg: number | null } | null)?.target_weight_kg;
-    out.weight = { kg: kg == null ? null : Number(kg), target: target == null ? null : Number(target) };
+    const w = bodyPlan ? dayWithMode(effectiveTargets(bodyPlan), bodyPlan.week[dowOf(today)], bodyPlan.day_modes?.[today] ?? null, planWeekNo(bodyPlan, today)).workout : null;
+    out.weight = {
+      kg, target: target == null ? null : Number(target),
+      change7: kg !== null && weekAgo ? Math.round((kg - weekAgo.kg) * 10) / 10 : null,
+      session: w ? (w.kind === "rest" ? "Rest day" : `${w.title} · ${w.minutes} min`) : null,
+    };
   }
   if (on("steps")) {
-    const row = (steps.data as { day: string; steps: number | null; sleep_minutes: number | null; resting_hr: number | null }[] | null)?.[0];
-    out.steps = { day: row?.day ?? "", steps: row?.steps ?? null, sleepMin: row?.sleep_minutes ?? null, restingHr: row?.resting_hr ?? null };
+    const desc = (steps.data ?? []) as { day: string; steps: number | null; sleep_minutes: number | null; deep_sleep_minutes: number | null; resting_hr: number | null; hrv_ms: number | null }[];
+    const row = desc.find((r) => r.day >= addDays(today, -2));
+    const fresh = desc[0] && desc[0].day >= addDays(today, -1);
+    const r = fresh ? readiness([...desc].reverse(), today) : null;
+    const top = r ? readinessReasons(r)[0] : undefined;
+    out.steps = {
+      day: row?.day ?? "", steps: row?.steps ?? null, sleepMin: row?.sleep_minutes ?? null, restingHr: row?.resting_hr ?? null,
+      deepMin: row?.deep_sleep_minutes ?? null,
+      target: bodyPlan ? planStepsToday(bodyPlan, today) : ownTarget,
+      readiness: r?.score ?? null,
+      reason: top && top.effect === "bad" ? reasonShort(top) : null,
+    };
   }
   if (on("cooking")) {
     const planRows = (plan.data ?? []) as { meal: string; recipe_id: string | null; title: string | null }[];

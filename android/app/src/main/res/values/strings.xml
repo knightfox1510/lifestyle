@@ -25,8 +25,8 @@
     <string name="widget_nextup_desc">The next three things to do, with one-tap buttons.</string>
     <string name="widget_calories">Daybeat · Food</string>
     <string name="widget_calories_desc">Calories and protein against today\'s goals.</string>
-    <string name="widget_body">Daybeat · Body</string>
-    <string name="widget_body_desc">Weight, steps and sleep.</string>
+    <string name="widget_body">Daybeat · Body today</string>
+    <string name="widget_body_desc">Readiness, steps against your target, sleep, weight and today\'s plan session.</string>
     <string name="widget_cooking">Daybeat · Cooking</string>
     <string name="widget_cooking_desc">Today\'s meal plan and pantry items to use soon.</string>
     <string name="widget_fitness">Daybeat · Workouts</string>

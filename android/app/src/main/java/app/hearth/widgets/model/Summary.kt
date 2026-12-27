@@ -17,8 +17,11 @@ sealed interface Next {
 
 data class Dot(val t: String, val k: String)
 data class Food(val kcal: Int, val goal: Int?, val protein: Int, val proteinGoal: Int?, val carbs: Int, val fat: Int)
-data class Weight(val kg: Double?, val target: Double?)
-data class Steps(val day: String, val steps: Int?, val sleepMin: Int?, val restingHr: Int?)
+data class Weight(val kg: Double?, val target: Double?, val change7: Double? = null, val session: String? = null)
+data class Steps(
+    val day: String, val steps: Int?, val sleepMin: Int?, val restingHr: Int?,
+    val deepMin: Int? = null, val target: Int? = null, val readiness: Int? = null, val reason: String? = null,
+)
 data class PlanMeal(val meal: String, val title: String)
 data class Expiring(val name: String, val days: Int)
 data class Cooking(val plan: List<PlanMeal>, val expiring: List<Expiring>)
@@ -83,6 +86,7 @@ data class Summary(
 private fun JSONObject.str(k: String): String? = if (isNull(k) || !has(k)) null else getString(k)
 private fun JSONObject.intOrNull(k: String): Int? = if (isNull(k) || !has(k)) null else getInt(k)
 private fun JSONObject.dblOrNull(k: String): Double? = if (isNull(k) || !has(k)) null else getDouble(k)
+private fun JSONObject.strOrNull(k: String): String? = if (isNull(k) || !has(k)) null else getString(k).takeIf { it.isNotBlank() }
 private fun JSONObject.intOr(k: String, d: Int) = if (isNull(k) || !has(k)) d else getInt(k)
 
 private inline fun <T> JSONArray?.mapObjects(f: (JSONObject) -> T): List<T> =
@@ -122,8 +126,10 @@ object SummaryJson {
             generatedAt = runCatching { Instant.parse(o.getString("generatedAt")).toEpochMilli() }.getOrDefault(0L),
             refreshAt = runCatching { Instant.parse(o.getString("refreshAt")).toEpochMilli() }.getOrDefault(0L),
             food = o.optJSONObject("food")?.let { Food(it.getInt("kcal"), it.intOrNull("goal"), it.getInt("protein"), it.intOrNull("proteinGoal"), it.getInt("carbs"), it.getInt("fat")) },
-            weight = o.optJSONObject("weight")?.let { Weight(it.dblOrNull("kg"), it.dblOrNull("target")) },
-            steps = o.optJSONObject("steps")?.let { Steps(it.optString("day", ""), it.intOrNull("steps"), it.intOrNull("sleepMin"), it.intOrNull("restingHr")) },
+            weight = o.optJSONObject("weight")?.let { Weight(it.dblOrNull("kg"), it.dblOrNull("target"), it.dblOrNull("change7"), it.strOrNull("session")) },
+            steps = o.optJSONObject("steps")?.let {
+                Steps(it.optString("day", ""), it.intOrNull("steps"), it.intOrNull("sleepMin"), it.intOrNull("restingHr"), it.intOrNull("deepMin"), it.intOrNull("target"), it.intOrNull("readiness"), it.strOrNull("reason"))
+            },
             cooking = o.optJSONObject("cooking")?.let { c ->
                 Cooking(
                     c.optJSONArray("plan").mapObjects { PlanMeal(it.getString("meal"), it.getString("title")) },
@@ -224,4 +230,24 @@ object SummaryJson {
         // A failed calendar fetch keeps yesterday's good list rather than blanking the widget.
         calendar = if (incoming.calendar?.error == true && old?.calendar != null) old.calendar else incoming.calendar ?: old?.calendar,
     )
+}
+
+/**
+ * The Body today widget's lines, most important first (the widget shows as many as fit): readiness and what pulled
+ * it down, steps against the target, last night's sleep against 7 hours, weight and its week, the plan's session.
+ */
+object BodyLines {
+    data class L(val label: String, val value: String, val path: String, val progress: Double? = null, val warn: Boolean = false)
+
+    fun of(s: Steps?, w: Weight?, today: String): List<L> = buildList {
+        s?.readiness?.let { r -> add(L("Readiness $r", s.reason ?: when { r >= 70 -> "ready"; r >= 50 -> "steady"; else -> "take it easy" }, "/wearables", warn = r < 50)) }
+        if (s != null && (s.steps != null || s.target != null)) {
+            val n = s.steps ?: 0
+            val label = if (s.day.isNotEmpty() && s.day != today) "Steps (${s.day.takeLast(5)})" else "Steps"
+            add(L(label, if (s.target != null) "%,d / %,d".format(n, s.target) else "%,d".format(n), "/wearables", s.target?.let { (n.toDouble() / it).coerceIn(0.0, 1.0) }))
+        }
+        s?.sleepMin?.let { m -> add(L("Sleep", hoursMinutes(m) + (s.deepMin?.let { " · deep ${it}m" } ?: ""), "/wearables", warn = m < 390)) }
+        w?.kg?.let { kg -> add(L("Weight", "%.1f kg".format(kg) + (w.change7?.let { c -> " · %s%.1f".format(if (c > 0) "+" else if (c < 0) "−" else "±", kotlin.math.abs(c)) } ?: ""), "/body")) }
+        w?.session?.let { add(L("Plan", it, "/body/plan")) }
+    }
 }

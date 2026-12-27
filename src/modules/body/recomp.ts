@@ -86,6 +86,13 @@ export function readinessReasons(r: { hrv: number | null; hrvBase: number | null
   return out.sort((a, b) => a.weight - b.weight).map((x) => ({ kind: x.kind, value: x.value, diff: x.diff, effect: x.effect }));
 }
 
+/** A short plain line for a readiness reason (phone widgets): "Resting HR 5 above usual", "Sleep 68 min short of 7 h". */
+export function reasonShort(r: ReadinessReason): string {
+  if (r.kind === "sleep") return r.diff >= 0 ? "Slept 7 h or more" : `Sleep ${-r.diff} min short of 7 h`;
+  if (r.kind === "hrv") return r.effect === "neutral" ? "HRV about usual" : `HRV ${Math.abs(r.diff)}% ${r.diff > 0 ? "above" : "below"} usual`;
+  return r.effect === "neutral" ? "Resting HR about usual" : `Resting HR ${Math.abs(r.diff)} ${r.diff > 0 ? "above" : "below"} usual`;
+}
+
 /** Your normal range from earlier days: mean ± one standard deviation (null with fewer than 7 values). */
 export function normalBand(values: (number | null)[]): { mean: number; low: number; high: number } | null {
   const v = values.filter((x): x is number => x !== null);

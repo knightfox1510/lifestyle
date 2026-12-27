@@ -15,8 +15,12 @@ import { daysUntil } from "@/modules/pantry/match";
 import { camps, climbAt } from "@/modules/body/climb";
 
 export type FoodBlock = { kcal: number; goal: number | null; protein: number; proteinGoal: number | null; carbs: number; fat: number };
-export type WeightBlock = { kg: number | null; target: number | null };
-export type StepsBlock = { day: string; steps: number | null; sleepMin: number | null; restingHr: number | null };
+export type WeightBlock = { kg: number | null; target: number | null; /** Change over about a week (newer apps). */ change7?: number | null; /** The body plan's session today ("Upper body · 45 min", "Rest day"). */ session?: string | null };
+export type StepsBlock = {
+  day: string; steps: number | null; sleepMin: number | null; restingHr: number | null;
+  /** Newer apps: deep sleep, the step target (plan's or your own), readiness and what pulled it down most. */
+  deepMin?: number | null; target?: number | null; readiness?: number | null; reason?: string | null;
+};
 export type CookingBlock = { plan: { meal: string; title: string }[]; expiring: { name: string; days: number }[] };
 export type FitnessBlock = { classes: { id: string; name: string; time: string; status: "done" | "skipped" | null }[] };
 export type UpcomingItem = { kind: "maintenance" | "document" | "subscription" | "occasion"; label: string; days: number };
