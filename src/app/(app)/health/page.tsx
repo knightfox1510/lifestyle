@@ -5,6 +5,8 @@ import { MODULES } from "@/modules/registry";
 import { getT } from "@/lib/i18n/server";
 import { hubStatuses } from "@/lib/hub-status";
 import { HealthScoreCard } from "@/components/health-score";
+import { BodyTodayCard } from "@/components/body-today";
+import { loadBodyToday } from "@/lib/body-today";
 import Link from "next/link";
 import { loadPatternDays } from "@/lib/patterns-data";
 import { findPatterns } from "@/modules/patterns";
@@ -33,6 +35,16 @@ export default async function HealthHub() {
     supplementTimes: session.profile.supplement_times,
   }), loadPatternDays(session, subject)]);
   const patterns = findPatterns(patternDays).found;
+  // The pages people open most, one tap from the Health tab; and the body's day on top.
+  const jumps = [
+    { href: "/body", label: t("Body"), m: "body_recomp" },
+    { href: "/wearables", label: t("Steps & sleep"), m: "wearables" },
+    { href: "/fitness", label: t("Workouts"), m: "fitness" },
+    { href: "/targets", label: t("Targets"), m: "body_recomp" },
+    { href: "/medicines", label: t("Medicines"), m: "medicines" },
+    { href: "/supplements", label: t("Supplements"), m: "supplements" },
+  ].filter((j) => can(j.m));
+  const body = await loadBodyToday(session, subject);
   const tile = (keys: string[]) =>
     keys
       .map((k) => MODULES.find((m) => m.key === k))
@@ -58,7 +70,15 @@ export default async function HealthHub() {
   ];
   return (
     <div className="space-y-6">
-      <ScreenHero title={t("Health")} subtitle={t("Medicines, records and daily health tracking.")} />
+      <ScreenHero title={t("Health")} subtitle={t("Medicines, records and daily health tracking.")} compact />
+      {jumps.length ? (
+        <nav aria-label={t("Go to")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+          {jumps.map((j) => (
+            <Link key={j.href} href={j.href} className="pressable shrink-0 rounded-full bg-surface px-3.5 py-2 text-[13px] font-medium shadow-[0_0_0_1px_var(--border)]">{j.label}</Link>
+          ))}
+        </nav>
+      ) : null}
+      {body ? <BodyTodayCard b={body} t={t} title={isSelf ? undefined : t("Their body today")} /> : null}
       <HealthScoreCard statuses={days.statuses} t={t} />
       <Link href="/health/patterns" className="pressable block rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)] hover:bg-surface-2/50">
         <p className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Patterns")}</p>

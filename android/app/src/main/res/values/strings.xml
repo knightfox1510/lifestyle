@@ -8,6 +8,8 @@
     <string name="sc_water_long">Add a glass of water</string>
     <string name="sc_weight">Weigh in</string>
     <string name="sc_weight_long">Log your weight</string>
+    <string name="sc_body">Steps &amp; sleep</string>
+    <string name="sc_body_long">Readiness, sleep and steps</string>
     <string name="asset_statements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://hearth-nine-lake.vercel.app\" } }]</string>
     <string name="widget_today">Daybeat · Today</string>
     <string name="widget_water">Daybeat · Water</string>

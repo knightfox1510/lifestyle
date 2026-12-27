@@ -16,6 +16,11 @@
             <extra android:name="path" android:value="/body#log" />
         </intent>
     </shortcut>
+    <shortcut android:shortcutId="body" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_body" android:shortcutLongLabel="@string/sc_body_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.hearth.widgets" android:targetClass="app.hearth.widgets.HearthActivity">
+            <extra android:name="path" android:value="/wearables" />
+        </intent>
+    </shortcut>
     <shortcut android:shortcutId="widgets" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/widget_settings" android:shortcutLongLabel="@string/widget_settings">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="app.hearth.widgets" android:targetClass="app.hearth.widgets.MainActivity" />
     </shortcut>
