@@ -47,4 +47,21 @@ describe("the day scheduled around meetings", () => {
     expect(s.every((x) => x.done || x.at + x.minutes >= h(14) || x.kind === "bed")).toBe(true);
     expect(clock(h(14, 5))).toBe("2:05 pm");
   });
+
+  it("a bedtime after midnight ends the day, so dinner and walks stay", () => {
+    const s = daySchedule({ busy: [], now: h(1), bed: h(1, 30), stepsTarget: 5800, stepsNow: 0 });
+    expect(s.at(-1)).toMatchObject({ kind: "bed", at: h(25, 30) });
+    expect(at(s, "dinner")!.at).toBeGreaterThanOrEqual(h(19));
+    expect(s.filter((x) => x.kind === "walk").reduce((a, x) => a + x.minutes, 0)).toBeGreaterThanOrEqual(55);
+    expect(s.filter((x) => x.kind === "walk").every((x) => x.at >= h(7) && x.at <= h(22))).toBe(true);
+    expect(fill(at(s, "steps")!.title, at(s, "steps")!.vars)).toMatch(/^5,800 steps by/);
+  });
+
+  it("shows meetings at their times, keeps walks off them and counts a walk day toward the steps", () => {
+    const meetings = [{ start: h(11), end: h(12) }];
+    const s = daySchedule({ busy: meetings, meetings, now: h(7), stepsTarget: 3000, workout: { title: "Brisk walk", minutes: 30, gym: false, walk: true } });
+    expect(at(s, "meeting")).toMatchObject({ at: h(11), minutes: 60 });
+    expect(s.filter((x) => x.kind === "walk")).toHaveLength(1); // the plan's 30-minute walk covers 3,000
+    expect(s.filter((x) => x.kind === "walk").every((x) => x.at + x.minutes <= h(11) || x.at >= h(12))).toBe(true);
+  });
 });

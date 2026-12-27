@@ -5,7 +5,7 @@
  */
 import type { Block } from "@/modules/calendar/day";
 
-export type SlotKind = "breakfast" | "lunch" | "snack" | "dinner" | "walk" | "workout" | "steps" | "bed";
+export type SlotKind = "breakfast" | "lunch" | "snack" | "dinner" | "walk" | "workout" | "steps" | "bed" | "meeting";
 export type ScheduleItem = {
   kind: SlotKind;
   /** Minutes from midnight. */
@@ -29,7 +29,9 @@ export type ScheduleInput = {
   bed?: number;
   time?: "morning" | "lunch" | "evening" | "any";
   /** Today's session, if any. Gym sessions add 20 minutes to get there and back. */
-  workout?: { title: string; minutes: number; gym: boolean } | null;
+  workout?: { title: string; minutes: number; gym: boolean; /** A walk day: it counts toward the steps. */ walk?: boolean } | null;
+  /** Timed meetings (minutes from midnight), shown in the day at their own times. */
+  meetings?: Block[];
   /** Gym opening hours (minutes); a gym session is kept inside them. */
   gymHours?: { open: number; close: number } | null;
   stepsTarget?: number | null;
@@ -93,7 +95,8 @@ export function clock(m: number) {
  */
 export function daySchedule(o: ScheduleInput): ScheduleItem[] {
   const wake = o.wake ?? 7 * 60;
-  const bed = o.bed ?? 23 * 60;
+  // A bedtime after midnight is the end of this day, not early this morning.
+  const bed = (o.bed ?? 23 * 60) <= wake ? (o.bed ?? 23 * 60) + 1440 : (o.bed ?? 23 * 60);
   const busy = [...o.busy].sort((a, b) => a.start - b.start);
   const taken: Block[] = [];
   const out: ScheduleItem[] = [];
@@ -118,7 +121,7 @@ export function daySchedule(o: ScheduleInput): ScheduleItem[] {
     if (at !== null) {
       const after = endsBefore(busy, at);
       why ??= after ? "after your {at} meeting ends" : busy.some((b) => b.start >= at! + need && b.start - (at! + need) <= 30) ? "free before your next meeting" : null;
-      out.push({ kind: "workout", at, minutes: need, title: o.workout.title, why, whyVars: after ? { at: clock(after.end) } : undefined });
+      out.push({ kind: o.workout.walk ? "walk" : "workout", at, minutes: need, title: o.workout.title, why, whyVars: after ? { at: clock(after.end) } : undefined });
       book(at, need);
     }
   }
@@ -145,37 +148,43 @@ export function daySchedule(o: ScheduleInput): ScheduleItem[] {
     book(at, m.minutes);
   }
 
-  // Walks to reach the step goal: 10–15 minutes after lunch and dinner, the rest in the longest free gap.
+  // Walks to reach the step goal: a short one after each main meal, the rest in free time through the day.
+  // A walk the plan already has for today counts toward the goal.
+  const planned = o.workout?.walk && !o.trained ? o.workout.minutes * STEPS_PER_MIN : 0;
   const stepsLeft = Math.max(0, (o.stepsTarget ?? 0) - (o.stepsNow ?? 0));
-  if (stepsLeft > 300) {
-    let left = stepsLeft;
-    for (const slot of ["lunch", "dinner"] as const) {
-      const meal = out.find((x) => x.kind === slot);
-      if (!meal || left <= 0) continue;
-      const start = meal.at + meal.minutes;
-      const mins = Math.min(15, Math.ceil(left / STEPS_PER_MIN));
-      if (start >= o.now && start + mins <= bed - 30 && !isBusy([...busy, ...taken], start, mins)) {
-        out.push({ kind: "walk", at: start, minutes: mins, title: "Walk {n} min", vars: { n: mins }, why: slot === "lunch" ? "after lunch, about {s} steps" : "after dinner, about {s} steps", whyVars: { s: (mins * STEPS_PER_MIN).toLocaleString("en-IN") } });
-        book(start, mins);
-        left -= mins * STEPS_PER_MIN;
-      }
-    }
-    if (left > 300) {
-      const mins = Math.min(45, Math.ceil(left / STEPS_PER_MIN));
-      const free = gaps([...busy, ...taken].sort((a, b) => a.start - b.start), Math.max(o.now, wake), bed - 60, Math.min(mins, 20)).sort((a, b) => b.end - b.start - (a.end - a.start))[0];
-      if (free) {
-        const len = Math.min(mins, free.end - free.start);
-        out.push({ kind: "walk", at: free.start, minutes: len, title: "Walk {n} min", vars: { n: len }, why: "about {s} steps", whyVars: { s: (len * STEPS_PER_MIN).toLocaleString("en-IN") } });
-        book(free.start, len);
-      }
-    }
-    if (o.stepsTarget) {
-      // The goal by the end of the last walk (on the half hour), not before a walk that's part of it.
-      const lastWalk = Math.max(0, ...out.filter((x) => x.kind === "walk").map((x) => x.at + x.minutes));
-      const by = Math.min(bed - 60, Math.ceil(Math.max(20 * 60, lastWalk) / 30) * 30);
-      out.push({ kind: "steps", at: by, minutes: 0, title: "{n} steps by {at}", vars: { n: o.stepsTarget.toLocaleString("en-IN"), at: clock(by) }, why: "{n} to go", whyVars: { n: stepsLeft.toLocaleString("en-IN") } });
-    }
+  let left = stepsLeft - planned;
+  const lastStart = Math.min(bed - 45, 22 * 60);
+  const walk = (at: number, mins: number, why: string) => {
+    out.push({ kind: "walk", at, minutes: mins, title: "Walk {n} min", vars: { n: mins }, why, whyVars: { s: (mins * STEPS_PER_MIN).toLocaleString("en-IN") } });
+    book(at, mins);
+    left -= mins * STEPS_PER_MIN;
+  };
+  const lengthFor = (cap: number) => Math.max(5, Math.min(cap, Math.ceil(left / STEPS_PER_MIN / 5) * 5));
+  const AFTER = { breakfast: "after breakfast, about {s} steps", lunch: "after lunch, about {s} steps", dinner: "after dinner, about {s} steps" } as const;
+  for (const slot of ["lunch", "dinner", "breakfast"] as const) {
+    const meal = out.find((x) => x.kind === slot);
+    if (!meal || left <= 300) continue;
+    const start = meal.at + meal.minutes;
+    const mins = lengthFor(15);
+    if (start >= o.now && start <= lastStart && !isBusy([...busy, ...taken], start, mins)) walk(start, mins, AFTER[slot]);
   }
+  // What's still left, in up to three more walks: early evening, mid-morning, mid-afternoon.
+  for (const ideal of [18 * 60 + 30, 11 * 60, 16 * 60]) {
+    if (left <= 300) break;
+    const mins = lengthFor(30);
+    const from = Math.max(o.now, wake);
+    const at = from + mins <= lastStart ? nearestFree(busy, taken, Math.max(ideal, from), from, lastStart, mins) : null;
+    if (at !== null) walk(at, mins, "about {s} steps");
+  }
+  if (o.stepsTarget && stepsLeft > 300) {
+    // The goal by the end of the last walk (on the half hour), not before a walk that's part of it.
+    const lastWalk = Math.max(0, ...out.filter((x) => x.kind === "walk").map((x) => x.at + x.minutes));
+    const by = Math.min(bed - 30, Math.ceil(Math.max(20 * 60, lastWalk) / 30) * 30);
+    out.push({ kind: "steps", at: by, minutes: 0, title: "{n} steps by {at}", vars: { n: o.stepsTarget.toLocaleString("en-IN"), at: clock(by) }, why: "{n} to go", whyVars: { n: stepsLeft.toLocaleString("en-IN") } });
+  }
+
+  // Your meetings, at their own times (never their titles).
+  for (const m of o.meetings ?? []) out.push({ kind: "meeting", at: m.start, minutes: m.end - m.start, title: "Meeting", why: "until {at}", whyVars: { at: clock(m.end) } });
 
   out.push({ kind: "bed", at: bed, minutes: 0, title: "Bed by {at}", vars: { at: clock(bed) }, why: "for 7 hours or more" });
   return out.filter((x) => x.done || x.at + x.minutes >= o.now || x.kind === "bed").sort((a, b) => a.at - b.at);

@@ -189,6 +189,8 @@ export async function loadBodyScreen(session: AppSession) {
     ready: r ? { score: r.score, reason: readinessReasons(r)[0] ?? null as ReadinessReason | null } : null,
     steps: { value: todayRow?.steps ?? null, target: target.steps },
     sleep: fresh?.sleep_minutes ?? null,
+    /** Last night's row hasn't arrived yet: sleep and readiness are from the night before. */
+    stale: Boolean(fresh && fresh.day < today),
     eaten, target, burned: todayRow?.calories_burned ?? null, waterMl,
     session: w, hard, doneToday,
     /** When each meal was first logged today (minutes from midnight), for the day's schedule. */
