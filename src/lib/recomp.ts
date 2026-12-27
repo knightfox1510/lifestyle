@@ -5,7 +5,7 @@ import { addDays, localDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import type { DayMode, Person, PlanDay, Setup, Targets } from "@/modules/recomp/plan";
 import { dayMeals, type Slot } from "@/modules/recomp/meals";
 import { weekCheckin, type Checkin } from "@/modules/recomp/checkin";
-import { stepsForWeek } from "@/modules/recomp/plan";
+import { dayWithMode, stepsForWeek } from "@/modules/recomp/plan";
 
 /** A week's check-in as decided: applied (with the numbers before → after, for Undo) or dismissed. */
 export type CheckinRecord = { week: number; date: string; applied?: { kcal?: [number, number]; steps?: [number, number] }; dismissed?: boolean };
@@ -62,6 +62,13 @@ export const effectiveTargets = (p: BodyPlan): Targets => ({ ...p.targets, ...p.
 
 /** Week of the plan (1 = the week it started). */
 export const planWeekNo = (p: BodyPlan, today: string) => Math.max(1, Math.floor((Date.parse(today) - Date.parse(p.started_on)) / (7 * 864e5)) + 1);
+
+/** Today's step target on the plan: the week's ramp, the person's own tweak, or the day's mode (unwell: none). */
+export function planStepsToday(p: BodyPlan, today: string): number {
+  const mode = p.day_modes?.[today] ?? null;
+  const day = dayWithMode(effectiveTargets(p), p.week[dowOf(today)], mode, planWeekNo(p, today));
+  return mode ? day.steps : p.overrides.steps ?? day.steps;
+}
 
 /** Monday = 0. */
 export const dowOf = (date: string) => (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7;

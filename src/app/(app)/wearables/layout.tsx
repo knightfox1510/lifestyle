@@ -8,7 +8,7 @@ export default async function WearablesLayout({ children }: LayoutProps<"/wearab
   return (
     <ModuleShell
       moduleKey="wearables" area="body"
-      hero={<PathHero heroes={[{ path: "/wearables", title: t("Recovery"), subtitle: t("Sleep, HRV and resting heart rate against your own normal.") }]} />}
+      hero={<PathHero heroes={[{ path: "/wearables", title: t("Steps & sleep"), subtitle: t("Sleep, HRV, resting heart rate and steps against your own normal."), compact: true }]} />}
       subtitle="Steps, sleep and heart rate from your band. Import a Zepp/Amazfit export, set up an automatic sync, or type it in."
     >
       {children}

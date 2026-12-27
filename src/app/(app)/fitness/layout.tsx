@@ -8,7 +8,7 @@ export default async function FitnessLayout({ children }: LayoutProps<"/fitness"
   return (
     <ModuleShell
       moduleKey="fitness" area="body"
-      hero={<PathHero heroes={[{ path: "/fitness", title: t("Train for the year"), subtitle: t("Your sessions next to your meetings, and how the weeks add up.") }]} />}
+      hero={<PathHero heroes={[{ path: "/fitness", title: t("Train for the year"), subtitle: t("Your sessions next to your meetings, and how the weeks add up."), compact: true }]} />}
       subtitle="Every workout: gym, yoga, classes, runs and lifting, with a schedule, reminders and your year."
       tabs={[
         { href: "/fitness", label: "This week" },

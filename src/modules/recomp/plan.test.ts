@@ -69,6 +69,9 @@ describe("real-life days", () => {
   });
   it("party allows a little more; travel swaps in a 20-minute room workout; short on time keeps 3 moves", () => {
     expect(dayWithMode(t, monday, "party").kcal).toBe(t.kcal + 400);
+    const easy = dayWithMode(t, monday, "easy");
+    expect(easy.workout.kind).toBe("walk");
+    expect(easy.kcal).toBe(t.kcal);
     const travel = dayWithMode(t, monday, "travel").workout;
     expect([travel.minutes, travel.exercises!.every((e) => !/Barbell|Machine|Dumbbell/.test(e.name))]).toEqual([20, true]);
     expect(dayWithMode(t, monday, "short_on_time").workout.exercises).toHaveLength(3);

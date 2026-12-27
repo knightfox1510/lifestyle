@@ -12,7 +12,11 @@ import { revokeIngestToken } from "./actions";
 import { getT } from "@/lib/i18n/server";
 import { Block } from "@/components/blocks";
 import { BandChart } from "@/components/body/band-chart";
-import { normalBand, readiness } from "@/modules/body/recomp";
+import { normalBand, readiness, readinessReasons, type ReadinessReason } from "@/modules/body/recomp";
+import Link from "next/link";
+import { dowOf, effectiveTargets, loadPlan, planStepsToday, planWeekNo } from "@/lib/recomp";
+import { dayWithMode } from "@/modules/recomp/plan";
+import { ClearDayMode, TakeItEasy } from "@/app/(app)/body/plan/plan-controls";
 import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Steps & sleep" };
@@ -45,19 +49,43 @@ export default async function WearablesPage() {
     return vals.filter((v) => v != null).length >= 5 ? vals : undefined;
   };
 
-  // Recovery: last night against your normal (the 60 days before), and readiness.
+  // Recovery: last night against your usual (the 60 days before), and readiness with what drove it.
   const t = await getT(session);
   const last = rows.at(-1);
   const fresh = last && last.day >= addDays(today, -1) ? last : null;
   const ready = fresh ? readiness(rows, today) : null;
   const before = rows.filter((r) => r.day < (fresh?.day ?? today)).slice(-60);
   const bands = { hrv: normalBand(before.map((r) => r.hrv_ms)), rhr: normalBand(before.map((r) => r.resting_hr)), sleep: normalBand(before.map((r) => r.sleep_minutes)) };
-  const series = (k: "hrv_ms" | "resting_hr" | "sleep_minutes") => days30.map((d) => byDay.get(d)?.[k] ?? null);
-  const hm = (m: number) => `${Math.floor(m / 60)}h ${m % 60}m`;
-  const tag = (v: number | null | undefined, b: { low: number; high: number } | null, higherIsBetter: boolean) =>
-    v == null || !b ? null : v > b.high ? (higherIsBetter ? t("above your normal") : t("higher than normal")) : v < b.low ? (higherIsBetter ? t("below your normal") : t("lower than normal")) : t("in your normal range");
+  const series = (k: "hrv_ms" | "resting_hr" | "sleep_minutes" | "steps") => days30.map((d) => byDay.get(d)?.[k] ?? null);
+  const hm = (m: number) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`);
   const tone = ready ? (ready.score >= 70 ? "green" : ready.score >= 50 ? "yellow" : "orange") : "lilac";
   const headline = ready ? (ready.score >= 70 ? t("Your body is ready") : ready.score >= 50 ? t("A steady day") : t("Your body needs rest")) : null;
+
+  // The body plan, if there is one: today's session, and the step target.
+  const plan = isSelf || session.accessTo("body_recomp", ownerId) !== "none" ? await loadPlan(session, ownerId) : null;
+  const canPlan = Boolean(plan) && session.accessTo("body_recomp", ownerId) === "write";
+  const mode = plan?.day_modes?.[today] ?? null;
+  const planDay = plan ? dayWithMode(effectiveTargets(plan), plan.week[dowOf(today)], mode, planWeekNo(plan, today)) : null;
+  const stepTarget = plan ? planStepsToday(plan, today) : null;
+  const hardDay = planDay && (planDay.workout.kind === "strength" || planDay.workout.kind === "activity");
+
+  // How fresh the data is: the newest save, and (for your own) which apps it came from.
+  const newest = rows.reduce<string | null>((a, r) => (!a || r.updated_at > a ? r.updated_at : a), null);
+  const ago = newest ? hoursSince(newest) : null;
+  const sync = (hc.data ?? null) as PhoneSync;
+  const fromApps = sync?.via === "app" ? sync.data_sources ?? [] : [];
+  const agoText = ago === null ? null : ago < 1 ? t("within the hour") : ago < 48 ? t("{n} h ago", { n: Math.round(ago) }) : t("{n} days ago", { n: Math.round(ago / 24) });
+  const syncHealthy = Boolean(sync?.last_run_at && sync.last_status !== "error" && hoursSince(sync.last_run_at) < 36);
+
+  const reasonText = (r: ReadinessReason) =>
+    r.kind === "sleep"
+      ? `${t("Sleep")} ${hm(r.value)} · ${r.diff >= 0 ? t("7 h or more") : t("{m} min short of 7 h", { m: -r.diff })}`
+      : r.kind === "hrv"
+        ? `${t("HRV")} ${r.value} ms · ${r.effect === "neutral" ? t("about your usual") : r.diff > 0 ? t("{n}% above your usual", { n: r.diff }) : t("{n}% below your usual", { n: -r.diff })}`
+        : `${t("Resting HR")} ${r.value} · ${r.effect === "neutral" ? t("about your usual") : r.diff > 0 ? t("{n} above your usual", { n: r.diff }) : t("{n} below your usual", { n: -r.diff })}`;
+  const avg7 = { steps: avg("steps"), sleep_minutes: sleepAvg, hrv_ms: avg("hrv_ms"), resting_hr: avg("resting_hr") };
+  const fmt = (k: "steps" | "sleep_minutes" | "hrv_ms" | "resting_hr", v: number | null | undefined) => (v == null ? "–" : k === "sleep_minutes" ? hm(Math.round(v)) : k === "steps" ? Math.round(v).toLocaleString("en-IN") : String(Math.round(v)));
+
   const recovery = fresh ? (
     <div className="space-y-2.5">
       {ready ? (
@@ -68,36 +96,101 @@ export default async function WearablesPage() {
             <p className="font-display text-[44px] leading-none tabular-nums">{ready.score}</p>
           </div>
           <p className="mt-1.5 text-[13px] opacity-90">{ready.score >= 70 ? t("A good day for a hard session.") : ready.score >= 50 ? t("Train as planned, nothing heroic.") : t("Keep it light: a walk, mobility or rest.")}</p>
+          <ul className="mt-2 space-y-0.5 text-[12.5px]">
+            {readinessReasons(ready).map((r) => (
+              <li key={r.kind} className="flex items-center gap-1.5">
+                <span aria-hidden className={`size-2 shrink-0 rounded-full ${r.effect === "bad" ? "bg-current" : r.effect === "good" ? "border-2 border-current" : "bg-current opacity-40"}`} />
+                <span className="sr-only">{r.effect === "bad" ? t("Pulling it down:") : r.effect === "good" ? t("Helping:") : ""}</span>
+                {reasonText(r)}
+              </li>
+            ))}
+          </ul>
+          {planDay ? (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-bg/40 px-3 py-2 text-[13px]">
+              <Link href="/body/plan" className="min-w-0">
+                <span className="opacity-80">{t("Today's plan")}: </span>
+                <span className="font-semibold">{planDay.workout.kind === "rest" ? t("Rest day") : `${t(planDay.workout.title)} · ${t("{n} min", { n: planDay.workout.minutes })}`}</span>
+              </Link>
+              {canPlan && mode === "easy" ? (
+                <ClearDayMode ownerId={ownerId} date={today} />
+              ) : canPlan && !mode && hardDay && ready.score < 60 ? (
+                <TakeItEasy ownerId={ownerId} date={today} />
+              ) : null}
+            </div>
+          ) : null}
         </Block>
       ) : null}
-      <div className="grid gap-2.5 sm:grid-cols-3">
+      <div className="grid gap-2.5 sm:grid-cols-2">
         {[
-          { k: "sleep_minutes" as const, title: t("Sleep"), value: fresh.sleep_minutes != null ? hm(fresh.sleep_minutes) : "–", band: bands.sleep, color: "var(--blue)", note: tag(fresh.sleep_minutes, bands.sleep, true), unit: "" },
-          { k: "hrv_ms" as const, title: t("HRV"), value: fresh.hrv_ms != null ? String(fresh.hrv_ms) : "–", band: bands.hrv, color: "var(--green)", note: tag(fresh.hrv_ms, bands.hrv, true), unit: "ms" },
-          { k: "resting_hr" as const, title: t("Resting HR"), value: fresh.resting_hr != null ? String(fresh.resting_hr) : "–", band: bands.rhr, color: "var(--orange)", note: tag(fresh.resting_hr, bands.rhr, false), unit: "bpm" },
-        ].map((c) => (
-          <Card key={c.k} className="space-y-1.5 !p-3.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="text-[12px] font-semibold">{c.title}</p>
-              {c.band ? <p className="text-[12px] text-fg-muted tabular-nums">{t("normal {low}–{high}", { low: c.k === "sleep_minutes" ? hm(Math.round(c.band.low)) : Math.round(c.band.low), high: c.k === "sleep_minutes" ? hm(Math.round(c.band.high)) : Math.round(c.band.high) })}</p> : null}
+          { k: "sleep_minutes" as const, title: t("Sleep"), band: bands.sleep, color: "var(--blue)", unit: "", extra: fresh.deep_sleep_minutes ? t("deep {d}", { d: hm(fresh.deep_sleep_minutes) }) : null, note: fresh.sleep_minutes == null ? null : fresh.sleep_minutes >= 420 ? t("7 h or more") : t("{m} min short of 7 h", { m: 420 - fresh.sleep_minutes }) },
+          { k: "hrv_ms" as const, title: t("HRV"), band: bands.hrv, color: "var(--green)", unit: "ms", extra: null, note: null },
+          { k: "resting_hr" as const, title: t("Resting HR"), band: bands.rhr, color: "var(--orange)", unit: "bpm", extra: null, note: null },
+        ].map((c) => {
+          const v = fresh[c.k];
+          return (
+            <Card key={c.k} className="space-y-1.5 !p-3.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[12px] font-semibold">{c.title}</p>
+                  <p className="font-display text-[26px] leading-tight tabular-nums">{fmt(c.k, v)}{c.unit && v != null ? <span className="ml-1 font-sans text-[12px] font-medium text-fg-muted">{c.unit}</span> : null}</p>
+                  {c.note || c.extra ? <p className="text-[12px] text-fg-muted">{[c.extra, c.note].filter(Boolean).join(" · ")}</p> : null}
+                </div>
+                <dl className="shrink-0 space-y-0.5 text-right text-[12px] tabular-nums text-fg-muted">
+                  <div><dt className="inline">{t("7-day avg")} </dt><dd className="inline font-semibold text-fg">{fmt(c.k, avg7[c.k])}</dd></div>
+                  {c.band ? <div><dt className="inline">{t("usual")} </dt><dd className="inline">{fmt(c.k, c.band.low)}–{fmt(c.k, c.band.high)}</dd></div> : null}
+                </dl>
+              </div>
+              <BandChart values={series(c.k)} band={c.band} color={c.color} height={44} label={t("{title}, last 30 days, with your usual range", { title: c.title })} />
+              <div className="flex justify-between text-[11px] text-fg-muted"><span>{shortDate(days30[0])}</span><span>{shortDate(today)}</span></div>
+            </Card>
+          );
+        })}
+        <Card className="space-y-1.5 !p-3.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[12px] font-semibold">{t("Steps")} {fresh.day === today ? <span className="font-normal text-fg-muted">· {t("today so far")}</span> : <span className="font-normal text-fg-muted">· {shortDate(fresh.day)}</span>}</p>
+              <p className="font-display text-[26px] leading-tight tabular-nums">{fmt("steps", fresh.steps)}{stepTarget ? <span className="ml-1 font-sans text-[12px] font-medium text-fg-muted">/ {stepTarget.toLocaleString("en-IN")}</span> : null}</p>
             </div>
-            <p className="font-display text-[28px] leading-none tabular-nums">{c.value}{c.unit && c.value !== "–" ? <span className="ml-1 font-sans text-[12px] font-medium text-fg-muted">{c.unit}</span> : null}</p>
-            {c.note ? <p className="text-[12px] text-fg-muted">{c.note}</p> : null}
-            <BandChart values={series(c.k)} band={c.band} color={c.color} label={t("{title}, last 30 days, with your normal range", { title: c.title })} />
-          </Card>
-        ))}
+            <dl className="shrink-0 text-right text-[12px] tabular-nums text-fg-muted">
+              <div><dt className="inline">{t("7-day avg")} </dt><dd className="inline font-semibold text-fg">{fmt("steps", avg7.steps)}</dd></div>
+            </dl>
+          </div>
+          {stepTarget ? (
+            <>
+              <div className="h-2 rounded-full bg-surface-2"><div className="h-2 rounded-full bg-[var(--cat-food)]" style={{ width: `${Math.min(100, Math.round(((fresh.steps ?? 0) / stepTarget) * 100))}%` }} /></div>
+              <p className="text-[12px] text-fg-muted">{(fresh.steps ?? 0) >= stepTarget ? t("Step target reached") : t("{n} to go for your plan's target", { n: (stepTarget - (fresh.steps ?? 0)).toLocaleString("en-IN") })}</p>
+            </>
+          ) : (
+            <BandChart values={series("steps")} band={null} color="var(--cat-food)" height={44} label={t("Steps, last 30 days")} />
+          )}
+        </Card>
       </div>
     </div>
   ) : null;
 
   return (
     <div className="space-y-4">
+      {agoText ? (
+        <p className="flex items-center gap-1.5 text-[12.5px] text-fg-muted">
+          <span aria-hidden className={`size-2 rounded-full ${ago! < 36 ? "bg-green" : "bg-orange"}`} />
+          {t("Updated {when}", { when: agoText })}
+          {fromApps.length ? ` · ${t("from {apps}", { apps: fromApps.join(", ") })}` : ""}
+          {last ? ` · ${t("newest day {day}", { day: shortDate(last.day) })}` : ""}
+        </p>
+      ) : null}
+      {isSelf && ago !== null && ago >= 36 ? (
+        <Notice tone="danger">
+          {t("Nothing new from your band for over a day. Open Zepp so it syncs the band, then open the Daybeat app (it syncs when opened).")} <a href="#sync" className="font-semibold underline">{t("Sync options")}</a>
+        </Notice>
+      ) : null}
       {recovery}
-      <div className="grid grid-cols-3 gap-2.5">
-        <StatTile label="Steps" hint="7-day average" value={avg("steps")?.toLocaleString("en-IN") ?? "–"} icon={<Footprints />} tint="var(--cat-food)" />
-        <StatTile label="Sleep" hint="7-day average" value={sleepAvg ? `${Math.floor(sleepAvg / 60)}h ${sleepAvg % 60}m` : "–"} icon={<Moon />} tint="var(--cat-water)" />
-        <StatTile label="Resting HR" hint="7-day average" value={avg("resting_hr") ?? "–"} icon={<HeartPulse />} tint="var(--danger)" />
-      </div>
+      {!fresh && rows.length ? (
+        <div className="grid grid-cols-3 gap-2.5">
+          <StatTile label="Steps" hint="7-day average" value={avg("steps")?.toLocaleString("en-IN") ?? "–"} icon={<Footprints />} tint="var(--cat-food)" />
+          <StatTile label="Sleep" hint="7-day average" value={sleepAvg ? `${Math.floor(sleepAvg / 60)}h ${sleepAvg % 60}m` : "–"} icon={<Moon />} tint="var(--cat-water)" />
+          <StatTile label="Resting HR" hint="7-day average" value={avg("resting_hr") ?? "–"} icon={<HeartPulse />} tint="var(--danger)" />
+        </div>
+      ) : null}
 
       {rows.length === 0 ? (
         <EmptyState title="No wearable data yet">Import your Zepp export below or set up an automatic sync.</EmptyState>
@@ -107,7 +200,7 @@ export default async function WearablesPage() {
             <ColumnChart title="Steps" data={days30.map((d) => ({ key: d, label: shortDate(d), value: byDay.get(d)?.steps ?? 0, tooltip: `${shortDate(d)}: ${byDay.get(d)?.steps?.toLocaleString("en-IN") ?? "no data"} steps${byDay.get(addDays(d, -30))?.steps ? ` (30 days before: ${byDay.get(addDays(d, -30))!.steps!.toLocaleString("en-IN")})` : ""}` }))} compare={prev30("steps")} compareLabel="Previous 30 days" best="max" markers={notes} height={120} />
           </Card>
           <Card>
-            <ColumnChart title="Sleep (hours)" best="max" markers={notes} compare={prev30("sleep_minutes")?.map((v) => (v == null ? null : Math.round((v / 60) * 10) / 10))} compareLabel="Previous 30 days" data={days30.map((d) => ({ key: d, label: shortDate(d), value: Math.round(((byDay.get(d)?.sleep_minutes ?? 0) / 60) * 10) / 10, tooltip: `${shortDate(d)}: ${byDay.get(d)?.sleep_minutes ? `${Math.round((byDay.get(d)!.sleep_minutes! / 60) * 10) / 10} h` : "no data"}${byDay.get(d)?.deep_sleep_minutes ? ` (deep ${byDay.get(d)!.deep_sleep_minutes} min)` : ""}` }))} unit=" h" height={120} />
+            <ColumnChart title="Sleep (hours)" best="max" markers={notes} listMarkers={false} compare={prev30("sleep_minutes")?.map((v) => (v == null ? null : Math.round((v / 60) * 10) / 10))} compareLabel="Previous 30 days" data={days30.map((d) => ({ key: d, label: shortDate(d), value: Math.round(((byDay.get(d)?.sleep_minutes ?? 0) / 60) * 10) / 10, tooltip: `${shortDate(d)}: ${byDay.get(d)?.sleep_minutes ? `${Math.round((byDay.get(d)!.sleep_minutes! / 60) * 10) / 10} h` : "no data"}${byDay.get(d)?.deep_sleep_minutes ? ` (deep ${byDay.get(d)!.deep_sleep_minutes} min)` : ""}` }))} unit=" h" height={120} />
           </Card>
           {rows.some((r) => r.resting_hr) ? (
             <Card>
@@ -119,7 +212,13 @@ export default async function WearablesPage() {
 
       {isSelf ? (
         <Section title="Import & sync">
-          <PhoneSyncCard status={(hc.data ?? null) as PhoneSync} />
+          <div id="sync" className="space-y-3 scroll-mt-20">
+          <PhoneSyncCard status={sync} />
+          <details className="group space-y-3" open={!syncHealthy || rows.length === 0}>
+            <summary className="cursor-pointer list-none rounded-2xl bg-surface px-4 py-3 text-sm shadow-[0_0_0_1px_var(--border)] group-open:mb-3">
+              <span className="font-semibold">{t("More ways to add data")}</span> <span className="text-fg-muted">· {t("Health Connect export, Google Drive, CSV, by hand, webhook")}</span>
+            </summary>
+            <div className="space-y-3">
           <Card className="space-y-3">
             <h2 className="flex items-center gap-2 font-semibold"><span className="grid size-7 place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden><RefreshCw className="size-4" /></span> Health Connect (Android)</h2>
             <HealthConnectSync origin={origin} status={(hc.data ?? null) as SyncStatus} tz={session.profile.timezone} />
@@ -145,6 +244,9 @@ export default async function WearablesPage() {
               </ul>
             ) : null}
           </Card>
+            </div>
+          </details>
+          </div>
         </Section>
       ) : null}
     </div>

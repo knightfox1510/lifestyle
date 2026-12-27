@@ -200,13 +200,14 @@ export function planWeek(s: Setup): PlanDay[] {
 // ---------------------------------------------------------------- real-life days --
 
 /** A day that isn't like the plan: how today's targets change, and what to do. Undone tomorrow. */
-export const DAY_MODES = ["eating_out", "missed_workout", "travel", "unwell", "party", "short_on_time", "period"] as const;
+export const DAY_MODES = ["eating_out", "missed_workout", "travel", "unwell", "easy", "party", "short_on_time", "period"] as const;
 export type DayMode = (typeof DAY_MODES)[number];
 export const MODE_LABEL: Record<DayMode, string> = {
   eating_out: "Eating out",
   missed_workout: "Missed my workout",
   travel: "Travelling",
   unwell: "Unwell",
+  easy: "Taking it easy",
   party: "Party or festival",
   short_on_time: "Short on time",
   period: "On my period",
@@ -227,6 +228,9 @@ export function dayWithMode(t: Targets, day: PlanDay, mode: DayMode | null, week
       return { ...base, workout: { dow: day.dow, kind: "strength", title: "Hotel room, 20 minutes", minutes: 20, session: "full", exercises: sessionExercises("full", 20, new Set(["bodyweight"]), []) }, tips: ["Pick the protein first at every meal (eggs, dal, curd, grilled anything).", "Walk where you can: stations, airports and sightseeing count.", "Carry roasted chana or a protein bar for the gaps."] };
     case "unwell":
       return { kcal: Math.max(t.maintenance - 200, t.floor), protein: t.protein, steps: 0, workout: { dow: day.dow, kind: "rest", title: "Rest", minutes: 0 }, tips: ["No workout, no step goal. Eat to appetite, near maintenance, and drink plenty.", "Resume when you're feeling better: the plan picks up where it left off."] };
+    case "easy":
+      // Low readiness (poor sleep, HRV down, resting heart rate up): keep moving, skip the hard session.
+      return { ...base, workout: day.kind === "rest" || day.kind === "walk" ? day : { dow: day.dow, kind: "walk", title: "Easy day: a walk, yoga or mobility", minutes: 30 }, tips: ["Your body hasn't recovered yet, so swap the hard session for an easy walk, yoga or mobility.", "Steps and food stay the same. Get to bed a little earlier tonight.", "The session comes back next time it's on the plan."] };
     case "party":
       return { ...base, kcal: t.kcal + 400, tips: ["Today allows about 400 kcal more. Enjoy it.", "Eat a protein-rich snack before you go, so you arrive less hungry.", "Back to the usual tomorrow. One day doesn't undo a week."] };
     case "short_on_time":
