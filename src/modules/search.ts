@@ -26,7 +26,7 @@ const PAGES: PageEntry[] = [
   { href: "/plan/focus", title: "Focus timer", hint: "A focused stretch: climb the summit or keep the fire", module: "goals", words: "pomodoro timer concentrate deep work" },
   { href: "/plan/review", title: "Weekly review", hint: "What went well and what is next", module: "goals", words: "reflection retro sunday" },
   { href: "/food/plan", title: "Week plan", hint: "Plan meals for the week, shopping day, portions", module: "food_diary", words: "meal plan weekly menu shopping" },
-  { href: "/food/goals", title: "Food targets", hint: "Calories, protein, carbs, fat, water", module: "food_diary", words: "macros target diet calories nutrition goals" },
+  { href: "/targets#food", title: "Food targets", hint: "Calories, protein, carbs, fat, water", module: "food_diary", words: "macros target diet calories nutrition goals" },
   { href: "/food/report", title: "Weekly food report", hint: "How the week went against your goals", module: "food_diary", words: "nutrition summary" },
   { href: "/food/foods", title: "My foods", hint: "Saved foods and packaged products", module: "food_diary", words: "custom foods" },
   { href: "/food/product", title: "Scan a packaged food", hint: "Barcode or nutrition label", module: "food_diary", words: "barcode label scan" },

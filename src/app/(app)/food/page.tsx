@@ -252,7 +252,7 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
         {isOwner && date === today ? <WaterButtons /> : null}
         {!goals?.calories ? (
           <p className="text-xs text-fg-muted">
-            <Link href="/food/goals" className="text-accent underline">{t("Set your goals")}</Link> {t("(AI can suggest them from your weight, activity and health).")}
+            <Link href={isOwner ? "/targets#food" : "/food/goals"} className="text-accent underline">{t("Set your goals")}</Link> {t("(AI can suggest them from your weight, activity and health).")}
           </p>
         ) : null}
       </Card>
@@ -282,11 +282,26 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
         </div>
       ) : null}
 
+      {/* The diary's other pages, one row (they used to be a second row of tabs). */}
+      <nav aria-label={t("More in Food")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        {[
+          { href: "/food/report", label: t("Weekly report") },
+          { href: "/food/foods", label: t("My foods") },
+          { href: "/food/dishes", label: t("Indian dishes") },
+          { href: "/food/ideas", label: t("Meal ideas") },
+          { href: isOwner ? "/targets#food" : "/food/goals", label: t("Targets") },
+        ].map((l) => (
+          <Link key={l.href} href={l.href} className="pressable shrink-0 rounded-full bg-surface px-3.5 py-2 text-[13px] font-medium shadow-[0_0_0_1px_var(--border)]">{l.label}</Link>
+        ))}
+      </nav>
+
       {MEAL_ORDER.map((meal) => {
         const list = entries.filter((x) => x.meal === meal);
         const mt = totals(list);
+        // An empty meal is one slim row (its + opens the add panel); a logged one shows its foods.
+        const copyFrom = copiesFor(meal).some((c) => c.who);
         return (
-          <Card key={meal} className="!p-4">
+          <Card key={meal} className={list.length ? "!p-4" : "!px-4 !py-2.5"}>
             {(() => {
               const b = budgets.find((x) => x.meal === meal);
               const heading = (
@@ -301,7 +316,7 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
                 </div>
               );
               return canWrite ? (
-                <MealAdd key={`${date}-${meal}`} ownerId={ownerId} people={people} day={day} meal={meal} recent={recentFoods} copies={copiesFor(meal)} emptyLabel={list.length ? undefined : t("Log {meal}", { meal: t(MEAL_META[meal].label).toLowerCase() })}>{heading}</MealAdd>
+                <MealAdd key={`${date}-${meal}`} ownerId={ownerId} people={people} day={day} meal={meal} recent={recentFoods} copies={copiesFor(meal)} emptyLabel={list.length || !copyFrom ? undefined : t("Log {meal}", { meal: t(MEAL_META[meal].label).toLowerCase() })}>{heading}</MealAdd>
               ) : (
                 <div className="mb-1 flex items-baseline justify-between">{heading}</div>
               );
