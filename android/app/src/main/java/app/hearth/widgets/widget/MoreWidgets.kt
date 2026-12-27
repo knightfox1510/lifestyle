@@ -181,7 +181,7 @@ class BodyWidget : HearthWidget() {
     @Composable
     override fun Body(ctx: Context, s: Summary) {
         val lines = BodyLines.of(s.steps, s.weight, java.time.LocalDate.now().toString())
-        Column(modifier = GlanceModifier.fillMaxSize().padding(14.dp).clickable(openHearth(ctx, "/health"))) {
+        Column(modifier = GlanceModifier.fillMaxSize().padding(14.dp).clickable(openHearth(ctx, "/my-body"))) {
             if (s.weight == null && s.steps == null) { Empty("Body tracking is off"); return@Column }
             Title("Body today")
             Spacer(GlanceModifier.height(4.dp))
