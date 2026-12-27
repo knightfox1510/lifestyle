@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/ui";
 import type { getT } from "@/lib/i18n/server";
-import { type BodyPlan, dowOf, effectiveTargets, planMeals, planWeekNo } from "@/lib/recomp";
+import { type BodyPlan, planMeals, planWeekNo, planDayOn } from "@/lib/recomp";
 import { MealList } from "@/app/(app)/body/plan/meal-list";
 import type { Slot } from "@/modules/recomp/meals";
-import { dayWithMode, MODE_LABEL } from "@/modules/recomp/plan";
+import { MODE_LABEL } from "@/modules/recomp/plan";
 import { ClearDayMode, DayModePicker, TakeItEasy } from "@/app/(app)/body/plan/plan-controls";
 
 type T = Awaited<ReturnType<typeof getT>>;
@@ -15,10 +15,9 @@ type Now = { today: string; kcal: number | null; protein: number | null; steps: 
  * today's targets, each saying what closes the gap. "Today is different?" adjusts the day (eating out, travel…).
  */
 export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuck = false, ready = null, bars = true, workout = true }: { plan: BodyPlan; now: Now; ownerId: string; canWrite: boolean; canLogFood: boolean; t: T; tuck?: boolean; /** Readiness from last night, with what pulled it down. */ ready?: { score: number; word: string; reason: string | null } | null; /** Calories, protein and steps bars (off where the screen shows them already). */ bars?: boolean; /** Today's session row (off where a session card shows it). */ workout?: boolean }) {
-  const tg = effectiveTargets(plan);
   const week = planWeekNo(plan, now.today);
   const mode = plan.day_modes?.[now.today] ?? null;
-  const day = dayWithMode(tg, plan.week[dowOf(now.today)], mode, week);
+  const day = planDayOn(plan, now.today, mode);
   const steps = mode ? day.steps : plan.overrides.steps ?? day.steps;
   const bar = (label: string, have: number | null, target: number, unit: string, hint: (left: number) => string, color: string) => {
     const pct = have === null || target <= 0 ? 0 : Math.min(100, Math.round((have / target) * 100));

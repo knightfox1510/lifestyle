@@ -14,8 +14,8 @@ import { Block } from "@/components/blocks";
 import { BandChart } from "@/components/body/band-chart";
 import { normalBand, readiness, readinessReasons, type ReadinessReason } from "@/modules/body/recomp";
 import Link from "next/link";
-import { dowOf, effectiveTargets, loadPlan, planStepsToday, planWeekNo } from "@/lib/recomp";
-import { dayWithMode } from "@/modules/recomp/plan";
+import { loadPlan, planStepsToday, planDayOn } from "@/lib/recomp";
+
 import { ClearDayMode, TakeItEasy } from "@/app/(app)/body/plan/plan-controls";
 import { ActionForm } from "@/components/action-form";
 
@@ -65,7 +65,7 @@ export default async function WearablesPage() {
   const plan = isSelf || session.accessTo("body_recomp", ownerId) !== "none" ? await loadPlan(session, ownerId) : null;
   const canPlan = Boolean(plan) && session.accessTo("body_recomp", ownerId) === "write";
   const mode = plan?.day_modes?.[today] ?? null;
-  const planDay = plan ? dayWithMode(effectiveTargets(plan), plan.week[dowOf(today)], mode, planWeekNo(plan, today)) : null;
+  const planDay = plan ? planDayOn(plan, today, mode) : null;
   // No plan: their own step target from My targets.
   const ownSteps = plan ? null : isSelf ? session.profile.steps_target ?? null : ((await session.supabase.from("profiles").select("steps_target").eq("id", ownerId).maybeSingle()).data as { steps_target?: number | null } | null)?.steps_target ?? null;
   const stepTarget = plan ? planStepsToday(plan, today) : ownSteps;

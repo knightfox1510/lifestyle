@@ -5,17 +5,20 @@ import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 import { buttonClass, Card, EmptyState } from "@/components/ui";
 import { todayIn, shortDate, addDays } from "@/lib/dates";
-import { dowOf, effectiveTargets, loadPlan, planCheckin, planMeals, planPerson, planToday, planWeekNo } from "@/lib/recomp";
-import { dayWithMode, MODE_LABEL, stepsForWeek } from "@/modules/recomp/plan";
-import { MealList } from "./meal-list";
+import { dowOf, effectiveTargets, loadPlan, planCheckin, planPerson, planWeekNo, planDayOn } from "@/lib/recomp";
+import { MODE_LABEL, stepsForWeek, strengthDays } from "@/modules/recomp/plan";
 import { CheckinCard } from "@/components/today/checkin-card";
 import type { Cuisine, Diet } from "@/modules/recomp/meals";
 import { PlanSetupForm } from "./setup-form";
-import { DayModePicker, StopPlan, TweakTargets } from "./plan-controls";
+import { MoveSession, StopPlan, TweakTargets } from "./plan-controls";
 
 export const metadata = { title: "Body plan" };
 
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const TIME_LABEL = { morning: "Morning", lunch: "Around lunch", evening: "Evening", any: "Any time" } as const;
+const WHERE_LABEL = { gym: "Gym", home: "Home", outdoors: "Outdoors", classes: "Classes" } as const;
+const DIET_LABEL = { vegetarian: "Vegetarian", eggetarian: "Vegetarian + eggs", non_vegetarian: "Non-veg", pescatarian: "Fish and eggs", vegan: "Vegan", jain: "Jain", any: "Anything" } as const;
+const CUISINE_LABEL = { north: "North Indian", south: "South Indian", west: "Maharashtrian / Gujarati", any: "Any" } as const;
 
 export default async function BodyPlanPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await getSession();
@@ -31,16 +34,18 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
   const foodDiet = (ng?.diet_type as Diet | undefined) ?? "any";
   const foodCuisines = ((ng?.cuisines as string[] | null) ?? []).map((c) => (/south|tamil|kerala|andhra|karnataka/i.test(c) ? "south" : /maharash|gujar|west|konkan|goa/i.test(c) ? "west" : /north|punjab|delhi|mughlai|up\b/i.test(c) ? "north" : null)).filter(Boolean) as Cuisine[];
 
+  // ?edit=1 changes everything; ?edit=schedule (you, training, food) just that part.
+  const only = (["you", "schedule", "training", "food"] as const).find((x) => x === edit) ?? null;
   if (!plan || edit) {
     if (!canWrite) return <EmptyState title={t("No plan yet")}>{t("They haven't made a body plan.")}</EmptyState>;
     const { known: _k, ...p } = person;
     return (
       <div className="space-y-3">
         <div className="space-y-1 px-1">
-          <h2 className="font-display text-[24px] leading-tight">{plan ? t("Change your plan") : t("What do you have to work with?")}</h2>
+          <h2 className="font-display text-[24px] leading-tight">{!plan ? t("What do you have to work with?") : only === "schedule" ? t("Days and times") : only === "training" ? t("Where and how you train") : only === "food" ? t("What you eat") : only === "you" ? t("You and your goal") : t("Change your plan")}</h2>
           <p className="text-sm text-fg-muted">{t("The plan only uses what you choose here: your numbers, where you train, your time and what you enjoy. Change it any time.")}</p>
         </div>
-        <PlanSetupForm ownerId={ownerId} initialSetup={plan ? { ...plan.setup, diet: plan.setup.diet ?? foodDiet, cuisines: plan.setup.cuisines ?? foodCuisines } : null} foodDefaults={{ diet: foodDiet, cuisines: foodCuisines }} initialPerson={plan ? { ...plan.person, weightKg: p.weightKg || plan.person.weightKg, targetKg: p.targetKg ?? plan.person.targetKg } : p} canFood={canFood} />
+        <PlanSetupForm only={plan ? only : null} ownerId={ownerId} initialSetup={plan ? { ...plan.setup, diet: plan.setup.diet ?? foodDiet, cuisines: plan.setup.cuisines ?? foodCuisines, trainDays: plan.setup.trainDays ?? plan.week.filter((d) => d.kind === "strength").map((d) => d.dow) } : null} foodDefaults={{ diet: foodDiet, cuisines: foodCuisines }} initialPerson={plan ? { ...plan.person, weightKg: p.weightKg || plan.person.weightKg, targetKg: p.targetKg ?? plan.person.targetKg } : p} canFood={canFood} />
         {plan ? <Link href="/body/plan" className="block text-center text-sm text-fg-muted underline">{t("Cancel")}</Link> : null}
       </div>
     );
@@ -50,21 +55,18 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
   const week = planWeekNo(plan, today);
   const stepsNow = plan.overrides.steps ?? stepsForWeek(tg, week);
   const dir = plan.setup.goal === "gain" ? "→" : "→";
-  const todayDow = dowOf(today);
-  const mode = plan.day_modes?.[today] ?? null;
-  const now = await planToday(session, ownerId);
-  const day = dayWithMode(tg, plan.week[todayDow], mode, week);
   const checkin = await planCheckin(session, plan, today);
   const checkinRecord = plan.checkins?.find((x) => x.week === week) ?? null;
   // The next seven days from today, with any "today is different" applied, and the muscles each session works.
   const coming = Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((date) => {
     const m = plan.day_modes?.[date] ?? null;
-    const w = dayWithMode(tg, plan.week[dowOf(date)], m, planWeekNo(plan, date)).workout;
+    const w = planDayOn(plan, date, m).workout;
     return { date, w, mode: m, muscles: sessionMuscles(w.exercises).main.slice(0, 4) };
   });
   const planned = plannedSets(coming.map((c) => c.w));
+  const gymOnly = plan.setup.where.includes("gym") && !plan.setup.where.includes("home");
+  const closedDays = new Set(plan.setup.closedDays ?? []);
   const weekSets = (["chest", "upper_back", "lats", "shoulders", "quads", "hamstrings", "glutes", "calves"] as Muscle[]).map((m) => [m, planned[m]] as const);
-  const meals = mode === "unwell" ? null : planMeals(plan, today, { kcal: day.kcal, protein: day.protein, training: day.workout.kind === "strength", eatingOut: mode === "eating_out" || mode === "party" }, now.bySlot);
 
   return (
     <div className="space-y-4">
@@ -95,24 +97,7 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
       {checkin ? <CheckinCard c={checkin} week={week} record={checkinRecord} ownerId={ownerId} canWrite={canWrite} t={t} /> : null}
       {canWrite ? <TweakTargets ownerId={ownerId} kcal={tg.kcal} protein={tg.protein} steps={stepsNow} floor={tg.floor} /> : null}
 
-      {canWrite ? (
-        <Card className="space-y-2">
-          <h3 className="text-sm font-semibold">{t("Today is different?")}</h3>
-          <DayModePicker ownerId={ownerId} date={today} mode={mode} showPeriod={plan.person.sex !== "male"} />
-          <p className="text-xs text-fg-muted">{t("Today's targets and workout change on Today; tomorrow is back to normal.")}</p>
-        </Card>
-      ) : null}
-
-      {meals ? (
-        <Card className="space-y-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold">{t("Food today")}</h3>
-            <span className="text-[12px] text-fg-muted">{t("about {k} kcal · {p} g protein", { k: meals.planned.kcal.toLocaleString(), p: meals.planned.protein })}</span>
-          </div>
-          <MealList slots={meals.slots} extras={meals.extras} ownerId={ownerId} date={today} canSwap={canWrite} canLog={canFood} />
-          <p className="text-xs text-fg-muted">{t("Ate something else? Log it in Food as usual, and the meals still to come adjust to what's left.")}</p>
-        </Card>
-      ) : null}
+      <p className="px-1 text-[13px] text-fg-muted">{t("Today's meals, \"today is different\" and the session are on")} <Link href="/my-body" className="font-medium text-accent">{t("Body → Today")}</Link>.</p>
 
       <Card className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
@@ -131,12 +116,17 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
                     {muscles.length ? <span className="mt-1 flex flex-wrap gap-1">{muscles.map((x) => <span key={x} className="rounded-full bg-surface-2 px-2 py-0.5 text-[11.5px]">{t(MUSCLE_LABEL[x])}</span>)}</span> : <span className="block text-[12px] text-fg-muted">{w.kind === "rest" ? t("Recover: sleep well, a short walk is fine") : null}</span>}
                     {m ? <span className="mt-1 block text-[12px] text-fg-muted">{t(MODE_LABEL[m])}</span> : null}
                   </span>
-                  {w.exercises?.length ? <span aria-hidden className="mt-1 text-fg-muted transition-transform group-open:rotate-90">›</span> : null}
+                  <span aria-hidden className="mt-1 text-fg-muted transition-transform group-open:rotate-90">›</span>
                 </summary>
                 {w.exercises?.length ? (
                   <ol className="mt-2 space-y-1 pl-16 text-[13px]">
                     {w.exercises.map((e) => <li key={e.id} className="flex justify-between gap-2"><span>{e.name}</span><span className="text-fg-muted">{e.sets} × {e.reps}</span></li>)}
                   </ol>
+                ) : null}
+                {canWrite ? (
+                  <div className="mt-2 pl-16">
+                    <MoveSession ownerId={ownerId} date={date} label={t(w.title)} options={coming.filter((c) => c.date !== date).map((c) => ({ date: c.date, label: `${c.date === today ? t("Today") : t(DAY_NAMES[dowOf(c.date)])} ${Number(c.date.slice(8))} · ${t(c.w.title)}`, closed: gymOnly && w.kind === "strength" && closedDays.has(dowOf(c.date)) }))} />
+                  </div>
                 ) : null}
               </details>
             </li>
@@ -149,6 +139,23 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
           </div>
           <p className="text-xs text-fg-muted">{t("Planned hard sets; 10–20 a week grows muscle. Today's weights and last time's are on Body → Today.")}</p>
         </div>
+      </Card>
+
+      <Card className="space-y-1">
+        <h3 className="mb-1 text-sm font-semibold">{t("Your setup")}</h3>
+        <ul className="divide-y divide-border text-[13px]">
+          {([
+            ["you", t("You and your goal"), `${plan.person.weightKg} → ${plan.person.targetKg ?? plan.targets.blockTargetKg} kg · ${t("{n} kg a week", { n: plan.targets.paceKg })}`],
+            ["schedule", t("Days and times"), [strengthDays(plan.setup).map((d) => t(DAY_NAMES[d])).join(", "), plan.setup.closedDays?.length && plan.setup.where.includes("gym") ? t("gym closed {days}", { days: plan.setup.closedDays.map((d) => t(DAY_NAMES[d])).join(", ") }) : null, plan.setup.time && plan.setup.time !== "any" ? t(TIME_LABEL[plan.setup.time]) : null, t("{n} min", { n: plan.setup.minutes })].filter(Boolean).join(" · ")],
+            ["training", t("Where and how you train"), [plan.setup.where.map((x) => t(WHERE_LABEL[x])).join(", "), plan.setup.limits.length ? t("go easy on {x}", { x: plan.setup.limits.join(", ") }) : null].filter(Boolean).join(" · ")],
+            ["food", t("What you eat"), [t(DIET_LABEL[plan.setup.diet ?? "any"]), ...(plan.setup.cuisines ?? []).map((c) => t(CUISINE_LABEL[c]))].join(" · ")],
+          ] as const).map(([part, title, value]) => (
+            <li key={part} className="flex items-center gap-3 py-2.5">
+              <span className="min-w-0 flex-1"><span className="block font-medium">{title}</span><span className="block truncate text-[12px] text-fg-muted">{value}</span></span>
+              {canWrite ? <Link href={`/body/plan?edit=${part}`} className="shrink-0 rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-medium">{t("Edit")}</Link> : null}
+            </li>
+          ))}
+        </ul>
       </Card>
 
       <section className="space-y-1 rounded-2xl bg-yellow/20 p-3.5">

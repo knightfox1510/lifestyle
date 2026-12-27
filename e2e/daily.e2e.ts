@@ -560,14 +560,14 @@ test("today: opening the app again doesn't re-announce rings already closed", as
   }
 });
 
-// Body plan: make it from what you have, see it on Today, mark a day as different, change it, stop it.
-test("body plan: setup, on Today, unwell day, change and stop", async ({ page }) => {
+// Body plan: make it from what you have, see it on Today, mark a day as different, change days, move a session, delete it.
+test("body plan: setup, on Today, unwell day, days, move and delete", async ({ page }) => {
   await page.goto("/body/plan");
   // Start clean if an earlier run left a plan.
-  if (await page.getByRole("button", { name: "Stop this plan" }).isVisible()) {
-    await page.getByRole("button", { name: "Stop this plan" }).click();
-    await page.getByRole("button", { name: "Stop", exact: true }).click();
-    await expectToast(page, /Plan stopped/);
+  if (await page.getByRole("button", { name: "Stop or delete" }).isVisible()) {
+    await page.getByRole("button", { name: "Stop or delete" }).click();
+    await page.getByRole("button", { name: "Delete for good" }).click();
+    await expectToast(page, /Plan deleted/);
     await page.goto("/body/plan");
   }
   await page.getByLabel("Weight now (kg)").fill("82");
@@ -586,14 +586,14 @@ test("body plan: setup, on Today, unwell day, change and stop", async ({ page })
   // Body doesn't ask for height again: the plan's setup fills it in.
   await page.goto("/body");
   await expect(page.locator("#basics")).toContainText("Healthy weight for 172 cm");
-  await page.goto("/body/plan");
 
-  // Food today: four meals that suit the diet; swap lunch, log breakfast (then undo).
-  const food = page.locator("div").filter({ has: page.getByRole("heading", { name: "Food today" }) }).filter({ has: page.getByRole("button", { name: "Swap" }) }).last();
-  await expect(food.getByText(/^about .* kcal · .* g protein$/)).toBeVisible();
+  // The day's meals sit in the plan card on Body → Today: they suit the diet; swap lunch, log breakfast (then undo).
+  await page.goto("/my-body");
+  const food = page.getByRole("region", { name: "Your plan today" });
+  await expect(food.getByRole("button", { name: "Swap" }).first()).toBeVisible();
   await expect(food).not.toContainText(/[Cc]hicken|[Ff]ish/);
-  await food.getByRole("button", { name: "Swap" }).nth(1).click();
-  const options = food.getByRole("list", { name: /Swap Lunch/ }).getByRole("button");
+  await food.getByRole("button", { name: "Swap" }).first().click();
+  const options = food.getByRole("list", { name: /^Swap / }).getByRole("button");
   const choice = (await options.first().innerText()).split("\n")[0];
   await options.first().click();
   await expect(food.getByText(choice, { exact: true })).toBeVisible();
@@ -619,14 +619,36 @@ test("body plan: setup, on Today, unwell day, change and stop", async ({ page })
 
   await card.getByRole("link", { name: /Plan/ }).click();
   await expect(page.getByRole("heading", { name: "Your coming week" })).toBeVisible();
-  await page.getByRole("link", { name: "Change plan" }).click();
-  await page.getByRole("button", { name: "3 days" }).click();
-  await page.getByRole("button", { name: "Update my plan" }).click();
-  await expect(page.getByText(/Full body/).first()).toBeVisible();
+  // Its own header, not Progress's tab row.
+  await expect(page.getByRole("heading", { level: 1, name: /Your plan/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Photos", exact: true })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Stop this plan" }).click();
-  await page.getByRole("button", { name: "Stop", exact: true }).click();
-  await expectToast(page, /Plan stopped/);
+  // Change just the days: the gym is closed on Mondays, so no gym session lands there.
+  const setup = page.locator("li").filter({ hasText: "Days and times" });
+  await setup.getByRole("link", { name: "Edit" }).click();
+  await expect(page.getByRole("heading", { name: "Days and times" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "What you eat" })).toHaveCount(0);
+  await page.getByRole("group", { name: "Gym closed on" }).getByRole("button", { name: "Mon" }).click();
+  await expect(page.getByRole("group", { name: "Strength days" }).getByRole("button", { name: "Mon" })).toBeDisabled();
+  await page.getByRole("button", { name: "Update my plan" }).click();
+  await expect(setup).toContainText("gym closed Mon");
+  const week = page.locator("li").filter({ has: page.locator("details") });
+  const monday = week.filter({ hasText: /^Mon/ }).first();
+  await expect(monday).not.toContainText("Gym");
+
+  // Move one session: swap a gym day with the next walk day; a closed day can't take it.
+  const gym = week.filter({ hasText: "Gym" }).first();
+  await gym.locator("summary").click();
+  await gym.getByRole("button", { name: "Move or swap" }).click();
+  await expect(gym.getByRole("button", { name: /gym closed/ }).first()).toBeDisabled();
+  const target = gym.getByRole("button", { name: /Brisk walk|Rest/ }).and(gym.locator("button:not([disabled])")).last();
+  await target.click();
+  await expectToast(page, /Moved/);
+
+  await page.getByRole("button", { name: "Stop or delete" }).click();
+  await page.getByRole("button", { name: "Delete for good" }).click();
+  await expectToast(page, /Plan deleted/);
+  await expect(page.getByRole("button", { name: "Make my plan" })).toBeVisible();
 });
 
 test("steps & sleep: titled like its tab, other ways to add data fold away", async ({ page }) => {

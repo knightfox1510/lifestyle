@@ -19,6 +19,12 @@ export type Setup = {
   /** At home: what's there (a gym has everything). */
   equipment: Equipment[];
   days: number; // strength sessions a week, 2–6
+  /** Which weekdays to train (Monday = 0); when set, its length is the number of days. */
+  trainDays?: number[];
+  /** Days the gym is closed: no gym session lands on them. */
+  closedDays?: number[];
+  /** When you like to train. */
+  time?: "morning" | "lunch" | "evening" | "any";
   minutes: number; // per session, 20–90
   activities: Activity[];
   limits: Limit[];
@@ -175,9 +181,28 @@ export function sessionExercises(kind: SessionKind, minutes: number, have: Set<E
 const ACTIVITY_TITLE: Record<Activity, string> = { walking: "Brisk walk", running: "Easy run", cycling: "Cycle ride", swimming: "Swim", badminton: "Badminton", cricket: "Cricket", football: "Football", tennis: "Tennis", yoga: "Yoga", dance: "Dance" };
 
 /** A week: strength days spread out, enjoyed activities on free days (weekend first), walks elsewhere, one rest day. */
+/**
+ * The weekdays strength sessions land on: the ones you picked; else the usual split, with any day the gym is closed
+ * moved to the nearest open day not already used.
+ */
+export function strengthDays(s: Setup): number[] {
+  const closed = new Set(s.where.includes("gym") && !s.where.includes("home") ? s.closedDays ?? [] : []);
+  const picked = [...new Set((s.trainDays ?? []).filter((d) => d >= 0 && d <= 6 && !closed.has(d)))].sort();
+  if (picked.length >= 2) return picked.slice(0, 6);
+  const base = SPLIT[clamp(Math.round(s.days), 2, 6)].days;
+  const out: number[] = [];
+  for (const d of base) {
+    if (!closed.has(d) && !out.includes(d)) { out.push(d); continue; }
+    const alt = [1, -1, 2, -2, 3, -3].map((k) => (d + k + 7) % 7).find((x) => !closed.has(x) && !out.includes(x) && !base.includes(x));
+    if (alt !== undefined) out.push(alt);
+  }
+  return out.sort();
+}
+
 export function planWeek(s: Setup): PlanDay[] {
-  const days = clamp(Math.round(s.days), 2, 6);
-  const split = SPLIT[days];
+  const chosen = strengthDays(s);
+  const days = clamp(chosen.length, 2, 6);
+  const split = { days: chosen, kinds: SPLIT[days].kinds };
   const have = availableEquipment(s);
   const week: PlanDay[] = Array.from({ length: 7 }, (_, dow) => ({ dow, kind: "walk", title: "Brisk walk", minutes: 30 }));
   split.days.forEach((dow, i) => {

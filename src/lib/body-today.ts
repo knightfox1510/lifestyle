@@ -3,8 +3,8 @@ import "server-only";
 import type { AppSession } from "@/lib/session";
 import { addDays, todayIn } from "@/lib/dates";
 import { readiness, readinessReasons, type ReadinessReason } from "@/modules/body/recomp";
-import { dowOf, effectiveTargets, loadPlan, planStepsToday, planWeekNo, type BodyPlan } from "@/lib/recomp";
-import { dayWithMode, type PlanDay } from "@/modules/recomp/plan";
+import { loadPlan, planStepsToday, type BodyPlan, planDayOn } from "@/lib/recomp";
+import { type PlanDay } from "@/modules/recomp/plan";
 
 export type BodyToday = {
   today: string;
@@ -42,7 +42,7 @@ export async function loadBodyToday(session: AppSession, ownerId: string, opts: 
   const weekAgo = latest ? ws.filter((w) => w.day <= addDays(latest.day, -6)).at(-1) : undefined;
   const todayRow = rows.find((x) => x.day === today);
   const ownTarget = (prof.data as { steps_target?: number | null } | null)?.steps_target ?? null;
-  const workout = plan ? dayWithMode(effectiveTargets(plan), plan.week[dowOf(today)], plan.day_modes?.[today] ?? null, planWeekNo(plan, today)).workout : null;
+  const workout = plan ? planDayOn(plan, today).workout : null;
   const out: BodyToday = {
     today,
     ready: r ? { score: r.score, reason: readinessReasons(r)[0] ?? null } : null,

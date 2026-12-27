@@ -16,14 +16,41 @@ const ACT_LABEL: Record<Activity, string> = { walking: "Walking", running: "Runn
 const DIETS: [Diet, string][] = [["vegetarian", "Vegetarian"], ["eggetarian", "Vegetarian + eggs"], ["non_vegetarian", "Non-veg"], ["pescatarian", "Fish and eggs"], ["vegan", "Vegan"], ["jain", "Jain"], ["any", "Anything"]];
 const CUISINES: [Cuisine, string][] = [["north", "North Indian"], ["south", "South Indian"], ["west", "Maharashtrian / Gujarati"]];
 const LIMITS: [Limit, string][] = [["knee", "Knee"], ["back", "Lower back"], ["shoulder", "Shoulder"], ["wrist", "Wrist"]];
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const TIMES: [NonNullable<Setup["time"]>, string][] = [["morning", "Morning"], ["lunch", "Around lunch"], ["evening", "Evening"], ["any", "Any time"]];
+/** The parts of the setup that can be changed on their own. */
+export type SetupPart = "you" | "schedule" | "training" | "food";
 
 /** One-time setup (and "Change plan"): what they have, their numbers, and a live preview of the targets. */
-export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, foodDefaults }: { ownerId: string; initialSetup: Setup | null; initialPerson: Person; canFood: boolean; foodDefaults: { diet: Diet; cuisines: Cuisine[] } }) {
+export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, foodDefaults, only = null }: { ownerId: string; initialSetup: Setup | null; initialPerson: Person; canFood: boolean; foodDefaults: { diet: Diet; cuisines: Cuisine[] }; /** Change just this part (the rest stays as it is). */ only?: SetupPart | null }) {
+  const show = (part: SetupPart) => !only || only === part;
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
   const [pending, start] = useTransition();
-  const [s, setS] = useState<Setup>(initialSetup ?? { goal: "lose", pace: 0.5, where: ["gym"], equipment: [], days: 4, minutes: 45, activities: ["walking"], limits: [], notes: "", diet: foodDefaults.diet, cuisines: foodDefaults.cuisines });
+  const [s, setS] = useState<Setup>(initialSetup ?? { goal: "lose", pace: 0.5, where: ["gym"], equipment: [], days: 4, trainDays: [0, 1, 3, 4], minutes: 45, time: "evening", activities: ["walking"], limits: [], notes: "", diet: foodDefaults.diet, cuisines: foodDefaults.cuisines });
+  const gymOnly = s.where.includes("gym") && !s.where.includes("home");
+  const closed = new Set(gymOnly ? s.closedDays ?? [] : []);
+  const days = (s.trainDays ?? []).filter((d) => !closed.has(d));
+  // Picking days sets how many; between 2 and 6.
+  const toggleDay = (d: number) => setS((x) => {
+    const cur = x.trainDays ?? [];
+    const next = cur.includes(d) ? cur.filter((y) => y !== d) : [...cur, d].sort();
+    return next.length > 6 ? x : { ...x, trainDays: next, days: Math.max(2, Math.min(6, next.length)) };
+  });
+  const toggleClosed = (d: number) => setS((x) => {
+    const cur = x.closedDays ?? [];
+    const closedNext = cur.includes(d) ? cur.filter((y) => y !== d) : [...cur, d].sort();
+    if (x.where.includes("home")) return { ...x, closedDays: closedNext };
+    // A session on a day that just closed moves to the nearest free open day, so the week keeps its sessions.
+    const train = [...(x.trainDays ?? [])];
+    const i = train.indexOf(d);
+    if (i >= 0 && closedNext.includes(d)) {
+      const alt = [1, -1, 2, -2, 3, -3].map((k) => (d + k + 7) % 7).find((y) => !closedNext.includes(y) && !train.includes(y));
+      if (alt === undefined) train.splice(i, 1); else train[i] = alt;
+    }
+    return { ...x, closedDays: closedNext, trainDays: train.sort() };
+  });
   const [p, setP] = useState<Person>(initialPerson);
   const [applyFood, setApplyFood] = useState(true);
   const preview = useMemo(() => (p.weightKg >= 30 ? planTargets(p, s) : null), [p, s]);
@@ -44,14 +71,14 @@ export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, f
   const num = (v: string) => (v.trim() === "" ? null : Number(v));
   const save = () =>
     start(async () => {
-      const r = await savePlan(ownerId, { setup: s, person: p, applyFood });
+      const r = await savePlan(ownerId, { setup: { ...s, trainDays: days, days: Math.max(2, Math.min(6, days.length)) }, person: p, applyFood });
       if (r.error) toast(r.error, { tone: "error" });
       else { toast(t("Plan saved.")); router.push("/body/plan"); router.refresh(); }
     });
 
   return (
     <div className="space-y-3">
-      <fieldset className="grid grid-cols-2 gap-3 rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
+      {show("you") ? <><fieldset className="grid grid-cols-2 gap-3 rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
         <legend className="col-span-2 float-left mb-1 text-sm font-semibold">{t("About you")}</legend>
         <Field label={t("Weight now (kg)")}><Input type="number" inputMode="decimal" step="0.1" value={p.weightKg || ""} onChange={(e) => setP({ ...p, weightKg: Number(e.target.value) })} /></Field>
         <Field label={t("Goal weight (kg)")}><Input type="number" inputMode="decimal" step="0.1" value={p.targetKg ?? ""} onChange={(e) => setP({ ...p, targetKg: num(e.target.value) })} /></Field>
@@ -69,17 +96,21 @@ export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, f
       </fieldset>
 
       {group("Goal", (["lose", "recomp", "gain"] as const).map((g) => chip(s.goal === g, g === "lose" ? "Lose fat, keep muscle" : g === "recomp" ? "Both (recomp)" : "Build muscle", () => setS({ ...s, goal: g }), g)))}
-      {s.goal === "lose" ? group("Pace", ([0.25, 0.5, 0.75] as const).map((v) => chip(s.pace === v, v === 0.25 ? "Gentle (0.25 kg a week)" : v === 0.5 ? "Steady (0.5 kg a week)" : "Faster (0.75 kg a week)", () => setS({ ...s, pace: v }), String(v))), "Steady suits most people: it keeps muscle and is easy to live with.") : null}
-      {group("Where you train", WHERE.map(([v, l]) => chip(s.where.includes(v), l, () => toggle("where", v), v)))}
-      {s.where.includes("home") ? group("Equipment at home", EQUIP.map(([v, l]) => chip(s.equipment.includes(v), l, () => toggle("equipment", v), v)), "Nothing ticked: bodyweight moves only.") : null}
-      {group("Strength days a week", [2, 3, 4, 5, 6].map((d) => chip(s.days === d, t("{n} days", { n: d }), () => setS({ ...s, days: d }), String(d))))}
-      {group("Time a session", [20, 30, 45, 60].map((m) => chip(s.minutes === m, t("{n} min", { n: m }), () => setS({ ...s, minutes: m }), String(m))))}
-      {group("Activities you enjoy", ACTIVITIES.map((a) => chip(s.activities.includes(a), ACT_LABEL[a], () => toggle("activities", a), a)), "Used on your free days, so the plan fits how you like to move.")}
-      {group("What you eat", DIETS.map(([v, l]) => chip((s.diet ?? "any") === v, l, () => setS({ ...s, diet: v }), v)))}
-      {group("Cuisine you cook", CUISINES.map(([v, l]) => chip((s.cuisines ?? []).includes(v), l, () => setS({ ...s, cuisines: (s.cuisines ?? []).includes(v) ? (s.cuisines ?? []).filter((x) => x !== v) : [...(s.cuisines ?? []), v] }), v)), "Meals are suggested from these first; swap any of them.")}
-      {group("Anything to work around?", LIMITS.map(([v, l]) => chip(s.limits.includes(v), l, () => toggle("limits", v), v)), "Moves that load these are swapped for safer ones. For pain or an injury, check with a doctor or physio.")}
+      {s.goal === "lose" ? group("Pace", ([0.25, 0.5, 0.75] as const).map((v) => chip(s.pace === v, v === 0.25 ? "Gentle (0.25 kg a week)" : v === 0.5 ? "Steady (0.5 kg a week)" : "Faster (0.75 kg a week)", () => setS({ ...s, pace: v }), String(v))), "Steady suits most people: it keeps muscle and is easy to live with.") : null}</> : null}
+      {show("training") || show("schedule") ? group("Where you train", WHERE.map(([v, l]) => chip(s.where.includes(v), l, () => toggle("where", v), v))) : null}
+      {show("training") && s.where.includes("home") ? group("Equipment at home", EQUIP.map(([v, l]) => chip(s.equipment.includes(v), l, () => toggle("equipment", v), v)), "Nothing ticked: bodyweight moves only.") : null}
+      {show("schedule") && s.where.includes("gym") ? group("Gym closed on", WEEKDAYS.map((l, d) => chip((s.closedDays ?? []).includes(d), l, () => toggleClosed(d), `c${d}`)), gymOnly ? "No gym session lands on these days." : "On these days the session is a home one.") : null}
+      {show("schedule") ? group("Strength days", WEEKDAYS.map((l, d) => (
+        <button key={`d${d}`} type="button" aria-pressed={days.includes(d)} disabled={closed.has(d)} onClick={() => toggleDay(d)} className={cx("min-h-10 min-w-12 rounded-full border px-3 text-sm disabled:opacity-40", days.includes(d) ? "border-accent bg-accent-soft font-semibold" : "border-border bg-surface hover:bg-surface-2")}>{t(l)}</button>
+      )), days.length < 2 ? "Pick at least two days." : t("{n} days a week. Rest and walks fill the others.", { n: days.length })) : null}
+      {show("schedule") ? group("When you like to train", TIMES.map(([v, l]) => chip((s.time ?? "any") === v, l, () => setS({ ...s, time: v }), v)), "Used to place sessions around your meetings and meals.") : null}
+      {show("schedule") ? group("Time a session", [20, 30, 45, 60].map((m) => chip(s.minutes === m, t("{n} min", { n: m }), () => setS({ ...s, minutes: m }), String(m)))) : null}
+      {show("training") ? group("Activities you enjoy", ACTIVITIES.map((a) => chip(s.activities.includes(a), ACT_LABEL[a], () => toggle("activities", a), a)), "Used on your free days, so the plan fits how you like to move.") : null}
+      {show("food") ? group("What you eat", DIETS.map(([v, l]) => chip((s.diet ?? "any") === v, l, () => setS({ ...s, diet: v }), v))) : null}
+      {show("food") ? group("Cuisine you cook", CUISINES.map(([v, l]) => chip((s.cuisines ?? []).includes(v), l, () => setS({ ...s, cuisines: (s.cuisines ?? []).includes(v) ? (s.cuisines ?? []).filter((x) => x !== v) : [...(s.cuisines ?? []), v] }), v)), "Meals are suggested from these first; swap any of them.") : null}
+      {show("training") ? group("Anything to work around?", LIMITS.map(([v, l]) => chip(s.limits.includes(v), l, () => toggle("limits", v), v)), "Moves that load these are swapped for safer ones. For pain or an injury, check with a doctor or physio.") : null}
 
-      {preview ? (
+      {preview && (!only || only === "you") ? (
         <section aria-label={t("Preview")} className="space-y-2 rounded-[20px] bg-accent p-4 text-accent-fg">
           <p className="text-[12px] font-semibold uppercase tracking-[0.06em] opacity-85">{t("Your plan would be")}</p>
           <div className="grid grid-cols-2 gap-2 text-[13px]">
@@ -91,7 +122,7 @@ export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, f
           {preview.notes.map((n) => <p key={n} className="text-[12px] opacity-90">{n}</p>)}
           {!p.heightCm || !p.age || !p.sex ? <p className="text-[12px] opacity-90">{t("Add your height, age and sex for a closer estimate.")}</p> : null}
         </section>
-      ) : <p className="text-sm text-fg-muted">{t("Add your weight to see the plan.")}</p>}
+      ) : !preview ? <p className="text-sm text-fg-muted">{t("Add your weight to see the plan.")}</p> : null}
 
       {canFood ? (
         <label className="flex items-start gap-2 px-1 text-sm">
@@ -99,7 +130,7 @@ export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, f
           <span>{t("Also set my Food targets (calories, protein, water) from this plan")}</span>
         </label>
       ) : null}
-      <Button className="w-full" disabled={pending || !preview} onClick={save}>{pending ? "…" : initialSetup ? t("Update my plan") : t("Make my plan")}</Button>
+      <Button className="w-full" disabled={pending || !preview || (show("schedule") && days.length < 2)} onClick={save}>{pending ? "…" : initialSetup ? t("Update my plan") : t("Make my plan")}</Button>
     </div>
   );
 }

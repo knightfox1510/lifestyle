@@ -2462,3 +2462,6 @@ alter table public.profiles add column if not exists steps_target integer check 
 -- Naps from the band, kept apart from the night's sleep (which readiness and "last night" use).
 alter table public.wearable_daily add column if not exists nap_minutes smallint check (nap_minutes between 0 and 600);
 alter table public.wearable_daily add column if not exists nap_at time;
+-- 20270129000001_plan_moves.sql
+-- A session moved for one date: { "2027-01-04": 3 } means on that date do the plan's Thursday (Monday = 0).
+alter table public.body_plans add column if not exists day_moves jsonb not null default '{}' check (jsonb_typeof(day_moves) = 'object');
