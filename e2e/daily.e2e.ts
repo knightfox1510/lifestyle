@@ -723,3 +723,11 @@ test("today: the day so far, and When? for a late log", async ({ page }) => {
   if (await more.isVisible()) await more.click();
   await expect(log.locator("li").filter({ hasText: /Water/ }).first()).toContainText("12 am");
 });
+
+// Workouts: training sessions are counted apart from walks; earlier days of the week fold away.
+test("workouts: training sessions apart from walks, other days folded", async ({ page }) => {
+  await page.goto("/fitness");
+  await expect(page.getByText("training", { exact: true })).toBeVisible();
+  await expect(page.getByText("walks", { exact: true })).toBeVisible();
+  await expect(page.getByText("sessions", { exact: true })).toHaveCount(0);
+});
