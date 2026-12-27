@@ -26,6 +26,15 @@ const fits = (diet: Diet, kind: (typeof STAPLES)[number]["kind"]) => {
   return true;
 };
 
+/** What a logged food is, from its name: meat, fish, egg or (by default) vegetarian. For your own past foods. */
+export function kindOfFood(name: string): "meat" | "fish" | "egg" | "veg" {
+  const n = name.toLowerCase();
+  if (/\b(chicken|mutton|lamb|goat|beef|pork|bacon|ham|keema|kheema|meat|sausage|salami|pepperoni|turkey|duck)\b/.test(n)) return "meat";
+  if (/\b(fish|prawns?|shrimps?|tuna|salmon|crab|surmai|pomfret|bangda|rohu|seafood)\b/.test(n)) return "fish";
+  if (/\b(eggs?|omelett?e|anda)\b/.test(n)) return "egg";
+  return "veg";
+}
+
 /**
  * Up to three ideas for a protein gap: foods you've eaten at least twice with a good amount of
  * protein (most protein per calorie, closest to the gap), topped up with everyday staples that fit
@@ -45,7 +54,8 @@ export function proteinIdeas(history: { description: string; protein_g: number |
   }
   const score = (p: number, k: number) => (p / Math.max(50, k)) * 100 - Math.abs(gap - p) / 10;
   const mine = [...by.values()]
-    .filter((r) => r.count >= 2)
+    // Your own repeats, but only ones that suit the diet you set (someone else's chicken curry isn't an idea for you).
+    .filter((r) => r.count >= 2 && fits(diet, kindOfFood(r.name)))
     .map((r) => ({ name: r.name, protein: Math.round(r.p / r.count), calories: Math.round(r.k / r.count), yours: true }))
     .sort((a, b) => score(b.protein, b.calories) - score(a.protein, a.calories))
     .slice(0, n);
