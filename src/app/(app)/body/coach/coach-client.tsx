@@ -193,7 +193,7 @@ export function CoachClient({ storageKey, sources, reports, canApply, person }: 
                     <span className="block truncate">{r.result.headline}</span>
                     <span className="text-xs text-fg-muted">{COACH_GOAL_LABEL[r.goal] ?? r.goal} · last {r.period_days} days{r.result.plan.calories_kcal ? ` · ${r.result.plan.calories_kcal} kcal` : ""}{r.facts.weight ? ` · ${r.facts.weight.latest} kg` : ""}</span>
                   </span>
-                  <span className="shrink-0 text-xs text-fg-muted">{new Date(r.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>
+                  <span suppressHydrationWarning className="shrink-0 text-xs text-fg-muted">{new Date(r.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>
                 </button>
               </li>
             ))}
@@ -239,7 +239,7 @@ function ReportView({ report, canApply, pending, onApply, onDelete }: { report: 
   return (
     <div className="space-y-4">
       <Card className="space-y-2">
-        <p className="text-xs text-fg-muted">
+        <p suppressHydrationWarning className="text-xs text-fg-muted">
           {new Date(report.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })} · {COACH_GOAL_LABEL[report.goal] ?? report.goal} · last {report.period_days} days
         </p>
         <p className="text-lg font-semibold leading-snug">{r.headline}</p>

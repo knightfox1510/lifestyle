@@ -39,7 +39,7 @@ export function FoodLab({ last, local }: { last: { at: string; rows: LabRow[] } 
       })}>Run the lab (≈ ₹{cost} on your key, about a minute)</Button>
       {rows.length ? (
         <div className="overflow-x-auto">
-          <p className="text-[12px] text-fg-muted">Last run {new Date(last!.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
+          <p suppressHydrationWarning className="text-[12px] text-fg-muted">Last run {new Date(last!.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
           <table className="w-full text-left text-[13px]">
             <thead className="text-fg-muted"><tr><th className="py-1 pr-3 font-medium">Model</th><th className="pr-3 text-right font-medium">In range</th><th className="pr-3 text-right font-medium">Avg miss</th><th className="pr-3 text-right font-medium">₹ / meal</th><th className="pr-3 text-right font-medium">With local parser</th><th className="text-right font-medium">Time</th></tr></thead>
             <tbody className="divide-y divide-border">

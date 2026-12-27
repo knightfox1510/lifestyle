@@ -95,7 +95,7 @@ export function HealthConnectSync({ origin, status, tz }: { origin: string; stat
     <div className="space-y-4">
       {status?.last_run_at ? (
         <Notice tone={status.last_status === "error" ? "danger" : "accent"}>
-          Last import {new Date(status.last_run_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}: {status.last_message}
+          Last import {new Date(status.last_run_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: tz })}: {status.last_message}
           {status.last_day ? ` Latest day: ${status.last_day}.` : ""}
         </Notice>
       ) : null}
