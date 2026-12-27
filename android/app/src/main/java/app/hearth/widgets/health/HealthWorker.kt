@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
 
 /** Reads Health Connect every 3 hours in the background (and once right after connecting). */
 class HealthWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
-    override suspend fun doWork(): Result = when (val r = HealthSync.run(applicationContext, days = inputData.getInt("days", 7))) {
+    override suspend fun doWork(): Result = when (val r = HealthSync.run(applicationContext, days = maxOf(inputData.getInt("days", 7), HealthStatus.catchUpDays(applicationContext)))) {
         is HealthSync.Outcome.Failed -> if (r.retry) Result.retry() else Result.success()
         is HealthSync.Outcome.Sent -> { HealthNotice.checkStale(applicationContext, r.lastDataDay); Result.success() }
         HealthSync.Outcome.NotConnected -> Result.success()

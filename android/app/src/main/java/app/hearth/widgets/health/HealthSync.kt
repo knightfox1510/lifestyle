@@ -85,6 +85,7 @@ object HealthSync {
             Api.post(creds, "/api/widget/health", body.toString())
             val last = HealthDays.lastDataDay(result.days)
             HealthStatus.saveSuccess(ctx, result.sources, last, kinds)
+            if (days >= 30) HealthStatus.caughtUp(ctx)
             // Fresh steps and sleep: refresh the home-screen widgets (Body today) now, not at the next scheduled pull.
             app.hearth.widgets.sync.Scheduler.refreshNow(ctx)
             Outcome.Sent(result.days.count { !it.empty }, result.sources, last)
@@ -156,11 +157,19 @@ object HealthSync {
         }
         // Workouts (gym, walks, badminton…) become workouts in Daybeat's Workouts.
         val workouts = if ("workouts" in kinds) {
-            HealthDays.workouts(
+            val kept = HealthDays.workouts(
                 readAll(c, ExerciseSessionRecord::class, first.atStartOfDay(zone).toInstant(), today.plusDays(1).atStartOfDay(zone).toInstant()).map { s ->
-                    Workout(s.startTime.atZone(zone).toLocalDate(), s.startTime.toEpochMilli(), java.time.Duration.between(s.startTime, s.endTime).toMinutes().toInt(), s.exerciseType)
+                    Workout(s.startTime.atZone(zone).toLocalDate(), s.startTime.toEpochMilli(), java.time.Duration.between(s.startTime, s.endTime).toMinutes().toInt(), s.exerciseType, s.title)
                 },
             )
+            // The generic "other workout" type says nothing; the steps taken during it tell a walk from a run.
+            if ("steps" in kinds) kept.map { w ->
+                if (w.type != ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT) w else runCatching {
+                    val from = Instant.ofEpochMilli(w.startMs)
+                    val r = c.aggregate(androidx.health.connect.client.request.AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(from, from.plusSeconds(w.minutes * 60L))))
+                    w.copy(steps = r[StepsRecord.COUNT_TOTAL])
+                }.getOrDefault(w)
+            } else kept
         } else emptyList()
         return Read(out.values.toList(), sources.toList(), workouts)
     }
@@ -191,5 +200,12 @@ object HealthStatus {
         putLong("ok_at", System.currentTimeMillis()).putString("sources", sources.joinToString("|")).putString("kinds", kinds.joinToString("|")).remove("error")
         if (dataDay != null) putString("data_day", dataDay.toString())
     }
+    /**
+     * Once after an update that reads workouts better (titles and steps), the next sync goes 30 days back so workouts
+     * already saved as a plain "Workout" get set right. 7 otherwise.
+     */
+    private const val CATCH_UP = 2
+    fun catchUpDays(ctx: Context): Int = if (p(ctx).getInt("catch_up", 0) < CATCH_UP) 30 else 7
+    fun caughtUp(ctx: Context) = p(ctx).edit { putInt("catch_up", CATCH_UP) }
     fun saveError(ctx: Context, message: String) = p(ctx).edit { putString("error", message.take(200)) }
 }

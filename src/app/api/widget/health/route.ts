@@ -32,7 +32,7 @@ const body = z.object({
   days: z.array(day).max(60),
   sources: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   kinds: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
-  sessions: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), start: z.number().int().min(0), minutes: z.number().int().min(1).max(600), type: z.number().int().min(0).max(200) })).max(200).default([]),
+  sessions: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), start: z.number().int().min(0), minutes: z.number().int().min(1).max(600), type: z.number().int().min(0).max(200), title: z.string().trim().max(80).nullish(), steps: z.number().int().min(0).max(200000).nullish() })).max(200).default([]),
 });
 
 export const POST = widgetRoute(async (ctx, request) => {
@@ -56,7 +56,7 @@ export const POST = widgetRoute(async (ctx, request) => {
   }
   // Workouts: short auto-detected strolls aren't workouts.
   const workouts = enabled.has("fitness")
-    ? await saveSessions(ctx.db, ctx.userId, ctx.householdId, sessions.filter((x) => x.minutes >= MIN_SESSION_MINUTES).map((x) => ({ day: x.date, start: x.start, minutes: x.minutes, type: x.type, kind: exerciseKind(x.type) }))).catch(() => 0)
+    ? await saveSessions(ctx.db, ctx.userId, ctx.householdId, sessions.filter((x) => x.minutes >= MIN_SESSION_MINUTES).map((x) => ({ day: x.date, start: x.start, minutes: x.minutes, type: x.type, kind: exerciseKind(x.type), title: x.title ?? null, steps: x.steps ?? null }))).catch(() => 0)
     : 0;
   const lastDay = days.map((d) => d.date).sort().at(-1) ?? null;
   const admin = createAdminClient();

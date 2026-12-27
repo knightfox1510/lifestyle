@@ -98,7 +98,7 @@ const chunkSchema = z.object({
   found: z.array(z.string().max(40)).max(20),
   missing: z.array(z.string().max(40)).max(20),
   sessions: z
-    .array(z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), start: z.number().int(), minutes: z.number().int().min(1).max(600), type: z.number().int().min(0).max(200), kind: z.enum(["gym", "yoga", "pilates", "swim", "run", "walk", "cycle", "dance", "sport", "class", "other"]) }))
+    .array(z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), start: z.number().int(), minutes: z.number().int().min(1).max(600), type: z.number().int().min(0).max(200), title: z.string().trim().max(80).nullish(), kind: z.enum(["gym", "yoga", "pilates", "swim", "run", "walk", "cycle", "dance", "sport", "class", "other"]) }))
     .max(2000)
     .optional(),
 });

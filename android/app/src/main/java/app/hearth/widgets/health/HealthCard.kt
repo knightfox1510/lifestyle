@@ -58,7 +58,7 @@ fun HealthCard() {
     val connected = granted.any { it in HealthSync.readPermissions }
     fun syncNow(days: Int = 7) = scope.launch {
         busy = true
-        message = when (val r = HealthSync.run(ctx, days, foreground = true)) {
+        message = when (val r = HealthSync.run(ctx, maxOf(days, HealthStatus.catchUpDays(ctx)), foreground = true)) {
             is HealthSync.Outcome.Sent -> if (r.days == 0) "Nothing in Health Connect yet. Open Zepp so it syncs your band." else "Sent ${r.days} days${if (r.sources.isNotEmpty()) " from ${r.sources.joinToString()}" else ""}."
             is HealthSync.Outcome.Failed -> r.message
             HealthSync.Outcome.NotConnected -> null
