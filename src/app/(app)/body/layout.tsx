@@ -7,7 +7,8 @@ export default async function BodyLayout({ children }: LayoutProps<"/body">) {
   const t = await getT(await getSession());
   return (
     <ModuleShell
-      hero={<PathHero heroes={[{ path: "/body", title: t("Lose fat, keep muscle"), subtitle: t("Weight, measurements and strength over time, against your target and what you eat."), scene: "peaks", compact: true }]} />}
+      hero={<PathHero heroes={[{ path: "/body", title: t("Lose fat, keep muscle"), subtitle: t("Weight, measurements and strength over time, against your target and what you eat."), scene: "peaks", compact: true }, { path: "/body/plan", title: t("Your plan"), subtitle: t("Your week, your days and what the numbers are based on. Change any part of it."), scene: "peaks", compact: true }]} />}
+      tabsHideOn={["/body/plan"]}
       moduleKey="body_recomp" area="body"
       subtitle="Weight, measurements and vitals over time, against your target and the calories you eat."
       tabs={[

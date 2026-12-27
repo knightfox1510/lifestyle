@@ -14,8 +14,8 @@ import { getT } from "@/lib/i18n/server";
 import { StatChips } from "@/components/blocks";
 import { SessionGrid, TrainingWeek } from "@/components/fitness/training-week";
 import { sessionGrid, weekSessions, type PlanSession } from "@/modules/fitness/week";
-import { dowOf, effectiveTargets, loadPlan, planWeekNo } from "@/lib/recomp";
-import { dayWithMode } from "@/modules/recomp/plan";
+import { loadPlan, planDayOn } from "@/lib/recomp";
+
 import { loadMeetings } from "@/lib/calendar/feed";
 import { busyBlocks } from "@/modules/calendar/day";
 import { ActionForm } from "@/components/action-form";
@@ -77,7 +77,7 @@ export default async function FitnessPage() {
   const planSessions: PlanSession[] = bodyPlan
     ? week.flatMap((d) => {
         if (d < bodyPlan.started_on) return [];
-        const w = dayWithMode(effectiveTargets(bodyPlan), bodyPlan.week[dowOf(d)], bodyPlan.day_modes?.[d] ?? null, planWeekNo(bodyPlan, d)).workout;
+        const w = planDayOn(bodyPlan, d).workout;
         if (w.kind !== "strength" && w.kind !== "activity") return [];
         const group = w.kind === "strength" ? "strength" : w.activity === "yoga" ? "mobility" : w.activity && ["walking", "running", "cycling", "swimming", "dance"].includes(w.activity) ? "cardio" : "sport";
         return [{ date: d, title: t(w.title), minutes: w.minutes, group }];

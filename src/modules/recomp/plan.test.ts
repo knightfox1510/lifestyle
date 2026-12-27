@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bmrOf, dayWithMode, planTargets, planWeek, stepsForWeek, type Person, type Setup } from "./plan";
+import { bmrOf, dayWithMode, planTargets, planWeek, stepsForWeek, strengthDays, type Person, type Setup } from "./plan";
 
 const man: Person = { sex: "male", age: 34, heightCm: 172, weightKg: 82.1, targetKg: 65, avgSteps: 5800 };
 const setup: Setup = { goal: "lose", pace: 0.5, where: ["gym"], equipment: [], days: 4, minutes: 45, activities: ["walking", "badminton"], limits: [] };
@@ -80,5 +80,22 @@ describe("real-life days", () => {
     const d = dayWithMode(t, monday, "missed_workout");
     expect(d.workout.title).toMatch(/moved to tomorrow/);
     expect(d.steps).toBe(stepsForWeek(t, 1) + 2000);
+  });
+});
+
+describe("which days you train", () => {
+  const base = { goal: "lose", pace: 0.5, where: ["gym"], equipment: [], days: 4, minutes: 45, activities: ["walking"], limits: [] } as Setup;
+  it("uses the days you pick", () => {
+    expect(strengthDays({ ...base, trainDays: [1, 3, 5] })).toEqual([1, 3, 5]);
+    const w = planWeek({ ...base, trainDays: [1, 3, 5] });
+    expect(w.filter((d) => d.kind === "strength").map((d) => d.dow)).toEqual([1, 3, 5]);
+  });
+  it("keeps gym sessions off days the gym is closed", () => {
+    const d = strengthDays({ ...base, closedDays: [0] }); // usual 4-day split starts on Monday
+    expect(d).not.toContain(0);
+    expect(d).toHaveLength(4);
+    expect(strengthDays({ ...base, trainDays: [0, 2, 4], closedDays: [0] })).toEqual([2, 4]);
+    // Training at home as well: a closed gym doesn't matter.
+    expect(strengthDays({ ...base, where: ["gym", "home"], closedDays: [0] })).toContain(0);
   });
 });

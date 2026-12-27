@@ -5,7 +5,7 @@ import { errorMessage, refreshModule, requireWrite } from "@/lib/guards";
 import type { ActionResult } from "@/lib/types";
 import { todayIn, addDays } from "@/lib/dates";
 import { ACTIVITIES, DAY_MODES, planTargets, planWeek, stepsForWeek, type Setup } from "@/modules/recomp/plan";
-import { effectiveTargets, loadPlan, planCheckin, planWeekNo, type CheckinRecord } from "@/lib/recomp";
+import { dowOf, effectiveTargets, loadPlan, planCheckin, planWeekNo, type CheckinRecord } from "@/lib/recomp";
 import { MEAL_BY_ID, SLOTS, type Slot } from "@/modules/recomp/meals";
 
 const EQUIP = ["dumbbell", "kettlebell", "band", "bar", "bench", "mat", "barbell", "cardio"] as const;
@@ -15,6 +15,9 @@ const setupSchema = z.object({
   where: z.array(z.enum(["gym", "home", "outdoors", "classes"])).min(1).max(4),
   equipment: z.array(z.enum(EQUIP)).max(EQUIP.length),
   days: z.number().int().min(2).max(6),
+  trainDays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+  closedDays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+  time: z.enum(["morning", "lunch", "evening", "any"]).optional(),
   minutes: z.number().int().min(20).max(90),
   activities: z.array(z.enum(ACTIVITIES)).max(ACTIVITIES.length),
   limits: z.array(z.enum(["knee", "back", "shoulder", "wrist"])).max(4),
@@ -131,6 +134,56 @@ export async function setDayMode(ownerId: string, date: string, mode: string | n
   refreshModule("/");
   refreshModule("/body");
   return { ok: true };
+}
+
+/**
+ * Move one session: swap what two dates do (in the next two weeks). A gym session never lands on a day the gym is
+ * closed. Moving a session back to its own day undoes the move.
+ */
+export async function moveSession(ownerId: string, from: string, to: string): Promise<ActionResult> {
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!iso.test(from) || !iso.test(to) || from === to) return { error: "Pick another day." };
+  try {
+    const session = await requireWrite("body_recomp", ownerId);
+    const plan = await loadPlan(session, ownerId);
+    if (!plan) return { error: "No plan yet." };
+    const today = todayIn(session.profile.timezone);
+    if (from < today || to < today || from > addDays(today, 13) || to > addDays(today, 13)) return { error: "Only the next two weeks can be moved." };
+    const moves = Object.fromEntries(Object.entries(plan.day_moves ?? {}).filter(([d]) => d >= today));
+    const src = (d: string) => moves[d] ?? dowOf(d);
+    const a = src(from), b = src(to);
+    const gymOnly = plan.setup.where.includes("gym") && !plan.setup.where.includes("home");
+    const closed = new Set(gymOnly ? plan.setup.closedDays ?? [] : []);
+    const isGym = (dow: number) => plan.week[dow]?.kind === "strength";
+    if ((isGym(a) && closed.has(dowOf(to))) || (isGym(b) && closed.has(dowOf(from)))) return { error: "The gym is closed that day." };
+    const set = (d: string, dow: number) => { if (dow === dowOf(d)) delete moves[d]; else moves[d] = dow; };
+    set(to, a);
+    set(from, b);
+    const { error } = await session.supabase.from("body_plans").update({ day_moves: moves }).eq("owner_id", ownerId);
+    if (error) return { error: "Couldn't move it." };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refreshModule("/body");
+  refreshModule("/");
+  refreshModule("/my-body");
+  refreshModule("/fitness");
+  return { ok: true, message: "Moved." };
+}
+
+/** Delete the plan for good (its week, meals, check-ins and moves). Food targets stay as they are. */
+export async function deletePlan(ownerId: string): Promise<ActionResult> {
+  try {
+    const session = await requireWrite("body_recomp", ownerId);
+    const { error } = await session.supabase.from("body_plans").delete().eq("owner_id", ownerId);
+    if (error) return { error: "Couldn't delete the plan." };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refreshModule("/body");
+  refreshModule("/");
+  refreshModule("/my-body");
+  return { ok: true, message: "Plan deleted." };
 }
 
 /** Stop following the plan (targets stay as they are). */

@@ -18,6 +18,8 @@ export type BodyPlan = {
   overrides: Partial<Pick<Targets, "kcal" | "protein" | "steps">>;
   week: PlanDay[];
   day_modes: Record<string, DayMode>;
+  /** Sessions moved for a date: the weekday (Monday = 0) whose session that date does. */
+  day_moves?: Record<string, number>;
   meal_picks?: Record<string, Partial<Record<Slot, string>>>;
   checkins?: CheckinRecord[];
   started_on: string;
@@ -66,8 +68,13 @@ export const planWeekNo = (p: BodyPlan, today: string) => Math.max(1, Math.floor
 /** Today's step target on the plan: the week's ramp, the person's own tweak, or the day's mode (unwell: none). */
 export function planStepsToday(p: BodyPlan, today: string): number {
   const mode = p.day_modes?.[today] ?? null;
-  const day = dayWithMode(effectiveTargets(p), p.week[dowOf(today)], mode, planWeekNo(p, today));
+  const day = planDayOn(p, today, mode);
   return mode ? day.steps : p.overrides.steps ?? day.steps;
+}
+
+/** The plan's day on a date: that weekday's session (or the one moved there), after any "today is different". */
+export function planDayOn(p: BodyPlan, date: string, mode: DayMode | null = p.day_modes?.[date] ?? null) {
+  return dayWithMode(effectiveTargets(p), p.week[p.day_moves?.[date] ?? dowOf(date)], mode, planWeekNo(p, date));
 }
 
 /** Monday = 0. */
@@ -106,7 +113,7 @@ export async function planToday(session: AppSession, ownerId: string) {
 export function planMealsOn(plan: BodyPlan, date: string, bySlot: Partial<Record<Slot, { kcal: number; protein: number }>> | null = null) {
   const mode = plan.day_modes?.[date] ?? null;
   if (mode === "unwell") return null;
-  const day = dayWithMode(effectiveTargets(plan), plan.week[dowOf(date)], mode, planWeekNo(plan, date));
+  const day = planDayOn(plan, date, mode);
   return planMeals(plan, date, { kcal: day.kcal, protein: day.protein, training: day.workout.kind === "strength", eatingOut: mode === "eating_out" || mode === "party" }, bySlot);
 }
 

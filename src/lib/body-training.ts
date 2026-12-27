@@ -2,8 +2,8 @@ import "server-only";
 
 import type { AppSession } from "@/lib/session";
 import { addDays } from "@/lib/dates";
-import { dowOf, effectiveTargets, planWeekNo, type BodyPlan } from "@/lib/recomp";
-import { availableEquipment, dayWithMode, type PlanDay } from "@/modules/recomp/plan";
+import { dowOf, type BodyPlan, planDayOn } from "@/lib/recomp";
+import { availableEquipment, type PlanDay } from "@/modules/recomp/plan";
 import { exerciseInfo, isMuscle, setsByMuscle, type Muscle, type StrengthSet } from "@/modules/body/muscles";
 import { nextWeight, plannedSets, sessionMuscles, weekGaps } from "@/modules/body/training";
 import type { SessionMove } from "@/components/body/training-cards";
@@ -33,7 +33,7 @@ export async function loadTraining(session: AppSession, today: string, plan: Bod
   // This week: sets done since Monday, and what the plan's remaining days add.
   const done = setsByMuscle(sets, monday);
   const rest: PlanDay[] = plan
-    ? Array.from({ length: 6 - dowOf(today) }, (_, i) => addDays(today, i + 1)).map((d) => dayWithMode(effectiveTargets(plan), plan.week[dowOf(d)], plan.day_modes?.[d] ?? null, planWeekNo(plan, d)).workout)
+    ? Array.from({ length: 6 - dowOf(today) }, (_, i) => addDays(today, i + 1)).map((d) => planDayOn(plan, d).workout)
     : [];
   const coming = plannedSets(rest);
   const rows = SHOWN.map((m) => ({ muscle: m, done: done[m], planned: coming[m] })).filter((r) => r.done + r.planned > 0 || plan);

@@ -5,8 +5,8 @@ import type { Chore, ChoreLog, FitnessClass, FocusSession, Goal, GoalMilestone, 
 import { weekTally } from "@/modules/chores/logic";
 import { minutesOn } from "@/modules/goals/plan";
 import { proteinTarget, readiness, readinessReasons, reasonShort, weeklyRate } from "@/modules/body/recomp";
-import { dowOf, effectiveTargets, planStepsToday, planWeekNo, type BodyPlan } from "@/lib/recomp";
-import { dayWithMode } from "@/modules/recomp/plan";
+import { planStepsToday, type BodyPlan, planDayOn } from "@/lib/recomp";
+
 import { buildBody, buildChores, buildCooking, buildFitness, buildFood, buildGoals, buildJars, buildPlan, buildReading, buildUpcoming, type ExtraSection, type Extras } from "@/modules/widget/extras";
 import type { WidgetCtx } from "./auth";
 
@@ -57,7 +57,7 @@ export async function loadExtras(ctx: WidgetCtx, want: Set<ExtraSection>, today:
     const kg = ws[0]?.kg ?? null;
     const weekAgo = ws[0] ? ws.find((w) => w.day <= addDays(ws[0].day, -6)) : undefined;
     const target = (bodyGoal.data as { target_weight_kg: number | null } | null)?.target_weight_kg;
-    const w = bodyPlan ? dayWithMode(effectiveTargets(bodyPlan), bodyPlan.week[dowOf(today)], bodyPlan.day_modes?.[today] ?? null, planWeekNo(bodyPlan, today)).workout : null;
+    const w = bodyPlan ? planDayOn(bodyPlan, today).workout : null;
     out.weight = {
       kg, target: target == null ? null : Number(target),
       change7: kg !== null && weekAgo ? Math.round((kg - weekAgo.kg) * 10) / 10 : null,

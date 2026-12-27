@@ -6,7 +6,7 @@ import { Button, Input, cx } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
 import { useToast } from "@/components/toaster";
 import { DAY_MODES, MODE_LABEL, type DayMode } from "@/modules/recomp/plan";
-import { applyCheckin, dismissCheckin, endPlan, setDayMode, tweakPlan, undoCheckin } from "./actions";
+import { applyCheckin, deletePlan, dismissCheckin, endPlan, moveSession, setDayMode, tweakPlan, undoCheckin } from "./actions";
 
 
 /** "Today is different": one tap changes today's targets and workout; tap again to undo. */
@@ -69,13 +69,16 @@ export function StopPlan({ ownerId }: { ownerId: string }) {
   const { toast } = useToast();
   const [sure, setSure] = useState(false);
   const [pending, start] = useTransition();
-  if (!sure) return <Button size="sm" variant="ghost" onClick={() => setSure(true)}>{t("Stop this plan")}</Button>;
+  if (!sure) return <Button size="sm" variant="ghost" onClick={() => setSure(true)}>{t("Stop or delete")}</Button>;
   return (
-    <span className="flex flex-wrap items-center gap-2 text-sm">
-      {t("Stop following it? Your food targets stay as they are.")}
-      <Button size="sm" variant="danger" disabled={pending} onClick={() => start(async () => { const r = await endPlan(ownerId); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : undefined); router.refresh(); })}>{t("Stop")}</Button>
-      <Button size="sm" variant="ghost" onClick={() => setSure(false)}>{t("Cancel")}</Button>
-    </span>
+    <div className="w-full space-y-2 rounded-2xl bg-surface-2/60 p-3 text-sm">
+      <p>{t("Stop keeps the plan (you can start it again with Change plan). Delete removes it for good: its week, meals, check-ins and moves. Your food targets stay as they are either way.")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" disabled={pending} onClick={() => start(async () => { const r = await endPlan(ownerId); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : undefined); router.refresh(); })}>{t("Stop")}</Button>
+        <Button size="sm" variant="danger" disabled={pending} onClick={() => start(async () => { const r = await deletePlan(ownerId); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : undefined); router.refresh(); })}>{t("Delete for good")}</Button>
+        <Button size="sm" variant="ghost" onClick={() => setSure(false)}>{t("Cancel")}</Button>
+      </div>
+    </div>
   );
 }
 
@@ -88,6 +91,32 @@ export function TakeItEasy({ ownerId, date }: { ownerId: string; date: string })
     <Button size="sm" variant="secondary" disabled={pending} onClick={() => start(async () => { await setDayMode(ownerId, date, "easy"); router.refresh(); })}>
       {t("Take it easy today")}
     </Button>
+  );
+}
+
+/** Move a day's session: swap it with another day this week (never a gym session onto a day the gym is closed). */
+export function MoveSession({ ownerId, date, label, options }: { ownerId: string; date: string; label: string; options: { date: string; label: string; closed: boolean }[] }) {
+  const t = useT();
+  const router = useRouter();
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  if (!open) return <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>{t("Move or swap")}</Button>;
+  return (
+    <div className="space-y-1.5">
+      <p className="text-[12px] text-fg-muted">{t("Swap {what} with:", { what: label })}</p>
+      <ul className="space-y-1">
+        {options.map((o) => (
+          <li key={o.date}>
+            <button type="button" disabled={pending || o.closed} onClick={() => start(async () => { const r = await moveSession(ownerId, date, o.date); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : undefined); if (!r.error) { setOpen(false); router.refresh(); } })} className="flex w-full items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-left text-[13px] disabled:opacity-50">
+              <span className="truncate">{o.label}</span>
+              {o.closed ? <span className="shrink-0 text-[12px] text-fg-muted">{t("gym closed")}</span> : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{t("Cancel")}</Button>
+    </div>
   );
 }
 

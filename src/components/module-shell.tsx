@@ -19,6 +19,7 @@ export async function ModuleShell({
   moduleKey,
   subtitle,
   tabs,
+  tabsHideOn,
   area,
   hero,
   children,
@@ -26,6 +27,8 @@ export async function ModuleShell({
   moduleKey: string;
   subtitle?: string;
   tabs?: { href: string; label: string }[];
+  /** Pages under this feature where the tab row is hidden (they belong to another part of the area). */
+  tabsHideOn?: string[];
   /** Related features to show as a shortcut row above the title. */
   area?: AreaKey;
   /** A mockup-style screen top (sky, hills, big title) shown instead of the plain title on your own screens. */
@@ -41,7 +44,7 @@ export async function ModuleShell({
 
   // A hero shows only on a feature's main screen; its other screens fall back to the plain title.
   if (isValidElement(hero)) hero = cloneElement(hero as ReactElement<{ fallback?: ReactNode }>, { fallback: <PageHeader title={name} subtitle={subtitle} /> });
-  const header = <>{tabs ? <SubNav items={tabs.map((x) => ({ ...x, label: t(x.label) }))} /> : null}</>;
+  const header = <>{tabs ? <SubNav items={tabs.map((x) => ({ ...x, label: t(x.label) }))} hideOn={tabsHideOn} /> : null}</>;
   const areaItems = area ? AREAS[area].filter((i) => !i.module || session.isShown(i.module)).map((i) => ({ href: i.href, label: t(i.label) })) : [];
   const areaNav = areaItems.length > 1 ? <AreaNav items={areaItems} /> : null;
 

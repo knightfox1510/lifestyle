@@ -3,8 +3,8 @@ import "server-only";
 import type { AppSession } from "@/lib/session";
 import { addDays, lastNDays, localDate, localTime, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import { normalBand, readiness, readinessReasons, type ReadinessReason } from "@/modules/body/recomp";
-import { dowOf, effectiveTargets, loadPlan, planMealsOn, planStepsToday, planWeekNo, type BodyPlan } from "@/lib/recomp";
-import { dayWithMode, type PlanDay } from "@/modules/recomp/plan";
+import { loadPlan, planMealsOn, planStepsToday, type BodyPlan, planDayOn } from "@/lib/recomp";
+import { type PlanDay } from "@/modules/recomp/plan";
 import { waterSettings } from "@/lib/today";
 import { nextUp, type NextUp } from "@/modules/body/next-up";
 
@@ -68,7 +68,7 @@ export async function loadBodyScreen(session: AppSession) {
 
   // The plan's day (after any mode), or your own targets.
   const mode = plan?.day_modes?.[today] ?? null;
-  const day: { kcal: number; protein: number; workout: PlanDay } | null = plan ? dayWithMode(effectiveTargets(plan), plan.week[dowOf(today)], mode, planWeekNo(plan, today)) : null;
+  const day: { kcal: number; protein: number; workout: PlanDay } | null = plan ? planDayOn(plan, today, mode) : null;
   const target = { kcal: day?.kcal ?? g?.calories ?? null, protein: day?.protein ?? g?.protein_g ?? null, carbs: g?.carbs_g ?? null, fat: g?.fat_g ?? null, fiber: g?.fiber_g ?? null, steps: plan ? planStepsToday(plan, today) : session.profile.steps_target ?? null, waterMl: waterTarget.target };
   const waterMl = ((water.data ?? []) as { volume_ml: number }[]).reduce((a, w) => a + Number(w.volume_ml ?? 0), 0);
 
