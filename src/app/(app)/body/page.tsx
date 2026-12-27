@@ -15,7 +15,7 @@ import { loadPlan } from "@/lib/recomp";
 import { Block, StatChips } from "@/components/blocks";
 import { Climb } from "@/components/body/climb";
 import { BodyMap } from "@/components/body/body-map";
-import { composition, goalPace, proteinTarget, readiness, recompVerdict, weeklyRate } from "@/modules/body/recomp";
+import { composition, goalPace, proteinTarget, recompVerdict, weeklyRate } from "@/modules/body/recomp";
 import { setsByMuscle, type StrengthSet } from "@/modules/body/muscles";
 import { ActionForm } from "@/components/action-form";
 import { loadMovers } from "@/lib/movers";
@@ -53,14 +53,12 @@ export default async function BodyPage() {
 
   const medicalOn = session.isModuleEnabled("medical_records") && session.accessTo("medical_records", ownerId) !== "none";
   const fitnessOn = session.isModuleEnabled("fitness") && session.accessTo("fitness", ownerId) !== "none";
-  const wearOn = session.isModuleEnabled("wearables") && session.accessTo("wearables", ownerId) !== "none";
   const t = await getT(session);
   // What moves your weight: 16 weeks compared, loaded alongside everything else.
   const moversP = loadMovers(session, ownerId, today).catch(() => null);
-  const [{ data: liftRows }, { data: wearRows }] = await Promise.all([
-    fitnessOn ? session.supabase.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps").eq("owner_id", ownerId).gte("performed_on", addDays(today, -27)).limit(2000) : Promise.resolve({ data: [] }),
-    wearOn ? session.supabase.from("wearable_daily").select("day, hrv_ms, resting_hr, sleep_minutes").eq("owner_id", ownerId).gte("day", addDays(today, -70)).order("day") : Promise.resolve({ data: [] }),
-  ]);
+  // The body plan, if any: its height, sex and age fill in what the medical profile doesn't have.
+  const planP = loadPlan(session, ownerId);
+  const { data: liftRows } = fitnessOn ? await session.supabase.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps").eq("owner_id", ownerId).gte("performed_on", addDays(today, -27)).limit(2000) : { data: [] };
   const [{ data: m }, { data: g }, food, ng, mp] = await Promise.all([
     session.supabase.from("body_metrics").select("*").eq("owner_id", ownerId).gte("measured_at", from).order("measured_at"),
     session.supabase.from("body_goals").select("*").eq("owner_id", ownerId).maybeSingle(),
@@ -105,10 +103,14 @@ export default async function BodyPage() {
   const delta = (a: number | null) => (latest !== null && a !== null ? Math.round((latest - a) * 10) / 10 : null);
   const fmtDelta = (d: number | null) => (d === null ? "–" : `${d > 0 ? "+" : ""}${d} kg`);
 
-  // Body numbers from height (medical profile), latest weight and waist.
-  const height = profile?.height_cm != null ? Number(profile.height_cm) : null;
-  const age = profile?.date_of_birth ? ageOn(profile.date_of_birth, today) : null;
-  const sex = profile?.sex ?? null;
+  // Body numbers from height (medical profile, else the body plan's setup), latest weight and waist.
+  const plan = await planP;
+  const pp = plan?.person;
+  const height = profile?.height_cm != null ? Number(profile.height_cm) : pp?.heightCm ?? null;
+  const planAge = pp?.age != null && plan ? pp.age + Math.floor((Date.parse(today) - Date.parse(plan.updated_at.slice(0, 10))) / (365.25 * 864e5)) : null;
+  const age = profile?.date_of_birth ? ageOn(profile.date_of_birth, today) : planAge;
+  const sex = profile?.sex ?? pp?.sex ?? null;
+  const fromPlan = Boolean(pp && (profile?.height_cm == null || !profile?.sex || !profile?.date_of_birth) && (pp.heightCm || pp.sex || pp.age));
   const waist = [...metrics].reverse().find((x) => x.waist_cm != null)?.waist_cm ?? null;
   const bmiNow = latest !== null && height ? bmi(latest, height) : null;
   const band = bmiNow !== null ? bmiBand(bmiNow) : null;
@@ -131,7 +133,6 @@ export default async function BodyPage() {
   // Your own protein goal (Food → Goals) wins; otherwise 1.6 g per kg, the same rule Food uses.
   const pTarget = (ng.data as { protein_g: number | null } | null)?.protein_g ?? (latest !== null ? proteinTarget(latest) : null);
   const proteinDays = pTarget && foodVisible ? lastNDays(today, 7).filter((d) => totals(entries.filter((e) => localDate(e.eaten_at, tz) === d)).protein_g >= pTarget).length : null;
-  const ready = readiness((wearRows ?? []) as { day: string; hrv_ms: number | null; resting_hr: number | null; sleep_minutes: number | null }[], today);
   const lifts = ((liftRows ?? []) as StrengthSet[]);
   const VERDICT = {
     on_track: { tone: "green" as const, title: t("Recomp is on track"), body: t("Fat is coming off at a pace that keeps muscle.") },
@@ -158,7 +159,6 @@ export default async function BodyPage() {
   const mv = await moversP;
   const FACTOR_ICON = { sleep: "😴", steps: "👟", protein: "🥚", lifting: "🏋️", calories: "🍽️" } as const;
   const kgw = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(2)} kg`;
-  const plan = await loadPlan(session, ownerId);
   return (
     <div className="space-y-4">
       {/* The plan: an invitation until there is one, then a short line to it. */}
@@ -170,23 +170,25 @@ export default async function BodyPage() {
           </span>
           <span aria-hidden>→</span>
         </Link>
-      ) : plan ? (
-        <Link href="/body/plan" className="pressable flex items-center justify-between gap-3 rounded-2xl bg-accent-soft px-4 py-3 text-[14px]">
-          <span><strong>{t("Your plan")}</strong> · {plan.targets.kcal.toLocaleString()} kcal · {plan.targets.protein} g {t("protein")}</span>
-          <span aria-hidden>→</span>
-        </Link>
       ) : null}
       <Block tone={VERDICT.tone}>
         <p className="text-[12px] font-semibold uppercase tracking-[0.06em] opacity-80">{t("Fat loss and recomposition")}</p>
         <p className="font-display mt-1 text-[28px] leading-[1.02]">{VERDICT.title}<span className="text-orange">.</span></p>
         <p className="mt-1.5 max-w-prose text-[13px] opacity-90">{VERDICT.body}</p>
+        {plan ? (
+          <Link href="/body/plan" className="pressable mt-2.5 flex items-center justify-between gap-3 rounded-xl bg-bg/40 px-3 py-2 text-[13px]">
+            <span><strong>{t("Your plan")}</strong> · {(plan.overrides.kcal ?? plan.targets.kcal).toLocaleString()} kcal · {plan.overrides.protein ?? plan.targets.protein} g {t("protein")}</span>
+            <span aria-hidden>→</span>
+          </Link>
+        ) : null}
       </Block>
+      {/* One row: where you are, how it's moving, and the habit that protects muscle. */}
       <StatChips
         items={[
-          { tone: "blue", value: wRate !== null ? signed(wRate) : "–", label: t("kg a week") },
-          { tone: "green", value: comp ? `${comp.leanKg}` : "–", label: t("lean kg") },
+          { tone: "blue", value: latest !== null ? `${latest}` : "–", label: t("kg now") },
+          { tone: "green", value: fmtDelta(delta(weekAgo)).replace(" kg", ""), label: t("7 days") },
+          { tone: "lilac", value: wRate !== null ? signed(wRate) : "–", label: t("kg a week") },
           { tone: "yellow", value: proteinDays !== null ? `${proteinDays}/7` : "–", label: t("protein") },
-          ...(ready ? [{ tone: "lilac" as const, value: String(ready.score), label: t("readiness") }] : []),
         ]}
       />
 
@@ -204,6 +206,7 @@ export default async function BodyPage() {
             {pace.kgToGo !== 0 ? <li>{pace.kgToGo > 0 ? t("{n} kg to lose", { n: pace.kgToGo }) : t("{n} kg to gain", { n: -pace.kgToGo })}{pace.fatToGo !== null && pace.fatToGo > 0 ? ` · ${t("{n} body-fat points to go", { n: pace.fatToGo })}` : ""}</li> : null}
             {pace.needKgPerWeek !== null && pace.status !== "reached" ? <li>{t("Needs {need} kg a week; you're at {now}.", { need: signed(pace.needKgPerWeek), now: wRate !== null ? signed(wRate) : "–" })}</li> : null}
             {pace.eta ? <li>{t("At this pace you'd get there around {date}.", { date: longDate(pace.eta) })}</li> : null}
+            {comp ? <li>{t("Lean mass {kg} kg · fat {fat} kg", { kg: comp.leanKg, fat: comp.fatKg })} · {t("30 days {d}", { d: fmtDelta(delta(monthAgo)) })}</li> : <li>{t("30 days {d}", { d: fmtDelta(delta(monthAgo)) })}</li>}
           </ul>
           {progress !== null && start !== null && latest !== null && target !== null ? (
             <>
@@ -216,13 +219,6 @@ export default async function BodyPage() {
         <a href="#goal" className="pressable block rounded-[22px] border-[1.5px] border-dashed border-border px-4 py-3 text-[14px] font-medium">{t("Set a target weight, body fat and date to see if you're on pace →")}</a>
       ) : null}
 
-      {latest !== null ? (
-        <p className="flex flex-wrap gap-x-3 px-1 text-[13px] text-fg-muted">
-          <span>{t("Now")} <b className="font-display text-[17px] text-fg tabular-nums">{latest} kg</b></span>
-          <span>{t("7 days")} <b className="tabular-nums text-fg">{fmtDelta(delta(weekAgo))}</b></span>
-          <span>{t("30 days")} <b className="tabular-nums text-fg">{fmtDelta(delta(monthAgo))}</b></span>
-        </p>
-      ) : null}
       {canWrite ? <div id="log" className="scroll-mt-24"><WeightForm ownerId={ownerId} last={latest} /></div> : null}
 
       {mv ? (
@@ -296,6 +292,7 @@ export default async function BodyPage() {
             </div>
           </div>
         )}
+        {fromPlan && height ? <p className="text-xs text-fg-muted">{t("Height, sex and age come from your body plan's setup.")}</p> : null}
         {protein ? <p className="text-xs text-fg-muted">Protein: at least {protein.rda} g a day (0.8 g/kg); {protein.active[0]}–{protein.active[1]} g when losing fat or strength training.</p> : null}
         <p className="text-xs text-fg-muted">BMI uses the cut-offs for Indian adults (overweight from 23). It doesn&apos;t see muscle, so waist ÷ height is often the better guide. Not a diagnosis.</p>
       </Card>

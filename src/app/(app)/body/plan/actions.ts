@@ -57,6 +57,16 @@ export async function savePlan(ownerId: string, raw: { setup: unknown; person: u
       { onConflict: "owner_id" },
     );
     if (error) return { error: "Couldn't save the plan." };
+    // Height and sex typed here fill the medical profile where it's empty, so Body (BMI, healthy range) doesn't ask again.
+    // Age can't become a date of birth, so that stays with the plan.
+    if ((p.data.heightCm || p.data.sex) && session.isModuleEnabled("medical_records") && session.accessTo("medical_records", ownerId) === "write") {
+      const { data: mp } = await session.supabase.from("medical_profiles").select("height_cm, sex").eq("owner_id", ownerId).maybeSingle();
+      const fill = { ...(p.data.heightCm && mp?.height_cm == null ? { height_cm: p.data.heightCm } : {}), ...(p.data.sex && !mp?.sex ? { sex: p.data.sex } : {}) };
+      if (Object.keys(fill).length) {
+        if (mp) await session.supabase.from("medical_profiles").update(fill).eq("owner_id", ownerId);
+        else if (ownerId === session.userId) await session.supabase.from("medical_profiles").insert({ ...fill, owner_id: ownerId });
+      }
+    }
     if (p.data.targetKg) await session.supabase.from("body_goals").upsert({ owner_id: ownerId, household_id: session.household.id, target_weight_kg: p.data.targetKg }, { onConflict: "owner_id" });
     if (raw.applyFood && session.isModuleEnabled("food_diary") && session.accessTo("food_diary", ownerId) === "write") {
       await session.supabase.from("nutrition_goals").upsert(
