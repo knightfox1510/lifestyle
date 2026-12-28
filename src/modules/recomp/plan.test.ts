@@ -73,6 +73,9 @@ describe("real-life days", () => {
     expect(easy.workout.kind).toBe("walk");
     expect(easy.kcal).toBe(t.kcal);
     const travel = dayWithMode(t, monday, "travel").workout;
+    // The hotel session keeps your limits and what hurts.
+    const careful = dayWithMode(t, monday, "travel", 1, { hurts: travel.exercises!.map((x) => x.id) }).workout;
+    expect(careful.exercises!.some((x) => travel.exercises!.some((y) => y.id === x.id))).toBe(false);
     expect([travel.minutes, travel.exercises!.every((e) => !/Barbell|Machine|Dumbbell/.test(e.name))]).toEqual([20, true]);
     expect(dayWithMode(t, monday, "short_on_time").workout.exercises).toHaveLength(3);
   });

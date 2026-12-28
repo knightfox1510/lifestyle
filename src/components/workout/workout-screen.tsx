@@ -10,12 +10,12 @@ import { Exercise3DPlayer } from "@/components/fitness/exercise-3d";
 import { THREE_D } from "@/modules/fitness/three-d";
 import { EXERCISE_BY_ID, EQUIPMENT_LABEL, FAMILY_BY_ID, LIBRARY, alternativesFor, type Equipment, type Exercise } from "@/modules/fitness/library";
 import { MUSCLE_LABEL, weeklyBand, type Muscle } from "@/modules/body/muscles";
-import { lighter, platesPerSide, stalled, stepFor, suggest, usesPlates, usesWeight, warmups, type LiftSet, type Suggestion } from "@/modules/fitness/workout";
-import { finishWorkout, markHurts, saveExercise, saveWorkoutPrefs } from "@/app/(app)/body/workout/actions";
+import { dequeue, enqueue, isHold, lighter, platesPerSide, stalled, stepFor, suggest, usesPlates, usesWeight, warmups, type LiftSet, type Suggestion, type Waiting, type QuickKind } from "@/modules/fitness/workout";
+import { todayIn } from "@/lib/dates";
+import { finishWorkout, markHurts, quickDone, saveExercise, saveWorkoutPrefs } from "@/app/(app)/body/workout/actions";
 import type { Spec, WorkoutData } from "@/lib/workout";
 
 const QUEUE = "hearth:lift-queue";
-type Pending = Parameters<typeof saveExercise>[0];
 const LOWER: Muscle[] = ["quads", "hamstrings", "glutes", "calves"];
 
 const read = <T,>(key: string, fallback: T): T => {
@@ -41,6 +41,17 @@ const startedAt = (key: string) => read<{ started?: number }>(key, {}).started ?
 const startClock = (key: string) => { if (!startedAt(key)) write(key, { ...read<object>(key, {}), started: Date.now() }); };
 const minutesSince = (from: number | null) => (from ? Math.round((Date.now() - from) / 60_000) : 0);
 
+/** What the server has, with anything still waiting on this phone laid over it. */
+function withWaiting(saved: Record<string, LiftSet[]>, ownerId: string, date: string) {
+  const out = { ...saved };
+  for (const q of read<Waiting[]>(QUEUE, [])) {
+    const name = EXERCISE_BY_ID.get(q.exerciseId)?.name;
+    if (!name || q.ownerId !== ownerId || q.date !== date) continue;
+    if (q.sets.length) out[name] = q.sets; else delete out[name];
+  }
+  return out;
+}
+
 type Item = { key: string; spec: Spec; e: Exercise | null; tip: Suggestion; start: LiftSet[] };
 
 export function WorkoutScreen({ data }: { data: WorkoutData }) {
@@ -59,11 +70,18 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
   const [edit, setEdit] = useState<{ key: string; set: number } | null>(null);
   const [values, setValues] = useState<Record<string, LiftSet[]>>({});
   const [done, setDone] = useState<Record<string, LiftSet[]>>(data.done);
+  // Fresh numbers from the server (a save, or a change made elsewhere) replace what's on screen.
+  const [shown, setShown] = useState(data.done);
+  if (shown !== data.done) {
+    setShown(data.done);
+    setDone(withWaiting(data.done, data.ownerId, data.date));
+  }
   const [swaps, setSwaps] = useState<Record<string, string>>({});
   const [skipped, setSkipped] = useState<string[]>([]);
   const [extra, setExtra] = useState<string[]>([]);
   const [swapping, setSwapping] = useState<string | null>(null);
   const [adding, setAdding] = useState("");
+  const [cardio, setCardio] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [feel, setFeel] = useState<"easy" | "right" | "hard" | null>(null);
   const [minutes, setMinutes] = useState<number | null>(null);
@@ -73,22 +91,33 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
 
   // What was swapped, skipped or added today is kept on this phone, so leaving half-way loses nothing.
   useEffect(() => {
-    const s = read<{ swaps?: Record<string, string>; skipped?: string[]; extra?: string[]; values?: Record<string, LiftSet[]> }>(stateKey, {});
+    const s = read<{ swaps?: Record<string, string>; skipped?: string[]; extra?: string[]; values?: Record<string, LiftSet[]>; short?: boolean; light?: boolean; away?: boolean }>(stateKey, {});
     // eslint-disable-next-line react-hooks/set-state-in-effect -- restored once from the phone
     setSwaps(s.swaps ?? {}); setSkipped(s.skipped ?? []); setExtra(s.extra ?? []); setValues(s.values ?? {});
+    setShort(Boolean(s.short)); setLight(Boolean(s.light)); setAway(Boolean(s.away));
   }, [stateKey]);
-  const persist = (patch: object) => write(stateKey, { ...read<object>(stateKey, {}), swaps, skipped, extra, values, ...patch });
+  const persist = (patch: object) => write(stateKey, { ...read<object>(stateKey, {}), swaps, skipped, extra, values, short, light, away, ...patch });
+  // Left open overnight: move on to the new day rather than logging onto yesterday.
+  useEffect(() => {
+    const check = () => { if (document.visibilityState === "visible" && date === today && navigator.onLine && todayIn(data.tz) !== today) router.refresh(); };
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, [date, today, data.tz, router]);
 
   const flush = useCallback(async () => {
-    const queue = read<Pending[]>(QUEUE, []);
-    const left: Pending[] = [];
+    const queue = read<Waiting[]>(QUEUE, []);
+    let sent = 0;
     for (const item of queue) {
-      try { const r = await saveExercise(item); if (r.error) toast(r.error, { tone: "error" }); } catch { left.push(item); }
+      try {
+        const r = await saveExercise({ ...item, seen: item.seen ?? [[]] });
+        if (r.error) toast(t(r.error), { tone: "error" });
+        write(QUEUE, dequeue(read<Waiting[]>(QUEUE, []), item));
+        sent += 1;
+      } catch { /* still no signal */ }
     }
-    write(QUEUE, left);
-    setWaiting(left.length);
-    if (queue.length && !left.length) router.refresh();
-  }, [router, toast]);
+    setWaiting(read<Waiting[]>(QUEUE, []).length);
+    if (sent) router.refresh();
+  }, [router, toast, t]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sends anything saved while offline
     void flush();
@@ -99,7 +128,10 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
   const build = useCallback((spec: Spec, key: string): Item => {
     const e = EXERCISE_BY_ID.get(spec.id) ?? null;
     const history = data.history[spec.name] ?? [];
-    const tip = suggest({ history, reps: spec.reps, sets: spec.sets, equipment: e?.equipment ?? "bodyweight", gym, lower: e ? LOWER.includes(e.muscle) : false });
+    // Holds count seconds, so a rep range like 8–12 would be far too short.
+    const reps = isHold(spec.name) && !/s/.test(spec.reps) && parseInt(spec.reps, 10) < 20 ? "30–45" : spec.reps;
+    spec = { ...spec, reps };
+    const tip = suggest({ history, reps, sets: spec.sets, equipment: e?.equipment ?? "bodyweight", gym, lower: e ? LOWER.includes(e.muscle) : false });
     const weight = light && e ? lighter(tip.weight, e.equipment, gym) : tip.weight;
     return { key, spec, e, tip, start: tip.reps.map((reps) => ({ weight, reps })) };
   }, [data.history, gym, light]);
@@ -115,39 +147,55 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
     return [...list, ...added].filter((s) => !skipped.includes(s.id)).map((s) => build(s, s.id));
   }, [away, short, swaps, extra, skipped, data.plan, data.away, data.done, build]);
 
-  const setsOf = (i: Item) => done[i.spec.name] ?? values[i.key] ?? i.start;
+  // Edits made while going lighter are kept apart, so turning it off brings your own numbers back.
+  const slot = (i: Item) => (light ? `light:${i.key}` : i.key);
+  const lightened = (i: Item, sets?: LiftSet[]) => (light && sets && i.e ? sets.map((s) => ({ ...s, weight: lighter(s.weight, i.e!.equipment, gym) })) : undefined);
+  const setsOf = (i: Item) => done[i.spec.name] ?? values[slot(i)] ?? lightened(i, values[i.key]) ?? i.start;
+  const keep = (i: Item, sets: LiftSet[]) => setValues((v) => { const all = { ...v, [slot(i)]: sets }; persist({ values: all }); return all; });
   const left = items.filter((i) => !done[i.spec.name]);
 
-  const save = async (i: Item, sets: LiftSet[]) => {
-    const input: Pending = { ownerId, date, exerciseId: i.spec.id, sets };
+  /** Kept on the phone and shown at once, before anything is sent: a slow or lost signal can't lose it. */
+  const stage = (i: Item, sets: LiftSet[]) => {
     const before = done[i.spec.name];
+    const input: Waiting = { ownerId, date, exerciseId: i.spec.id, sets, seen: [before ?? []] };
+    const queue = enqueue(read<Waiting[]>(QUEUE, []), input);
+    write(QUEUE, queue);
     setDone((d) => { const next = { ...d }; if (sets.length) next[i.spec.name] = sets; else delete next[i.spec.name]; return next; });
+    return { name: i.spec.name, before, item: queue.at(-1)! };
+  };
+  const send = async ({ name, before, item }: ReturnType<typeof stage>) => {
     try {
-      const r = await saveExercise(input);
+      const r = await saveExercise(item);
+      // Only drop it if nothing newer for this lift has been queued meanwhile.
+      write(QUEUE, dequeue(read<Waiting[]>(QUEUE, []), item));
+      // Only count down what was already showing as waiting; saves still on their way aren't "waiting".
+      setWaiting((n) => (n ? read<Waiting[]>(QUEUE, []).length : 0));
       if (r.error) {
-        toast(r.error, { tone: "error" });
-        setDone((d) => { const next = { ...d }; if (before) next[i.spec.name] = before; else delete next[i.spec.name]; return next; });
+        toast(t(r.error), { tone: "error" });
+        setDone((d) => { const next = { ...d }; if (before) next[name] = before; else delete next[name]; return next; });
+        router.refresh();
       }
     } catch {
-      // No signal: kept on the phone and sent when it's back (saving again replaces, so it can't double).
-      const queue = read<Pending[]>(QUEUE, []).filter((q) => !(q.exerciseId === input.exerciseId && q.date === date && q.ownerId === ownerId));
-      write(QUEUE, [...queue, input]);
-      setWaiting(queue.length + 1);
+      // No signal: it stays on the phone and is sent when it's back.
+      setWaiting(read<Waiting[]>(QUEUE, []).length);
     }
   };
+  // Staged outside the transition, so the screen changes at once even while an earlier save is still on its way.
+  const save = (i: Item, sets: LiftSet[]) => { const staged = stage(i, sets); run(() => send(staged)); };
   const markDone = (i: Item) => {
     startClock(stateKey);
     setEdit(null);
-    run(() => save(i, setsOf(i)));
+    save(i, setsOf(i));
   };
   const allDone = () => {
     startClock(stateKey);
-    run(async () => { for (const i of left) await save(i, setsOf(i)); });
+    const staged = left.map((i) => stage(i, setsOf(i)));
+    run(async () => { for (const s of staged) await send(s); });
   };
   const change = (i: Item, at: number, patch: Partial<LiftSet>) => {
     const next = setsOf(i).map((s, k) => (k === at || (patch.weight !== undefined && k > at) ? { ...s, ...patch } : s));
-    setValues((v) => { const all = { ...v, [i.key]: next }; persist({ values: all }); return all; });
-    if (done[i.spec.name]) run(() => save(i, next));
+    keep(i, next);
+    if (done[i.spec.name]) save(i, next);
   };
 
   const openFinish = () => {
@@ -207,7 +255,7 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
           <Button className="w-full" disabled={pending || !minutes} onClick={() => run(async () => {
             try {
               const r = await finishWorkout({ ownerId, date, title: day.title, minutes: minutes!, feel });
-              toast(r.error ?? t(r.message ?? "Workout saved."), r.error ? { tone: "error" } : undefined);
+              toast(t(r.error ?? r.message ?? "Workout saved."), r.error ? { tone: "error" } : undefined);
               if (!r.error) { try { localStorage.removeItem(stateKey); } catch { /* nothing to clear */ } router.push("/my-body"); router.refresh(); }
             } catch { toast(t("No signal. Your sets are kept; finish when you're back online."), { tone: "error" }); }
           })}>{t("Finish")}</Button>
@@ -227,9 +275,9 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
       ) : null}
       {data.ready !== null ? <p className="px-1 text-[13px] text-fg-muted">{t("Readiness")} {data.ready}: {data.ready < 50 ? t("take it easier if it feels heavy.") : t("go as planned.")}</p> : null}
       <div className="flex flex-wrap gap-2">
-        {data.plan.length > 3 ? chip(short, t("Short on time"), () => setShort(!short)) : null}
-        {chip(light, t("Go lighter"), () => { setLight(!light); setValues({}); })}
-        {data.away.length ? chip(away, t("Hotel / home"), () => setAway(!away)) : null}
+        {data.plan.length > 3 ? chip(short, t("Short on time"), () => { setShort(!short); persist({ short: !short }); }) : null}
+        {chip(light, t("Go lighter"), () => { setLight(!light); setEdit(null); persist({ light: !light }); })}
+        {data.away.length ? chip(away, t("Hotel / home"), () => { setAway(!away); persist({ away: !away }); }) : null}
       </div>
       <div className="h-1.5 rounded-full bg-surface-2"><div className="h-1.5 rounded-full bg-accent" style={{ width: `${items.length ? Math.round((logged.length / items.length) * 100) : 0}%` }} /></div>
       <p className="px-1 text-[12px] text-fg-muted">{t("{done} of {total} done", { done: logged.length, total: items.length })}{waiting ? ` · ${t("{n} waiting to send", { n: waiting })}` : ""}</p>
@@ -265,10 +313,10 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
               <div className="mt-3 space-y-2">
                 {i.e && THREE_D[i.e.id] ? (show3d ? <Exercise3DPlayer key={i.e.id} id={i.e.id} name={i.spec.name} /> : null) : null}
                 {i.e && THREE_D[i.e.id] ? <button type="button" onClick={() => setShow3d(!show3d)} className="text-[12px] text-fg-muted underline">{show3d ? t("Hide the 3D body") : t("Show in 3D")}</button> : null}
-                <p className="rounded-xl bg-accent-soft/70 px-3 py-2 text-[12.5px]">💡 {t(i.tip.tip, i.tip.vars)}</p>
+                <p className="rounded-xl bg-accent-soft/70 px-3 py-2 text-[12.5px]">💡 {light && i.tip.weight !== null ? t("Going lighter today: about 10% less than usual.") : t(i.tip.tip, i.tip.vars)}</p>
                 {warm.length ? <p className="text-[12px] text-fg-muted">{t("Warm up (not counted)")}: {warm.map((w) => `${w.kg} × ${w.reps}`).join(" · ")}</p> : null}
                 {plates ? <p className="text-[12px] text-fg-muted">{t("{kg} kg = {bar} kg bar + {plates} each side", { kg: top!, bar: gym.barKg, plates: plates.join(" + ") })}</p> : null}
-                {family ? <p className="text-[12px] text-fg-muted">{family.cues.join(" · ")}</p> : null}
+                {family ? <p className="text-[12px] text-fg-muted">{family.cues.map((c) => t(c)).join(" · ")}</p> : null}
                 {data.notes[i.spec.id] ? <p className="text-[12.5px]">📝 {data.notes[i.spec.id]}</p> : null}
               </div>
             ) : null}
@@ -277,7 +325,7 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
               <div className="mt-2 rounded-xl bg-yellow/25 px-3 py-2 text-[12.5px]">
                 <p><b>{t("Stalled at {kg} kg.", { kg: stuck.kg })}</b> {t("Try a lighter week at {kg} kg, or another version.", { kg: stuck.lighter })}</p>
                 <div className="mt-1.5 flex gap-2">
-                  {chip(false, t("Lighter week"), () => setValues((v) => ({ ...v, [i.key]: sets.map((s) => ({ ...s, weight: stuck.lighter })) })))}
+                  {chip(false, t("Lighter week"), () => keep(i, sets.map((s) => ({ ...s, weight: stuck.lighter }))))}
                   {chip(false, t("Another version"), () => { setOpen(i.key); setSwapping(i.key); })}
                 </div>
               </div>
@@ -288,24 +336,24 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
                 {sets.map((s, k) => (
                   <button key={k} type="button" onClick={() => setEdit(edit?.key === i.key && edit.set === k ? null : { key: i.key, set: k })} aria-label={t("Set {n} of {x}", { n: k + 1, x: i.spec.name })} className={cx("rounded-xl px-1 py-1.5 text-center", edit?.key === i.key && edit.set === k ? "bg-surface ring-2 ring-fg" : "bg-surface-2")}>
                     <span className="block text-[11px] text-fg-muted">{t("Set {n}", { n: k + 1 })}</span>
-                    <b className="block truncate text-[14px] tabular-nums">{s.weight !== null && s.weight > 0 ? `${s.weight} × ` : ""}{s.reps}</b>
+                    <b className="block truncate text-[14px] tabular-nums">{s.weight !== null && s.weight > 0 ? `${s.weight} × ` : ""}{s.reps}{isHold(i.spec.name) ? " s" : ""}</b>
                   </button>
                 ))}
               </div>
               {isDone
-                ? <button type="button" onClick={() => run(() => save(i, []))} className="w-16 shrink-0 rounded-xl bg-surface text-[12px] font-semibold text-fg-muted">{t("Undo")}</button>
-                : <button type="button" disabled={pending} onClick={() => markDone(i)} aria-label={t("Done: {x}", { x: i.spec.name })} className="w-16 shrink-0 rounded-xl bg-accent text-[13px] font-bold text-accent-fg">✓ {t("Done")}</button>}
+                ? <button type="button" onClick={() => save(i, [])} className="w-16 shrink-0 rounded-xl bg-surface text-[12px] font-semibold text-fg-muted">{t("Undo")}</button>
+                : <button type="button" onClick={() => markDone(i)} aria-label={t("Done: {x}", { x: i.spec.name })} className="w-16 shrink-0 rounded-xl bg-accent text-[13px] font-bold text-accent-fg">✓ {t("Done")}</button>}
             </div>
 
             {active && edit ? (
               <div className="mt-2 space-y-2 rounded-2xl bg-surface p-2.5 shadow-[0_0_0_1px_var(--border)]">
                 <div className={cx("grid gap-2", usesWeight(eq) ? "grid-cols-2" : "grid-cols-1")}>
                   {usesWeight(eq) ? step(t("weight"), `${active.weight ?? 0} kg`, () => change(i, edit.set, { weight: Math.max(0, Math.round(((active.weight ?? 0) - stepFor(eq, gym)) * 100) / 100) }), () => change(i, edit.set, { weight: active.weight ? Math.round((active.weight + stepFor(eq, gym)) * 100) / 100 : usesPlates(eq) ? gym.barKg : stepFor(eq, gym) })) : null}
-                  {step(t("reps"), String(active.reps), () => change(i, edit.set, { reps: Math.max(1, active.reps - 1) }), () => change(i, edit.set, { reps: Math.min(100, active.reps + 1) }))}
+                  {step(isHold(i.spec.name) ? t("seconds") : t("reps"), String(active.reps), () => change(i, edit.set, { reps: Math.max(1, active.reps - (isHold(i.spec.name) ? 5 : 1)) }), () => change(i, edit.set, { reps: Math.min(100, active.reps + (isHold(i.spec.name) ? 5 : 1)) }))}
                 </div>
                 <div className="flex gap-2">
-                  {sets.length < 8 ? chip(false, t("Add a set"), () => setValues((v) => ({ ...v, [i.key]: [...sets, sets.at(-1)!] }))) : null}
-                  {sets.length > 1 ? chip(false, t("Remove a set"), () => { setEdit(null); setValues((v) => ({ ...v, [i.key]: sets.slice(0, -1) })); }) : null}
+                  {sets.length < 8 ? chip(false, t("Add a set"), () => { const next = [...sets, sets.at(-1)!]; keep(i, next); if (isDone) save(i, next); }) : null}
+                  {sets.length > 1 ? chip(false, t("Remove a set"), () => { setEdit(null); const next = sets.slice(0, -1); keep(i, next); if (isDone) save(i, next); }) : null}
                 </div>
               </div>
             ) : null}
@@ -315,7 +363,7 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
                 <div className="flex flex-wrap gap-2">
                   {chip(swapping === i.key, t("Machine taken"), () => setSwapping(swapping === i.key ? null : i.key))}
                   {chip(false, t("Skip today"), () => { const next = [...skipped, i.spec.id]; setSkipped(next); persist({ skipped: next }); setOpen(null); })}
-                  {ownerId === me ? chip(false, t("Hurts"), () => { if (!window.confirm(t("Stop suggesting {x}?", { x: i.spec.name }))) return; run(async () => { const r = await markHurts(me, i.spec.id, true); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : undefined); if (!r.error) { const next = [...skipped, i.spec.id]; setSkipped(next); persist({ skipped: next }); router.refresh(); } }); }) : null}
+                  {ownerId === me ? chip(false, t("Hurts"), () => { if (!window.confirm(t("Stop suggesting {x}?", { x: i.spec.name }))) return; run(async () => { const r = await markHurts(me, i.spec.id, true); toast(t(r.error ?? r.message ?? ""), r.error ? { tone: "error" } : undefined); if (!r.error) { const next = [...skipped, i.spec.id]; setSkipped(next); persist({ skipped: next }); router.refresh(); } }); }) : null}
                 </div>
                 {swapping === i.key ? (
                   <ul className="space-y-1.5">
@@ -331,19 +379,37 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
                     <li className="text-[12px] text-fg-muted">{t("For today only.")}</li>
                   </ul>
                 ) : null}
-                {ownerId === me ? <Input aria-label={t("Note for {x}", { x: i.spec.name })} placeholder={t("Note for next time (seat height, grip…)")} maxLength={200} defaultValue={data.notes[i.spec.id] ?? ""} onBlur={(e) => { const text = e.target.value.trim(); if (text !== (data.notes[i.spec.id] ?? "")) run(async () => { const r = await saveWorkoutPrefs(me, { note: { exerciseId: i.spec.id, text } }); if (r.error) toast(r.error, { tone: "error" }); else router.refresh(); }); }} /> : null}
+                {ownerId === me ? <Input aria-label={t("Note for {x}", { x: i.spec.name })} placeholder={t("Note for next time (seat height, grip…)")} maxLength={200} defaultValue={data.notes[i.spec.id] ?? ""} onBlur={(e) => { const text = e.target.value.trim(); if (text !== (data.notes[i.spec.id] ?? "")) run(async () => { const r = await saveWorkoutPrefs(me, { note: { exerciseId: i.spec.id, text } }); if (r.error) toast(t(r.error), { tone: "error" }); else router.refresh(); }); }} /> : null}
               </div>
             ) : null}
           </section>
         );
       })}
 
+      {data.logs.length ? <ul className={cx(card, "space-y-1 text-[13px]")}>{data.logs.map((l, k) => <li key={k}>✓ {l.title}{l.duration_minutes ? ` · ${t("{n} min", { n: l.duration_minutes })}` : ""}</li>)}</ul> : null}
+
       <section className="rounded-[22px] border border-dashed border-border p-3">
         <Input aria-label={t("Add an exercise you did")} placeholder={t("Add an exercise you did")} value={adding} onChange={(e) => setAdding(e.target.value)} />
         {adding.trim().length > 1 ? (
           <ul className="mt-2 space-y-1.5">
-            {LIBRARY.filter((e) => e.unit === "reps" && adding.toLowerCase().split(/\s+/).every((w) => e.name.toLowerCase().includes(w)) && !items.some((x) => x.spec.id === e.id)).slice(0, 6).map((e) => (
-              <li key={e.id}><button type="button" onClick={() => { const next = [...extra, e.id]; setExtra(next); setSkipped((s) => s.filter((x) => x !== e.id)); persist({ extra: next }); setAdding(""); }} className="flex w-full justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-left text-[13.5px]"><span>{e.name}</span><span className="text-[12px] text-fg-muted">{t(MUSCLE_LABEL[e.muscle])}</span></button></li>
+            {LIBRARY.filter((e) => adding.toLowerCase().split(/\s+/).every((w) => e.name.toLowerCase().includes(w)) && !items.some((x) => x.spec.id === e.id)).slice(0, 6).map((e) => (
+              <li key={e.id}>
+                <button type="button" onClick={() => {
+                  if (e.unit === "time") { setCardio(cardio === e.id ? null : e.id); return; }
+                  const next = [...extra, e.id]; setExtra(next); setSkipped((s) => s.filter((x) => x !== e.id)); persist({ extra: next }); setAdding("");
+                }} className="flex w-full justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-left text-[13.5px]"><span>{e.name}</span><span className="text-[12px] text-fg-muted">{e.unit === "time" ? t("by time") : t(MUSCLE_LABEL[e.muscle])}</span></button>
+                {cardio === e.id ? (
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {[10, 20, 30, 45].map((m) => <Button key={m} size="sm" variant="secondary" disabled={pending} onClick={() => run(async () => {
+                      try {
+                        const r = await quickDone({ ownerId, date, kind: e.kind as QuickKind, title: e.name, minutes: m });
+                        toast(t(r.error ?? r.message ?? "Done. Nice."), r.error ? { tone: "error" } : undefined);
+                        if (!r.error) { setCardio(null); setAdding(""); router.refresh(); }
+                      } catch { toast(t("No signal. Try again when you're back online."), { tone: "error" }); }
+                    })}>{t("{n} min", { n: m })}</Button>)}
+                  </div>
+                ) : null}
+              </li>
             ))}
           </ul>
         ) : null}
@@ -355,7 +421,7 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
         <section className={cx(card, "space-y-2 text-[13px]")}>
           <p><b>{t("Not suggested because they hurt")}</b></p>
           <div className="flex flex-wrap gap-2">
-            {data.hurts.map((id) => <button key={id} type="button" disabled={pending} onClick={() => run(async () => { const r = await markHurts(me, id, false); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : undefined); if (!r.error) { const next = skipped.filter((x) => x !== id); setSkipped(next); persist({ skipped: next }); router.refresh(); } })} className="rounded-full bg-surface-2 px-3 py-1.5">{EXERCISE_BY_ID.get(id)?.name ?? id} · {t("Allow again")}</button>)}
+            {data.hurts.map((id) => <button key={id} type="button" disabled={pending} onClick={() => run(async () => { const r = await markHurts(me, id, false); toast(t(r.error ?? r.message ?? ""), r.error ? { tone: "error" } : undefined); if (!r.error) { const next = skipped.filter((x) => x !== id); setSkipped(next); persist({ skipped: next }); router.refresh(); } })} className="rounded-full bg-surface-2 px-3 py-1.5">{EXERCISE_BY_ID.get(id)?.name ?? id} · {t("Allow again")}</button>)}
           </div>
         </section>
       ) : null}
@@ -369,14 +435,14 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
           {gymEdit ? (
             <div className="mt-2 grid grid-cols-3 gap-2 text-[12px]">
               {([["barKg", "Bar kg"], ["plateKg", "Plate kg"], ["dumbbellKg", "Dumbbell step"]] as const).map(([k, l]) => <label key={k}>{t(l)}<Input type="number" inputMode="decimal" step="0.25" value={gymForm[k]} onChange={(e) => setGymForm({ ...gymForm, [k]: Number(e.target.value) })} /></label>)}
-              <Button size="sm" className="col-span-3" disabled={pending} onClick={() => run(async () => { const r = await saveWorkoutPrefs(me, { gym: gymForm }); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : undefined); if (!r.error) { setGymEdit(false); router.refresh(); } })}>{t("Save")}</Button>
+              <Button size="sm" className="col-span-3" disabled={pending} onClick={() => run(async () => { const r = await saveWorkoutPrefs(me, { gym: gymForm }); toast(t(r.error ?? r.message ?? ""), r.error ? { tone: "error" } : undefined); if (!r.error) { setGymEdit(false); router.refresh(); } })}>{t("Save")}</Button>
             </div>
           ) : null}
         </section>
       ) : null}
 
       <div className="sticky bottom-24 z-30 flex gap-2 pt-1">
-        {left.length ? <Button className="flex-1 shadow-lg" disabled={pending} onClick={allDone}>{logged.length ? t("Rest done as shown") : t("All done as shown")}</Button> : null}
+        {left.length ? <Button className="flex-1 shadow-lg" onClick={allDone}>{logged.length ? t("Rest done as shown") : t("All done as shown")}</Button> : null}
         {logged.length ? <Button variant={left.length ? "secondary" : "primary"} className="flex-1 shadow-lg" onClick={openFinish}>{t("Finish workout")}</Button> : null}
       </div>
     </div>

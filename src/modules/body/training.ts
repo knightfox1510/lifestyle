@@ -56,7 +56,7 @@ export type Gap = { muscle: Muscle; sets: number; move: Exercise | null; day: Pl
  * Muscles still short this week (under 6 hard sets with the rest of the week's plan counted), with a move to add and
  * the next session that works that muscle. Worst first, at most three.
  */
-export function weekGaps(done: Record<Muscle, number>, rest: PlanDay[], have: Set<Equipment> | null): Gap[] {
+export function weekGaps(done: Record<Muscle, number>, rest: PlanDay[], have: Set<Equipment> | null, hurts: string[] = []): Gap[] {
   const coming = plannedSets(rest);
   return [...BIG, "calves" as Muscle, "biceps" as Muscle, "triceps" as Muscle]
     .map((m) => ({ m, total: done[m] + coming[m] }))
@@ -66,7 +66,7 @@ export function weekGaps(done: Record<Muscle, number>, rest: PlanDay[], have: Se
     .slice(0, 3)
     .map(({ m }) => {
       const fams = FILL[m] ?? [];
-      const move = fams.flatMap((f) => LIBRARY.filter((e) => e.family === f && e.unit === "reps" && (!have || have.has(e.equipment)))).at(0) ?? null;
+      const move = fams.flatMap((f) => LIBRARY.filter((e) => e.family === f && e.unit === "reps" && !hurts.includes(e.id) && (!have || have.has(e.equipment)))).at(0) ?? null;
       const day = rest.find((d) => d.kind === "strength" && d.session && COVERS[d.session].includes(m)) ?? null;
       return { muscle: m, sets: Math.round(done[m] * 10) / 10, move, day };
     });

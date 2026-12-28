@@ -6,7 +6,7 @@
  *   when the fresh page arrives it's cached and the open page is told to refresh.
  * - API, auth and Supabase calls are never cached.
  */
-const VERSION = "v8";
+const VERSION = "v9";
 const SHELL_CACHE = `shell-${VERSION}`;
 const PAGE_CACHE = `pages-${VERSION}`;
 // Files shared into the app (Android share sheet), picked up by /dining/share.
@@ -73,6 +73,12 @@ self.addEventListener("fetch", (event) => {
           }),
       ),
     );
+    return;
+  }
+
+  // The workout screen is never kept: an old copy would show the wrong day and the wrong numbers.
+  if (req.mode === "navigate" && url.pathname.startsWith("/my-body/workout")) {
+    event.respondWith(fetch(req).catch(async () => (await caches.match("/offline")) || Response.error()));
     return;
   }
 

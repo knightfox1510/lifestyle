@@ -789,6 +789,11 @@ test("workout: log with one tap, finish, and find it saved", async ({ page }) =>
   const undo = page.getByRole("button", { name: "Undo" });
   while (await undo.count()) { const n = await undo.count(); await undo.first().click(); await expect(undo).toHaveCount(n - 1); }
 
+  // A second screen opened before anything is logged: it goes out of date below.
+  const stale = await page.context().newPage();
+  await stale.goto(url);
+  await expect(stale.getByRole("button", { name: /^Done: / }).first()).toBeVisible();
+
   const first = page.getByRole("button", { name: /^Done: / }).first();
   const name = (await first.getAttribute("aria-label"))!.replace("Done: ", "");
   const card = page.getByRole("region", { name, exact: true });
@@ -798,6 +803,34 @@ test("workout: log with one tap, finish, and find it saved", async ({ page }) =>
   await card.getByRole("button", { name: "More reps" }).click();
   await card.getByRole("button", { name: `Done: ${name}` }).click();
   await expect(card.getByRole("button", { name: "Undo" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("hearth:lift-queue"))).toBe("[]");
+  // The old screen can't overwrite it: it says so and shows what's saved.
+  await stale.getByRole("button", { name: `Done: ${name}`, exact: true }).click();
+  await expectToast(stale, /changed somewhere else/);
+  await expect(stale.getByRole("region", { name, exact: true }).getByRole("button", { name: "Undo" })).toBeVisible();
+  await stale.close();
+  // Choices made on the screen survive leaving it.
+  await page.getByRole("button", { name: "Go lighter" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Go lighter" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Go lighter" }).click();
+  // Cardio can be added by time.
+  await page.getByRole("textbox", { name: "Add an exercise you did" }).fill("treadmill run");
+  await page.getByRole("button", { name: /^Treadmill run/ }).click();
+  await page.getByRole("button", { name: "10 min" }).click();
+  await expect(page.getByRole("button", { name: "10 min" })).toHaveCount(0);
+  await expect(page.getByRole("listitem").filter({ hasText: "Treadmill run · 10 min" }).first()).toBeVisible();
+  // A save that never comes back: the set still shows, the other buttons still work, and it's sent next time.
+  await page.route("**/my-body/workout**", (r) => (r.request().method() === "POST" ? undefined : r.continue()));
+  const before = await page.getByRole("button", { name: "Undo" }).count();
+  await page.getByRole("button", { name: /^Done: / }).first().click();
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(before + 1);
+  await expect(page.getByRole("button", { name: /^Done: / }).first()).toBeEnabled();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("hearth:lift-queue")), { timeout: 15_000 }).toBe("[]");
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(before + 1);
+
   // No signal: the set waits on the phone and is sent when it's back.
   await page.context().setOffline(true);
   await page.getByRole("button", { name: /^Done: / }).first().click();
@@ -820,6 +853,16 @@ test("workout: log with one tap, finish, and find it saved", async ({ page }) =>
   expect(done).toBeGreaterThan(2);
   await expect(page.getByText(`${done} of ${done} done`)).toBeVisible();
   while (await undo.count()) { const n = await undo.count(); await undo.first().click(); await expect(undo).toHaveCount(n - 1); }
+
+  // No signal on opening: the offline page, never an old copy of the workout.
+  await page.goto(url);
+  await expect(page.getByRole("link", { name: "Close" })).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.context().setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Close" })).toHaveCount(0);
+  await page.context().setOffline(false);
 
   await page.goto("/body/plan");
   await page.getByRole("button", { name: "Stop or delete" }).click();

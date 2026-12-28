@@ -8,13 +8,17 @@ import { addDays, todayIn } from "@/lib/dates";
 import { dowOf, loadPlan } from "@/lib/recomp";
 import { availableEquipment } from "@/modules/recomp/plan";
 import { EXERCISE_BY_ID, alternativesFor } from "@/modules/fitness/library";
+import { QUICK_KINDS, sameSets, type QuickKind } from "@/modules/fitness/workout";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const setShape = z.object({ weight: z.number().min(0).max(500).nullable(), reps: z.number().int().min(1).max(100) });
 const exerciseSchema = z.object({
   ownerId: z.uuid(),
   date: day,
   exerciseId: z.string().max(60),
-  sets: z.array(z.object({ weight: z.number().min(0).max(500).nullable(), reps: z.number().int().min(1).max(100) })).max(10),
+  sets: z.array(setShape).max(10),
+  /** What the screen believed was saved (any of these). Anything else on the server means the screen is out of date. */
+  seen: z.array(z.array(setShape).max(10)).max(30),
 });
 
 function refresh() {
@@ -22,30 +26,37 @@ function refresh() {
 }
 
 /**
- * Save one exercise of a day's workout: the sets given replace whatever was saved for it that day, so saving again
- * (a correction, or a resend after no signal) never doubles. An empty list removes it (undo).
+ * Save one exercise of a day's workout: the sets given replace what was saved for it that day, so saving again
+ * (a correction, or a resend after no signal) never doubles. An empty list removes it (undo). Nothing is replaced
+ * if what's saved isn't what the screen showed, so an old screen can't overwrite newer numbers.
  */
 export async function saveExercise(input: z.input<typeof exerciseSchema>): Promise<ActionResult> {
   const parsed = exerciseSchema.safeParse(input);
   if (!parsed.success) return { error: "Check the numbers." };
-  const { ownerId, date, exerciseId, sets } = parsed.data;
+  const { ownerId, date, exerciseId, sets, seen } = parsed.data;
   const e = EXERCISE_BY_ID.get(exerciseId);
   if (!e) return { error: "Unknown exercise." };
   try {
     const session = await requireWrite("fitness", ownerId);
     if (date > todayIn(session.profile.timezone)) return { error: "That day hasn't come yet." };
-    const match = () => session.supabase.from("strength_sets").select("id").eq("owner_id", ownerId).eq("performed_on", date).eq("exercise", e.name);
-    if (ownerId === session.userId) {
-      saved(await session.supabase.from("strength_sets").delete().eq("owner_id", ownerId).eq("performed_on", date).eq("exercise", e.name));
-    } else {
-      // Only the owner can remove sets, so a partner's saved exercise is left as it is rather than doubled.
-      const { data } = await match();
-      if (data?.length) return { error: "Already logged. They can change it from their own phone." };
+    const db = session.supabase;
+    const { data, error } = await db.from("strength_sets").select("id, weight_kg, reps, logged_by").eq("owner_id", ownerId).eq("performed_on", date).eq("exercise", e.name);
+    if (error) return { error: "Couldn't save the sets." };
+    const rows = (data ?? []) as { id: string; weight_kg: number | null; reps: number; logged_by: string | null }[];
+    const current = rows.map((r) => ({ weight: r.weight_kg === null ? null : Number(r.weight_kg), reps: r.reps }));
+    if (sameSets(current, sets)) return { ok: true };
+    if (!seen.some((s) => sameSets(current, s))) {
+      refresh();
+      return { error: "This was changed somewhere else. Showing what's saved now." };
     }
+    if (ownerId !== session.userId && rows.some((r) => r.logged_by !== session.userId)) return { error: "Already logged. They can change it from their own phone." };
     if (sets.length) {
       const base = { owner_id: ownerId, household_id: session.household.id, performed_on: date, exercise: e.name, muscle: e.muscle };
-      saved(await session.supabase.from("strength_sets").insert(sets.map((s) => ({ ...base, weight_kg: s.weight, reps: s.reps }))));
+      const at = Date.now();
+      // New rows first, then the old ones go: a failure part-way never loses what was there.
+      saved(await db.from("strength_sets").insert(sets.map((s, i) => ({ ...base, weight_kg: s.weight, reps: s.reps, created_at: new Date(at + i).toISOString() }))));
     }
+    if (rows.length) saved(await db.from("strength_sets").delete().in("id", rows.map((r) => r.id)));
   } catch (err) {
     return { error: errorMessage(err) };
   }
@@ -67,12 +78,16 @@ export async function finishWorkout(input: z.input<typeof finishSchema>): Promis
   let joined = false;
   try {
     const session = await requireWrite("fitness", ownerId);
+    if (date > todayIn(session.profile.timezone)) return { error: "That day hasn't come yet." };
     const db = session.supabase;
-    const { data } = await db.from("workout_logs").select("id, external_id, duration_minutes").eq("owner_id", ownerId).eq("performed_on", date).eq("kind", "gym").eq("status", "done").order("created_at").limit(1).maybeSingle();
-    const existing = data as { id: string; external_id: string | null; duration_minutes: number | null } | null;
+    // The band often sends a strength session as an unnamed "other" workout: that one is this session too.
+    const { data } = await db.from("workout_logs").select("id, kind, external_id, duration_minutes").eq("owner_id", ownerId).eq("performed_on", date).in("kind", ["gym", "other"]).eq("status", "done").order("created_at").limit(20);
+    const found = (data ?? []) as { id: string; kind: string; external_id: string | null; duration_minutes: number | null }[];
+    const fromBand = found.filter((x) => x.kind === "other" && x.external_id && (x.duration_minutes ?? 0) >= 15).sort((a, b) => Math.abs((a.duration_minutes ?? 0) - minutes) - Math.abs((b.duration_minutes ?? 0) - minutes))[0];
+    const existing = found.find((x) => x.kind === "gym") ?? fromBand;
     if (existing) {
       joined = Boolean(existing.external_id);
-      saved(await db.from("workout_logs").update({ ...(intensity ? { intensity } : {}), ...(joined ? {} : { duration_minutes: minutes, title }) }).eq("id", existing.id));
+      saved(await db.from("workout_logs").update({ ...(intensity ? { intensity } : {}), ...(existing.kind === "other" ? { kind: "gym", title } : {}), ...(joined ? {} : { duration_minutes: minutes, title }) }).eq("id", existing.id));
     } else {
       saved(await db.from("workout_logs").insert({ owner_id: ownerId, household_id: session.household.id, performed_on: date, kind: "gym", title, status: "done", duration_minutes: minutes, intensity }));
     }
@@ -84,12 +99,16 @@ export async function finishWorkout(input: z.input<typeof finishSchema>): Promis
 }
 
 /** A walk or a class done, in one tap. */
-export async function quickDone(input: { ownerId: string; date: string; kind: "walk" | "sport" | "yoga" | "other"; title: string; minutes: number }): Promise<ActionResult> {
-  const parsed = z.object({ ownerId: z.uuid(), date: day, kind: z.enum(["walk", "sport", "yoga", "other"]), title: z.string().trim().min(1).max(100), minutes: z.number().int().min(5).max(300) }).safeParse(input);
+export async function quickDone(input: { ownerId: string; date: string; kind: QuickKind; title: string; minutes: number }): Promise<ActionResult> {
+  const parsed = z.object({ ownerId: z.uuid(), date: day, kind: z.enum(QUICK_KINDS), title: z.string().trim().min(1).max(100), minutes: z.number().int().min(5).max(300) }).safeParse(input);
   if (!parsed.success) return { error: "Couldn't save." };
   const { ownerId, date, kind, title, minutes } = parsed.data;
   try {
     const session = await requireWrite("fitness", ownerId);
+    if (date > todayIn(session.profile.timezone)) return { error: "That day hasn't come yet." };
+    // A second tap (or a second open screen) within two minutes is the same workout.
+    const { data: again } = await session.supabase.from("workout_logs").select("id").eq("owner_id", ownerId).eq("performed_on", date).eq("kind", kind).eq("title", title).eq("duration_minutes", minutes).gte("created_at", new Date(Date.now() - 120_000).toISOString()).limit(1);
+    if (again?.length) return { ok: true, message: "Done. Nice." };
     saved(await session.supabase.from("workout_logs").insert({ owner_id: ownerId, household_id: session.household.id, performed_on: date, kind, title, status: "done", duration_minutes: minutes }));
   } catch (err) {
     return { error: errorMessage(err) };
@@ -118,7 +137,7 @@ export async function markHurts(ownerId: string, exerciseId: string, hurts: bool
     return { error: errorMessage(err) };
   }
   refresh();
-  return { ok: true, message: hurts ? `${e.name} won't be suggested again. See a doctor or physio if it keeps hurting.` : `${e.name} can be suggested again.` };
+  return { ok: true, message: hurts ? "It won't be suggested again. See a doctor or physio if it keeps hurting." : "It can be suggested again." };
 }
 
 /** A note kept with an exercise (shown next time), or your gym's bar, plate and dumbbell steps. */

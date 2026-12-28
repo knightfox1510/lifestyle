@@ -142,8 +142,11 @@ export async function saveSessions(db: SupabaseClient, ownerId: string, househol
   // What each session was: its type, else its own title, else the steps taken during it (Zepp writes many as "other").
   const sessions = input.map((x) => { const c = classifySession(x); return { ...x, kind: c.kind, name: c.title }; });
   const first = sessions.reduce((a, x) => (x.day < a ? x.day : a), sessions[0].day);
-  const { data: manual } = await db.from("workout_logs").select("performed_on, kind").eq("owner_id", ownerId).is("external_id", null).eq("status", "done").gte("performed_on", first);
-  const had = new Set(((manual ?? []) as { performed_on: string; kind: string }[]).map((m) => `${m.performed_on}:${m.kind}`));
+  const { data: manual } = await db.from("workout_logs").select("performed_on, kind, created_at").eq("owner_id", ownerId).is("external_id", null).eq("status", "done").gte("performed_on", first);
+  const mine = (manual ?? []) as { performed_on: string; kind: string; created_at: string }[];
+  const had = new Set(mine.map((m) => `${m.performed_on}:${m.kind}`));
+  // An unnamed band workout that ran while you were finishing a gym session in the app is that session.
+  const inGym = (x: { day: string; start: number; minutes: number; kind: string }) => x.kind === "other" && mine.some((m) => m.kind === "gym" && m.performed_on === x.day && Date.parse(m.created_at) >= x.start - 30 * 60_000 && Date.parse(m.created_at) <= x.start + x.minutes * 60_000 + 3 * 3_600_000);
   // Imported workouts the person deleted stay deleted.
   const { data: gone } = await db.from("workout_dismissed").select("external_id").eq("owner_id", ownerId);
   const dismissed = new Set(((gone ?? []) as { external_id: string }[]).map((g) => g.external_id));
@@ -158,7 +161,7 @@ export async function saveSessions(db: SupabaseClient, ownerId: string, househol
     }
   }
   const rows = sessions
-    .filter((x) => !had.has(`${x.day}:${x.kind}`) && !dismissed.has(`hc:${x.start}`))
+    .filter((x) => !had.has(`${x.day}:${x.kind}`) && !inGym(x) && !dismissed.has(`hc:${x.start}`))
     .map((x) => ({ owner_id: ownerId, household_id: householdId, performed_on: x.day, kind: x.kind, title: x.name, status: "done", duration_minutes: x.minutes, external_id: `hc:${x.start}`, notes: "From Health Connect" }));
   let saved = 0;
   for (let i = 0; i < rows.length; i += 500) {
