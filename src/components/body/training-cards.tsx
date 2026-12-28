@@ -20,9 +20,9 @@ export function SessionCard({ ownerId, w, moves, main, help, done, t }: { ownerI
         <div className="min-w-0 flex-1">
           <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-fg-muted">{t("Today's session")}</p>
           <p className="text-[16px] font-semibold">{w.kind === "rest" ? t("Rest day") : `${t(w.title)} · ${t("{n} min", { n: w.minutes })}`}</p>
-          <p className="text-[12px] text-fg-muted">{w.kind === "rest" ? t("Recover: sleep well, a short walk is fine") : t("Counts toward your workouts this week")}</p>
+          <p className="text-[12px] text-fg-muted">{w.kind === "rest" ? t("Recover: sleep well, a short walk is fine") : done ? t("Done today") : w.kind === "walk" ? t("Log your walk here and it's ticked off") : t("Counts toward your workouts this week")}</p>
         </div>
-        {w.kind !== "rest" ? <Link href="/fitness" className="rounded-full bg-surface-2 px-4 py-2.5 text-[14px] font-semibold">{t("Log it")}</Link> : null}
+        {done ? <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-fg">✓</span> : w.kind !== "rest" ? <Link href="/fitness" className="rounded-full bg-surface-2 px-4 py-2.5 text-[14px] font-semibold">{t("Log it")}</Link> : null}
       </Card>
     );
   }

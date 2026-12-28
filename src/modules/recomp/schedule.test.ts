@@ -64,4 +64,11 @@ describe("the day scheduled around meetings", () => {
     expect(s.filter((x) => x.kind === "walk")).toHaveLength(1); // the plan's 30-minute walk covers 3,000
     expect(s.filter((x) => x.kind === "walk").every((x) => x.at + x.minutes <= h(11) || x.at >= h(12))).toBe(true);
   });
+
+  it("shows meetings at the same time once, and says when the usual time has simply passed", () => {
+    const meetings = [1, 2, 3].map(() => ({ start: h(21, 30), end: h(22, 30) }));
+    const s = daySchedule({ busy: meetings, meetings, now: h(11, 40), time: "morning", workout: { title: "Brisk walk", minutes: 30, gym: false, walk: true } });
+    expect(s.filter((x) => x.kind === "meeting")).toMatchObject([{ title: "{n} meetings", vars: { n: 3 } }]);
+    expect(s.find((x) => x.title === "Brisk walk")!.why).toBe("your usual time has passed");
+  });
 });

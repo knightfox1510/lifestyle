@@ -110,6 +110,7 @@ export function daySchedule(o: ScheduleInput): ScheduleItem[] {
     let [from, to] = WINDOWS[o.time ?? "any"];
     if (o.workout.gym && o.gymHours) { from = Math.max(from, o.gymHours.open); to = Math.min(to, o.gymHours.close); }
     from = Math.max(from, o.now, wake);
+    const passed = from + need > to;
     const pick = (f: number, t: number) => gaps(busy, f, t, need).map((g) => g.start)[0] ?? null;
     let at = pick(from, to);
     let why: string | null = null;
@@ -118,7 +119,7 @@ export function daySchedule(o: ScheduleInput): ScheduleItem[] {
       const anyFrom = Math.max(WINDOWS.any[0], o.now, wake, o.workout.gym && o.gymHours ? o.gymHours.open : 0);
       const anyTo = Math.min(WINDOWS.any[1], o.workout.gym && o.gymHours ? o.gymHours.close : 1440);
       at = pick(anyFrom, anyTo);
-      if (at !== null) why = "your usual time is full of meetings";
+      if (at !== null) why = passed ? "your usual time has passed" : "your usual time is full of meetings";
     }
     if (at !== null) {
       const after = endsBefore(busy, at);
@@ -190,7 +191,10 @@ export function daySchedule(o: ScheduleInput): ScheduleItem[] {
   for (const l of o.logged ?? []) out.push({ kind: "logged", at: l.at, minutes: 0, title: l.title, vars: l.vars, why: null, done: true });
 
   // Your meetings, at their own times (never their titles).
-  for (const m of o.meetings ?? []) out.push({ kind: "meeting", at: m.start, minutes: m.end - m.start, title: "Meeting", why: "until {at}", whyVars: { at: clock(m.end) } });
+  // Several at exactly the same time (the same call in two calendars) are one line.
+  const slots = new Map<string, { m: Block; n: number }>();
+  for (const m of o.meetings ?? []) { const k = `${m.start}-${m.end}`; slots.set(k, { m, n: (slots.get(k)?.n ?? 0) + 1 }); }
+  for (const { m, n } of slots.values()) out.push({ kind: "meeting", at: m.start, minutes: m.end - m.start, title: n > 1 ? "{n} meetings" : "Meeting", vars: n > 1 ? { n } : undefined, why: "until {at}", whyVars: { at: clock(m.end) } });
 
   out.push({ kind: "bed", at: bed, minutes: 0, title: "Bed by {at}", vars: { at: clock(bed) }, why: "for 7 hours or more" });
   return out.filter((x) => x.done || x.at + x.minutes >= o.now || x.kind === "bed").sort((a, b) => a.at - b.at);
