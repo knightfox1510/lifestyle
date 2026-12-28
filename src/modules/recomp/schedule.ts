@@ -5,7 +5,7 @@
  */
 import type { Block } from "@/modules/calendar/day";
 
-export type SlotKind = "breakfast" | "lunch" | "snack" | "dinner" | "walk" | "workout" | "steps" | "bed" | "meeting";
+export type SlotKind = "breakfast" | "lunch" | "snack" | "dinner" | "walk" | "workout" | "steps" | "bed" | "meeting" | "logged";
 export type ScheduleItem = {
   kind: SlotKind;
   /** Minutes from midnight. */
@@ -40,6 +40,8 @@ export type ScheduleInput = {
   eaten?: Partial<Record<"breakfast" | "lunch" | "snack" | "dinner", number>>;
   /** A workout already done today. */
   trained?: boolean;
+  /** Other things done today (a nap, a weigh-in), shown at their own times. */
+  logged?: { at: number; title: string; vars?: Record<string, string | number> }[];
 };
 
 const MEAL: Record<"breakfast" | "lunch" | "snack" | "dinner", { ideal: number; from: number; to: number; minutes: number; title: string }> = {
@@ -182,6 +184,10 @@ export function daySchedule(o: ScheduleInput): ScheduleItem[] {
     const by = Math.min(bed - 30, Math.ceil(Math.max(20 * 60, lastWalk) / 30) * 30);
     out.push({ kind: "steps", at: by, minutes: 0, title: "{n} steps by {at}", vars: { n: o.stepsTarget.toLocaleString("en-IN"), at: clock(by) }, why: "{n} to go", whyVars: { n: stepsLeft.toLocaleString("en-IN") } });
   }
+
+  // What's already done stays in the day, at the time it happened.
+  if (o.workout && o.trained) out.push({ kind: "workout", at: Math.max(0, o.now - 1), minutes: 0, title: "{session} done", vars: { session: o.workout.title }, why: null, done: true });
+  for (const l of o.logged ?? []) out.push({ kind: "logged", at: l.at, minutes: 0, title: l.title, vars: l.vars, why: null, done: true });
 
   // Your meetings, at their own times (never their titles).
   for (const m of o.meetings ?? []) out.push({ kind: "meeting", at: m.start, minutes: m.end - m.start, title: "Meeting", why: "until {at}", whyVars: { at: clock(m.end) } });

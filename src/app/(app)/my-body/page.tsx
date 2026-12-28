@@ -14,9 +14,10 @@ import { PlanTodayCard } from "@/components/today/plan-card";
 import { TakeItEasy } from "@/app/(app)/body/plan/plan-controls";
 import { reasonLine, readinessWord } from "@/components/body-today";
 import { loadDaySchedule } from "@/lib/day-schedule";
+import { localTime } from "@/lib/dates";
 import { clock } from "@/modules/recomp/schedule";
 
-const DOT: Record<string, string> = { breakfast: "var(--mint)", lunch: "var(--mint)", snack: "var(--mint)", dinner: "var(--mint)", walk: "var(--orange)", workout: "var(--accent)", steps: "var(--orange)", bed: "#5a9ef0", meeting: "var(--lilac)" };
+const DOT: Record<string, string> = { breakfast: "var(--mint)", lunch: "var(--mint)", snack: "var(--mint)", dinner: "var(--mint)", walk: "var(--orange)", workout: "var(--accent)", steps: "var(--orange)", bed: "#5a9ef0", meeting: "var(--lilac)", logged: "var(--blue)" };
 
 export const metadata = { title: "Body" };
 
@@ -49,7 +50,7 @@ export default async function BodyScreen() {
   const now = b.plan ? await planToday(session, session.userId) : null;
   const [training, plan] = await Promise.all([
     b.on.fit || b.plan ? loadTraining(session, b.today, b.plan, b.session) : Promise.resolve(null),
-    b.plan || b.on.food ? loadDaySchedule(session, { today: b.today, plan: b.plan, session: b.session, doneToday: b.doneToday, stepsTarget: b.steps.target, stepsNow: b.steps.value, mealsAt: b.mealsAt }) : Promise.resolve(null),
+    b.plan || b.on.food ? loadDaySchedule(session, { today: b.today, plan: b.plan, session: b.session, doneToday: b.doneToday, stepsTarget: b.steps.target, stepsNow: b.steps.value, mealsAt: b.mealsAt, logged: b.logged }) : Promise.resolve(null),
   ]);
   // The weekly check-in lives here now (Sunday and Monday, until applied or dismissed).
   const checkinWeek = b.plan ? planWeekNo(b.plan, b.today) : 0;
@@ -57,7 +58,10 @@ export default async function BodyScreen() {
   const hm = (m: number) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`);
   const anything = b.on.food || b.on.wear || b.on.body || b.on.fit;
   if (!anything) return <EmptyState title={t("Nothing to show yet")}>{t("Turn on Steps & sleep, Body or the Food diary in Settings → Features.")}</EmptyState>;
-  const [first, ...then] = b.next;
+  // "Next up" points at the day's next planned walk, not one long walk of its own.
+  const [h, m] = localTime(new Date(), session.profile.timezone).split(":").map(Number);
+  const walk = plan?.items.find((x) => x.kind === "walk" && !x.done && x.at + x.minutes >= h * 60 + m);
+  const [first, ...then] = b.next.map((x) => (x.kind === "walk" && walk ? { ...x, title: t("Walk {n} min", { n: walk.minutes }), detail: `${clock(walk.at)} · ${x.detail}` } : x));
   const kcalPct = b.target.kcal ? Math.round((b.eaten.kcal / b.target.kcal) * 100) : null;
   const macro = (label: string, have: number, goal: number | null, color: string) => (
     <div key={label}>
@@ -65,6 +69,29 @@ export default async function BodyScreen() {
       <div className="mt-0.5 h-1.5 rounded-full bg-surface-2"><div className="h-1.5 rounded-full" style={{ width: `${goal ? Math.min(100, Math.round((have / goal) * 100)) : 0}%`, background: color }} /></div>
     </div>
   );
+
+  const calories = b.on.food ? (
+        <>
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-[13px] font-semibold">{t("Calories today")}</h2>
+            <Link href="/food" className="text-[13px] font-medium text-accent">{t("Food diary")} →</Link>
+          </div>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <p className="font-display text-[30px] leading-none tabular-nums">{b.eaten.kcal.toLocaleString("en-IN")}{b.target.kcal ? <span className="font-sans text-[14px] font-normal text-fg-muted"> / {b.target.kcal.toLocaleString("en-IN")} kcal</span> : <span className="font-sans text-[14px] font-normal text-fg-muted"> kcal</span>}</p>
+            <dl className="flex gap-4 text-right text-[12px] tabular-nums">
+              {b.target.kcal ? <div><dt className="text-fg-muted">{b.eaten.kcal > b.target.kcal ? t("over") : t("left")}</dt><dd className="text-[15px] font-semibold">{Math.abs(b.target.kcal - b.eaten.kcal).toLocaleString("en-IN")}</dd></div> : null}
+              {b.burned !== null ? <div><dt className="text-fg-muted">{t("burned")}</dt><dd className="text-[15px] font-semibold">{b.burned.toLocaleString("en-IN")}</dd></div> : null}
+            </dl>
+          </div>
+          {b.target.kcal ? <div className="h-2 rounded-full bg-surface-2"><div className="h-2 rounded-full" style={{ width: `${Math.min(100, kcalPct ?? 0)}%`, background: (kcalPct ?? 0) > 110 ? "var(--danger)" : "var(--orange)" }} /></div> : null}
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+            {macro(t("Protein"), b.eaten.protein, b.target.protein, "var(--accent)")}
+            {macro(t("Carbs"), b.eaten.carbs, b.target.carbs, "var(--blue)")}
+            {macro(t("Fat"), b.eaten.fat, b.target.fat, "var(--yellow)")}
+            {macro(t("Fibre"), b.eaten.fiber, b.target.fiber, "var(--lilac)")}
+          </div>
+        </>
+  ) : null;
 
   return (
     <div className="space-y-4">
@@ -116,6 +143,7 @@ export default async function BodyScreen() {
                 <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: DOT[x.kind] }} />
                 <span className="min-w-0 flex-1 text-[13.5px]">
                   <span className="font-medium">{x.done ? "✓ " : ""}{t(x.title, x.vars)}</span>
+                  {!x.done && b.mealNames[x.kind] ? <span className="text-fg-muted"> · {b.mealNames[x.kind]}</span> : null}
                   {x.why ? <span className="text-fg-muted"> · {t(x.why, x.whyVars)}</span> : null}
                 </span>
               </li>
@@ -127,52 +155,12 @@ export default async function BodyScreen() {
         </Card>
       ) : null}
 
-      {b.on.food ? (
-        <Card className="space-y-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-[13px] font-semibold">{t("Calories today")}</h2>
-            <Link href="/food" className="text-[13px] font-medium text-accent">{t("Food diary")} →</Link>
-          </div>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <p className="font-display text-[30px] leading-none tabular-nums">{b.eaten.kcal.toLocaleString("en-IN")}{b.target.kcal ? <span className="font-sans text-[14px] font-normal text-fg-muted"> / {b.target.kcal.toLocaleString("en-IN")} kcal</span> : <span className="font-sans text-[14px] font-normal text-fg-muted"> kcal</span>}</p>
-            <dl className="flex gap-4 text-right text-[12px] tabular-nums">
-              {b.target.kcal ? <div><dt className="text-fg-muted">{b.eaten.kcal > b.target.kcal ? t("over") : t("left")}</dt><dd className="text-[15px] font-semibold">{Math.abs(b.target.kcal - b.eaten.kcal).toLocaleString("en-IN")}</dd></div> : null}
-              {b.burned !== null ? <div><dt className="text-fg-muted">{t("burned")}</dt><dd className="text-[15px] font-semibold">{b.burned.toLocaleString("en-IN")}</dd></div> : null}
-            </dl>
-          </div>
-          {b.target.kcal ? <div className="h-2 rounded-full bg-surface-2"><div className="h-2 rounded-full" style={{ width: `${Math.min(100, kcalPct ?? 0)}%`, background: (kcalPct ?? 0) > 110 ? "var(--danger)" : "var(--orange)" }} /></div> : null}
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-            {macro(t("Protein"), b.eaten.protein, b.target.protein, "var(--accent)")}
-            {macro(t("Carbs"), b.eaten.carbs, b.target.carbs, "var(--blue)")}
-            {macro(t("Fat"), b.eaten.fat, b.target.fat, "var(--yellow)")}
-            {macro(t("Fibre"), b.eaten.fiber, b.target.fiber, "var(--lilac)")}
-          </div>
-        </Card>
-      ) : null}
 
       {checkin && b.plan ? <CheckinCard c={checkin} week={checkinWeek} record={null} ownerId={session.userId} canWrite t={t} /> : null}
       {b.session && training ? <SessionCard w={b.session} moves={training.moves} main={training.main} help={training.help} done={b.doneToday} t={t} /> : null}
-      {b.plan && now ? <PlanTodayCard plan={b.plan} now={now} ownerId={session.userId} canWrite canLogFood={b.on.food} t={t} bars={false} workout={false} /> : null}
+      {b.plan && now ? <PlanTodayCard plan={b.plan} now={now} ownerId={session.userId} canWrite canLogFood={b.on.food} t={t} bars={false} workout={false} top={calories} /> : calories ? <Card className="space-y-3">{calories}</Card> : null}
       {training && training.rows.length ? <WeekMusclesCard rows={training.rows} gaps={training.gaps} t={t} /> : null}
 
-      <Card className="space-y-2">
-        <h2 className="text-[13px] font-semibold">{t("Your body's day")}</h2>
-        <ol className="space-y-0">
-          {b.timeline.map((x, i) => (
-            <li key={`${x.title}-${i}`} className="flex gap-3">
-              <div className="flex w-5 flex-col items-center">
-                <span aria-hidden className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${x.state === "done" ? "bg-accent text-accent-fg" : x.state === "now" ? "ring-2 ring-inset ring-yellow" : "ring-2 ring-inset ring-border"}`}>{x.state === "done" ? "✓" : ""}</span>
-                {i < b.timeline.length - 1 ? <span aria-hidden className="w-0.5 flex-1 bg-border" /> : null}
-              </div>
-              <div className="min-w-0 flex-1 pb-3">
-                <p className={`text-[12px] ${x.state === "now" ? "font-semibold text-yellow" : "text-fg-muted"}`}>{x.at}<span className="sr-only"> · {x.state === "done" ? t("done") : x.state === "now" ? t("now") : t("still to do")}</span></p>
-                <p className="text-[14px] font-medium leading-snug">{x.title}</p>
-                {x.detail ? <p className="truncate text-[12px] text-fg-muted">{x.detail}</p> : null}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </Card>
 
       {b.groups.map((g) => (
         <section key={g.title} aria-label={g.title} className="rounded-[22px] bg-surface px-4 pb-1 pt-3.5 shadow-[0_0_0_1px_var(--border)]">

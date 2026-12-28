@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { plannedSets, sessionMuscles } from "@/modules/body/training";
-import { MUSCLE_LABEL, type Muscle } from "@/modules/body/muscles";
+import { sessionMuscles } from "@/modules/body/training";
+import { MUSCLE_LABEL } from "@/modules/body/muscles";
 import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 import { buttonClass, Card, EmptyState } from "@/components/ui";
@@ -63,10 +63,8 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
     const w = planDayOn(plan, date, m).workout;
     return { date, w, mode: m, muscles: sessionMuscles(w.exercises).main.slice(0, 4), food: foodRulesOn(plan, date) };
   });
-  const planned = plannedSets(coming.map((c) => c.w));
   const gymOnly = plan.setup.where.includes("gym") && !plan.setup.where.includes("home");
   const closedDays = new Set(plan.setup.closedDays ?? []);
-  const weekSets = (["chest", "upper_back", "lats", "shoulders", "quads", "hamstrings", "glutes", "calves"] as Muscle[]).map((m) => [m, planned[m]] as const);
 
   return (
     <div className="space-y-4">
@@ -139,13 +137,6 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
             </li>
           ))}
         </ul>
-        <div className="space-y-1.5 border-t border-border pt-2">
-          <p className="text-[12px] font-semibold text-fg-muted">{t("Muscles the week will hit")}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {weekSets.map(([m, n]) => <span key={m} className={`rounded-full px-2.5 py-1 text-[12px] tabular-nums ${n >= 10 ? "bg-green/20" : n >= 6 ? "bg-surface-2" : "bg-danger/15 text-danger"}`}>{t(MUSCLE_LABEL[m])} {Math.round(n)}</span>)}
-          </div>
-          <p className="text-xs text-fg-muted">{t("Planned hard sets; 10–20 a week grows muscle. Today's weights and last time's are on Body → Today.")}</p>
-        </div>
       </Card>
 
       <Card className="space-y-1">
