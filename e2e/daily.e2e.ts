@@ -630,7 +630,7 @@ test("body plan: setup, on Today, unwell day, days, move and delete", async ({ p
   await card.getByRole("link", { name: /Plan/ }).click();
   await expect(page.getByRole("heading", { name: "Your coming week" })).toBeVisible();
   // Its own header, not Progress's tab row.
-  await expect(page.getByRole("heading", { level: 1, name: /Your plan/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /Your program/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Photos", exact: true })).toHaveCount(0);
 
   // Change just the days: the gym is closed on Mondays, so no gym session lands there.
@@ -690,11 +690,11 @@ test("steps & sleep: titled like its tab, other ways to add data fold away", asy
 test("body tab: one home for body pages; health is health again", async ({ page }) => {
   await page.goto("/my-body");
   const row = page.getByRole("navigation", { name: "Related" });
-  for (const name of ["Today", "Progress", "Steps & sleep"]) await expect(row.getByRole("link", { name })).toBeVisible();
+  for (const name of ["Overview", "Progress", "Steps & sleep"]) await expect(row.getByRole("link", { name })).toBeVisible();
   await row.getByRole("link", { name: "Steps & sleep" }).click();
   await expect(page).toHaveURL(/\/wearables$/);
   // The same row on the detail pages leads back to the body's day.
-  await page.getByRole("navigation", { name: "Related" }).getByRole("link", { name: "Today" }).click();
+  await page.getByRole("navigation", { name: "Related" }).getByRole("link", { name: "Overview" }).click();
   await expect(page).toHaveURL(/\/my-body$/);
   await page.goto("/health");
   await expect(page.getByRole("region", { name: "Your body today" })).toHaveCount(0);
@@ -743,4 +743,12 @@ test("workouts: training sessions apart from walks, other days folded", async ({
 test("exercise 3D files are served", async ({ request }) => {
   const r = await request.get("/exercise3d/rigs/body-grip-male.json", { maxRedirects: 0 });
   expect(r.status()).toBe(200);
+});
+
+// Targets with no body plan stay editable; the Body tab's own pages have names of their own.
+test("body sub-tabs don't repeat the bottom bar's names", async ({ page }) => {
+  await page.goto("/my-body");
+  const row = page.getByRole("navigation", { name: "Related" });
+  await expect(row.getByRole("link", { name: "Program" })).toBeVisible();
+  await expect(row.getByRole("link", { name: "Today" })).toHaveCount(0);
 });

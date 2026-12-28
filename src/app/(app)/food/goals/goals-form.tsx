@@ -17,6 +17,7 @@ export function GoalsForm({
   maintenance,
   weight,
   defaultUseHealth,
+  plan = null,
 }: {
   ownerId: string;
   goals: NutritionGoals | null;
@@ -24,12 +25,14 @@ export function GoalsForm({
   maintenance: number | null;
   weight: number | null;
   defaultUseHealth: boolean;
+  /** With a body plan, its calories, protein, diet and cuisines are shown here and changed in the plan. */
+  plan?: { kcal: number; protein: number; diet: NutritionGoals["diet_type"]; cuisines: string[] } | null;
 }) {
   const [state, action] = useActionState(saveNutritionGoals, null);
   const formRef = useRef<HTMLFormElement>(null);
   const [targets, setTargets] = useState<Targets>({
-    calories: str(goals?.calories),
-    protein_g: str(goals?.protein_g),
+    calories: str(plan?.kcal ?? goals?.calories),
+    protein_g: str(plan?.protein ?? goals?.protein_g),
     carbs_g: str(goals?.carbs_g),
     fat_g: str(goals?.fat_g),
     fiber_g: str(goals?.fiber_g),
@@ -59,8 +62,8 @@ export function GoalsForm({
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Suggestion failed");
       setTargets({
-        calories: str(body.calories),
-        protein_g: str(body.protein_g),
+        calories: str(plan?.kcal ?? body.calories),
+        protein_g: str(plan?.protein ?? body.protein_g),
         carbs_g: str(body.carbs_g),
         fat_g: str(body.fat_g),
         fiber_g: str(body.fiber_g),
@@ -93,8 +96,9 @@ export function GoalsForm({
               ))}
             </Select>
           </Field>
-          <Field label="Diet">
-            <Select name="diet_type" defaultValue={goals?.diet_type ?? "any"}>
+          <Field label="Diet" hint={plan ? "From your body plan" : undefined}>
+            {plan ? <input type="hidden" name="diet_type" value={plan.diet} /> : null}
+            <Select name={plan ? undefined : "diet_type"} disabled={Boolean(plan)} defaultValue={plan?.diet ?? goals?.diet_type ?? "any"}>
               {Object.entries(DIET_LABEL).map(([k, v]) => (
                 <option key={k} value={k}>{v}</option>
               ))}
@@ -107,8 +111,8 @@ export function GoalsForm({
               ))}
             </Select>
           </Field>
-          <Field label="Favourite cuisines" hint="Comma separated">
-            <Input name="cuisines" defaultValue={goals?.cuisines.join(", ") ?? ""} placeholder="North Indian, South Indian, Thai" />
+          <Field label="Favourite cuisines" hint={plan ? "From your body plan" : "Comma separated"}>
+            <Input name="cuisines" readOnly={Boolean(plan)} defaultValue={(plan?.cuisines.length ? plan.cuisines : goals?.cuisines ?? []).join(", ")} placeholder="North Indian, South Indian, Thai" />
           </Field>
           <Field label="Avoid / dislike">
             <Input name="dislikes" maxLength={500} defaultValue={goals?.dislikes ?? ""} placeholder="mushrooms, very spicy food" />
@@ -144,7 +148,7 @@ export function GoalsForm({
             ] as const
           ).map(([k, label]) => (
             <Field key={k} label={label}>
-              <Input name={k} type="number" min={0} value={targets[k]} onChange={(e) => setTargets({ ...targets, [k]: e.target.value })} />
+              <Input name={k} type="number" min={0} readOnly={Boolean(plan) && (k === "calories" || k === "protein_g")} value={targets[k]} onChange={(e) => setTargets({ ...targets, [k]: e.target.value })} />
             </Field>
           ))}
         </div>

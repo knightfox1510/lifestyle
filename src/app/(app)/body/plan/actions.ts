@@ -8,6 +8,7 @@ import { todayIn, addDays } from "@/lib/dates";
 import { ACTIVITIES, DAY_MODES, planTargets, planWeek, stepsForWeek, type Setup } from "@/modules/recomp/plan";
 import { dowOf, effectiveTargets, loadPlan, planCheckin, planWeekNo, type CheckinRecord } from "@/lib/recomp";
 import { MEAL_BY_ID, SLOTS, type Slot } from "@/modules/recomp/meals";
+import { EXERCISE_BY_ID } from "@/modules/fitness/library";
 
 const EQUIP = ["dumbbell", "kettlebell", "band", "bar", "bench", "mat", "barbell", "cardio"] as const;
 const setupSchema = z.object({
@@ -322,4 +323,26 @@ export async function dismissCheckin(ownerId: string): Promise<ActionResult> {
   refreshModule("/");
   refreshModule("/body");
   return { ok: true };
+}
+
+/** Swap one exercise of the plan's session on a weekday for another from the library (kept until the plan is remade). */
+export async function swapExercise(ownerId: string, dow: number, from: string, to: string): Promise<ActionResult> {
+  const next = EXERCISE_BY_ID.get(to);
+  if (!Number.isInteger(dow) || dow < 0 || dow > 6 || !next) return { error: "Pick another exercise." };
+  try {
+    const session = await requireWrite("body_recomp", ownerId);
+    const plan = await loadPlan(session, ownerId);
+    const day = plan?.week[dow];
+    if (!plan || !day?.exercises?.some((x) => x.id === from)) return { error: "That isn't in your usual session, so it can't be swapped." };
+    if (day.exercises.some((x) => x.id === to)) return { error: "That one is already in the session." };
+    const week = plan.week.map((d, i) => (i === dow ? { ...d, exercises: d.exercises?.map((x) => (x.id === from ? { ...x, id: next.id, name: next.name } : x)) } : d));
+    const { error } = await session.supabase.from("body_plans").update({ week }).eq("owner_id", ownerId);
+    if (error) return { error: "Couldn't swap it." };
+  } catch (e) {
+    return { error: errorMessage(e) };
+  }
+  refreshModule("/body");
+  refreshModule("/my-body");
+  refreshModule("/fitness");
+  return { ok: true, message: `Swapped for ${next.name}.` };
 }

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { EQUIPMENT_LABEL, EXERCISE_BY_ID, alternativesFor } from "@/modules/fitness/library";
 import type { AppSession } from "@/lib/session";
 import { addDays } from "@/lib/dates";
 import { dowOf, type BodyPlan, planDayOn } from "@/lib/recomp";
@@ -26,7 +27,9 @@ export async function loadTraining(session: AppSession, today: string, plan: Bod
     const muscle = exerciseInfo(x.name)?.muscle ?? null;
     const nw = nextWeight(x.reps, last, muscle ? LOWER.includes(muscle) : false);
     const best = last.length ? last.reduce((a, s) => (s.weight > a.weight || (s.weight === a.weight && s.reps > a.reps) ? s : a)) : null;
-    return { id: x.id, name: x.name, sets: x.sets, reps: x.reps, weight: nw?.weight ?? null, up: nw?.up ?? false, last: best ? `${best.weight} × ${best.reps}` : null, muscle };
+    const lib = EXERCISE_BY_ID.get(x.id);
+    const alternatives = lib && plan ? alternativesFor(lib, [...availableEquipment(plan.setup)]).filter((a) => !w?.exercises?.some((y) => y.id === a.id)).slice(0, 8).map((a) => ({ id: a.id, name: a.name, equipment: EQUIPMENT_LABEL[a.equipment] })) : [];
+    return { alternatives, id: x.id, name: x.name, sets: x.sets, reps: x.reps, weight: nw?.weight ?? null, up: nw?.up ?? false, last: best ? `${best.weight} × ${best.reps}` : null, muscle };
   });
   const { main, help } = sessionMuscles(w?.exercises);
 

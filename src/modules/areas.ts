@@ -34,11 +34,11 @@ export const AREAS: Record<AreaKey, AreaItem[]> = {
   ],
   // Everything about your body lives under the Body tab; targets are reached from Plan and the avatar menu.
   body: [
-    { href: "/my-body", label: "Today", module: "" },
+    { href: "/my-body", label: "Overview", module: "" },
     { href: "/body", label: "Progress", module: "body_recomp" },
     { href: "/fitness", label: "Workouts", module: "fitness" },
     { href: "/wearables", label: "Steps & sleep", module: "wearables" },
-    { href: "/body/plan", label: "Plan", module: "body_recomp" },
+    { href: "/body/plan", label: "Program", module: "body_recomp" },
   ],
 };
 

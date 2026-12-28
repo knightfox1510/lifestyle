@@ -95,7 +95,7 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
       {checkin ? <CheckinCard c={checkin} week={week} record={checkinRecord} ownerId={ownerId} canWrite={canWrite} t={t} /> : null}
       {canWrite ? <TweakTargets ownerId={ownerId} kcal={tg.kcal} protein={tg.protein} steps={stepsNow} floor={tg.floor} /> : null}
 
-      <p className="px-1 text-[13px] text-fg-muted">{t("Today's meals, \"today is different\" and the session are on")} <Link href="/my-body" className="font-medium text-accent">{t("Body → Today")}</Link>.</p>
+      <p className="px-1 text-[13px] text-fg-muted">{t("Today's meals, \"today is different\" and the session are on")} <Link href="/my-body" className="font-medium text-accent">{t("Body → Overview")}</Link>.</p>
 
       <Card className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
