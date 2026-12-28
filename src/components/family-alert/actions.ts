@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { getSession } from "@/lib/session";
 import type { ActionResult } from "@/lib/types";
@@ -44,7 +45,7 @@ export async function setFamilyAlert(raw: unknown): Promise<ActionResult> {
   const { data: item } = await session.supabase.from(TABLE[kind]).select("id").eq("id", itemId).eq("owner_id", ownerId).maybeSingle();
   if (!item) return { error: "Item not found." };
   if (mode === "off") {
-    await session.supabase.from("family_watches").delete().eq("owner_id", ownerId).eq("item_kind", kind).eq("item_id", itemId).eq("watcher_id", watcherId);
+    saved(await session.supabase.from("family_watches").delete().eq("owner_id", ownerId).eq("item_kind", kind).eq("item_id", itemId).eq("watcher_id", watcherId));
   } else {
     const { error } = await session.supabase.from("family_watches").upsert(
       { owner_id: ownerId, household_id: session.household.id, watcher_id: watcherId, item_kind: kind, item_id: itemId, mode: kind === "test" ? "ring_with" : mode, after_min: after },

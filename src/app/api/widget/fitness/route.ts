@@ -1,3 +1,4 @@
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { todayIn } from "@/lib/dates";
 import { json, readJson, widgetRoute } from "@/lib/widget/auth";
@@ -26,7 +27,7 @@ export const POST = widgetRoute(async (ctx, request) => {
   const c = cls.data as FitnessClass | null;
   if (!c || !classesOn([c], today).length) return json({ error: "That class isn't scheduled today" }, 404);
 
-  await ctx.db.from("workout_logs").delete().eq("class_id", classId).eq("performed_on", today).eq("owner_id", ctx.userId);
+  saved(await ctx.db.from("workout_logs").delete().eq("class_id", classId).eq("performed_on", today).eq("owner_id", ctx.userId));
   if (status) {
     const { error } = await ctx.db.from("workout_logs").insert({
       owner_id: ctx.userId,

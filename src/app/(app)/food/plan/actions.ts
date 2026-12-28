@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { dbErrorMessage, errorMessage, isMissingColumn, refreshModule } from "@/lib/guards";
 import { getSession } from "@/lib/session";
@@ -216,7 +217,7 @@ export async function logPlannedMeal(id: string): Promise<ActionResult> {
       );
     }
     if (r.error) return r;
-    await session.supabase.from("meal_plan").update({ logged_at: new Date().toISOString() }).eq("id", id);
+    saved(await session.supabase.from("meal_plan").update({ logged_at: new Date().toISOString() }).eq("id", id));
     refresh();
     refreshModule("/food");
     return { ok: true, message: `Logged for ${eaters.length === 1 ? (session.members.find((m) => m.user_id === eaters[0])?.display_name ?? "1 person") : `${eaters.length} people`}.` };

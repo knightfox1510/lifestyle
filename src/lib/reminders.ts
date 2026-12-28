@@ -35,6 +35,7 @@ import type { FitnessClass, Medicine, NotificationPrefs, Profile, Supplement, Wo
 /** When the weekly-goal nudge goes out (local time): early evening, still time for a walk or the gym. */
 const GOAL_NUDGE_MINUTES = 18 * 60 + 30;
 import { makeT, isLang } from "@/lib/i18n/core";
+import { logAppError } from "@/lib/error-log";
 import { loadMeetings } from "@/lib/calendar/feed";
 import { busyBlocks } from "@/modules/calendar/day";
 import { clock, daySchedule } from "@/modules/recomp/schedule";
@@ -145,6 +146,7 @@ export async function runReminders(now = new Date()): Promise<Summary> {
     } catch (err) {
       summary.errors += 1;
       console.error("reminders failed for user", profile.id, err);
+      await logAppError({ source: "server", userId: profile.id, path: "cron/reminders", message: `reminders failed: ${err instanceof Error ? err.message : String(err)}` });
     }
   }
   return summary;

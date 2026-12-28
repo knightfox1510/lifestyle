@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { errorMessage, refreshModule, requireModule } from "@/lib/guards";
 import { addDays, localInputToIso, todayIn } from "@/lib/dates";
@@ -102,11 +103,11 @@ export async function deleteChildLog(id: string): Promise<ActionResult> {
 export async function setVaccineGiven(id: string, given: boolean, form: FormData) {
   const session = await requireModule("child");
   const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).safeParse(form.get("given_on"));
-  await session.supabase
+  saved(await session.supabase
     .from("vaccinations")
     .update({ given_on: given ? (date.success ? date.data : todayIn(session.profile.timezone)) : null })
     .eq("id", id)
-    .eq("household_id", session.household.id);
+    .eq("household_id", session.household.id));
   refreshModule("/child");
 }
 

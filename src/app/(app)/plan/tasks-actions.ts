@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { dbErrorMessage, errorMessage, refreshModule, requireModule } from "@/lib/guards";
 import { todayIn } from "@/lib/dates";
@@ -202,7 +203,7 @@ export async function finishFocus(id: string, completed: boolean, markTaskDone =
       .maybeSingle();
     if (error) return { error: dbErrorMessage(error, "Couldn't save the session.") };
     if (data?.task_id && completed && markTaskDone) {
-      await session.supabase.from("tasks").update({ done_at: new Date().toISOString() }).eq("id", data.task_id);
+      saved(await session.supabase.from("tasks").update({ done_at: new Date().toISOString() }).eq("id", data.task_id));
       await spawnNextTask(session.supabase, data.task_id, todayIn(session.profile.timezone));
     }
     refreshModule("/plan");

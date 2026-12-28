@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { dbErrorMessage, errorMessage, refreshModule, requireModule } from "@/lib/guards";
@@ -92,9 +93,9 @@ export async function toggleMilestone(id: string, done: boolean): Promise<TickRe
     const doneCount = (all ?? []).filter((x) => x.done_at).length;
     const allDone = total > 0 && doneCount === total;
     if (g && g.status === "active" && allDone) {
-      await session.supabase.from("goals").update({ status: "done", completed_at: new Date().toISOString() }).eq("id", m.goal_id);
+      saved(await session.supabase.from("goals").update({ status: "done", completed_at: new Date().toISOString() }).eq("id", m.goal_id));
     } else if (g && g.status === "done" && !allDone) {
-      await session.supabase.from("goals").update({ status: "active", completed_at: null }).eq("id", m.goal_id);
+      saved(await session.supabase.from("goals").update({ status: "active", completed_at: null }).eq("id", m.goal_id));
     }
     refreshModule("/plan");
     return { ok: true, goalDone: Boolean(g && g.status === "active" && allDone), done: doneCount, total };
@@ -154,7 +155,7 @@ export async function setGoalStatus(id: string, status: "active" | "paused"): Pr
 
 export async function deleteGoal(id: string) {
   const session = await requireModule("goals");
-  await session.supabase.from("goals").delete().eq("id", id).eq("owner_id", session.userId);
+  saved(await session.supabase.from("goals").delete().eq("id", id).eq("owner_id", session.userId));
   refreshModule("/plan");
   redirect("/plan");
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { errorMessage, refreshModule, requireModule } from "@/lib/guards";
 import { addDays, todayIn } from "@/lib/dates";
@@ -81,7 +82,7 @@ async function addToGroceries(session: Session, item: { id: string; name: string
     .eq("checked", false)
     .is("deleted_at", null);
   if ((open ?? []).some((g: { name: string }) => namesMatch(g.name, item.name))) return false;
-  await session.supabase.from("grocery_items").insert({
+  saved(await session.supabase.from("grocery_items").insert({
     id: crypto.randomUUID(),
     household_id: session.household.id,
     created_by: session.userId,
@@ -90,7 +91,7 @@ async function addToGroceries(session: Session, item: { id: string; name: string
     category: item.category,
     reason,
     pantry_item_id: item.id,
-  });
+  }));
   refreshModule("/groceries");
   return true;
 }
@@ -242,10 +243,10 @@ export async function eatLeftover(pantryId: string, people: { ownerId: string; s
   const res = await logRecipeForPeople(item.recipe_id, people, meal);
   if (res.error) return res;
   const left = Math.max(0, Math.round((Number(item.portions ?? 0) - eaten) * 100) / 100);
-  await session.supabase
+  saved(await session.supabase
     .from("pantry_items")
     .update(left > 0 ? { portions: left, quantity: `${left} portion${left === 1 ? "" : "s"}` } : { portions: 0, used_up_at: new Date().toISOString() })
-    .eq("id", pantryId);
+    .eq("id", pantryId));
   refreshModule("/pantry");
   return { ok: true, message: `${res.message ?? "Logged."}${left > 0 ? ` ${left} left.` : " All gone."}` };
 }

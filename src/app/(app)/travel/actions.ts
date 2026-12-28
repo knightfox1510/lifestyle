@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { errorMessage, refreshModule, requireModule } from "@/lib/guards";
@@ -47,7 +48,7 @@ export async function setTripStatus(id: string, status: "idea" | "planning" | "b
 
 export async function deleteTrip(id: string) {
   const session = await requireModule("travel");
-  await session.supabase.from("trips").delete().eq("id", id).eq("household_id", session.household.id);
+  saved(await session.supabase.from("trips").delete().eq("id", id).eq("household_id", session.household.id));
   refreshModule("/travel");
   redirect("/travel");
 }
@@ -194,7 +195,7 @@ export async function importPlan(tripId: string, plan: unknown, parts: { itinera
       const { data: existing } = await session.supabase.from("trip_packing").select("name").eq("trip_id", tripId);
       const have = new Set((existing ?? []).map((e: { name: string }) => e.name.toLowerCase()));
       const rows = parsed.data.packing.filter((p) => !have.has(p.name.toLowerCase())).map((p) => ({ ...base, name: p.name, category: p.category || "other", qty: p.qty }));
-      if (rows.length) await session.supabase.from("trip_packing").insert(rows);
+      if (rows.length) saved(await session.supabase.from("trip_packing").insert(rows));
     }
   } catch (e) {
     return { error: errorMessage(e) };

@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { dbErrorMessage, errorMessage, refreshModule, requireModule } from "@/lib/guards";
@@ -91,7 +92,7 @@ export async function setJarArchived(id: string, archived: boolean): Promise<Act
 
 export async function deleteJar(id: string) {
   const session = await requireModule("jars");
-  await session.supabase.from("jars").delete().eq("id", id).eq("owner_id", session.userId);
+  saved(await session.supabase.from("jars").delete().eq("id", id).eq("owner_id", session.userId));
   refreshModule("/jars");
   redirect("/jars");
 }

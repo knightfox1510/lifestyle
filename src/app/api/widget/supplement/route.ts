@@ -1,3 +1,4 @@
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { todayIn } from "@/lib/dates";
 import { json, readJson, widgetRoute } from "@/lib/widget/auth";
@@ -31,6 +32,6 @@ export const POST = widgetRoute(async (ctx, request) => {
     .upsert({ supplement_id: sup.id, owner_id: owner, log_date: todayIn(tz) }, { onConflict: "supplement_id,log_date", ignoreDuplicates: true })
     .select("supplement_id");
   if (error) return json({ error: "Couldn't save" }, 500);
-  if (added?.length && sup.stock_count != null) await ctx.db.from("supplements").update({ stock_count: Math.max(0, Number(sup.stock_count) - 1) }).eq("id", sup.id);
+  if (added?.length && sup.stock_count != null) saved(await ctx.db.from("supplements").update({ stock_count: Math.max(0, Number(sup.stock_count) - 1) }).eq("id", sup.id));
   return json({ ok: true });
 });

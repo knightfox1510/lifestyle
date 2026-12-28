@@ -1,3 +1,4 @@
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { todayIn } from "@/lib/dates";
 import { json, readJson, widgetRoute } from "@/lib/widget/auth";
@@ -57,7 +58,7 @@ export const POST = widgetRoute(async (ctx, request) => {
     .eq("scheduled_time", time)
     .maybeSingle();
   if (existing) {
-    await ctx.db.from("medicine_doses").update({ status, taken_at: new Date().toISOString() }).eq("id", existing.id);
+    saved(await ctx.db.from("medicine_doses").update({ status, taken_at: new Date().toISOString() }).eq("id", existing.id));
   } else {
     const { error } = await ctx.db.from("medicine_doses").insert({
       medicine_id: medicineId,
