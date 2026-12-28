@@ -107,7 +107,7 @@ async function dayPlanReminders(
   // A walk day already walked has no session walk left to remind about.
   const left = trained && w.kind === "walk" ? items.filter((x) => x.title !== w.title) : items;
   for (const r of dueDayReminders({ items: left, now, window: WINDOW_MINUTES, trained, stepsDone: Boolean(steps) && done >= steps })) {
-    const url = r.kind === "workout" ? "/my-body" : r.kind === "walk" ? "/my-body" : "/wearables";
+    const url = r.kind === "workout" ? "/my-body/workout" : r.kind === "walk" ? "/my-body" : "/wearables";
     const [title, body] =
       r.kind === "walk" ? [`🚶 ${tr("Walk {n} min", { n: r.item.minutes })}`, steps ? tr("{n} steps to your target", { n: Math.max(0, steps - done).toLocaleString("en-IN") }) : tr("Part of today's plan.")]
       : r.kind === "workout" ? [`🏋️ ${tr("{title} at {at}", { title: tr(r.item.title), at: clock(r.at) })}`, tr("Time to get ready.")]

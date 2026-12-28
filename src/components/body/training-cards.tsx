@@ -1,3 +1,4 @@
+import { QuickDone } from "@/components/workout/quick";
 import { SwapExercise } from "@/components/body/swap-exercise";
 import { Show3D } from "@/components/fitness/exercise-3d";
 import Link from "next/link";
@@ -13,16 +14,16 @@ const DOW = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
 export type SessionMove = { alternatives: { id: string; name: string; equipment: string }[]; id: string; name: string; sets: number; reps: string; weight: number | null; up: boolean; last: string | null; muscle: Muscle | null };
 
 /** Today's session: the muscles it works on a front and back figure, each move with today's weight and last time's. */
-export function SessionCard({ ownerId, w, moves, main, help, done, t }: { ownerId: string; w: PlanDay; moves: SessionMove[]; main: Muscle[]; help: Muscle[]; done: boolean; t: T }) {
+export function SessionCard({ ownerId, date, w, moves, main, help, done, t }: { ownerId: string; date: string; w: PlanDay; moves: SessionMove[]; main: Muscle[]; help: Muscle[]; done: boolean; t: T }) {
   if (w.kind !== "strength") {
     return (
-      <Card className="flex items-center gap-3">
+      <Card className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-fg-muted">{t("Today's session")}</p>
           <p className="text-[16px] font-semibold">{w.kind === "rest" ? t("Rest day") : `${t(w.title)} · ${t("{n} min", { n: w.minutes })}`}</p>
           <p className="text-[12px] text-fg-muted">{w.kind === "rest" ? t("Recover: sleep well, a short walk is fine") : done ? t("Done today") : w.kind === "walk" ? t("Log your walk here and it's ticked off") : t("Counts toward your workouts this week")}</p>
         </div>
-        {done ? <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-fg">✓</span> : w.kind !== "rest" ? <Link href="/fitness" className="rounded-full bg-surface-2 px-4 py-2.5 text-[14px] font-semibold">{t("Log it")}</Link> : null}
+        {done ? <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-fg">✓</span> : w.kind !== "rest" ? <QuickDone ownerId={ownerId} date={date} day={w} /> : null}
       </Card>
     );
   }
@@ -56,7 +57,7 @@ export function SessionCard({ ownerId, w, moves, main, help, done, t }: { ownerI
         ))}
       </ol>
       {ups ? <p className="text-[12px] text-fg-muted">{t("▲ goes up a step: every set reached the top of the range last time.")}</p> : null}
-      <Link href="/fitness/strength" className="block rounded-full bg-accent py-3 text-center text-[15px] font-semibold text-accent-fg">{done ? t("Log more sets") : t("Start session")}</Link>
+      <Link href="/my-body/workout" className="block rounded-full bg-accent py-3 text-center text-[15px] font-semibold text-accent-fg">{done ? t("Open the workout") : t("Start workout")}</Link>
     </section>
   );
 }

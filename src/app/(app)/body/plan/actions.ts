@@ -21,6 +21,9 @@ const setupSchema = z.object({
   trainDays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
   closedDays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
   time: z.enum(["morning", "lunch", "evening", "any"]).optional(),
+  hurts: z.array(z.string().max(60)).max(40).optional(),
+  exerciseNotes: z.record(z.string().max(60), z.string().max(200)).optional(),
+  gym: z.object({ barKg: z.number().min(5).max(30), plateKg: z.number().min(0.25).max(10), dumbbellKg: z.number().min(0.5).max(10) }).optional(),
   vegDays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
   fastDays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
   drinkDays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
@@ -57,10 +60,12 @@ export async function savePlan(ownerId: string, raw: { setup: unknown; person: u
   if (p.data.age !== null && p.data.age < 18) return { error: "Plans like this are for adults (18+). Please talk to a doctor or coach." };
   try {
     const session = await requireWrite("body_recomp", ownerId);
-    const setup = s.data as Setup;
+    const prev = await loadPlan(session, ownerId);
+    // What was set on the workout screen (exercises that hurt, notes, gym weights) isn't part of this form: keep it.
+    const { hurts, exerciseNotes, gym } = prev?.setup ?? {};
+    const setup = { ...(s.data as Setup), ...(hurts ? { hurts } : {}), ...(exerciseNotes ? { exerciseNotes } : {}), ...(gym ? { gym } : {}) };
     const targets = planTargets(p.data, setup);
     const week = planWeek(setup);
-    const prev = await loadPlan(session, ownerId);
     const { error } = await session.supabase.from("body_plans").upsert(
       {
         owner_id: ownerId, household_id: session.household.id, setup, person: p.data, targets, week, active: true,

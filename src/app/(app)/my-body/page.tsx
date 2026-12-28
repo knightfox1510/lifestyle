@@ -14,6 +14,8 @@ import { PlanTodayCard } from "@/components/today/plan-card";
 import { TakeItEasy } from "@/app/(app)/body/plan/plan-controls";
 import { reasonLine, readinessWord } from "@/components/body-today";
 import { loadDaySchedule } from "@/lib/day-schedule";
+import { missedSession } from "@/lib/missed";
+import { DoToday } from "@/components/workout/quick";
 import { localTime } from "@/lib/dates";
 import { clock } from "@/modules/recomp/schedule";
 
@@ -61,6 +63,7 @@ export default async function BodyScreen() {
   // "Next up" points at the day's next planned walk, not one long walk of its own.
   const [h, m] = localTime(new Date(), session.profile.timezone).split(":").map(Number);
   const walk = plan?.items.find((x) => x.kind === "walk" && !x.done && x.at + x.minutes >= h * 60 + m);
+  const missed = b.plan && b.on.fit ? await missedSession(session, b.plan, b.today) : null;
   const [first, ...then] = b.next.map((x) => (x.kind === "walk" && walk ? { ...x, title: t("Walk {n} min", { n: walk.minutes }), detail: `${clock(walk.at)} · ${x.detail}` } : x));
   const kcalPct = b.target.kcal ? Math.round((b.eaten.kcal / b.target.kcal) * 100) : null;
   const macro = (label: string, have: number, goal: number | null, color: string) => (
@@ -115,7 +118,7 @@ export default async function BodyScreen() {
           <p className="font-display mt-1 text-[24px] leading-[1.05]">{first.title}</p>
           <p className="mt-1 text-[13px]">{first.detail}</p>
           {first.kind === "easy" && b.plan && !b.mode ? <div className="mt-3"><TakeItEasy ownerId={session.userId} date={b.today} /></div> : null}
-          {first.kind === "session" ? <Link href={b.session?.kind === "strength" ? "/fitness/strength" : "/fitness"} className="mt-3 inline-block rounded-full bg-ink px-4 py-2.5 text-[14px] font-semibold text-cream">{t("Start")}</Link> : null}
+          {first.kind === "session" ? <Link href="/my-body/workout" className="mt-3 inline-block rounded-full bg-ink px-4 py-2.5 text-[14px] font-semibold text-cream">{t("Start")}</Link> : null}
           {then.length ? (
             <ul className="mt-3 space-y-1 border-t border-yellow-ink/15 pt-2 text-[13px]">
               {then.map((x) => <li key={x.kind}><span className="opacity-70">{t("Then")}:</span> <b className="font-semibold">{x.title}</b> · {x.detail}</li>)}
@@ -142,7 +145,9 @@ export default async function BodyScreen() {
                 <span className="w-16 shrink-0 pt-0.5 text-right text-[12px] tabular-nums text-fg-muted">{clock(x.at)}</span>
                 <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: DOT[x.kind] }} />
                 <span className="min-w-0 flex-1 text-[13.5px]">
-                  <span className="font-medium">{x.done ? "✓ " : ""}{t(x.title, x.vars)}</span>
+                  {x.kind === "workout" || (x.kind === "walk" && b.session && x.title === b.session.title) ? (
+                    <Link href="/my-body/workout" className="mb-0.5 flex items-center justify-between gap-2 rounded-2xl bg-accent px-3 py-2 font-semibold text-accent-fg"><span>{x.done ? "✓ " : ""}{t(x.title, x.vars)}</span><span aria-hidden>›</span></Link>
+                  ) : <span className="font-medium">{x.done ? "✓ " : ""}{t(x.title, x.vars)}</span>}
                   {!x.done && b.mealNames[x.kind] ? <span className="text-fg-muted"> · {b.mealNames[x.kind]}</span> : null}
                   {x.why ? <span className="text-fg-muted"> · {t(x.why, x.whyVars)}</span> : null}
                 </span>
@@ -157,7 +162,8 @@ export default async function BodyScreen() {
 
 
       {checkin && b.plan ? <CheckinCard c={checkin} week={checkinWeek} record={null} ownerId={session.userId} canWrite t={t} /> : null}
-      {b.session && training ? <SessionCard ownerId={session.userId} w={b.session} moves={training.moves} main={training.main} help={training.help} done={b.doneToday} t={t} /> : null}
+      {missed ? <DoToday ownerId={session.userId} from={missed.date} label={t(missed.title)} /> : null}
+      {b.session && training ? <SessionCard ownerId={session.userId} date={b.today} w={b.session} moves={training.moves} main={training.main} help={training.help} done={b.doneToday} t={t} /> : null}
       {b.plan && now ? <PlanTodayCard plan={b.plan} now={now} ownerId={session.userId} canWrite canLogFood={b.on.food} t={t} bars={false} workout={false} top={calories} /> : calories ? <Card className="space-y-3">{calories}</Card> : null}
       {training && training.rows.length ? <WeekMusclesCard rows={training.rows} gaps={training.gaps} t={t} /> : null}
 

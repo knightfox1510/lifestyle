@@ -10,7 +10,7 @@ import type { ExercisePlayer, Sex } from "@/vendor/talktofit-player";
 const KEY = "hearth:3d-body";
 
 /** The moving 3D body for one exercise. The player and its files are only fetched when this is opened. */
-function Player({ id, name }: { id: string; name: string }) {
+export function Exercise3DPlayer({ id, name }: { id: string; name: string }) {
   const t = useT();
   const [clip, shares, mistakes] = THREE_D[id];
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -80,7 +80,7 @@ export function Show3D({ id, name, wide = false }: { id: string; name: string; w
       {wide
         ? <Button variant="secondary" className="w-full" onClick={() => setOpen(true)}>{t("Show in 3D")}</Button>
         : <button type="button" onClick={() => setOpen(true)} aria-label={t("Show {x} in 3D", { x: name })} className="shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-[12px] font-semibold text-accent">3D</button>}
-      {open ? <Sheet open onClose={() => setOpen(false)} title={name}><Player id={id} name={name} /></Sheet> : null}
+      {open ? <Sheet open onClose={() => setOpen(false)} title={name}><Exercise3DPlayer id={id} name={name} /></Sheet> : null}
     </>
   );
 }

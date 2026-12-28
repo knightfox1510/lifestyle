@@ -71,7 +71,7 @@ export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuc
             {w.kind === "rest" ? t("Recover: sleep well, a short walk is fine") : `${t("{n} min", { n: w.minutes })}${w.exercises?.length ? ` · ${w.exercises.slice(0, 3).map((e) => e.name).join(", ")}${w.exercises.length > 3 ? ` +${w.exercises.length - 3}` : ""}` : ""}`}
           </p>
         </div>
-        {w.kind === "strength" ? <Link href="/fitness/strength" className={buttonClass("primary", "sm")}>{t("Log it")}</Link> : w.kind !== "rest" ? <Link href="/fitness" className={buttonClass("secondary", "sm")}>{t("Log it")}</Link> : null}
+        {w.kind === "strength" ? <Link href="/my-body/workout" className={buttonClass("primary", "sm")}>{t("Start workout")}</Link> : w.kind !== "rest" ? <Link href="/fitness" className={buttonClass("secondary", "sm")}>{t("Log it")}</Link> : null}
       </div> : null}
 
       {meals && (food.rule || meals.drinksKcal) ? (
