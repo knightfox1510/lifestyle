@@ -75,6 +75,7 @@ const prefsSchema = z.object({
   water: z.boolean(),
   planner: z.boolean(),
   body_habits: z.boolean(),
+  body_day: z.boolean(),
   news: z.boolean(),
   emails: z.boolean(),
   close_day_smart: z.boolean(),
@@ -93,7 +94,7 @@ const prefsSchema = z.object({
 });
 
 export async function saveNotificationPrefs(_: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const flags = ["medicines", "fitness", "expiries", "renewals", "maintenance", "child", "digest", "digest_ai", "occasions", "travel", "water", "planner", "body_habits", "news", "emails", "close_day_smart", "close_day", "partner_updates", "dose_alert_family"];
+  const flags = ["medicines", "fitness", "expiries", "renewals", "maintenance", "child", "digest", "digest_ai", "occasions", "travel", "water", "planner", "body_habits", "body_day", "news", "emails", "close_day_smart", "close_day", "partner_updates", "dose_alert_family"];
   const parsed = prefsSchema.safeParse({
     ...Object.fromEntries(form),
     ...Object.fromEntries(flags.map((f) => [f, form.get(f) === "on"])),
@@ -104,13 +105,14 @@ export async function saveNotificationPrefs(_: ActionResult | null, form: FormDa
   let { error } = await session.supabase.from("notification_prefs").upsert({ ...parsed.data, user_id: session.userId }, { onConflict: "user_id" });
   if (error) {
     // Older database without the AI-summary column: save the rest.
-    const { digest_ai: _skip, body_habits: _skip2, news: _skip3, emails: _skip4, close_day_smart: _skip5, dose_alert_family: _skip6, dose_alert_after: _skip7, ...rest } = parsed.data;
+    const { digest_ai: _skip, body_habits: _skip2, body_day: _skip8, news: _skip3, emails: _skip4, close_day_smart: _skip5, dose_alert_family: _skip6, dose_alert_after: _skip7, ...rest } = parsed.data;
     void _skip6;
     void _skip7;
     void _skip5;
     void _skip4;
     void _skip;
     void _skip2;
+    void _skip8;
     void _skip3;
     ({ error } = await session.supabase.from("notification_prefs").upsert({ ...rest, user_id: session.userId }, { onConflict: "user_id" }));
   }

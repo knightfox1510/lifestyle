@@ -2465,3 +2465,7 @@ alter table public.wearable_daily add column if not exists nap_at time;
 -- 20270129000001_plan_moves.sql
 -- A session moved for one date: { "2027-01-04": 3 } means on that date do the plan's Thursday (Monday = 0).
 alter table public.body_plans add column if not exists day_moves jsonb not null default '{}' check (jsonb_typeof(day_moves) = 'object');
+
+-- 20270130000001_body_day_reminders.sql
+-- Reminders for the day's planned walks, gym session and bedtime (from the body plan).
+alter table public.notification_prefs add column if not exists body_day boolean not null default true;
