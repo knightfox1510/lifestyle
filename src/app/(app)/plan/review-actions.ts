@@ -39,13 +39,14 @@ export async function planNextWeek(week: string, items: string[]): Promise<Actio
   const lines = z.array(z.string().trim().min(1).max(160)).min(1, "Tick at least one").max(8).safeParse(items);
   if (!lines.success) return { error: lines.error.issues[0].message };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(week) || weekStart(week) !== week) return { error: "That isn't the start of a week" };
-  const monday = new Date(Date.parse(`${week}T12:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+  // These are targets for the whole week, so they're due on its Sunday, not on Monday as if for that day.
+  const sunday = new Date(Date.parse(`${week}T12:00:00Z`) + 13 * 86_400_000).toISOString().slice(0, 10);
   try {
     const session = await requireModule("goals");
-    const { error } = await session.supabase.from("tasks").insert(lines.data.map((title) => ({ title, household_id: session.household.id, est_minutes: 5, planned_date: monday })));
+    const { error } = await session.supabase.from("tasks").insert(lines.data.map((title) => ({ title: `This week: ${title}`.slice(0, 160), household_id: session.household.id, est_minutes: 5, planned_date: sunday })));
     if (error) return { error: dbErrorMessage(error, "Couldn't add them.") };
     refreshModule("/plan");
-    return { ok: true, message: `${lines.data.length} for next week. They'll be on Today on Monday.` };
+    return { ok: true, message: `${lines.data.length} for next week. They're due on its Sunday, to check off.` };
   } catch (e) {
     return { error: errorMessage(e) };
   }

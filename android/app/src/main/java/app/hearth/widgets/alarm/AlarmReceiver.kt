@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.provider.Settings
 import app.hearth.widgets.R
 import app.hearth.widgets.data.Api
 import app.hearth.widgets.data.Store
@@ -86,6 +87,16 @@ object Ringer {
         ensureChannel(ctx)
         val n = build(ctx, a, attempt, CHANNEL).build().apply { flags = flags or Notification.FLAG_INSISTENT }
         ctx.getSystemService(NotificationManager::class.java).notify(notificationId(a.id), n)
+        open(ctx, a)
+    }
+
+    /**
+     * Android only opens a full-screen intent by itself when the screen is off or locked. With "Display over other
+     * apps" allowed, the alarm screen is opened directly, so it also takes over while the phone is in use.
+     */
+    private fun open(ctx: Context, a: Alarm) {
+        if (!Settings.canDrawOverlays(ctx)) return
+        runCatching { ctx.startActivity(AlarmActivity.openIntent(ctx, a.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     private fun build(ctx: Context, a: Alarm, attempt: Int, channel: String): Notification.Builder {
