@@ -738,3 +738,9 @@ test("workouts: training sessions apart from walks, other days folded", async ({
   await expect(page.getByText("walks", { exact: true })).toBeVisible();
   await expect(page.getByText("sessions", { exact: true })).toHaveCount(0);
 });
+
+// The 3D files are public, like the app's other pictures: the player fetches them as plain files.
+test("exercise 3D files are served", async ({ request }) => {
+  const r = await request.get("/exercise3d/rigs/body-grip-male.json", { maxRedirects: 0 });
+  expect(r.status()).toBe(200);
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import { Show3D } from "@/components/fitness/exercise-3d";
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronLeft, Search } from "lucide-react";
 import { Button, Field, Input, cx } from "@/components/ui";
@@ -201,6 +202,7 @@ function ExerciseDetail({ e, ownerId, today, history, recency, onBack, onPick }:
         <p className="mt-0.5 text-[13px] text-fg-muted">{t(EQUIPMENT_LABEL[e.equipment])} · {t(MUSCLE_LABEL[e.muscle])} {t("last trained {when}", { when: r.daysAgo === null ? t("not yet") : r.daysAgo === 0 ? t("today") : r.daysAgo === 1 ? t("yesterday") : t("{n} days ago", { n: r.daysAgo }) })}</p>
       </div>
       <div className="rounded-[22px] bg-white/70 p-3 shadow-[0_0_0_1px_var(--border)]"><ExerciseMotion id={e.id} pose={e.pose} label={e.name} startLabel={t("Start")} endLabel={t("Finish")} /></div>
+      <Show3D key={e.id} id={e.id} name={e.name} wide />
       {ways.length > 1 ? (
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]" role="radiogroup" aria-label={t("Variations")}>
           {ways.map((v) => (

@@ -30,6 +30,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // The 3D exercise files are large and rarely change.
+      { source: "/exercise3d/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }] },
       {
         source: "/sw.js",
         headers: [

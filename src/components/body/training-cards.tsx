@@ -1,3 +1,4 @@
+import { Show3D } from "@/components/fitness/exercise-3d";
 import Link from "next/link";
 import { Card } from "@/components/ui";
 import type { getT } from "@/lib/i18n/server";
@@ -8,7 +9,7 @@ import type { PlanDay } from "@/modules/recomp/plan";
 
 type T = Awaited<ReturnType<typeof getT>>;
 const DOW = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-export type SessionMove = { name: string; sets: number; reps: string; weight: number | null; up: boolean; last: string | null; muscle: Muscle | null };
+export type SessionMove = { id: string; name: string; sets: number; reps: string; weight: number | null; up: boolean; last: string | null; muscle: Muscle | null };
 
 /** Today's session: the muscles it works on a front and back figure, each move with today's weight and last time's. */
 export function SessionCard({ w, moves, main, help, done, t }: { w: PlanDay; moves: SessionMove[]; main: Muscle[]; help: Muscle[]; done: boolean; t: T }) {
@@ -44,6 +45,7 @@ export function SessionCard({ w, moves, main, help, done, t }: { w: PlanDay; mov
               <p className="truncate text-[14.5px] font-semibold">{m.name}</p>
               <p className="truncate text-[12px] text-fg-muted">{[m.muscle ? t(MUSCLE_LABEL[m.muscle]) : null, m.last ? t("last {x}", { x: m.last }) : t("new")].filter(Boolean).join(" · ")}</p>
             </div>
+            <Show3D id={m.id} name={m.name} />
             <div className="shrink-0 text-right">
               <p className="font-display text-[17px] tabular-nums">{m.weight !== null ? `${m.weight} kg` : "–"}{m.up ? <span className="ml-1 text-[11px] font-sans text-accent">▲</span> : null}</p>
               <p className="text-[12px] tabular-nums text-fg-muted">{m.sets} × {m.reps}</p>
