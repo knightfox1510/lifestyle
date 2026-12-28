@@ -685,6 +685,7 @@ export type NotificationPrefs = {
   planner: boolean;
   /** Weigh-in, monthly photo and evening protein reminders. */
   body_habits?: boolean;
+  body_day?: boolean;
   close_day: boolean;
   close_day_time: string;
   partner_updates: boolean;

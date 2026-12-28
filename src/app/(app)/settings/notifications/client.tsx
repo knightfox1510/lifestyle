@@ -110,6 +110,7 @@ const SECTIONS: { id: string; title: string; rows: Row[] }[] = [
     rows: [
       { key: "medicines", label: "Medicine doses", hint: "At each scheduled dose time", module: "medicines" },
       { key: "body_habits", label: "Body habits", hint: "Weigh in on Mondays and Thursdays, a monthly progress photo, and protein still to go at 6:30 pm.", module: "body_recomp" },
+      { key: "body_day", label: "Your planned day", hint: "A nudge at each planned walk, 15 minutes before the gym and 30 minutes before bed.", module: "body_recomp" },
       { key: "fitness", label: "Classes & workouts", hint: "Before each scheduled class", module: "fitness" },
       { key: "child", label: "Child", hint: "Upcoming vaccinations", module: "child" },
     ],
@@ -145,7 +146,7 @@ const SECTIONS: { id: string; title: string; rows: Row[] }[] = [
   },
 ];
 
-const DEFAULTS = { medicines: true, fitness: true, expiries: true, renewals: true, maintenance: true, child: true, digest: true, digest_ai: false, planner: true, body_habits: true, news: true, emails: true, close_day_smart: true, occasions: true, travel: true, water: false, water_target_ml: null, water_interval_min: 120, water_start: "08:00", water_end: "19:30", close_day: true, close_day_time: "21:00", partner_updates: true, daily_hour: 9, quiet_start: null, quiet_end: null, dose_alert_family: false, dose_alert_after: 60 };
+const DEFAULTS = { medicines: true, fitness: true, expiries: true, renewals: true, maintenance: true, child: true, digest: true, digest_ai: false, planner: true, body_habits: true, body_day: true, news: true, emails: true, close_day_smart: true, occasions: true, travel: true, water: false, water_target_ml: null, water_interval_min: 120, water_start: "08:00", water_end: "19:30", close_day: true, close_day_time: "21:00", partner_updates: true, daily_hour: 9, quiet_start: null, quiet_end: null, dose_alert_family: false, dose_alert_after: 60 };
 
 function Section({ id, title, summary, open, children }: { id: string; title: string; summary: string; open?: boolean; children: React.ReactNode }) {
   return (

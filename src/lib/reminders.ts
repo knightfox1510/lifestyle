@@ -35,6 +35,11 @@ import type { FitnessClass, Medicine, NotificationPrefs, Profile, Supplement, Wo
 /** When the weekly-goal nudge goes out (local time): early evening, still time for a walk or the gym. */
 const GOAL_NUDGE_MINUTES = 18 * 60 + 30;
 import { makeT, isLang } from "@/lib/i18n/core";
+import { loadMeetings } from "@/lib/calendar/feed";
+import { busyBlocks } from "@/modules/calendar/day";
+import { clock, daySchedule } from "@/modules/recomp/schedule";
+import { dueDayReminders } from "@/modules/notifications/day-plan";
+import { dowOf, planDayOn, planStepsToday, type BodyPlan } from "@/lib/recomp";
 import { WINDOW_MINUTES, dueWaterSlot, inQuietHours, inWindow, shouldRemind, toMinutes, usualCloseNudge } from "@/modules/notifications/timing";
 
 const DEFAULT_PREFS: Omit<NotificationPrefs, "user_id"> = {
@@ -48,6 +53,7 @@ const DEFAULT_PREFS: Omit<NotificationPrefs, "user_id"> = {
   digest_ai: false,
   planner: true,
   body_habits: true,
+  body_day: true,
   occasions: true,
   travel: true,
   water: false,
@@ -62,6 +68,49 @@ const DEFAULT_PREFS: Omit<NotificationPrefs, "user_id"> = {
   quiet_start: null,
   quiet_end: null,
 };
+
+/** Reminders from the body plan's day (the same schedule Body → Overview shows), around your meetings. */
+async function dayPlanReminders(
+  admin: SupabaseClient, profile: Profile, today: string, time: string, tr: ReturnType<typeof makeT>,
+  send: (kind: string, refKey: string, title: string, body: string, url: string) => Promise<void>,
+) {
+  const { data } = await admin.from("body_plans").select("*").eq("owner_id", profile.id).eq("active", true).maybeSingle();
+  const plan = data as BodyPlan | null;
+  if (!plan || today < plan.started_on) return;
+  const tz = profile.timezone;
+  const s = plan.setup;
+  const day = planDayOn(plan, today);
+  const w = day.workout;
+  const mins = (t: string | undefined | null, fallback: number) => (t && /^\d{2}:\d{2}/.test(t) ? toMinutes(t) : fallback);
+  const cal = await loadMeetings(admin, profile.id, tz, today).catch(() => ({ connected: false as const }));
+  const busy = cal.connected ? busyBlocks(cal.meetings, today) : [];
+  const gym = w.kind === "strength" && s.where.includes("gym") && !(s.closedDays ?? []).includes(dowOf(today));
+  const steps = day.steps ? planStepsToday(plan, today) : 0;
+  // Planned from the start of the day, so times don't drift as the day goes on.
+  const items = daySchedule({
+    busy, now: 0, wake: mins(s.wakeAt, 7 * 60), bed: mins(s.bedAt, 23 * 60), time: s.time,
+    workout: w.kind !== "rest" && w.minutes ? { title: w.title, minutes: w.minutes, gym, walk: w.kind === "walk" } : null,
+    gymHours: gym && s.gymOpen && s.gymClose ? { open: mins(s.gymOpen, 0), close: mins(s.gymClose, 1440) } : null,
+    stepsTarget: steps,
+  });
+  const now = toMinutes(time);
+  if (!dueDayReminders({ items, now, window: WINDOW_MINUTES, trained: false, stepsDone: false }).length) return;
+  const [{ data: wear }, { data: lifts }, { data: logs }] = await Promise.all([
+    admin.from("wearable_daily").select("steps").eq("owner_id", profile.id).eq("day", today).maybeSingle(),
+    admin.from("strength_sets").select("performed_on").eq("owner_id", profile.id).eq("performed_on", today).limit(1),
+    admin.from("workout_logs").select("kind").eq("owner_id", profile.id).eq("performed_on", today).eq("status", "done"),
+  ]);
+  const done = (wear as { steps: number | null } | null)?.steps ?? 0;
+  const trained = Boolean(lifts?.length) || ((logs ?? []) as { kind: string }[]).some((l) => l.kind !== "walk" && (w.kind !== "strength" || l.kind === "gym"));
+  for (const r of dueDayReminders({ items, now, window: WINDOW_MINUTES, trained, stepsDone: Boolean(steps) && done >= steps })) {
+    const url = r.kind === "workout" ? "/my-body" : r.kind === "walk" ? "/my-body" : "/wearables";
+    const [title, body] =
+      r.kind === "walk" ? [`🚶 ${tr("Walk {n} min", { n: r.item.minutes })}`, steps ? tr("{n} steps to your target", { n: Math.max(0, steps - done).toLocaleString("en-IN") }) : tr("Part of today's plan.")]
+      : r.kind === "workout" ? [`🏋️ ${tr("{title} at {at}", { title: tr(r.item.title), at: clock(r.at) })}`, tr("Time to get ready.")]
+      : [`🌙 ${tr("Bed by {at}", { at: clock(r.at) })}`, tr("Wind down for 7 hours of sleep.")];
+    await send("body_day", `day:${today}:${r.key}`, title, body, url);
+  }
+}
 
 type Summary = { users: number; sent: number; digests: number; errors: number };
 
@@ -290,6 +339,9 @@ async function remindUser(
       if (n) await send("body", `protein:${today}`, n.title, n.body, n.url);
     }
   }
+
+  // The day's plan: a nudge at each planned walk, before the session and before bed.
+  if (prefs.body_day !== false && !quiet && on("body_recomp")) await dayPlanReminders(admin, profile, today, time, tr, send);
 
   // Planner: steps due, a day to plan, chores due (at the daily hour), and a journal prompt in the evening.
   if (prefs.planner && !quiet) {
