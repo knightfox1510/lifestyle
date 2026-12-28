@@ -7,24 +7,29 @@ import { PLUS_PRICE } from "@/lib/plus";
 
 export const metadata: Metadata = {
   title: `${BRAND.name}: health, food and home life for two`,
-  description: "Track food, water, medicines, lifting and sleep, plan the year, and run the home together. Private by default, in English, हिन्दी and मराठी.",
+  description: "A diet and workout plan from your own numbers, your day planned around your meetings, 3D exercise demonstrations, medicines with alarms, and the home run together. Private by default, in English, हिन्दी and मराठी.",
 };
 
 const SHOTS = [
-  { src: "/landing/today.webp", alt: "Today: the day’s rings, a reactive sky, and what’s next" },
-  { src: "/landing/body.webp", alt: "Body: fat loss and recomposition, with the goal as a climb" },
-  { src: "/landing/strength.webp", alt: "Strength: a 3D body map coloured by sets, and personal bests" },
-  { src: "/landing/food.webp", alt: "Food: calories and protein, with ideas when you’re short" },
-  { src: "/landing/us.webp", alt: "Together: a weekly challenge for two and the household garden" },
+  { src: "/landing/today-2.webp", alt: "Today: what’s left, and your day so far in the order it happened" },
+  { src: "/landing/body-2.webp", alt: "Body: readiness, sleep, steps and what to do next" },
+  { src: "/landing/day-2.webp", alt: "Your day planned: meals, walks, the gym and bed, with today’s session" },
+  { src: "/landing/three-d-2.webp", alt: "A bench press shown on a 3D body, with common mistakes to tap" },
+  { src: "/landing/program-2.webp", alt: "Your program: the coming week’s sessions and the muscles each works" },
+  { src: "/landing/food-2.webp", alt: "Food: calories and protein, with ideas when you’re short" },
+  { src: "/landing/us-2.webp", alt: "Together: a weekly challenge for two and the household garden" },
 ];
 
 const FEATURES: { tone: string; emoji: string; title: string; body: string }[] = [
-  { tone: "bg-yellow text-ink", emoji: "☀️", title: "One screen for the day", body: "Water, meals, medicines and a check-in as rings you close. A sky that warms up as you go, a streak that forgives a rest day, and the next thing to do." },
-  { tone: "bg-green text-cream", emoji: "🏔️", title: "Lose fat, keep muscle", body: "Weigh-ins, body fat and waist with a trend that ignores daily noise. Your goal as a climb with camps. A 3D body map of the muscles you train, personal bests and a month in review." },
-  { tone: "bg-orange text-ink", emoji: "🍛", title: "Food without the fuss", body: "Say it or snap it: “2 idlis, chai and a glass of water”. Protein against your target, Indian dishes built in, and ideas from your own meals when you’re short." },
-  { tone: "bg-blue text-cream", emoji: "🗺️", title: "Plan the year", body: "Goals with steps, a weekly review, morning and evening routines, focus sessions, savings jars and a book list." },
-  { tone: "bg-lilac text-ink", emoji: "💞", title: "Better together", body: "Share only what you choose with your partner. Cheer each other, take on a weekly challenge, and watch the household garden grow." },
-  { tone: "bg-surface text-fg shadow-[0_0_0_1px_var(--border)]", emoji: "💊", title: "Health records that help", body: "Medicines and refills, lab results with trends, a bladder diary, cycles, and a one-page summary to show your doctor." },
+  { tone: "bg-yellow text-ink", emoji: "☀️", title: "One screen for the day", body: "Water, meals, medicines and a check-in as rings you close, what’s next, and your week’s targets counting themselves from what you log." },
+  { tone: "bg-green text-cream", emoji: "🏔️", title: "A plan from your own numbers", body: "Calories, protein, steps and a weekly workout built from your weight, goal, time and equipment. Choose your days, the days the gym is closed, no non-veg or fasting days, and swap any exercise or meal." },
+  { tone: "bg-blue text-cream", emoji: "⏰", title: "Your day, planned", body: "When to eat, walk, train and get to bed, fitted around your Outlook meetings, with a nudge for walks, the gym and bed. Short on sleep? You’ll be offered an easier day." },
+  { tone: "bg-orange text-ink", emoji: "🏋️", title: "See every lift in 3D", body: "Around 150 exercises on a 3D body you can turn and slow down, with the muscles lit up and common mistakes to compare. Weights from last time, and your next step up." },
+  { tone: "bg-lilac text-ink", emoji: "⌚", title: "Your band, joined up", body: "The Android app brings in steps, sleep, naps, heart rate and workouts from any band that writes to Health Connect, and turns them into a readiness score." },
+  { tone: "bg-surface text-fg shadow-[0_0_0_1px_var(--border)]", emoji: "🍛", title: "Food without the fuss", body: "Say it or snap it: “2 idlis, chai and a glass of water”. Protein against your target, Indian dishes built in, and foods you avoid or are allergic to left out of your meal plan." },
+  { tone: "bg-surface text-fg shadow-[0_0_0_1px_var(--border)]", emoji: "💊", title: "Medicines that ring", body: "Doses, supplements and refills, with alarms in the Android app and family alerts if one is missed. Lab trends, a bladder diary, cycles, and a one-page summary for your doctor." },
+  { tone: "bg-green text-cream", emoji: "🗺️", title: "Plan the year", body: "Goals with steps, a weekly review, routines, focus sessions, savings jars and a book list." },
+  { tone: "bg-yellow text-ink", emoji: "💞", title: "Better together", body: "Share only what you choose with your partner. Cheer each other, take on a weekly challenge, run groceries, pantry and chores, and watch the household garden grow." },
 ];
 
 /** The public landing page (signed-out visitors at "/"). */
@@ -48,7 +53,7 @@ export default function Landing() {
         </svg>
         <div className="relative mx-auto max-w-5xl px-5 pb-44 pt-10 sm:pt-16">
           <h1 className="max-w-[14ch] text-[48px] leading-[0.95] tracking-[-0.04em] sm:text-[72px]">Your home, your health, your year<span className="text-orange">.</span></h1>
-          <p className="mt-4 max-w-[46ch] text-[17px] text-fg/80">{BRAND.tagline} Food, water, medicines, lifting, sleep and the household, in one calm app. In English, हिन्दी and मराठी.</p>
+          <p className="mt-4 max-w-[46ch] text-[17px] text-fg/80">{BRAND.tagline} A diet and workout plan that fits your day, medicines, sleep, food and the household, in one calm app. In English, हिन्दी and मराठी.</p>
           <div className="mt-6 flex flex-wrap gap-2">
             <Link href="/login" className="pressable rounded-full bg-ink px-6 py-3.5 text-[16px] font-semibold text-cream">Start free</Link>
             <Link href="/download" className="pressable rounded-full bg-surface px-6 py-3.5 text-[16px] font-semibold shadow-[0_0_0_1px_var(--border)]">Get the Android app</Link>
@@ -81,7 +86,7 @@ export default function Landing() {
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-[26px] bg-yellow p-6 text-ink sm:p-8">
           <div className="max-w-[52ch]">
             <h2 className="font-display text-[30px] leading-tight">Free to use. Plus for AI<span className="text-orange">.</span></h2>
-            <p className="mt-2 text-[15px] opacity-85">Everything above is free. {BRAND.name} Plus ({PLUS_PRICE}) adds the AI: meals from a photo or a sentence, a weekly coach, meal plans and recipes, medicine checks and report reading. Or bring your own free Google Gemini key.</p>
+            <p className="mt-2 text-[15px] opacity-85">Everything above is free, including the body plan and the 3D demonstrations. {BRAND.name} Plus ({PLUS_PRICE}) adds the AI: meals from a photo or a sentence, a weekly coach, meal plans and recipes, medicine checks and report reading. Or bring your own free Google Gemini key.</p>
           </div>
           <Link href="/login" className="pressable rounded-full bg-ink px-6 py-3.5 text-[16px] font-semibold text-cream">Start free</Link>
         </div>
@@ -95,6 +100,8 @@ export default function Landing() {
             <li>✓ No ads, and your data is never sold.</li>
             <li>✓ Download everything, or delete your account, any time.</li>
             <li>✓ Progress photos never leave your account, not even to AI.</li>
+            <li>✓ The body plan and daily schedule are worked out by fixed rules, not by AI.</li>
+            <li>✓ Health estimates are a guide, not medical advice.</li>
           </ul>
           <p className="mt-4 text-[13px] opacity-70"><Link href="/privacy" className="underline">Read the privacy policy</Link></p>
         </div>
