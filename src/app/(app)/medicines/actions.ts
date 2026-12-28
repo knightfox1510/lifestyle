@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { dbErrorMessage, errorMessage, isMissingColumn, refreshModule, requireWrite } from "@/lib/guards";
 import { todayIn, zonedIso } from "@/lib/dates";
@@ -146,10 +147,10 @@ export async function saveMedicine(_: ActionResult | null, form: FormData): Prom
 export async function setMedicineActive(id: string, ownerId: string, active: boolean) {
   const session = await requireWrite(MODULE, ownerId);
   const today = todayIn(session.profile.timezone);
-  await session.supabase
+  saved(await session.supabase
     .from("medicines")
     .update(active ? { active, end_date: null } : { active, end_date: today })
-    .eq("id", id);
+    .eq("id", id));
   refreshModule("/medicines");
 }
 
@@ -177,10 +178,10 @@ export async function restockMedicine(id: string, ownerId: string, form: FormDat
   if (!amount.success) return;
   const session = await requireWrite(MODULE, ownerId);
   const { data } = await session.supabase.from("medicines").select("stock_count").eq("id", id).single();
-  await session.supabase
+  saved(await session.supabase
     .from("medicines")
     .update({ stock_count: Number(data?.stock_count ?? 0) + amount.data })
-    .eq("id", id);
+    .eq("id", id));
   refreshModule("/medicines");
 }
 
@@ -209,7 +210,7 @@ export async function logDose(
     const takenAt = queued ?? (date < today ? zonedIso(date, time ?? "12:00", tz) : new Date().toISOString());
     if (date < today) {
       const { data: med } = await session.supabase.from("medicines").select("start_date").eq("id", medicineId).maybeSingle();
-      if (med && date < med.start_date && med.start_date <= today) await session.supabase.from("medicines").update({ start_date: date }).eq("id", medicineId);
+      if (med && date < med.start_date && med.start_date <= today) saved(await session.supabase.from("medicines").update({ start_date: date }).eq("id", medicineId));
     }
     if (time) {
       const { data: existing } = await session.supabase
@@ -220,7 +221,7 @@ export async function logDose(
         .eq("scheduled_time", time)
         .maybeSingle();
       if (existing) {
-        await session.supabase.from("medicine_doses").update({ status, taken_at: takenAt }).eq("id", existing.id);
+        saved(await session.supabase.from("medicine_doses").update({ status, taken_at: takenAt }).eq("id", existing.id));
         refreshModule("/medicines");
         return { ok: true, id: existing.id };
       }

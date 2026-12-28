@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { errorMessage, refreshModule, requireModule } from "@/lib/guards";
 import { todayIn } from "@/lib/dates";
@@ -183,11 +184,11 @@ export async function logDish(dishId: string, ownerId: string, meal: (typeof MEA
 export async function updateDishNutrition(dishId: string, form: FormData) {
   const n = (k: string, max: number) => z.preprocess(blank, z.coerce.number().min(0).max(max).nullable()).catch(null).parse(form.get(k));
   const session = await requireModule("dining");
-  await session.supabase
+  saved(await session.supabase
     .from("dining_dishes")
     .update({ calories: n("calories", 5000), protein_g: n("protein_g", 500), carbs_g: n("carbs_g", 1000), fat_g: n("fat_g", 500), price: n("price", 100000), nutrition_estimated: false })
     .eq("id", dishId)
-    .eq("household_id", session.household.id);
+    .eq("household_id", session.household.id));
   refreshModule("/dining");
 }
 

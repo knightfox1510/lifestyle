@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { errorMessage, refreshModule, requireModule } from "@/lib/guards";
 import { addDays, todayIn } from "@/lib/dates";
@@ -58,10 +59,10 @@ export async function markDone(taskId: string, form: FormData): Promise<ActionRe
   if (!task) return { error: "That task is gone." };
   const { error } = await session.supabase.from("maintenance_log").insert({ task_id: taskId, household_id: session.household.id, done_on: doneOn, done_by: session.userId, cost });
   if (error) return { error: "Couldn't save that. Try again." };
-  await session.supabase
+  saved(await session.supabase
     .from("maintenance_tasks")
     .update({ last_done_on: doneOn, next_due_on: task.interval_days ? addDays(doneOn, task.interval_days) : null })
-    .eq("id", taskId);
+    .eq("id", taskId));
   refreshModule("/maintenance");
   return { ok: true };
 }

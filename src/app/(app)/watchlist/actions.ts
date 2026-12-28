@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { errorMessage, refreshModule, requireModule } from "@/lib/guards";
 import type { ActionResult } from "@/lib/types";
@@ -72,11 +73,11 @@ export async function addWatchSuggestion(pick: { title: string; kind: string; wh
 export async function watchNewSeason(id: string) {
   const session = await requireModule("watchlist");
   const { data } = await session.supabase.from("watchlist_items").select("latest_season, total_seasons").eq("id", id).eq("household_id", session.household.id).maybeSingle();
-  await session.supabase
+  saved(await session.supabase
     .from("watchlist_items")
     .update({ status: "watching", ...(data?.latest_season && data.latest_season > (data.total_seasons ?? 0) ? { total_seasons: data.latest_season } : {}) })
     .eq("id", id)
-    .eq("household_id", session.household.id);
+    .eq("household_id", session.household.id));
   refreshModule("/watchlist");
 }
 

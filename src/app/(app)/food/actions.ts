@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { lateEatenAt } from "@/lib/meal-time";
 import { errorMessage, refreshModule, requireWrite } from "@/lib/guards";
@@ -400,7 +401,7 @@ export async function saveNutritionGoals(_: ActionResult | null, form: FormData)
       // Diet and cuisines set here are what the plan's meals follow too.
       const cuisines = values.cuisines.map((c) => (/south|tamil|kerala|andhra|karnataka/i.test(c) ? "south" : /maharash|gujar|west|konkan|goa/i.test(c) ? "west" : /north|punjab|delhi|mughlai/i.test(c) ? "north" : null)).filter((c) => c !== null);
       const setup = { ...plan.setup, diet: values.diet_type, ...(cuisines.length ? { cuisines: [...new Set(cuisines)] } : {}) };
-      await session.supabase.from("body_plans").update({ overrides, setup }).eq("owner_id", ownerId);
+      saved(await session.supabase.from("body_plans").update({ overrides, setup }).eq("owner_id", ownerId));
       refreshModule("/body");
       refreshModule("/");
     }

@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { errorMessage, refreshModule, requireWrite } from "@/lib/guards";
 import { getSession } from "@/lib/session";
@@ -64,7 +65,7 @@ export async function markClass(classId: string, ownerId: string, date: string, 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Invalid date" };
   try {
     const session = await requireWrite(MODULE, ownerId);
-    await session.supabase.from("workout_logs").delete().eq("class_id", classId).eq("performed_on", date);
+    saved(await session.supabase.from("workout_logs").delete().eq("class_id", classId).eq("performed_on", date));
     if (status) {
       const { data: c } = await session.supabase.from("fitness_classes").select("*").eq("id", classId).single();
       if (!c) return { error: "Class not found" };

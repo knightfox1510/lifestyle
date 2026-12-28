@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { dbErrorMessage, errorMessage, isMissingColumn, refreshModule, requireWrite } from "@/lib/guards";
 import { getSession } from "@/lib/session";
@@ -85,7 +86,7 @@ export async function toggleSupplement(supplementId: string, ownerId: string, da
         .upsert({ supplement_id: supplementId, owner_id: ownerId, log_date: date, ...(queued ? { taken_at: queued } : {}) }, { onConflict: "supplement_id,log_date", ignoreDuplicates: true });
       if (error) return { error: "Couldn't save." };
       if (sup?.stock_count != null) {
-        await session.supabase.from("supplements").update({ stock_count: Math.max(0, sup.stock_count - 1) }).eq("id", supplementId);
+        saved(await session.supabase.from("supplements").update({ stock_count: Math.max(0, sup.stock_count - 1) }).eq("id", supplementId));
       }
     } else {
       const { data: removed } = await session.supabase
@@ -95,7 +96,7 @@ export async function toggleSupplement(supplementId: string, ownerId: string, da
         .eq("log_date", date)
         .select("supplement_id");
       if (removed?.length && sup?.stock_count != null) {
-        await session.supabase.from("supplements").update({ stock_count: sup.stock_count + 1 }).eq("id", supplementId);
+        saved(await session.supabase.from("supplements").update({ stock_count: sup.stock_count + 1 }).eq("id", supplementId));
       }
     }
   } catch (e) {

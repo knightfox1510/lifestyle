@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -124,9 +125,9 @@ export async function setModuleEnabled(moduleKey: string, enabled: boolean) {
   const def = MODULE_BY_KEY[moduleKey];
   if (!def || def.status !== "available") return;
   const session = await getSession();
-  await session.supabase
+  saved(await session.supabase
     .from("household_modules")
-    .upsert({ household_id: session.household.id, module_key: moduleKey, enabled }, { onConflict: "household_id,module_key" });
+    .upsert({ household_id: session.household.id, module_key: moduleKey, enabled }, { onConflict: "household_id,module_key" }));
   refreshAll();
 }
 
@@ -268,19 +269,19 @@ export async function setShare(granteeId: string, moduleKey: string, level: "non
   if (!session.members.some((m) => m.user_id === granteeId) || granteeId === session.userId) return;
 
   if (level === "none") {
-    await session.supabase
+    saved(await session.supabase
       .from("module_shares")
       .delete()
       .eq("owner_id", session.userId)
       .eq("grantee_id", granteeId)
-      .eq("module_key", moduleKey);
+      .eq("module_key", moduleKey));
   } else {
-    await session.supabase
+    saved(await session.supabase
       .from("module_shares")
       .upsert(
         { owner_id: session.userId, grantee_id: granteeId, module_key: moduleKey, level },
         { onConflict: "owner_id,grantee_id,module_key" },
-      );
+      ));
   }
   refreshAll();
 }

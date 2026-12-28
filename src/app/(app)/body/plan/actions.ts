@@ -1,5 +1,6 @@
 "use server";
 
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { lateEatenAt } from "@/lib/meal-time";
 import { errorMessage, refreshModule, requireWrite } from "@/lib/guards";
@@ -76,13 +77,13 @@ export async function savePlan(ownerId: string, raw: { setup: unknown; person: u
       const { data: mp } = await session.supabase.from("medical_profiles").select("height_cm, sex").eq("owner_id", ownerId).maybeSingle();
       const fill = { ...(p.data.heightCm && mp?.height_cm == null ? { height_cm: p.data.heightCm } : {}), ...(p.data.sex && !mp?.sex ? { sex: p.data.sex } : {}) };
       if (Object.keys(fill).length) {
-        if (mp) await session.supabase.from("medical_profiles").update(fill).eq("owner_id", ownerId);
+        if (mp) saved(await session.supabase.from("medical_profiles").update(fill).eq("owner_id", ownerId));
         else if (ownerId === session.userId) await session.supabase.from("medical_profiles").insert({ ...fill, owner_id: ownerId });
       }
     }
     if (p.data.targetKg) await session.supabase.from("body_goals").upsert({ owner_id: ownerId, household_id: session.household.id, target_weight_kg: p.data.targetKg }, { onConflict: "owner_id" });
     if (raw.applyFood && session.isModuleEnabled("food_diary") && session.accessTo("food_diary", ownerId) === "write") {
-      await session.supabase.from("nutrition_goals").upsert(
+      saved(await session.supabase.from("nutrition_goals").upsert(
         {
           owner_id: ownerId, household_id: session.household.id, calories: targets.kcal, protein_g: targets.protein, water_ml: targets.waterMl, goal: setup.goal,
           ...(setup.diet ? { diet_type: setup.diet } : {}),
@@ -90,7 +91,7 @@ export async function savePlan(ownerId: string, raw: { setup: unknown; person: u
           rationale: `From your Body plan: about ${targets.maintenance} kcal burned a day, ${targets.paceKg} kg a week.`,
         },
         { onConflict: "owner_id" },
-      );
+      ));
     }
   } catch (e) {
     return { error: errorMessage(e) };
@@ -111,10 +112,10 @@ export async function tweakPlan(ownerId: string, raw: unknown): Promise<ActionRe
     if (t.data.kcal !== undefined && t.data.kcal < plan.targets.floor) return { error: `${plan.targets.floor} kcal is the least that's safe for you.` };
     const overrides = { ...plan.overrides, ...t.data };
     for (const k of ["kcal", "protein", "steps"] as const) if (overrides[k] === plan.targets[k]) delete overrides[k];
-    await session.supabase.from("body_plans").update({ overrides }).eq("owner_id", ownerId);
+    saved(await session.supabase.from("body_plans").update({ overrides }).eq("owner_id", ownerId));
     if (t.data.kcal || t.data.protein) {
       if (session.isModuleEnabled("food_diary") && session.accessTo("food_diary", ownerId) === "write") {
-        await session.supabase.from("nutrition_goals").upsert({ owner_id: ownerId, household_id: session.household.id, ...(t.data.kcal ? { calories: t.data.kcal } : {}), ...(t.data.protein ? { protein_g: t.data.protein } : {}) }, { onConflict: "owner_id" });
+        saved(await session.supabase.from("nutrition_goals").upsert({ owner_id: ownerId, household_id: session.household.id, ...(t.data.kcal ? { calories: t.data.kcal } : {}), ...(t.data.protein ? { protein_g: t.data.protein } : {}) }, { onConflict: "owner_id" }));
       }
     }
   } catch (e) {
@@ -137,7 +138,7 @@ export async function setDayMode(ownerId: string, date: string, mode: string | n
     const keep = addDays(todayIn(session.profile.timezone), -21);
     const modes = Object.fromEntries(Object.entries(plan.day_modes ?? {}).filter(([d]) => d >= keep && d !== date));
     if (mode) modes[date] = mode as never;
-    await session.supabase.from("body_plans").update({ day_modes: modes }).eq("owner_id", ownerId);
+    saved(await session.supabase.from("body_plans").update({ day_modes: modes }).eq("owner_id", ownerId));
   } catch (e) {
     return { error: errorMessage(e) };
   }
@@ -200,7 +201,7 @@ export async function deletePlan(ownerId: string): Promise<ActionResult> {
 export async function endPlan(ownerId: string): Promise<ActionResult> {
   try {
     const session = await requireWrite("body_recomp", ownerId);
-    await session.supabase.from("body_plans").update({ active: false }).eq("owner_id", ownerId);
+    saved(await session.supabase.from("body_plans").update({ active: false }).eq("owner_id", ownerId));
   } catch (e) {
     return { error: errorMessage(e) };
   }
@@ -272,9 +273,9 @@ export async function applyCheckin(ownerId: string): Promise<ActionResult> {
     if (c.change.kcal) { applied.kcal = [tg.kcal, c.change.kcal]; overrides.kcal = c.change.kcal; }
     if (c.change.steps) { applied.steps = [stepsNow, c.change.steps]; overrides.steps = c.change.steps; }
     const checkins = [...(plan.checkins ?? []).filter((x) => x.week !== week), { week, date: today, applied }].slice(-26);
-    await session.supabase.from("body_plans").update({ overrides, checkins }).eq("owner_id", ownerId);
+    saved(await session.supabase.from("body_plans").update({ overrides, checkins }).eq("owner_id", ownerId));
     if (c.change.kcal && session.isModuleEnabled("food_diary") && session.accessTo("food_diary", ownerId) === "write") {
-      await session.supabase.from("nutrition_goals").upsert({ owner_id: ownerId, household_id: session.household.id, calories: c.change.kcal }, { onConflict: "owner_id" });
+      saved(await session.supabase.from("nutrition_goals").upsert({ owner_id: ownerId, household_id: session.household.id, calories: c.change.kcal }, { onConflict: "owner_id" }));
     }
   } catch (e) {
     return { error: errorMessage(e) };
@@ -295,9 +296,9 @@ export async function undoCheckin(ownerId: string, week: number): Promise<Action
     if (rec.applied.kcal) { if (rec.applied.kcal[0] === plan.targets.kcal) delete overrides.kcal; else overrides.kcal = rec.applied.kcal[0]; }
     if (rec.applied.steps) delete overrides.steps;
     const checkins = (plan.checkins ?? []).filter((x) => x.week !== week);
-    await session.supabase.from("body_plans").update({ overrides, checkins }).eq("owner_id", ownerId);
+    saved(await session.supabase.from("body_plans").update({ overrides, checkins }).eq("owner_id", ownerId));
     if (rec.applied.kcal && session.isModuleEnabled("food_diary") && session.accessTo("food_diary", ownerId) === "write") {
-      await session.supabase.from("nutrition_goals").upsert({ owner_id: ownerId, household_id: session.household.id, calories: rec.applied.kcal[0] }, { onConflict: "owner_id" });
+      saved(await session.supabase.from("nutrition_goals").upsert({ owner_id: ownerId, household_id: session.household.id, calories: rec.applied.kcal[0] }, { onConflict: "owner_id" }));
     }
   } catch (e) {
     return { error: errorMessage(e) };
@@ -316,7 +317,7 @@ export async function dismissCheckin(ownerId: string): Promise<ActionResult> {
     const today = todayIn(session.profile.timezone);
     const week = planWeekNo(plan, today);
     const checkins = [...(plan.checkins ?? []).filter((x) => x.week !== week), { week, date: today, dismissed: true }].slice(-26);
-    await session.supabase.from("body_plans").update({ checkins }).eq("owner_id", ownerId);
+    saved(await session.supabase.from("body_plans").update({ checkins }).eq("owner_id", ownerId));
   } catch (e) {
     return { error: errorMessage(e) };
   }
