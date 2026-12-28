@@ -14,7 +14,7 @@ type Now = { today: string; kcal: number | null; protein: number | null; steps: 
  * The body plan on Today, while it's active: today's workout, and calories, protein, steps and burn so far against
  * today's targets, each saying what closes the gap. "Today is different?" adjusts the day (eating out, travel…).
  */
-export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuck = false, ready = null, bars = true, workout = true }: { plan: BodyPlan; now: Now; ownerId: string; canWrite: boolean; canLogFood: boolean; t: T; tuck?: boolean; /** Readiness from last night, with what pulled it down. */ ready?: { score: number; word: string; reason: string | null } | null; /** Calories, protein and steps bars (off where the screen shows them already). */ bars?: boolean; /** Today's session row (off where a session card shows it). */ workout?: boolean }) {
+export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuck = false, ready = null, bars = true, workout = true, top = null }: { plan: BodyPlan; now: Now; ownerId: string; canWrite: boolean; canLogFood: boolean; t: T; tuck?: boolean; /** Readiness from last night, with what pulled it down. */ ready?: { score: number; word: string; reason: string | null } | null; /** Calories, protein and steps bars (off where the screen shows them already). */ bars?: boolean; /** Today's session row (off where a session card shows it). */ workout?: boolean; /** Shown first inside the card (the day's calories on the Body screen). */ top?: React.ReactNode }) {
   const week = planWeekNo(plan, now.today);
   const mode = plan.day_modes?.[now.today] ?? null;
   const day = planDayOn(plan, now.today, mode);
@@ -41,6 +41,8 @@ export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuc
         <h2 className="font-semibold">{t("Your plan today")} <span className="text-[13px] font-normal text-fg-muted">· {t("week {n}", { n: Math.min(week, plan.targets.weeks) })}</span></h2>
         <Link href="/body/plan" className="text-[13px] font-medium text-accent">{t("Plan")} →</Link>
       </div>
+
+      {top}
 
       {ready ? (
         <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">

@@ -1561,6 +1561,7 @@ export const PHRASES: Record<string, { hi: string; mr: string }> = {
   "until {at}": { hi: "{at} तक", mr: "{at} पर्यंत" },
   "Step goal {goal} · {done} done": { hi: "कदम लक्ष्य {goal} · {done} हुए", mr: "पावलांचे उद्दिष्ट {goal} · {done} झाली" },
   "after breakfast, about {s} steps": { hi: "नाश्ते के बाद, लगभग {s} कदम", mr: "नाश्त्यानंतर, सुमारे {s} पावले" },
+  "{session} done": { hi: "{session} हो गया", mr: "{session} झाले" },
   "Plan and chores": { hi: "योजना और घरेलू काम", mr: "योजना आणि घरकामे" },
   "Steps due or late, a day still to plan and chores due (morning), and a journal prompt in the evening.": { hi: "देय या देर से कदम, योजना बनाने को बचा दिन और बाकी घरेलू काम (सुबह), और शाम को जर्नल का सुझाव।", mr: "देय किंवा उशिरा पावले, आखायचा राहिलेला दिवस आणि बाकी घरकामे (सकाळी), आणि संध्याकाळी जर्नलची आठवण." },
   "Start with one goal that matters. Give it a few steps and it shows up on Today and on your plan.": { hi: "एक ज़रूरी लक्ष्य से शुरू करें। कुछ कदम जोड़ें और वह Today और आपकी योजना में दिखेगा।", mr: "एका महत्त्वाच्या ध्येयाने सुरुवात करा. काही पावले जोडा आणि ते Today आणि तुमच्या योजनेत दिसेल." },

@@ -15,7 +15,6 @@ type Metric = { measured_at: string; weight_kg: number | null; body_fat_pct: num
 /** A 14-day line with the usual band, as SVG points in a 120×30 box. */
 export type Spark = { pts: string; bandY: number; bandH: number } | null;
 export type PanelRow = { key: string; label: string; value: string; vs: string; tone: "ok" | "good" | "bad"; href: string; spark: Spark };
-export type TimelineItem = { at: string; sort: number; title: string; detail: string | null; state: "done" | "now" | "later" };
 
 function spark(values: (number | null)[], band: { low: number; high: number } | null): Spark {
   const v = values.filter((x): x is number => x !== null);
@@ -62,8 +61,6 @@ export async function loadBodyScreen(session: AppSession) {
   const todays = entries.filter((e) => e.day === today);
   const sum = (xs: typeof entries, k: keyof Food) => Math.round(xs.reduce((a, e) => a + Number(e[k] ?? 0), 0));
   const eaten = { kcal: sum(todays, "calories"), protein: sum(todays, "protein_g"), carbs: sum(todays, "carbs_g"), fat: sum(todays, "fat_g"), fiber: sum(todays, "fiber_g") };
-  const kcalByDay = days14.map((d) => { const xs = entries.filter((e) => e.day === d); return xs.length ? sum(xs, "calories") : null; });
-  const proteinByDay = days14.map((d) => { const xs = entries.filter((e) => e.day === d); return xs.length ? sum(xs, "protein_g") : null; });
   const g = goals.data as { calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null; fiber_g: number | null } | null;
 
   // The plan's day (after any mode), or your own targets.
@@ -112,36 +109,12 @@ export async function loadBodyScreen(session: AppSession) {
     sleptMin: fresh?.sleep_minutes ?? null,
   });
 
-  // The body's day: what happened, then what's left.
-  const SLOT_AT: Record<string, number> = { breakfast: 8, lunch: 13, snack: 17, dinner: 20 };
-  const timeline: TimelineItem[] = [];
-  if (fresh?.sleep_minutes) timeline.push({ at: "Last night", sort: 0, title: `Slept ${Math.floor(fresh.sleep_minutes / 60)}h ${fresh.sleep_minutes % 60}m${fresh.deep_sleep_minutes ? ` · deep ${fresh.deep_sleep_minutes}m` : ""}`, detail: fresh.sleep_minutes >= 420 ? "7 hours or more" : `${420 - fresh.sleep_minutes} min short of 7 h`, state: "done" });
-  for (const slot of ["breakfast", "lunch", "snack", "dinner", "other"]) {
-    const xs = todays.filter((e) => e.meal === slot).sort((a, b) => a.eaten_at.localeCompare(b.eaten_at));
-    if (!xs.length) continue;
-    const t = localTime(xs[0].eaten_at, tz);
-    const [h, m] = t.split(":").map(Number);
-    timeline.push({ at: t, sort: h + m / 60, title: `${slot[0].toUpperCase()}${slot.slice(1)} · ${sum(xs, "calories")} kcal · ${sum(xs, "protein_g")} g protein`, detail: xs.map((e) => e.description).join(", ").slice(0, 90), state: "done" });
-  }
-  if (todayRow?.nap_minutes) {
-    const [h, m] = (todayRow.nap_at ?? "14:00").split(":").map(Number);
-    timeline.push({ at: todayRow.nap_at?.slice(0, 5) ?? "Today", sort: h + m / 60, title: `Nap · ${todayRow.nap_minutes} min`, detail: null, state: "done" });
-  }
-  if (weight && weight.day === today) { const t = localTime(weight.measured_at, tz); const [h, m] = t.split(":").map(Number); timeline.push({ at: t, sort: h + m / 60, title: `Weighed in · ${Number(weight.weight_kg)} kg`, detail: null, state: "done" }); }
-  if (doneToday) timeline.push({ at: "Today", sort: hourNow - 0.01, title: "Workout done", detail: (() => {
-    // "Walk × 9, Yoga": the same workout logged again shows once, with a count.
-    const n = new Map<string, number>();
-    for (const l of logs.filter((x) => x.performed_on === today && x.status === "done")) n.set(l.title, (n.get(l.title) ?? 0) + 1);
-    return [...n].map(([k, c]) => (c > 1 ? `${k} × ${c}` : k)).join(", ") || "Lifts logged";
-  })(), state: "done" });
-  if (todayRow?.steps != null || target.steps) timeline.push({ at: "Now", sort: hourNow, title: `Steps ${(todayRow?.steps ?? 0).toLocaleString("en-IN")}${target.steps ? ` of ${target.steps.toLocaleString("en-IN")}` : ""}`, detail: null, state: "now" });
-  for (const s of meals?.slots ?? []) {
-    if (s.state !== "planned" || !s.meal || SLOT_AT[s.slot] + 2 < hourNow) continue;
-    timeline.push({ at: `${SLOT_AT[s.slot] > 12 ? SLOT_AT[s.slot] - 12 : SLOT_AT[s.slot]}:00 ${SLOT_AT[s.slot] >= 12 ? "pm" : "am"}`, sort: Math.max(SLOT_AT[s.slot], hourNow + 0.01), title: `${s.slot[0].toUpperCase()}${s.slot.slice(1)} · ${s.meal.name}`, detail: `${s.meal.kcal} kcal · ${s.meal.protein} g protein`, state: "later" });
-  }
-  if (w && hard && !doneToday) timeline.push({ at: "Later", sort: Math.max(18, hourNow + 0.02), title: `${w.title} · ${w.minutes} min`, detail: mode === "easy" ? "Taking it easy today" : null, state: "later" });
-  timeline.push({ at: "Tonight", sort: 23, title: "Bed for 7 hours", detail: fresh?.sleep_minutes != null && fresh.sleep_minutes < 420 ? "Two short nights in a row pull readiness down" : null, state: "later" });
-  timeline.sort((a, b) => a.sort - b.sort);
+  // Things already done today that the day's plan shows at their own time (meals are added from the diary).
+  const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+  const logged: { at: number; title: string; vars?: Record<string, string | number> }[] = [];
+  if (todayRow?.nap_minutes) logged.push({ at: minutesOf(todayRow.nap_at ?? "14:00"), title: "Nap {d}", vars: { d: `${todayRow.nap_minutes} min` } });
+  if (weight && weight.day === today) logged.push({ at: minutesOf(localTime(weight.measured_at, tz)), title: "Weighed {kg} kg", vars: { kg: Number(weight.weight_kg) } });
+  const mealNames = Object.fromEntries((meals?.slots ?? []).filter((s) => s.state === "planned" && s.meal).map((s) => [s.slot, s.meal!.name])) as Record<string, string>;
 
   // The panel: every number against your usual.
   const hm = (m: number) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`);
@@ -163,17 +136,13 @@ export async function loadBodyScreen(session: AppSession) {
   }
   const activity: PanelRow[] = [];
   if (on("wearables")) {
-    activity.push({ key: "steps", label: "Steps", value: todayRow?.steps != null ? todayRow.steps.toLocaleString("en-IN") : "–", vs: target.steps ? (todayRow?.steps ?? 0) >= target.steps ? "target reached" : `${(target.steps - (todayRow?.steps ?? 0)).toLocaleString("en-IN")} to ${target.steps.toLocaleString("en-IN")}` : "no target", tone: target.steps && (todayRow?.steps ?? 0) >= target.steps ? "good" : "ok", href: target.steps ? "/wearables" : "/targets#steps", spark: spark(series("steps"), band("steps")) });
     activity.push({ key: "active", label: "Active", value: todayRow?.active_minutes != null ? `${todayRow.active_minutes} min` : "–", ...vsBand(todayRow?.active_minutes, band("active_minutes"), true, " min"), href: "/wearables", spark: spark(series("active_minutes"), band("active_minutes")) });
     activity.push({ key: "burn", label: "Burned", value: todayRow?.calories_burned != null ? todayRow.calories_burned.toLocaleString("en-IN") : "–", vs: "kcal so far", tone: "ok", href: "/wearables", spark: spark(series("calories_burned"), band("calories_burned")) });
   }
   if (on("fitness")) activity.push({ key: "workouts", label: "Workouts", value: planSessions ? `${weekSessions} of ${planSessions}` : String(weekSessions), vs: doneToday ? "done today" : w && hard ? `${w.title} today` : "this week", tone: doneToday ? "good" : "ok", href: "/fitness", spark: null });
   if (activity.length) groups.push({ title: "Activity", note: "today so far", rows: activity });
   if (on("food_diary")) {
-    const left = (have: number, goal: number | null, unit: string) => (goal ? (have >= goal ? "target reached" : `${(goal - have).toLocaleString("en-IN")}${unit} to go`) : "no target");
     groups.push({ title: "Fuel", note: target.kcal ? `target ${target.kcal.toLocaleString("en-IN")} kcal · ${target.protein ?? "–"} g` : "today", rows: [
-      { key: "kcal", label: "Calories", value: eaten.kcal.toLocaleString("en-IN"), vs: target.kcal ? (eaten.kcal > target.kcal ? `${(eaten.kcal - target.kcal).toLocaleString("en-IN")} over` : `${(target.kcal - eaten.kcal).toLocaleString("en-IN")} left`) : "no target", tone: target.kcal && eaten.kcal > target.kcal * 1.1 ? "bad" : "ok", href: "/food", spark: spark(kcalByDay, null) },
-      { key: "protein", label: "Protein", value: `${eaten.protein} g`, vs: left(eaten.protein, target.protein, " g"), tone: target.protein && eaten.protein >= target.protein ? "good" : "ok", href: "/food", spark: spark(proteinByDay, null) },
       { key: "water", label: "Water", value: `${(waterMl / 1000).toLocaleString("en-IN", { maximumFractionDigits: 1 })} L`, vs: `of ${(target.waterMl / 1000).toLocaleString("en-IN", { maximumFractionDigits: 1 })} L`, tone: waterMl >= target.waterMl ? "good" : "ok", href: "/food", spark: null },
     ] });
   }
@@ -205,7 +174,7 @@ export async function loadBodyScreen(session: AppSession) {
       a[k] = Math.min(a[k] ?? 1440, m);
       return a;
     }, {}),
-    next, timeline, groups,
+    next, logged, mealNames, groups,
     on: { food: on("food_diary"), wear: on("wearables"), body: on("body_recomp"), fit: on("fitness") },
   };
 }

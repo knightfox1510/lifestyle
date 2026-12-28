@@ -14,9 +14,7 @@ import { getT } from "@/lib/i18n/server";
 import { loadPlan } from "@/lib/recomp";
 import { Block, StatChips } from "@/components/blocks";
 import { Climb } from "@/components/body/climb";
-import { BodyMap } from "@/components/body/body-map";
 import { composition, goalPace, proteinTarget, recompVerdict, weeklyRate } from "@/modules/body/recomp";
-import { setsByMuscle, type StrengthSet } from "@/modules/body/muscles";
 import { ActionForm } from "@/components/action-form";
 import { loadMovers } from "@/lib/movers";
 import { emptyKcalByDay } from "@/lib/empty-kcal";
@@ -52,13 +50,11 @@ export default async function BodyPage() {
   const from = startOfLocalDayIso(addDays(today, -180));
 
   const medicalOn = session.isModuleEnabled("medical_records") && session.accessTo("medical_records", ownerId) !== "none";
-  const fitnessOn = session.isModuleEnabled("fitness") && session.accessTo("fitness", ownerId) !== "none";
   const t = await getT(session);
   // What moves your weight: 16 weeks compared, loaded alongside everything else.
   const moversP = loadMovers(session, ownerId, today).catch(() => null);
   // The body plan, if any: its height, sex and age fill in what the medical profile doesn't have.
   const planP = loadPlan(session, ownerId);
-  const { data: liftRows } = fitnessOn ? await session.supabase.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps").eq("owner_id", ownerId).gte("performed_on", addDays(today, -27)).limit(2000) : { data: [] };
   const [{ data: m }, { data: g }, food, ng, mp] = await Promise.all([
     session.supabase.from("body_metrics").select("*").eq("owner_id", ownerId).gte("measured_at", from).order("measured_at"),
     session.supabase.from("body_goals").select("*").eq("owner_id", ownerId).maybeSingle(),
@@ -133,7 +129,6 @@ export default async function BodyPage() {
   // Your own protein goal (Food → Goals) wins; otherwise 1.6 g per kg, the same rule Food uses.
   const pTarget = (ng.data as { protein_g: number | null } | null)?.protein_g ?? (latest !== null ? proteinTarget(latest) : null);
   const proteinDays = pTarget && foodVisible ? lastNDays(today, 7).filter((d) => totals(entries.filter((e) => localDate(e.eaten_at, tz) === d)).protein_g >= pTarget).length : null;
-  const lifts = ((liftRows ?? []) as StrengthSet[]);
   const VERDICT = {
     on_track: { tone: "green" as const, title: t("Recomp is on track"), body: t("Fat is coming off at a pace that keeps muscle.") },
     too_fast: { tone: "orange" as const, title: t("Losing a bit fast"), body: t("Over 1% of your weight a week risks muscle. Eat a little more, keep protein high and keep lifting.") },
@@ -241,16 +236,6 @@ export default async function BodyPage() {
             <p className="text-[13px] text-fg-muted">{mv.weeks < 6 ? t("After about six weeks of weigh-ins (with sleep, steps, food or lifts logged), Daybeat shows which of your habits line up with your weight moving.") : t("Nothing stands out yet: your weeks look alike. Keep logging and this fills in.")}</p>
           )}
           <p className="text-[12px] text-fg-muted">{t("From your own weeks, not a rule: they go together, which doesn't prove one causes the other.")}</p>
-        </Card>
-      ) : null}
-
-      {fitnessOn ? (
-        <Card className="space-y-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-[13px] font-semibold">{t("Sets by muscle")}</h2>
-            <Link href="/fitness/strength" className="text-[13px] font-medium text-accent">{lifts.length ? t("Strength →") : t("Log a lift →")}</Link>
-          </div>
-          <BodyMap sets={setsByMuscle(lifts, addDays(today, -27))} sex={sex} />
         </Card>
       ) : null}
 
