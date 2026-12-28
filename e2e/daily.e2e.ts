@@ -752,3 +752,11 @@ test("body sub-tabs don't repeat the bottom bar's names", async ({ page }) => {
   await expect(row.getByRole("link", { name: "Program" })).toBeVisible();
   await expect(row.getByRole("link", { name: "Today" })).toHaveCount(0);
 });
+
+// The week's targets count themselves from the logs; there's nothing to tick.
+test("today: this week counts from the logs", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByRole("region", { name: "This week" });
+  await expect(card.getByText("Strength sessions").or(card.getByText("Protein target"))).not.toHaveCount(0);
+  await expect(card.getByRole("button")).toHaveCount(0);
+});
