@@ -760,3 +760,69 @@ test("today: this week counts from the logs", async ({ page }) => {
   await expect(card.getByText("Strength sessions").or(card.getByText("Protein target"))).not.toHaveCount(0);
   await expect(card.getByRole("button")).toHaveCount(0);
 });
+
+// The workout screen: filled in, one tap per exercise or one for the rest, 3D inside, then finish. Logging again never doubles.
+test("workout: log with one tap, finish, and find it saved", async ({ page }) => {
+  await page.goto("/body/plan");
+  if (await page.getByRole("button", { name: "Stop or delete" }).isVisible()) {
+    await page.getByRole("button", { name: "Stop or delete" }).click();
+    await page.getByRole("button", { name: "Delete for good" }).click();
+    await expectToast(page, /Plan deleted/);
+    await page.goto("/body/plan");
+  }
+  await page.getByLabel("Weight now (kg)").fill("82");
+  await page.getByLabel("Goal weight (kg)").fill("72");
+  await page.getByRole("button", { name: "Make my plan" }).click();
+  await expect(page.getByText(/Week 1 of/)).toBeVisible();
+
+  // A gym day: today, or the nearest earlier one (filled in afterwards).
+  let url = "";
+  for (let back = 0; back < 7; back++) {
+    const d = new Date(Date.now() - back * 864e5).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    await page.goto(`/my-body/workout?date=${d}`);
+    await expect(page.getByRole("link", { name: "Close" })).toBeVisible();
+    if (await page.getByRole("button", { name: /^(All|Rest) done as shown$/ }).or(page.getByRole("button", { name: "Finish workout" })).first().isVisible()) { url = `/my-body/workout?date=${d}`; break; }
+  }
+  expect(url).not.toBe("");
+  // Start clean if an earlier run logged this day.
+  await expect(page.getByRole("link", { name: "Close" })).toBeVisible();
+  const undo = page.getByRole("button", { name: "Undo" });
+  while (await undo.count()) { const n = await undo.count(); await undo.first().click(); await expect(undo).toHaveCount(n - 1); }
+
+  const first = page.getByRole("button", { name: /^Done: / }).first();
+  const name = (await first.getAttribute("aria-label"))!.replace("Done: ", "");
+  const card = page.getByRole("region", { name, exact: true });
+  await card.getByRole("button", { expanded: false }).click();
+  await expect(card.getByText(/^💡/)).toBeVisible();
+  await card.getByRole("button", { name: `Set 1 of ${name}` }).click();
+  await card.getByRole("button", { name: "More reps" }).click();
+  await card.getByRole("button", { name: `Done: ${name}` }).click();
+  await expect(card.getByRole("button", { name: "Undo" })).toBeVisible();
+  // No signal: the set waits on the phone and is sent when it's back.
+  await page.context().setOffline(true);
+  await page.getByRole("button", { name: /^Done: / }).first().click();
+  await expect(page.getByText(/1 waiting to send/)).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(page.getByText(/waiting to send/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Rest done as shown" }).click();
+  await expect(page.getByRole("button", { name: /^Done: / })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Finish workout" }).click();
+  await expect(page.getByRole("heading", { name: "Done. Nice work." })).toBeVisible();
+  await page.getByRole("button", { name: "Just right" }).click();
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  await expectToast(page, /Workout saved/);
+
+  // Reopened, everything is still ticked, once.
+  await page.goto(url);
+  await expect(undo.first()).toBeVisible();
+  const done = await undo.count();
+  expect(done).toBeGreaterThan(2);
+  await expect(page.getByText(`${done} of ${done} done`)).toBeVisible();
+  while (await undo.count()) { const n = await undo.count(); await undo.first().click(); await expect(undo).toHaveCount(n - 1); }
+
+  await page.goto("/body/plan");
+  await page.getByRole("button", { name: "Stop or delete" }).click();
+  await page.getByRole("button", { name: "Delete for good" }).click();
+  await expectToast(page, /Plan deleted/);
+});

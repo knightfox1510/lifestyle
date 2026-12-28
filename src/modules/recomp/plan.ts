@@ -35,6 +35,10 @@ export type Setup = {
   bedAt?: string;
   gymOpen?: string;
   gymClose?: string;
+  /** Set on the workout screen: exercises that hurt (never suggested), a note per exercise, and your gym's weights. */
+  hurts?: string[];
+  exerciseNotes?: Record<string, string>;
+  gym?: { barKg: number; plateKg: number; dumbbellKg: number };
   /** When you like to train. */
   time?: "morning" | "lunch" | "evening" | "any";
   minutes: number; // per session, 20–90
@@ -168,7 +172,7 @@ export function availableEquipment(s: Setup): Set<Equipment> {
 }
 
 /** `variant` 1 (the second session of a kind in the week) takes the next choice in each slot, for variety. */
-export function sessionExercises(kind: SessionKind, minutes: number, have: Set<Equipment>, limits: Limit[], variant = 0): PlanDay["exercises"] {
+export function sessionExercises(kind: SessionKind, minutes: number, have: Set<Equipment>, limits: Limit[], variant = 0, hurts: string[] = []): PlanDay["exercises"] {
   const avoid = new Set(limits.flatMap((l) => AVOID[l]));
   const count = minutes <= 20 ? 3 : minutes <= 30 ? 4 : minutes <= 45 ? 5 : 6;
   const used = new Set<string>();
@@ -179,7 +183,7 @@ export function sessionExercises(kind: SessionKind, minutes: number, have: Set<E
     if (out.length >= count) break;
     const options = families
       .filter((f) => !avoid.has(f))
-      .flatMap((f) => LIBRARY.filter((e) => e.family === f && e.unit === "reps" && have.has(e.equipment) && !used.has(e.id)).sort((a, b) => rank(a) - rank(b)));
+      .flatMap((f) => LIBRARY.filter((e) => e.family === f && e.unit === "reps" && have.has(e.equipment) && !used.has(e.id) && !hurts.includes(e.id)).sort((a, b) => rank(a) - rank(b)));
     const pick = options[Math.min(variant, options.length - 1)];
     if (!pick) continue;
     used.add(pick.id);
@@ -220,7 +224,7 @@ export function planWeek(s: Setup): PlanDay[] {
   split.days.forEach((dow, i) => {
     const session = split.kinds[i];
     const variant = split.kinds.slice(0, i).filter((k) => k === session).length % 2;
-    week[dow] = { dow, kind: "strength", title: s.where.includes("gym") ? `Gym · ${SESSION_TITLE[session]}` : `${SESSION_TITLE[session]} at home`, minutes: s.minutes, session, exercises: sessionExercises(session, s.minutes, have, s.limits, variant) };
+    week[dow] = { dow, kind: "strength", title: s.where.includes("gym") ? `Gym · ${SESSION_TITLE[session]}` : `${SESSION_TITLE[session]} at home`, minutes: s.minutes, session, exercises: sessionExercises(session, s.minutes, have, s.limits, variant, s.hurts) };
   });
   let free = [5, 6, 2, 3, 1, 4, 0].filter((d) => week[d].kind === "walk");
   // One proper rest day (Sunday when it's free, else the last free day), so the body recovers.
