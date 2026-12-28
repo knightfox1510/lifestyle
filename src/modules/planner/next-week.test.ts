@@ -10,3 +10,7 @@ describe("plan next week", () => {
     expect(nextWeekPlan({ liftDays: null, workouts: null, proteinDays: null, waterDays: null, closedDays: null, weightChange: null })).toEqual([]);
   });
 });
+
+it("leaves training and protein to the body plan when there is one", () => {
+  expect(nextWeekPlan({ planned: true, liftDays: 1, workouts: 1, proteinDays: 2, waterDays: 7, closedDays: 6, weightChange: -0.4 })).toEqual(["Close every day", "Weigh in 3 mornings"]);
+});

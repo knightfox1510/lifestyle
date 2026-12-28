@@ -61,6 +61,7 @@ private fun perms(ctx: Context, askNotifications: () -> Unit): List<Perm> {
         Perm("Notifications", "Alarms arrive as notifications first", notifications && nm.areNotificationsEnabled(), if (notifications) ({ start(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }) else askNotifications),
         Perm("Alarms & reminders", "Rings at the exact minute", am.canScheduleExactAlarms(), { start(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg)) }),
         Perm("Full-screen alerts", "Shows over the lock screen, like the clock app", Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent(), if (Build.VERSION.SDK_INT >= 34) ({ start(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg)) }) else null),
+        Perm("Display over other apps", "Takes over the screen while you're using the phone", Settings.canDrawOverlays(ctx), { start(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)) }),
         Perm("Battery: unrestricted", "Stops the phone putting Daybeat to sleep", pm.isIgnoringBatteryOptimizations(ctx.packageName), { start(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)) }),
     )
 }

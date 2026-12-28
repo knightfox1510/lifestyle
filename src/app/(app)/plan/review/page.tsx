@@ -13,6 +13,7 @@ import { MOODS, addDays, journalDays, reviewWeek, weekDays, weekStart } from "@/
 import type { FocusSession, JournalEntry, Task, WeeklyReflection } from "@/lib/types";
 import { weekHealth } from "@/lib/week-health";
 import { nextWeekPlan } from "@/modules/planner/next-week";
+import { loadPlan } from "@/lib/recomp";
 import { PlanNextWeek } from "@/components/goals/plan-next-week";
 
 export const metadata = { title: "Weekly review" };
@@ -55,7 +56,9 @@ export default async function ReviewPage({ searchParams }: PageProps<"/plan/revi
   const reflection = (refl ?? null) as WeeklyReflection | null;
   // Body and health for the week (yours only), and tick-box targets for the next one.
   const health = isSelf ? await weekHealth(session, start, today).catch(() => null) : null;
-  const plan = health && start === thisWeek ? nextWeekPlan(health) : [];
+  // With a body plan, training and protein are already set there, so they aren't suggested again.
+  const bodyPlan = health && start === thisWeek && session.isShown("body_recomp") ? await loadPlan(session, ownerId) : null;
+  const plan = health && start === thisWeek ? nextWeekPlan({ ...health, planned: Boolean(bodyPlan) }) : [];
   const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...o }).format(new Date(`${d}T12:00:00Z`));
   const range = `${fmt(start, { day: "numeric", month: "short" })} – ${fmt(end, { day: "numeric", month: "short" })}`;
   const headline = r.tone === "strong" ? t("A big week") : r.tone === "steady" ? t("A steady week") : t("A quiet week");
