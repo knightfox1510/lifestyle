@@ -18,7 +18,7 @@ export function QuickDone({ ownerId, date, day }: { ownerId: string; date: strin
   const kind = walk ? "walk" : day.activity === "yoga" ? "yoga" : "sport";
   const log = (minutes: number) => start(async () => {
     const r = await quickDone({ ownerId, date, kind, title: day.title, minutes });
-    toast(r.error ?? t(r.message ?? "Done. Nice."), r.error ? { tone: "error" } : undefined);
+    toast(t(r.error ?? r.message ?? "Done. Nice."), r.error ? { tone: "error" } : undefined);
     router.refresh();
   });
   return (
@@ -38,7 +38,7 @@ export function DoToday({ ownerId, from, label }: { ownerId: string; from: strin
   return (
     <div className="flex items-center justify-between gap-2 rounded-2xl bg-yellow/25 px-3.5 py-3 text-[13px]">
       <span>{t("Missed: {x}", { x: label })}</span>
-      <Button size="sm" disabled={pending} onClick={() => start(async () => { const r = await doToday(ownerId, from); toast(r.error ?? t(r.message ?? "Moved to today."), r.error ? { tone: "error" } : undefined); router.refresh(); })}>{t("Do it today")}</Button>
+      <Button size="sm" disabled={pending} onClick={() => start(async () => { const r = await doToday(ownerId, from); toast(t(r.error ?? r.message ?? "Moved to today."), r.error ? { tone: "error" } : undefined); router.refresh(); })}>{t("Do it today")}</Button>
     </div>
   );
 }

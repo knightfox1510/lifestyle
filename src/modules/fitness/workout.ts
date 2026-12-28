@@ -107,3 +107,26 @@ export function platesPerSide(kg: number | null, e: Equipment, gym: Gym): number
 
 /** "Go lighter": about 10% less, rounded to what can be loaded. */
 export const lighter = (kg: number | null, e: Equipment, gym: Gym) => (kg ? roundToGym(kg * 0.9, e, gym) : kg);
+
+/** The kinds of workout the screen can log in one tap. */
+export const QUICK_KINDS = ["walk", "run", "cycle", "swim", "yoga", "pilates", "dance", "sport", "class", "other"] as const;
+export type QuickKind = (typeof QUICK_KINDS)[number];
+
+const setsKey = (sets: LiftSet[]) => sets.map((s) => `${s.weight ?? ""}x${s.reps}`).sort().join(",");
+/** The same sets, whatever their order. */
+export const sameSets = (a: LiftSet[], b: LiftSet[]) => setsKey(a) === setsKey(b);
+
+export type Waiting = { ownerId: string; date: string; exerciseId: string; sets: LiftSet[]; seen: LiftSet[][] };
+const sameLift = (a: Waiting, b: Waiting) => a.ownerId === b.ownerId && a.date === b.date && a.exerciseId === b.exerciseId;
+
+/** Add a save to what's waiting to be sent: it takes the place of an older one for the same lift and day. */
+export function enqueue(queue: Waiting[], item: Waiting): Waiting[] {
+  const old = queue.find((q) => sameLift(q, item));
+  const seen = old ? [...old.seen, old.sets, ...item.seen] : item.seen;
+  return [...queue.filter((q) => !sameLift(q, item)), { ...item, seen: seen.filter((s, i) => seen.findIndex((x) => sameSets(x, s)) === i).slice(-30) }];
+}
+/** This one has been dealt with. A newer save for the same lift, queued meanwhile, stays. */
+export const dequeue = (queue: Waiting[], item: Waiting) => queue.filter((q) => !(sameLift(q, item) && sameSets(q.sets, item.sets)));
+
+/** Exercises held for time: the count is seconds, not reps. */
+export const isHold = (name: string) => /plank|wall sit|dead hang|hollow hold/i.test(name) && !/tap/i.test(name);

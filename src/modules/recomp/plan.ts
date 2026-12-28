@@ -258,7 +258,7 @@ export const MODE_LABEL: Record<DayMode, string> = {
 export type DayPlan = { kcal: number; protein: number; steps: number; workout: PlanDay; tips: string[] };
 
 /** Today's plan with a mode applied. Calories never go below the floor; being unwell means rest and maintenance. */
-export function dayWithMode(t: Targets, day: PlanDay, mode: DayMode | null, week = 1): DayPlan {
+export function dayWithMode(t: Targets, day: PlanDay, mode: DayMode | null, week = 1, avoid: { limits?: Limit[]; hurts?: string[] } = {}): DayPlan {
   const steps = stepsForWeek(t, week);
   const base: DayPlan = { kcal: t.kcal, protein: t.protein, steps, workout: day, tips: [] };
   switch (mode) {
@@ -267,7 +267,7 @@ export function dayWithMode(t: Targets, day: PlanDay, mode: DayMode | null, week
     case "missed_workout":
       return { ...base, steps: steps + 2000, workout: day.kind === "strength" ? { ...day, title: `${day.title} (moved to tomorrow)` } : day, tips: ["The session moves to tomorrow; the rest of the week shifts by a day.", "Add 2,000 steps today instead. Calories stay the same."] };
     case "travel":
-      return { ...base, workout: { dow: day.dow, kind: "strength", title: "Hotel room, 20 minutes", minutes: 20, session: "full", exercises: sessionExercises("full", 20, new Set(["bodyweight"]), []) }, tips: ["Pick the protein first at every meal (eggs, dal, curd, grilled anything).", "Walk where you can: stations, airports and sightseeing count.", "Carry roasted chana or a protein bar for the gaps."] };
+      return { ...base, workout: { dow: day.dow, kind: "strength", title: "Hotel room, 20 minutes", minutes: 20, session: "full", exercises: sessionExercises("full", 20, new Set(["bodyweight"]), avoid.limits ?? [], 0, avoid.hurts) }, tips: ["Pick the protein first at every meal (eggs, dal, curd, grilled anything).", "Walk where you can: stations, airports and sightseeing count.", "Carry roasted chana or a protein bar for the gaps."] };
     case "unwell":
       return { kcal: Math.max(t.maintenance - 200, t.floor), protein: t.protein, steps: 0, workout: { dow: day.dow, kind: "rest", title: "Rest", minutes: 0 }, tips: ["No workout, no step goal. Eat to appetite, near maintenance, and drink plenty.", "Resume when you're feeling better: the plan picks up where it left off."] };
     case "easy":

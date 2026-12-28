@@ -83,7 +83,7 @@ export function planStepsToday(p: BodyPlan, today: string): number {
 
 /** The plan's day on a date: that weekday's session (or the one moved there), after any "today is different". */
 export function planDayOn(p: BodyPlan, date: string, mode: DayMode | null = p.day_modes?.[date] ?? null) {
-  return dayWithMode(effectiveTargets(p), p.week[p.day_moves?.[date] ?? dowOf(date)], mode, planWeekNo(p, date));
+  return dayWithMode(effectiveTargets(p), p.week[p.day_moves?.[date] ?? dowOf(date)], mode, planWeekNo(p, date), { limits: p.setup.limits, hurts: p.setup.hurts });
 }
 
 /** Monday = 0. */

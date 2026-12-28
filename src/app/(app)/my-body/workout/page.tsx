@@ -7,6 +7,7 @@ import { WorkoutScreen } from "@/components/workout/workout-screen";
 import { DoToday, QuickDone } from "@/components/workout/quick";
 import { loadWorkout } from "@/lib/workout";
 import { missedSession } from "@/lib/missed";
+import { sessionDone } from "@/modules/recomp/done";
 
 export const metadata = { title: "Workout" };
 
@@ -41,8 +42,15 @@ export default async function WorkoutPage({ searchParams }: PageProps<"/my-body/
         <Card><p className="text-sm">{t("Recover: sleep well, a short walk is fine")}</p></Card>
       ) : (
         <Card className="space-y-3">
-          <p className="text-sm text-fg-muted">{data.day.kind === "walk" ? t("A walk day. One tap when you've walked.") : t("One tap when you're done.")}</p>
-          <QuickDone ownerId={data.me} date={date} day={data.day} />
+          {data.logs.length ? <ul className="space-y-1 text-sm">{data.logs.map((l, i) => <li key={i}>✓ {l.title}{l.duration_minutes ? ` · ${t("{n} min", { n: l.duration_minutes })}` : ""}</li>)}</ul> : null}
+          {sessionDone(data.day, { lifted: false, logs: data.logs }) ? (
+            <p className="text-sm font-semibold">{t("Done today")}</p>
+          ) : (
+            <>
+              <p className="text-sm text-fg-muted">{data.day.kind === "walk" ? t("A walk day. One tap when you've walked.") : t("One tap when you're done.")}</p>
+              <QuickDone ownerId={data.me} date={date} day={data.day} />
+            </>
+          )}
         </Card>
       )}
       <p className="px-1 text-[12px] text-fg-muted">
