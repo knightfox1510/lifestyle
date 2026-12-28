@@ -115,7 +115,7 @@ export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, f
             <Field label={t("Gym opens")}><Input type="time" value={s.gymOpen ?? ""} onChange={(e) => setS({ ...s, gymOpen: e.target.value || undefined })} /></Field>
             <Field label={t("Gym closes")}><Input type="time" value={s.gymClose ?? ""} onChange={(e) => setS({ ...s, gymClose: e.target.value || undefined })} /></Field>
           </> : null}
-          <p className="col-span-2 text-xs text-fg-muted">{t("Body → Today plans your meals, walks and session around these and your meetings.")}</p>
+          <p className="col-span-2 text-xs text-fg-muted">{t("Body → Overview plans your meals, walks and session around these and your meetings.")}</p>
         </fieldset>
       ) : null}
       {show("schedule") ? group("Time a session", [20, 30, 45, 60].map((m) => chip(s.minutes === m, t("{n} min", { n: m }), () => setS({ ...s, minutes: m }), String(m)))) : null}

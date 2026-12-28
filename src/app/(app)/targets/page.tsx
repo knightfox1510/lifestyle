@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { effectiveTargets, loadPlan, planStepsToday, planWeekNo } from "@/lib/recomp";
-import { TweakTargets } from "@/app/(app)/body/plan/plan-controls";
 import { StepsTarget } from "./steps-target";
 import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
@@ -16,6 +15,7 @@ import { goalProgress, withLiftDays, type FitnessGoal } from "@/modules/fitness/
 import { WaterTarget } from "./water-target";
 import type { BodyGoals, NutritionGoals, WorkoutLog } from "@/lib/types";
 
+const CUISINE_NAME: Record<string, string> = { north: "North Indian", south: "South Indian", west: "Maharashtrian / Gujarati" };
 export const metadata = { title: "My targets" };
 
 /** Every target in one place: weight, food, weekly workouts and water. Your own. */
@@ -58,7 +58,6 @@ export default async function TargetsPage() {
     ...(on("fitness") && sessionsWeek ? [{ tone: "blue" as const, value: `${sessionsWeek}×`, label: t("a week") }] : []),
     { tone: "lilac" as const, value: (water.target / 1000).toLocaleString("en-IN"), label: t("L water") },
   ];
-  const foodMismatch = Boolean(tg && nutrition?.calories && nutrition.calories !== tg.kcal);
   return (
     <div className="space-y-4">
       <ScreenHero title={t("My targets")} subtitle={t("Everything you're aiming for, in one place. Change any of it here.")} compact />
@@ -79,12 +78,10 @@ export default async function TargetsPage() {
                 <Link href="/body/plan" className="text-[13px] font-medium text-accent">{t("Plan")} →</Link>
               </div>
               <p className="font-display text-[22px] leading-tight tabular-nums">{tg.kcal.toLocaleString("en-IN")} kcal · {tg.protein} g {t("protein")}{planSteps ? ` · ${planSteps.toLocaleString("en-IN")} ${t("steps")}` : ""}</p>
-              <p className="text-[12px] text-fg-muted">{t("Your body plan sets these and its weekly check-in adjusts them. Change them here or in the form below and the plan follows.")}</p>
-              {foodMismatch ? <p className="text-[12px] font-medium text-danger">{t("Your food targets below still say {n} kcal. Save the plan's numbers to line them up.", { n: nutrition!.calories!.toLocaleString("en-IN") })}</p> : null}
-              <TweakTargets ownerId={me} kcal={tg.kcal} protein={tg.protein} steps={planSteps ?? tg.steps} floor={tg.floor} />
+              <p className="text-[12px] text-fg-muted">{t("Calories, protein, diet and cuisines are set in your body plan; its weekly check-in adjusts them. Change them there.")}</p>
             </Card>
           ) : null}
-          <Card><GoalsForm ownerId={me} goals={nutrition} canWrite maintenance={facts.maintenance} weight={facts.weight} defaultUseHealth={session.profile.ai_use_medical_history} /></Card>
+          <Card><GoalsForm ownerId={me} goals={nutrition} canWrite maintenance={facts.maintenance} weight={facts.weight} defaultUseHealth={session.profile.ai_use_medical_history} plan={plan && tg ? { kcal: tg.kcal, protein: tg.protein, diet: plan.setup.diet ?? nutrition?.diet_type ?? "any", cuisines: (plan.setup.cuisines ?? []).map((c) => CUISINE_NAME[c]).filter(Boolean) } : null} /></Card>
         </section>
       ) : null}
       {on("fitness") ? (

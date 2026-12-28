@@ -157,7 +157,7 @@ export default async function BodyScreen() {
 
 
       {checkin && b.plan ? <CheckinCard c={checkin} week={checkinWeek} record={null} ownerId={session.userId} canWrite t={t} /> : null}
-      {b.session && training ? <SessionCard w={b.session} moves={training.moves} main={training.main} help={training.help} done={b.doneToday} t={t} /> : null}
+      {b.session && training ? <SessionCard ownerId={session.userId} w={b.session} moves={training.moves} main={training.main} help={training.help} done={b.doneToday} t={t} /> : null}
       {b.plan && now ? <PlanTodayCard plan={b.plan} now={now} ownerId={session.userId} canWrite canLogFood={b.on.food} t={t} bars={false} workout={false} top={calories} /> : calories ? <Card className="space-y-3">{calories}</Card> : null}
       {training && training.rows.length ? <WeekMusclesCard rows={training.rows} gaps={training.gaps} t={t} /> : null}
 
