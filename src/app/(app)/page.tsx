@@ -50,6 +50,8 @@ import { FESTIVE_COOKIE, festivalOn, isFestival } from "@/modules/today/festival
 import { DayStrip } from "@/components/today/day-strip";
 import { DayLogCard } from "@/components/today/day-log-card";
 import { loadDayLog } from "@/lib/day-log";
+import { loadThisWeek } from "@/lib/this-week";
+import { ThisWeekCard } from "@/components/today/this-week-card";
 import { loadPlan } from "@/lib/recomp";
 import { loadBodyToday } from "@/lib/body-today";
 import { BodyLine } from "@/components/body-today";
@@ -241,9 +243,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const bodyPlan = isSelf && !past && session.isShown("body_recomp") ? await loadPlan(session, session.userId) : null;
   // The weekly check-in: on Today on Sunday and Monday, until it's applied or dismissed for this week.
   // Your body today (readiness, sleep, steps, weight): near the top instead of folded under "More on your day".
-  const [bodyToday, dayLog] = await Promise.all([
+  const [bodyToday, dayLog, weekRows] = await Promise.all([
     isSelf && !past ? loadBodyToday(session, session.userId, { plan: bodyPlan }).catch(() => null) : Promise.resolve(null),
     isSelf ? loadDayLog(session, viewDate).catch(() => null) : Promise.resolve(null),
+    isSelf && !past ? loadThisWeek(session, today, bodyPlan).catch(() => []) : Promise.resolve([]),
   ]);
   const shownAbove = new Set([
     ...(bodyToday ? ["body_recomp.weight", "wearables.today"] : []),
@@ -507,6 +510,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       </div>
       <div className="min-w-0 max-xl:contents xl:flex xl:flex-col xl:gap-5">
       {isSelf && !closedToday ? <div className="order-3"><NextUp items={items} ownerId={session.userId} date={viewDate} past={past} /></div> : null}
+      {weekRows.length ? <div className="order-3"><ThisWeekCard rows={weekRows} t={t} /></div> : null}
       {plannedTests.length ? <div className="order-3"><PlannedTestsCard tests={plannedTests} today={today} t={t} ownerId={subject.user_id} canWrite={session.accessTo("medical_records", subject.user_id) === "write"} /></div> : null}
       {checkin ? <div className="order-6"><CoachCheckinCard facts={checkin.facts} t={t} /></div> : null}
 
