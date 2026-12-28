@@ -3,6 +3,8 @@
  * tagged by diet and cuisine. A day is built to add up to the targets, each meal can be swapped for one with similar
  * calories and protein, and what's actually logged in Food rebalances the meals still to come. Pure; unit-tested.
  */
+import { hasAvoided } from "./avoid";
+
 export type Slot = "breakfast" | "lunch" | "snack" | "dinner";
 export const SLOTS: Slot[] = ["breakfast", "lunch", "snack", "dinner"];
 export const SLOT_SHARE: Record<Slot, number> = { breakfast: 0.25, lunch: 0.32, snack: 0.13, dinner: 0.3 };
@@ -151,11 +153,11 @@ export type DayMealSlot = {
  * Up to three add-ons that bring the day close to its targets: protein-rich ones while protein is short, otherwise
  * the one that best fits the calories left. Nothing when the day is within 120 kcal and 10 g of protein.
  */
-export function topUp(gapKcal: number, gapProtein: number, diet: Diet, fasting = false): Meal[] {
+export function topUp(gapKcal: number, gapProtein: number, diet: Diet, fasting = false, avoid: string[] = []): Meal[] {
   const out: Meal[] = [];
   let k = gapKcal;
   let p = gapProtein;
-  const pool = EXTRAS.filter((x) => suits(x, diet) && (!fasting || x.fast));
+  const pool = EXTRAS.filter((x) => suits(x, diet) && (!fasting || x.fast) && !hasAvoided(`${x.name} ${x.portion}`, avoid));
   while (out.length < 3 && (k > 120 || p > 10)) {
     const fits = pool.filter((x) => !out.includes(x) && x.kcal <= Math.max(k + 60, 140));
     if (!fits.length) break;
@@ -178,10 +180,13 @@ export function dayMeals(o: {
   rule?: DayRule;
   /** Drinks tonight: their calories come out of the meals (protein stays). */
   drinks?: number;
+  /** Words to leave out: dislikes and allergies. */
+  avoid?: string[];
 }): { slots: DayMealSlot[]; extras: Meal[]; planned: { kcal: number; protein: number }; drinksKcal: number } {
   const eaten = o.eaten ?? {};
   const diet = dietOn(o.diet, o.rule ?? null);
-  const fits = (x: Meal) => suits(x, diet) && (o.rule !== "fast" || Boolean(x.fast));
+  const avoid = o.avoid ?? [];
+  const fits = (x: Meal) => suits(x, diet) && (o.rule !== "fast" || Boolean(x.fast)) && !hasAvoided(`${x.name} ${x.portion}`, avoid);
   const pool = MEALS.filter(fits);
   const drinksKcal = Math.max(0, Math.min(6, o.drinks ?? 0)) * KCAL_PER_DRINK;
   const byCuisine = (list: Meal[]) => {
@@ -211,7 +216,7 @@ export function dayMeals(o: {
   });
   const base = slots.reduce((a, s) => ({ kcal: a.kcal + (s.eaten?.kcal ?? s.meal?.kcal ?? s.budget), protein: a.protein + (s.eaten?.protein ?? s.meal?.protein ?? (s.state === "out" ? 25 : 0)) }), { kcal: 0, protein: 0 });
   // Extras only while there are meals still to plan around (not once the day is all logged).
-  const extras = left.length ? topUp(o.kcal - drinksKcal - base.kcal, o.protein - base.protein, diet, o.rule === "fast") : [];
+  const extras = left.length ? topUp(o.kcal - drinksKcal - base.kcal, o.protein - base.protein, diet, o.rule === "fast", avoid) : [];
   const planned = extras.reduce((a, x) => ({ kcal: a.kcal + x.kcal, protein: a.protein + x.protein }), base);
   return { slots, extras, planned, drinksKcal };
 }

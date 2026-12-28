@@ -397,7 +397,10 @@ export async function saveNutritionGoals(_: ActionResult | null, form: FormData)
     if (plan) {
       const overrides = { ...plan.overrides, ...(values.calories !== null ? { kcal: values.calories } : {}), ...(values.protein_g ? { protein: values.protein_g } : {}) };
       for (const k of ["kcal", "protein"] as const) if (overrides[k] === plan.targets[k]) delete overrides[k];
-      await session.supabase.from("body_plans").update({ overrides }).eq("owner_id", ownerId);
+      // Diet and cuisines set here are what the plan's meals follow too.
+      const cuisines = values.cuisines.map((c) => (/south|tamil|kerala|andhra|karnataka/i.test(c) ? "south" : /maharash|gujar|west|konkan|goa/i.test(c) ? "west" : /north|punjab|delhi|mughlai/i.test(c) ? "north" : null)).filter((c) => c !== null);
+      const setup = { ...plan.setup, diet: values.diet_type, ...(cuisines.length ? { cuisines: [...new Set(cuisines)] } : {}) };
+      await session.supabase.from("body_plans").update({ overrides, setup }).eq("owner_id", ownerId);
       refreshModule("/body");
       refreshModule("/");
     }

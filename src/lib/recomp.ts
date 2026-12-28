@@ -3,6 +3,7 @@ import "server-only";
 import type { AppSession } from "@/lib/session";
 import { addDays, localDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import type { DayMode, Person, PlanDay, Setup, Targets } from "@/modules/recomp/plan";
+import { avoidTerms } from "@/modules/recomp/avoid";
 import { dayMeals, type DayRule, type Slot } from "@/modules/recomp/meals";
 import { weekCheckin, type Checkin } from "@/modules/recomp/checkin";
 import { dayWithMode, stepsForWeek } from "@/modules/recomp/plan";
@@ -18,6 +19,8 @@ export type BodyPlan = {
   overrides: Partial<Pick<Targets, "kcal" | "protein" | "steps">>;
   week: PlanDay[];
   day_modes: Record<string, DayMode>;
+  /** Foods to leave out (dislikes and allergies), filled when the plan is loaded. */
+  avoid?: string[];
   /** Sessions moved for a date: the weekday (Monday = 0) whose session that date does. */
   day_moves?: Record<string, number>;
   meal_picks?: Record<string, Partial<Record<Slot, string>>>;
@@ -55,8 +58,14 @@ export async function planPerson(session: AppSession, ownerId: string): Promise<
 export async function loadPlan(session: AppSession, ownerId: string): Promise<BodyPlan | null> {
   if (!session.isModuleEnabled("body_recomp") || session.accessTo("body_recomp", ownerId) === "none") return null;
   const { data, error } = await session.supabase.from("body_plans").select("*").eq("owner_id", ownerId).eq("active", true).maybeSingle();
-  if (error) return null; // not set up on this database yet
-  return data as BodyPlan | null;
+  if (error || !data) return null; // no plan, or not set up on this database yet
+  // Dislikes and allergies keep foods out of the suggested meals.
+  const [goals, allergies] = await Promise.all([
+    session.supabase.from("nutrition_goals").select("dislikes").eq("owner_id", ownerId).maybeSingle(),
+    session.supabase.from("medical_events").select("title").eq("owner_id", ownerId).eq("category", "allergy"),
+  ]);
+  const avoid = avoidTerms([(goals.data as { dislikes: string | null } | null)?.dislikes, ...((allergies.data ?? []) as { title: string }[]).map((a) => a.title)]);
+  return { ...(data as BodyPlan), avoid };
 }
 
 /** The targets in force: the plan's, with the person's own tweaks on top. */
@@ -134,7 +143,7 @@ export function planMeals(plan: BodyPlan, today: string, day: { kcal: number; pr
   const { rule, drinks } = foodRulesOn(plan, today);
   return dayMeals({
     kcal: day.kcal, protein: day.protein, diet: plan.setup.diet ?? "any", cuisines: plan.setup.cuisines ?? [], date: today,
-    picks: plan.meal_picks?.[today], eaten: bySlot ?? {}, eatingOut: day.eatingOut, training: day.training, rule, drinks,
+    picks: plan.meal_picks?.[today], eaten: bySlot ?? {}, eatingOut: day.eatingOut, training: day.training, rule, drinks, avoid: plan.avoid,
   });
 }
 
@@ -154,7 +163,7 @@ export async function planCheckin(session: AppSession, plan: BodyPlan, today: st
     db.from("body_metrics").select("measured_at, weight_kg").eq("owner_id", ownerId).not("weight_kg", "is", null).gte("measured_at", startOfLocalDayIso(addDays(today, -13))).order("measured_at"),
     can("food_diary") ? db.from("food_entries").select("eaten_at, calories, protein_g").eq("owner_id", ownerId).gte("eaten_at", startOfLocalDayIso(from7)).limit(1000) : none,
     can("wearables") ? db.from("wearable_daily").select("steps").eq("owner_id", ownerId).gte("day", from7) : none,
-    can("fitness") ? db.from("workout_logs").select("performed_on, kind, status").eq("owner_id", ownerId).gte("performed_on", from7).eq("status", "done") : none,
+    can("fitness") ? db.from("workout_logs").select("performed_on, kind, status").eq("owner_id", ownerId).gte("performed_on", from7).eq("status", "done").neq("kind", "walk") : none,
     db.from("strength_sets").select("performed_on").eq("owner_id", ownerId).gte("performed_on", from7).limit(500),
   ]);
   // A gym day: a gym or class workout logged, or any strength sets that day (each day counted once).
