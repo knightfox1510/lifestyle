@@ -42,7 +42,7 @@ export async function loadBodyScreen(session: AppSession) {
     on("food_diary") ? session.supabase.from("nutrition_goals").select("calories, protein_g, carbs_g, fat_g, fiber_g").eq("owner_id", me).maybeSingle() : none,
     on("body_recomp") ? session.supabase.from("body_metrics").select("measured_at, weight_kg, body_fat_pct, waist_cm").eq("owner_id", me).gte("measured_at", startOfLocalDayIso(addDays(today, -60))).order("measured_at") : none,
     session.supabase.from("fluid_intake").select("volume_ml, occurred_at").eq("owner_id", me).gte("occurred_at", startOfLocalDayIso(today)).limit(500),
-    on("fitness") ? session.supabase.from("workout_logs").select("performed_on, title, status, duration_minutes").eq("owner_id", me).gte("performed_on", monday) : none,
+    on("fitness") ? session.supabase.from("workout_logs").select("performed_on, title, kind, status, duration_minutes").eq("owner_id", me).gte("performed_on", monday) : none,
     on("fitness") ? session.supabase.from("strength_sets").select("performed_on").eq("owner_id", me).gte("performed_on", monday) : none,
     on("body_recomp") ? loadPlan(session, me) : Promise.resolve(null as BodyPlan | null),
     waterSettings(session.supabase, me),
@@ -73,13 +73,16 @@ export async function loadBodyScreen(session: AppSession) {
   const waterMl = ((water.data ?? []) as { volume_ml: number }[]).reduce((a, w) => a + Number(w.volume_ml ?? 0), 0);
 
   // Workouts this week; today's done?
-  const logs = (workouts.data ?? []) as { performed_on: string; title: string; status: string; duration_minutes: number | null }[];
+  const logs = (workouts.data ?? []) as { performed_on: string; title: string; kind: string; status: string; duration_minutes: number | null }[];
+  // Walks count toward steps, never as the day's session (a band-synced walk isn't your gym workout).
+  const trained = logs.filter((l) => l.status === "done" && l.kind !== "walk");
   const liftDays = new Set(((lifts.data ?? []) as { performed_on: string }[]).map((x) => x.performed_on));
-  const doneToday = logs.some((l) => l.performed_on === today && l.status === "done") || liftDays.has(today);
-  const weekSessions = new Set([...logs.filter((l) => l.status === "done").map((l) => l.performed_on), ...liftDays]).size;
+  const weekSessions = new Set([...trained.map((l) => l.performed_on), ...liftDays]).size;
   const planSessions = plan ? plan.week.filter((d) => d.kind === "strength" || d.kind === "activity").length : null;
   const w = day?.workout ?? null;
   const hard = Boolean(w && (w.kind === "strength" || w.kind === "activity"));
+  // A strength session is done by lifting or a gym workout; anything else but a walk does for an activity day.
+  const doneToday = liftDays.has(today) || trained.some((l) => l.performed_on === today && (w?.kind !== "strength" || l.kind === "gym"));
 
   // Body composition.
   const ms = ((metrics.data ?? []) as Metric[]).map((m) => ({ ...m, day: localDate(m.measured_at, tz) }));

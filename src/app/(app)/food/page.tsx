@@ -20,6 +20,7 @@ import { MealAdd } from "./meal-add";
 import { MealList } from "@/app/(app)/body/plan/meal-list";
 import { foodRulesOn, loadPlan, planMealsOn } from "@/lib/recomp";
 import { dietOn } from "@/modules/recomp/meals";
+import { avoidTerms, hasAvoided } from "@/modules/recomp/avoid";
 import type { Slot } from "@/modules/recomp/meals";
 import { AgainChips } from "./quick-search";
 import { FoodAddPanel } from "./food-add-panel";
@@ -158,12 +159,14 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
   const bodyPlan = date === today && session.isShown("body_recomp") ? await loadPlan(session, ownerId) : null;
   // A no-non-veg or fasting day in the body plan keeps the protein ideas vegetarian too.
   const todayRule = bodyPlan ? foodRulesOn(bodyPlan, today).rule : null;
+  // Nothing you dislike or are allergic to is suggested.
+  const avoid = bodyPlan?.avoid ?? avoidTerms([goals?.dislikes]);
   const ideas = gapNow >= 10
     ? proteinIdeas(
         (((await session.supabase.from("food_entries").select("description, protein_g, calories").eq("owner_id", ownerId).gte("eaten_at", startOfLocalDayIso(addDays(today, -60))).gte("protein_g", 8).limit(2000)).data ?? []) as { description: string; protein_g: number | null; calories: number | null }[]),
         gapNow,
         todayRule ? dietOn((goals?.diet_type ?? "any") as Diet, "veg") : ((goals?.diet_type ?? "any") as Diet),
-      )
+      ).filter((x) => !hasAvoided(x.name, avoid))
     : [];
   const trainingDay = (liftsToday ?? 0) + (workoutsToday ?? 0) > 0;
   // The body plan's meal for each empty slot today (with Swap and Log it), so the diary and the plan agree.
