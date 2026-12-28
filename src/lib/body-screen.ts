@@ -1,5 +1,6 @@
 import "server-only";
 
+import { sessionDone } from "@/modules/recomp/done";
 import type { AppSession } from "@/lib/session";
 import { addDays, lastNDays, localDate, localTime, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import { normalBand, readiness, readinessReasons, type ReadinessReason } from "@/modules/body/recomp";
@@ -78,8 +79,7 @@ export async function loadBodyScreen(session: AppSession) {
   const planSessions = plan ? plan.week.filter((d) => d.kind === "strength" || d.kind === "activity").length : null;
   const w = day?.workout ?? null;
   const hard = Boolean(w && (w.kind === "strength" || w.kind === "activity"));
-  // A strength session is done by lifting or a gym workout; anything else but a walk does for an activity day.
-  const doneToday = liftDays.has(today) || trained.some((l) => l.performed_on === today && (w?.kind !== "strength" || l.kind === "gym"));
+  const doneToday = sessionDone(w, { lifted: liftDays.has(today), logs: logs.filter((l) => l.performed_on === today && l.status === "done") });
 
   // Body composition.
   const ms = ((metrics.data ?? []) as Metric[]).map((m) => ({ ...m, day: localDate(m.measured_at, tz) }));

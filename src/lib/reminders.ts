@@ -39,6 +39,7 @@ import { loadMeetings } from "@/lib/calendar/feed";
 import { busyBlocks } from "@/modules/calendar/day";
 import { clock, daySchedule } from "@/modules/recomp/schedule";
 import { dueDayReminders } from "@/modules/notifications/day-plan";
+import { sessionDone } from "@/modules/recomp/done";
 import { dowOf, planDayOn, planStepsToday, type BodyPlan } from "@/lib/recomp";
 import { WINDOW_MINUTES, dueWaterSlot, inQuietHours, inWindow, shouldRemind, toMinutes, usualCloseNudge } from "@/modules/notifications/timing";
 
@@ -98,11 +99,13 @@ async function dayPlanReminders(
   const [{ data: wear }, { data: lifts }, { data: logs }] = await Promise.all([
     admin.from("wearable_daily").select("steps").eq("owner_id", profile.id).eq("day", today).maybeSingle(),
     admin.from("strength_sets").select("performed_on").eq("owner_id", profile.id).eq("performed_on", today).limit(1),
-    admin.from("workout_logs").select("kind").eq("owner_id", profile.id).eq("performed_on", today).eq("status", "done"),
+    admin.from("workout_logs").select("kind, duration_minutes").eq("owner_id", profile.id).eq("performed_on", today).eq("status", "done"),
   ]);
   const done = (wear as { steps: number | null } | null)?.steps ?? 0;
-  const trained = Boolean(lifts?.length) || ((logs ?? []) as { kind: string }[]).some((l) => l.kind !== "walk" && (w.kind !== "strength" || l.kind === "gym"));
-  for (const r of dueDayReminders({ items, now, window: WINDOW_MINUTES, trained, stepsDone: Boolean(steps) && done >= steps })) {
+  const trained = sessionDone(w, { lifted: Boolean(lifts?.length), logs: (logs ?? []) as { kind: string; duration_minutes: number | null }[] });
+  // A walk day already walked has no session walk left to remind about.
+  const left = trained && w.kind === "walk" ? items.filter((x) => x.title !== w.title) : items;
+  for (const r of dueDayReminders({ items: left, now, window: WINDOW_MINUTES, trained, stepsDone: Boolean(steps) && done >= steps })) {
     const url = r.kind === "workout" ? "/my-body" : r.kind === "walk" ? "/my-body" : "/wearables";
     const [title, body] =
       r.kind === "walk" ? [`🚶 ${tr("Walk {n} min", { n: r.item.minutes })}`, steps ? tr("{n} steps to your target", { n: Math.max(0, steps - done).toLocaleString("en-IN") }) : tr("Part of today's plan.")]
