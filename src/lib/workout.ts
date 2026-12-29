@@ -50,7 +50,7 @@ export async function loadWorkout(session: AppSession, date: string, who: string
   const monday = addDays(date, -((dayOfWeek(date) + 6) % 7));
   const [rows, logs, theirs, body] = await Promise.all([
     db.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps, created_at").eq("owner_id", ownerId).gte("performed_on", addDays(date, -180)).lte("performed_on", date).order("performed_on", { ascending: false }).order("created_at").limit(4000),
-    db.from("workout_logs").select("id, kind, title, external_id, duration_minutes, notes, performed_on, created_at, started_at").eq("owner_id", ownerId).eq("performed_on", date).eq("status", "done").order("created_at").limit(100),
+    db.from("workout_logs").select("id, kind, title, external_id, duration_minutes, notes, performed_on, created_at, started_at, treadmill").eq("owner_id", ownerId).eq("performed_on", date).eq("status", "done").order("created_at").limit(100),
     other ? db.from("strength_sets").select("exercise").eq("owner_id", ownerId === me ? other.user_id : me).eq("performed_on", date).limit(200) : Promise.resolve({ data: [] as { exercise: string }[] }),
     ownerId === me && date === today ? loadBodyToday(session, me, { plan }).catch(() => null) : Promise.resolve(null),
   ]);

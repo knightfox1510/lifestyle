@@ -43,7 +43,7 @@ export async function loadBodyScreen(session: AppSession) {
     on("food_diary") ? session.supabase.from("nutrition_goals").select("calories, protein_g, carbs_g, fat_g, fiber_g").eq("owner_id", me).maybeSingle() : none,
     on("body_recomp") ? session.supabase.from("body_metrics").select("measured_at, weight_kg, body_fat_pct, waist_cm").eq("owner_id", me).gte("measured_at", startOfLocalDayIso(addDays(today, -60))).order("measured_at") : none,
     session.supabase.from("fluid_intake").select("volume_ml, occurred_at").eq("owner_id", me).gte("occurred_at", startOfLocalDayIso(today)).limit(500),
-    on("fitness") ? session.supabase.from("workout_logs").select("id, performed_on, title, kind, status, duration_minutes, notes, external_id, started_at, created_at").eq("owner_id", me).gte("performed_on", monday) : none,
+    on("fitness") ? session.supabase.from("workout_logs").select("id, performed_on, title, kind, status, duration_minutes, notes, external_id, started_at, created_at, treadmill").eq("owner_id", me).gte("performed_on", monday) : none,
     on("fitness") ? session.supabase.from("strength_sets").select("performed_on").eq("owner_id", me).gte("performed_on", monday) : none,
     on("body_recomp") ? loadPlan(session, me) : Promise.resolve(null as BodyPlan | null),
     waterSettings(session.supabase, me),
@@ -72,7 +72,7 @@ export async function loadBodyScreen(session: AppSession) {
   const waterMl = ((water.data ?? []) as { volume_ml: number }[]).reduce((a, w) => a + Number(w.volume_ml ?? 0), 0);
 
   // Workouts this week; today's done?
-  const logs = (workouts.data ?? []) as { performed_on: string; title: string; kind: string; status: string; duration_minutes: number | null; notes: string | null; external_id: string | null; id: string; started_at: string | null; created_at: string }[];
+  const logs = (workouts.data ?? []) as { performed_on: string; title: string; kind: string; status: string; duration_minutes: number | null; notes: string | null; external_id: string | null; id: string; started_at: string | null; created_at: string; treadmill: import("@/modules/fitness/treadmill").Treadmill | null }[];
   // Walks count toward steps, never as the day's session (a band-synced walk isn't your gym workout).
   const trained = logs.filter((l) => l.status === "done" && l.kind !== "walk");
   const liftDays = new Set(((lifts.data ?? []) as { performed_on: string }[]).map((x) => x.performed_on));
