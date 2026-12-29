@@ -4898,3 +4898,11 @@ grant all on public.food_library to service_role;
 
 -- How a logged amount was measured ("1½ bhakri"), so it can be changed in the same measures.
 alter table public.food_entries add column if not exists measure jsonb check (measure is null or pg_column_size(measure) <= 1500);
+
+-- ============================================================
+-- 20270204000001_diary_options.sql
+-- ============================================================
+
+-- Food diary options: what a person has chosen not to see there.
+alter table public.profiles add column if not exists diary_hidden text[] not null default '{}'
+  check (diary_hidden <@ array['plan', 'ideas', 'water']::text[]);

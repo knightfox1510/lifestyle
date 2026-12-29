@@ -259,14 +259,14 @@ test("admin: the health check and AI cost pages open", async ({ page }) => {
 });
 
 test("food: a meal Daybeat knows is worked out without AI", async ({ page }) => {
-  await page.goto("/food");
-  await page.getByRole("tab", { name: /Describe or photo/ }).first().click();
+  await page.goto("/food?add=1");
+  await page.getByRole("button", { name: "Describe", exact: true }).click();
   await page.getByPlaceholder(/What did you eat\?/).fill("2 rotis and a katori of toor dal");
   await page.getByRole("button", { name: /Calculate/ }).click();
   await expect(page.getByText(/no AI needed/)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Food", exact: true }).first()).toHaveValue(/Roti/);
   // Every part counted from food data, none as a rough estimate.
-  await expect(page.getByText("~ estimate")).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByText("~ estimate")).toHaveCount(0);
 });
 
 test("settings: the AI page shows both ways to get AI", async ({ page }) => {

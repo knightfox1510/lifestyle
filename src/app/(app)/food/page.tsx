@@ -17,15 +17,16 @@ import { labNutrientLinks } from "@/modules/nutrition/labs-link";
 import { IRRITANT_META, type Irritant } from "@/modules/nutrition/irritants";
 import type { LabResult } from "@/lib/types";
 import { MealAdd } from "./meal-add";
-import { MealList } from "@/app/(app)/body/plan/meal-list";
+import { PlanLine } from "./plan-line";
+import { AddFoodProvider } from "./add-sheet";
+import { DiaryOptions } from "./diary-options";
+import { WeekStrip } from "./week-strip";
+import { Suspense } from "react";
 import { foodRulesOn, loadPlan, planMealsOn } from "@/lib/recomp";
 import { dietOn } from "@/modules/recomp/meals";
 import { avoidTerms, hasAvoided } from "@/modules/recomp/avoid";
 import type { Slot } from "@/modules/recomp/meals";
-import { AgainChips } from "./quick-search";
-import { FoodAddPanel } from "./food-add-panel";
 import { SaveMealButton } from "./copy-picker";
-import { FuelRing } from "@/components/fuel-ring";
 import { KcalRing } from "@/components/kcal-ring";
 import { proteinTarget } from "@/modules/body/recomp";
 import { mealBudgets } from "@/modules/food/meal-budget";
@@ -44,9 +45,12 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
   const ownerId = session.subject.user_id;
   const tz = session.profile.timezone;
   const today = todayIn(tz);
-  const { date: dParam, meal: mParam } = await searchParams;
+  const { date: dParam } = await searchParams;
   const date = typeof dParam === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dParam) && dParam <= today ? dParam : today;
-  const presetMeal = MEAL_ORDER.find((m) => m === mParam);
+  // The strip shows the week up to today, or up to the day being looked at when that is older.
+  const stripEnd = date >= addDays(today, -6) ? today : date;
+  const stripStart = addDays(stripEnd, -6);
+  const off = session.profile.diary_hidden ?? [];
   const day = { date, today, tz };
   const canWrite = session.accessTo("food_diary", ownerId) === "write";
   const isOwner = ownerId === session.userId;
@@ -60,7 +64,7 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
   const diningOn = session.isModuleEnabled("dining");
   const medicalOn = session.isModuleEnabled("medical_records") && session.accessTo("medical_records", ownerId) !== "none";
   // Everything that doesn't depend on another query runs at once.
-  const [{ data: e }, { data: g }, { data: recent }, fl, rp, rd, { data: tplRows }, { data: otherRows }, { data: mp }, { data: labRows }, suppByDay] = await Promise.all([
+  const [{ data: e }, { data: g }, { data: recent }, fl, rp, rd, { data: tplRows }, { data: otherRows }, { data: mp }, { data: labRows }, suppByDay, { data: weekRows }, emptyByDay] = await Promise.all([
     session.supabase.from("food_entries").select("*").eq("owner_id", ownerId).gte("eaten_at", startOfLocalDayIso(addDays(date, -1))).lt("eaten_at", startOfLocalDayIso(addDays(date, 3))).order("eaten_at"),
     session.supabase.from("nutrition_goals").select("*").eq("owner_id", ownerId).maybeSingle(),
     session.supabase.from("food_entries").select("*").eq("owner_id", ownerId).order("eaten_at", { ascending: false }).limit(200),
@@ -75,10 +79,12 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
       : Promise.resolve({ data: [] }),
     medicalOn ? session.supabase.from("medical_profiles").select("sex").eq("owner_id", ownerId).maybeSingle() : Promise.resolve({ data: null }),
     medicalOn ? session.supabase.from("lab_results").select("marker, value, unit, flag, test_date").eq("owner_id", ownerId).neq("flag", "normal").order("test_date", { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
-    supplementNutrientsByDay(session, ownerId, date, date),
+    supplementNutrientsByDay(session, ownerId, stripStart, stripEnd),
+    session.supabase.from("food_entries").select("eaten_at, calories").eq("owner_id", ownerId).gte("eaten_at", startOfLocalDayIso(stripStart)).lt("eaten_at", startOfLocalDayIso(addDays(stripEnd, 2))),
+    emptyKcalByDay(session, ownerId, stripStart, stripEnd),
   ]);
   // Drinks from the private log: only their calories, as one line with no name or nutrients (the rows stay private).
-  const emptyKcal = (await emptyKcalByDay(session, ownerId, date, date)).get(date) ?? 0;
+  const emptyKcal = emptyByDay.get(date) ?? 0;
   const templates = (tplRows ?? []) as { id: string; name: string; meal: Meal | null; items: { description: string; quantity: string | null; calories: number | null }[] }[];
   const otherEntries = ((otherRows ?? []) as Pick<FoodEntry, "id" | "owner_id" | "eaten_at" | "meal" | "description" | "quantity" | "calories">[]).filter((x) => localDate(x.eaten_at, tz) === date);
   const restaurantPlaces = (rp.data ?? []) as { id: string; name: string }[];
@@ -139,15 +145,7 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
       return true;
     })
     .slice(0, 60)
-    .map((x) => ({ id: x.id, description: x.description, quantity: x.quantity, calories: x.calories, meal: x.meal, grams: x.grams == null ? null : Number(x.grams), times: often.get(`${x.description.toLowerCase()}|${x.meal}`) ?? 1 }));
-
-  const seen = new Set<string>();
-  const favourites = ((recent ?? []) as FoodEntry[]).filter((x) => {
-    const k = x.description.toLowerCase();
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  }).slice(0, 8);
+    .map((x) => ({ id: x.id, description: x.description, quantity: x.quantity, calories: x.calories, meal: x.meal, grams: x.grams == null ? null : Number(x.grams), times: often.get(`${x.description.toLowerCase()}|${x.meal}`) ?? 1, measure: (x as { measure?: Measure | null }).measure ?? null, protein_g: x.protein_g, carbs_g: x.carbs_g, fat_g: x.fat_g, fiber_g: x.fiber_g, micros: x.micros as Record<string, number> | null, accuracy: x.accuracy, irritants: x.irritants, recipe_id: x.recipe_id, dish_id: x.dish_id }));
 
   // Recomp targets: with no protein goal set, use 1.6 g per kg of your latest weight. A training day gets a note.
   const bodyOn = session.isModuleEnabled("body_recomp") && session.accessTo("body_recomp", ownerId) !== "none";
@@ -183,12 +181,14 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
       }, {}))?.slots ?? []
     : [];
   const canSwapPlan = Boolean(bodyPlan) && session.accessTo("body_recomp", ownerId) === "write";
-  const fuel = [
-    { key: "kcal", label: t("Calories"), value: tot.calories, goal: goals?.calories ?? null, color: "var(--orange)" },
-    { key: "protein", label: t("Protein"), value: tot.protein_g, goal: proteinGoal, color: "var(--green)" },
-    { key: "carbs", label: t("Carbs"), value: tot.carbs_g, goal: goals?.carbs_g ?? null, color: "var(--blue)" },
-    { key: "fat", label: t("Fat"), value: tot.fat_g, goal: goals?.fat_g ?? null, color: "var(--yellow)" },
-  ];
+  const strip = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(stripStart, i);
+    const eaten = ((weekRows ?? []) as Pick<FoodEntry, "eaten_at" | "calories">[]).filter((x) => localDate(x.eaten_at, tz) === d).reduce((a, x) => a + (x.calories ?? 0), 0);
+    const kcal = eaten + Math.round(suppByDay[d]?.calories ?? 0) + (emptyByDay.get(d) ?? 0);
+    const noon = new Date(`${d}T12:00:00Z`);
+    return { date: d, weekday: d === today ? t("Today") : noon.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" }), day: noon.getUTCDate(), kcal, label: `${shortDate(d)}, ${kcal} kcal` };
+  });
+  const nextPlan = off.includes("plan") ? undefined : planSlots.find((x) => x.state === "planned" && x.meal && !entries.some((e) => e.meal === x.slot));
   const proteinLeft = proteinGoal ? Math.round(proteinGoal - tot.protein_g) : null;
 
   const bars: { label: string; value: number; goal: number | null; unit: string }[] = [
@@ -200,67 +200,61 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
     ...(fluidsVisible ? [{ label: "Water & drinks", value: water, goal: goals?.water_ml ?? null, unit: "ml" }] : []),
   ];
 
+  const links = (
+    <>
+      <Link href="/food/dishes" className="text-sm text-fg-muted hover:text-fg">🍛 {t("Indian dishes")}</Link>
+      {restaurantPlaces.length ? <RestaurantPicker ownerId={ownerId} places={restaurantPlaces} dishes={restaurantDishes} day={day} /> : null}
+    </>
+  );
+  const copies = Object.fromEntries(MEAL_ORDER.map((m) => [m, copiesFor(m)]));
+
   return (
     <DayKcalProvider value={{ eaten: tot.calories, target: goals?.calories ?? null }}>
+    <Suspense>
+    <AddFoodProvider key={`${ownerId}-${date}`} ownerId={ownerId} people={people} day={day} recent={recentFoods} copies={copies} extra={links}>
     <PullToRefresh>
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <Link href={`/food?date=${addDays(date, -1)}`} className={buttonClass("ghost", "sm")}>← {shortDate(addDays(date, -1))}</Link>
         <DateJump date={date} today={today} basePath="/food" label={date === today ? t("Today") : shortDate(date)} />
-        {date < today ? (
-          <Link href={date === addDays(today, -1) ? "/food" : `/food?date=${addDays(date, 1)}`} className={buttonClass("ghost", "sm")}>{shortDate(addDays(date, 1))} →</Link>
-        ) : (
-          <span className="w-20" />
-        )}
+        <div className="flex items-center gap-2">
+          <Link href="/food/report" className={buttonClass("ghost", "sm")}>{t("Report")}</Link>
+          <Suspense><DiaryOptions hidden={off} /></Suspense>
+        </div>
       </div>
 
-      <Card tone="orange" className="space-y-4">
-        {proteinLeft !== null && tot.calories > 0 ? (
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <p className="font-display text-[26px] leading-[1.02]">
-              {proteinLeft <= 0 ? <>{t("Protein hit")}<span className="text-orange">.</span> <span className="text-fg-muted">{t("{n} of {goal} g", { n: Math.round(tot.protein_g), goal: proteinGoal! })}</span></> : <>{t("{n} g protein to go", { n: proteinLeft })}<span className="text-orange">.</span></>}
-            </p>
-            {trainingDay ? <span className="rounded-full bg-fg px-2.5 py-1 text-[12px] font-semibold text-bg">{t("Training day")}</span> : null}
-          </div>
-        ) : null}
-        <div className="flex items-center gap-4">
-          <FuelRing parts={fuel} size={150} label={fuel.map((f) => `${f.label} ${Math.round(f.value)}${f.goal ? ` / ${f.goal}` : ""}`).join(", ")}>
-            <span>
-              <span className="font-display block text-[22px] leading-none tabular-nums">{tot.calories.toLocaleString("en-IN")}</span>
-              <span className="text-[11px] text-fg-muted">kcal</span>
-            </span>
-          </FuelRing>
-          <div className="min-w-0 flex-1 space-y-2">
-            <p className="text-sm">
-              {goals?.calories ? (
-                goals.calories - tot.calories >= 0 ? (
-                  <><strong className="text-[17px] tabular-nums">{(goals.calories - tot.calories).toLocaleString("en-IN")}</strong> <span className="text-fg-muted">{t("kcal left of {goal}", { goal: goals.calories.toLocaleString("en-IN") })}</span></>
-                ) : (
-                  <><strong className="text-[17px] tabular-nums text-danger">{(tot.calories - goals.calories).toLocaleString("en-IN")}</strong> <span className="text-fg-muted">{t("kcal over {goal}", { goal: goals.calories.toLocaleString("en-IN") })}</span></>
-                )
+      <WeekStrip days={strip} selected={date} today={today} target={goals?.calories ?? null} />
+
+      <Card tone="orange" className="space-y-3 !p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="text-sm">
+            {goals?.calories ? (
+              goals.calories - tot.calories >= 0 ? (
+                <><strong className="font-display text-[30px] leading-none tabular-nums">{(goals.calories - tot.calories).toLocaleString("en-IN")}</strong> <span className="text-fg-muted">{t("kcal left of {goal}", { goal: goals.calories.toLocaleString("en-IN") })}</span></>
               ) : (
-                <span className="text-fg-muted">{t("No calorie goal yet")}</span>
-              )}
-            </p>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
-              {bars.filter((b) => b.label !== "Calories").map((b) => {
-                const pct = b.goal ? Math.min(100, (b.value / b.goal) * 100) : 0;
-                return (
-                  <div key={b.label}>
-                    <div className="flex justify-between gap-1 text-[12px]">
-                      <span className="truncate text-fg-muted">{t(b.label)}</span>
-                      <span className="shrink-0 tabular-nums"><span className="font-medium">{Math.round(b.value).toLocaleString("en-IN")}</span>{b.goal ? <span className="text-fg-muted">/{b.goal.toLocaleString("en-IN")}</span> : null} <span className="text-fg-muted">{b.unit}</span></span>
-                    </div>
-                    <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
-                      <div className="h-full rounded-full bg-series-1 transition-[width] duration-700" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+                <><strong className="font-display text-[30px] leading-none tabular-nums text-danger">{(tot.calories - goals.calories).toLocaleString("en-IN")}</strong> <span className="text-fg-muted">{t("kcal over {goal}", { goal: goals.calories.toLocaleString("en-IN") })}</span></>
+              )
+            ) : (
+              <><strong className="font-display text-[30px] leading-none tabular-nums">{tot.calories.toLocaleString("en-IN")}</strong> <span className="text-fg-muted">kcal</span></>
+            )}
+          </p>
+          {trainingDay ? <span className="rounded-full bg-fg px-2.5 py-1 text-[12px] font-semibold text-bg">{t("Training day")}</span> : null}
         </div>
-        {ideas.length ? (
+        <div className="grid grid-cols-4 gap-2.5">
+          {bars.filter((b) => b.unit === "g").map((b) => (
+            <div key={b.label} className="min-w-0">
+              <p className="truncate text-[12px] text-fg-muted">{t(b.label)}</p>
+              <p className="truncate text-[13px] font-semibold tabular-nums">{Math.round(b.value)}{b.goal ? <span className="font-normal text-fg-muted">/{b.goal}</span> : null}</p>
+              <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
+                <div className="h-full rounded-full bg-series-1 transition-[width] duration-700" style={{ width: `${b.goal ? Math.min(100, (b.value / b.goal) * 100) : 0}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+        {proteinLeft !== null && proteinLeft <= 0 ? <p className="text-[13px] font-semibold">{t("Protein hit")}.</p> : null}
+        {fluidsVisible ? (
+          <p className="text-[12px] tabular-nums text-fg-muted">{t("Water & drinks")}: {water.toLocaleString("en-IN")}{goals?.water_ml ? `/${goals.water_ml.toLocaleString("en-IN")}` : ""} ml</p>
+        ) : null}
+        {ideas.length && !off.includes("ideas") ? (
           <div className="rounded-[18px] bg-green/10 p-3">
             <p className="text-[13px] font-semibold">{t("{n} g to go? Ideas:", { n: gapNow })}</p>
             <ul className="mt-1.5 space-y-1">
@@ -274,7 +268,7 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
             {ideas.some((x) => x.yours) ? <p className="mt-1 text-[12px] text-fg-muted">{t("★ ones you often eat")}</p> : null}
           </div>
         ) : null}
-        {isOwner && date === today ? <WaterButtons /> : null}
+        {isOwner && date === today && !off.includes("water") ? <WaterButtons /> : null}
         {!goals?.calories ? (
           <p className="text-xs text-fg-muted">
             <Link href={isOwner ? "/targets#food" : "/food/goals"} className="text-accent underline">{t("Set your goals")}</Link> {t("(AI can suggest them from your weight, activity and health).")}
@@ -282,51 +276,15 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
         ) : null}
       </Card>
 
+      {canWrite && date !== today ? <Notice tone="accent">{t("Adding to {date}. Entries are saved at the meal's usual time.", { date: shortDate(date) })}</Notice> : null}
 
-      {canWrite ? (
-        <div id="add" className="scroll-mt-20 space-y-3">
-          {date !== today ? (
-            <Notice tone="accent">{t("Adding to {date}. Entries are saved at the meal's usual time.", { date: shortDate(date) })}</Notice>
-          ) : null}
-          <Card className="!p-4">
-            <FoodAddPanel
-              ownerId={ownerId}
-              people={people}
-              day={day}
-              meal={presetMeal}
-              recent={recentFoods}
-              extra={
-                <>
-                  <Link href="/food/product" className="text-sm text-fg-muted hover:text-fg">▥ {t("Scan a packaged food")}</Link>
-                  <Link href="/food/dishes" className="text-sm text-fg-muted hover:text-fg">🍛 {t("Indian dishes")}</Link>
-                  {restaurantPlaces.length ? <RestaurantPicker ownerId={ownerId} places={restaurantPlaces} dishes={restaurantDishes} day={day} /> : null}
-                </>
-              }
-            />
-          </Card>
-        </div>
-      ) : null}
-
-      {/* The diary's other pages, one row (they used to be a second row of tabs). */}
-      <nav aria-label={t("More in Food")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-        {[
-          { href: "/food/report", label: t("Weekly report") },
-          { href: "/food/foods", label: t("My foods") },
-          { href: "/food/dishes", label: t("Indian dishes") },
-          { href: "/food/ideas", label: t("Meal ideas") },
-          { href: isOwner ? "/targets#food" : "/food/goals", label: t("Targets") },
-        ].map((l) => (
-          <Link key={l.href} href={l.href} className="pressable shrink-0 rounded-full bg-surface px-3.5 py-2 text-[13px] font-medium shadow-[0_0_0_1px_var(--border)]">{l.label}</Link>
-        ))}
-      </nav>
-
+      <Card className="divide-y divide-border !px-4 !py-0">
       {MEAL_ORDER.map((meal) => {
         const list = entries.filter((x) => x.meal === meal);
         const mt = totals(list);
-        // An empty meal is one slim row (its + opens the add panel); a logged one shows its foods.
-        const copyFrom = copiesFor(meal).some((c) => c.who);
+        const partner = copies[meal].find((c) => c.who)?.who;
         return (
-          <Card key={meal} className={list.length ? "!p-4" : "!px-4 !py-2.5"}>
+          <section key={meal} className="py-3">
             {(() => {
               const b = budgets.find((x) => x.meal === meal);
               const heading = (
@@ -341,15 +299,12 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
                 </div>
               );
               return canWrite ? (
-                <MealAdd key={`${date}-${meal}`} ownerId={ownerId} people={people} day={day} meal={meal} recent={recentFoods} copies={copiesFor(meal)} emptyLabel={list.length || !copyFrom ? undefined : t("Log {meal}", { meal: t(MEAL_META[meal].label).toLowerCase() })}>{heading}</MealAdd>
+                <MealAdd meal={meal} partner={list.length ? null : partner} emptyLabel={list.length || !partner ? undefined : t("Log {meal}", { meal: t(MEAL_META[meal].label).toLowerCase() })}>{heading}</MealAdd>
               ) : (
-                <div className="mb-1 flex items-baseline justify-between">{heading}</div>
+                <div className="flex items-baseline justify-between">{heading}</div>
               );
             })()}
-            {(() => {
-              const s = list.length ? null : planSlots.find((x) => x.slot === meal && x.state === "planned" && x.meal);
-              return s ? <div className="mt-2"><MealList slots={[s]} ownerId={ownerId} date={today} canSwap={canSwapPlan} canLog={canWrite} /></div> : null;
-            })()}
+            {nextPlan?.slot === meal ? <PlanLine slot={nextPlan.slot} mealId={nextPlan.meal!.id} name={nextPlan.meal!.name} ownerId={ownerId} date={today} canLog={canWrite && canSwapPlan} /> : null}
             {list.length ? (
               <ul className="divide-y divide-border">
                 {list.map((x) => (
@@ -382,9 +337,21 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
                 <SaveMealButton entryIds={list.map((x) => x.id)} meal={meal} suggestion={`${isOwner ? "My" : `${session.subject.display_name}'s`} usual ${t(MEAL_META[meal].label).toLowerCase()}`} />
               </div>
             ) : null}
-          </Card>
+          </section>
         );
       })}
+      </Card>
+
+      <nav aria-label={t("More in Food")} className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[13px]">
+        {[
+          { href: "/food/foods", label: t("My foods") },
+          { href: "/food/dishes", label: t("Indian dishes") },
+          { href: "/food/ideas", label: t("Meal ideas") },
+          { href: isOwner ? "/targets#food" : "/food/goals", label: t("Targets") },
+        ].map((l) => (
+          <Link key={l.href} href={l.href} className="py-1 font-medium text-fg-muted hover:text-fg">{l.label}</Link>
+        ))}
+      </nav>
 
       {emptyKcal > 0 ? (
         <Card className="flex items-center gap-3 !p-4">
@@ -409,14 +376,10 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
         </Card>
       ) : null}
 
-      {canWrite && favourites.length ? (
-        <Card>
-          <h2 className="mb-2 text-sm font-semibold">{t("Have it again")}</h2>
-          <AgainChips ownerId={ownerId} day={day} foods={favourites.map((f) => ({ id: f.id, description: f.description, quantity: f.quantity, calories: f.calories, meal: f.meal }))} />
-        </Card>
-      ) : null}
     </div>
     </PullToRefresh>
+    </AddFoodProvider>
+    </Suspense>
     </DayKcalProvider>
   );
 }

@@ -7,6 +7,12 @@ test.beforeEach(async ({ page }) => {
   await signIn(page);
 });
 
+/** The diary's add sheet (opened as the ＋ button does), on typing the numbers in. */
+async function openTypeIt(page: import("@playwright/test").Page) {
+  await page.goto("/food?add=1");
+  await page.getByRole("dialog", { name: "Add food" }).getByRole("button", { name: "Type it in" }).click();
+}
+
 test("water: one tap logs it and confirms", async ({ page }) => {
   await page.goto("/food");
   await page.getByRole("button", { name: "+250 ml" }).first().click();
@@ -16,11 +22,12 @@ test("water: one tap logs it and confirms", async ({ page }) => {
 test("food: add by hand, see it in the meal, delete it", async ({ page }) => {
   const name = `E2E poha ${Date.now()}`;
   await page.goto("/food");
-  await page.getByRole("tab", { name: "Type it in" }).first().click();
-  await page.getByLabel("Food", { exact: true }).first().fill(name);
-  await page.getByLabel("kcal").first().fill("250");
-  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  await openTypeIt(page);
+  await page.getByRole("dialog").getByLabel("Food", { exact: true }).fill(name);
+  await page.getByRole("dialog").getByLabel("kcal").fill("250");
+  await page.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
   await expectToast(page, /./);
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).last().click();
   const row = page.getByRole("button", { name: `Edit ${name}` }).first();
   await expect(row).toBeVisible();
   await row.click();
@@ -235,11 +242,12 @@ test("drinks: private log → empty calories in Food; a drink in Food shows in t
 
   // Typed into Food instead: counted in the private log, marked "From Food".
   const name = `Kingfisher Strong 650 ml E2E${Date.now()}`;
-  await page.getByRole("tab", { name: "Type it in" }).first().click();
-  await page.getByLabel("Food", { exact: true }).first().fill(name);
-  await page.getByLabel("kcal").first().fill("410");
-  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  await openTypeIt(page);
+  await page.getByRole("dialog").getByLabel("Food", { exact: true }).fill(name);
+  await page.getByRole("dialog").getByLabel("kcal").fill("410");
+  await page.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
   await expectToast(page, /./);
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).last().click();
   await page.goto("/private");
   await expect(page.getByText(name)).toBeVisible();
   await expect(page.getByText("From Food").first()).toBeVisible();
@@ -705,8 +713,8 @@ test("body tab: one home for body pages; health is health again", async ({ page 
 
 test("food: one row of tabs, the diary's other pages as links, your targets on My targets", async ({ page }) => {
   await page.goto("/food");
-  const more = page.getByRole("navigation", { name: "More in Food" });
-  await more.getByRole("link", { name: "Weekly report" }).click();
+  await expect(page.getByRole("navigation", { name: "More in Food" }).getByRole("link", { name: "My foods" })).toBeVisible();
+  await page.getByRole("link", { name: "Report", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: /Weekly report/ })).toBeVisible();
   await page.goto("/food/goals");
   await expect(page).toHaveURL(/\/targets#food$/);
@@ -782,7 +790,8 @@ test("workout: log with one tap, finish, and find it saved", async ({ page }) =>
     const d = new Date(Date.now() - back * 864e5).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
     await page.goto(`/my-body/workout?date=${d}`);
     await expect(page.getByRole("link", { name: "Close" })).toBeVisible();
-    if (await page.getByRole("button", { name: /^(All|Rest) done as shown$/ }).or(page.getByRole("button", { name: "Finish workout" })).first().isVisible()) { url = `/my-body/workout?date=${d}`; break; }
+    // By its name: a walk day can also show a lift someone logged on it, which isn't a session to tick.
+    if (await page.getByRole("heading", { level: 2, name: /^Gym/ }).isVisible()) { url = `/my-body/workout?date=${d}`; break; }
   }
   expect(url).not.toBe("");
   // Start clean if an earlier run logged this day.
@@ -1035,8 +1044,8 @@ test("treadmill: log speed and incline, see distance, change it, start from it n
 test("food: add from a meal's sheet by its measure, then change it and the numbers follow", async ({ page }) => {
   await page.goto("/food");
   await page.getByRole("button", { name: "＋ Add" }).first().click();
-  const sheet = page.getByRole("dialog", { name: "Add to Breakfast" });
-  await sheet.getByRole("tab", { name: "Search" }).click();
+  const sheet = page.getByRole("dialog", { name: "Add food" });
+  await expect(sheet.getByRole("radio", { name: "Breakfast" })).toHaveAttribute("aria-checked", "true");
   await sheet.getByLabel("Search foods to log").fill("jowar bhakri");
   await sheet.getByRole("button", { name: /^Jowar bhakri.*Indian dish/ }).click();
   const picker = sheet.getByRole("group", { name: "How much" });
@@ -1059,4 +1068,41 @@ test("food: add from a meal's sheet by its measure, then change it and the numbe
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(edit).toHaveCount(0);
+});
+
+test("food: build a plate of two things and log it once, then hide the water buttons", async ({ page }) => {
+  await page.goto("/food?add=1");
+  const sheet = page.getByRole("dialog", { name: "Add food" });
+  await sheet.getByRole("radio", { name: "Dinner" }).click();
+  for (const food of ["jowar bhakri", "dal tadka"]) {
+    await sheet.getByLabel("Search foods to log").fill(food);
+    await sheet.getByRole("button", { name: new RegExp(`^${food}.*Indian dish`, "i") }).click();
+    await sheet.getByRole("button", { name: "Add to plate" }).click();
+  }
+  const plate = sheet.getByRole("region", { name: "Your plate" });
+  await expect(plate).toContainText("Dinner plate · 2 items");
+  await plate.getByRole("button", { name: /^More Jowar bhakri/ }).click();
+  await plate.getByRole("button", { name: "Log plate" }).click();
+  await expect(plate).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Close", exact: true }).last().click();
+  await expect(page).toHaveURL(/\/food$/);
+
+  for (const name of [/^Edit Jowar bhakri/, /^Edit Dal tadka/i]) {
+    const row = page.getByRole("button", { name }).first();
+    await expect(row).toBeVisible();
+    await row.click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("button", { name: "Yes, delete" }).click();
+    await expect(row).toHaveCount(0);
+  }
+
+  const water = page.getByRole("button", { name: "+250 ml" });
+  await expect(water).toBeVisible();
+  await page.getByRole("button", { name: "Diary options" }).click();
+  const option = page.getByRole("switch", { name: /Show water buttons/ });
+  await option.click();
+  await expect(option).toHaveAttribute("aria-checked", "false");
+  await expect(water).toHaveCount(0);
+  await option.click();
+  await expect(water).toBeVisible();
 });

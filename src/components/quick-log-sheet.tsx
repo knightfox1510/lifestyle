@@ -161,7 +161,13 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
               {shownTiles.map(({ key, label, Icon, tint }) => (
                 <button
                   key={key}
-                  onClick={() => setStep(key)}
+                  onClick={() => {
+                    if (key !== "food") return setStep(key);
+                    // Food has its own add sheet on the diary.
+                    setStep(key);
+                    close();
+                    router.push("/food?add=1");
+                  }}
                   className="pressable flex aspect-[1.05] flex-col items-center justify-center gap-2 rounded-[20px] bg-surface text-[14px] font-medium shadow-[0_0_0_1px_var(--border)]"
                 >
                   <Icon className={cx("size-7", tint)} strokeWidth={1.75} aria-hidden />
@@ -311,15 +317,6 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
           ) : (
             <Skeleton className="h-40" />
           )
-        ) : null}
-
-        {step === "food" ? (
-          <div className="space-y-3">
-            <QuickLogBox ownerId={config.ownerId} />
-            <Link href="/food" onClick={close} className="block text-center text-sm text-fg-muted underline">
-              {t("Open the food diary (photos, recipes, Indian dishes)")}
-            </Link>
-          </div>
         ) : null}
       </div>
     </div>

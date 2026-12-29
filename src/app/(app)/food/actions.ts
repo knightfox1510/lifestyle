@@ -697,3 +697,17 @@ export async function templateToGroceries(templateId: string, itemIndexes: numbe
   const r = await addToGroceryList(toBuy.slice(0, 100));
   return r.error ? r : { ...r, message: `${r.message}${inStock ? ` ${inStock} already in the pantry.` : ""}` };
 }
+
+/** What the diary shows: plan meals, protein ideas, water buttons. */
+export async function setDiaryOption(key: string, show: boolean): Promise<ActionResult> {
+  const k = z.enum(["plan", "ideas", "water"]).safeParse(key);
+  if (!k.success) return { error: "Couldn't save." };
+  const session = await getSession();
+  const cur = new Set(session.profile.diary_hidden ?? []);
+  if (show) cur.delete(k.data);
+  else cur.add(k.data);
+  const { error } = await session.supabase.from("profiles").update({ diary_hidden: [...cur] }).eq("id", session.userId);
+  if (error) return { error: "Couldn't save." };
+  refreshModule("/food");
+  return { ok: true };
+}
