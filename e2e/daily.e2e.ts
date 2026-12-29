@@ -790,8 +790,8 @@ test("workout: log with one tap, finish, and find it saved", async ({ page }) =>
     const d = new Date(Date.now() - back * 864e5).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
     await page.goto(`/my-body/workout?date=${d}`);
     await expect(page.getByRole("link", { name: "Close" })).toBeVisible();
-    // A walk day has no lifts to tick: look for a day with them (ticked or not).
-    if (await page.getByText(/^\d+ of [1-9]\d* done$/).isVisible()) { url = `/my-body/workout?date=${d}`; break; }
+    // By its name: a walk day can also show a lift someone logged on it, which isn't a session to tick.
+    if (await page.getByRole("heading", { level: 2, name: /^Gym/ }).isVisible()) { url = `/my-body/workout?date=${d}`; break; }
   }
   expect(url).not.toBe("");
   // Start clean if an earlier run logged this day.
