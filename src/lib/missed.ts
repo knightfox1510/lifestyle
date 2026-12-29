@@ -3,6 +3,7 @@ import "server-only";
 import type { AppSession } from "@/lib/session";
 import { addDays, dayOfWeek } from "@/lib/dates";
 import { planDayOn, type BodyPlan } from "@/lib/recomp";
+import { CARDIO_NOTE } from "@/modules/recomp/done";
 
 /** The latest gym day this week with nothing logged, when today has no gym session of its own. */
 export async function missedSession(session: AppSession, plan: BodyPlan, today: string): Promise<{ date: string; title: string } | null> {
@@ -12,9 +13,11 @@ export async function missedSession(session: AppSession, plan: BodyPlan, today: 
   if (!days.length) return null;
   const [lifts, logs] = await Promise.all([
     session.supabase.from("strength_sets").select("performed_on").eq("owner_id", session.userId).gte("performed_on", monday).limit(1000),
-    session.supabase.from("workout_logs").select("performed_on").eq("owner_id", session.userId).eq("kind", "gym").eq("status", "done").gte("performed_on", monday),
+    session.supabase.from("workout_logs").select("performed_on, kind, notes").eq("owner_id", session.userId).eq("status", "done").gte("performed_on", monday).limit(500),
   ]);
-  const trained = [...((lifts.data ?? []) as { performed_on: string }[]), ...((logs.data ?? []) as { performed_on: string }[])].map((x) => x.performed_on);
+  // A gym day done as cardio instead is covered too.
+  const gym = ((logs.data ?? []) as { performed_on: string; kind: string; notes: string | null }[]).filter((l) => l.kind === "gym" || (l.notes === CARDIO_NOTE && planDayOn(plan, l.performed_on).workout.kind === "strength"));
+  const trained = [...((lifts.data ?? []) as { performed_on: string }[]), ...gym].map((x) => x.performed_on);
   // Each session done this week (on any day) covers one planned day.
   const missed = days.length - new Set(trained).size;
   return missed > 0 ? { date: days[0], title: planDayOn(plan, days[0]).workout.title } : null;

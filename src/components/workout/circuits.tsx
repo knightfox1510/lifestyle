@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { Volume2, VolumeX, X } from "lucide-react";
@@ -10,21 +10,23 @@ import { useToast } from "@/components/toaster";
 import { useAwake } from "@/components/use-awake";
 import { cx } from "@/components/ui";
 import { logCircuit } from "@/app/(app)/body/workout/actions";
+import { deleteWorkout } from "@/app/(app)/fitness/actions";
 import { clockText, positionAt, startOf, timeline, totalSeconds, type Routine } from "@/modules/fitness/circuit";
 
 const PENDING = "hearth:circuit-pending";
 const MUTED = "hearth:circuit-muted";
-type Run = { runId: string; ownerId: string; date: string; title: string; minutes: number };
+type Run = { runId: string; ownerId: string; date: string; title: string; minutes: number; routineId?: string };
 const pending = (): Run[] => { try { return JSON.parse(localStorage.getItem(PENDING) ?? "[]") as Run[]; } catch { return []; } };
 const keep = (list: Run[]) => { try { localStorage.setItem(PENDING, JSON.stringify(list)); } catch { /* full or private mode */ } };
 
 /** The day's cardio routines, with a Start for each. */
-export function Circuits({ ownerId, date, routines, today, canEdit }: { ownerId: string; date: string; routines: Routine[]; today: string[]; canEdit: boolean }) {
+export function Circuits({ ownerId, date, routines, today, canEdit, done }: { ownerId: string; date: string; routines: Routine[]; today: string[]; canEdit: boolean; /** Routines already logged on this day. */ done: { id: string; title: string }[] }) {
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
   const [running, setRunning] = useState<{ routine: Routine; sound: AudioContext | null } | null>(null);
-  const [waiting, setWaiting] = useState(0);
+  const [waiting, setWaiting] = useState<Run[]>([]);
+  const [busy, startBusy] = useTransition();
 
   // Anything done with no signal is sent when there is one.
   const flush = useCallback(async () => {
@@ -37,7 +39,7 @@ export function Circuits({ ownerId, date, routines, today, canEdit }: { ownerId:
         sent += 1;
       } catch { /* still no signal */ }
     }
-    setWaiting(pending().length);
+    setWaiting(pending());
     if (sent) router.refresh();
   }, [router, toast, t]);
   useEffect(() => {
@@ -53,32 +55,55 @@ export function Circuits({ ownerId, date, routines, today, canEdit }: { ownerId:
     try { sound = new AudioContext(); } catch { /* no sound on this phone */ }
     setRunning({ routine, sound });
   };
+  const record = (routine: Routine, minutes: number) => {
+    const list = [...pending(), { runId: crypto.randomUUID(), ownerId, date, title: routine.name, minutes, routineId: routine.id }];
+    keep(list);
+    setWaiting(list);
+    void flush();
+  };
+  const undo = (id: string) => startBusy(async () => {
+    try {
+      const r = await deleteWorkout(id);
+      if (r.error) toast(t(r.error), { tone: "error" });
+      router.refresh();
+    } catch { toast(t("No signal. Try again when you're back online."), { tone: "error" }); }
+  });
   const sorted = [...routines].sort((a, b) => Number(today.includes(b.id)) - Number(today.includes(a.id)));
 
   return (
     <section aria-label={t("Cardio routines")} className="space-y-2 rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
       <h3 className="text-[13px] font-semibold">{t("Cardio routines")}</h3>
-      {sorted.map((r) => (
-        <div key={r.id} className="flex items-center gap-2">
+      {sorted.map((r) => {
+        const log = done.find((x) => x.title === r.name);
+        const sending = !log && waiting.some((x) => x.date === date && x.ownerId === ownerId && x.title === r.name);
+        return (
+        <div key={r.id} className="space-y-1.5">
+        <div className="flex items-center gap-2">
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-semibold">{r.name}{today.includes(r.id) ? <span className="ml-1.5 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium">{t("Planned")}</span> : null}</span>
             <span className="block text-[12px] text-fg-muted">{clockText(totalSeconds(r))} · {t("{n} moves", { n: r.moves.length })} · {t("{n} rounds", { n: r.rounds })}</span>
           </span>
           {canEdit ? <Link href={`/body/plan/routine?id=${r.id}`} className="px-1 text-[12.5px] underline">{t("Edit")}</Link> : null}
-          <button type="button" onClick={() => start(r)} aria-label={t("Start {x}", { x: r.name })} className="rounded-xl bg-accent px-4 py-2 text-[13px] font-bold text-accent-fg">{t("Start")}</button>
+          <button type="button" onClick={() => start(r)} aria-label={t("Start {x}", { x: r.name })} className="rounded-xl bg-accent px-4 py-2 text-[13px] font-bold text-accent-fg">{log || sending ? t("Again") : t("Start")}</button>
         </div>
-      ))}
+        {log ? (
+          <p className="flex items-center gap-3 text-[13px] font-semibold"><span>✓ {t("Done")}</span><button type="button" disabled={busy} onClick={() => undo(log.id)} aria-label={t("Undo {x}", { x: r.name })} className="font-normal underline">{t("Undo")}</button></p>
+        ) : sending ? (
+          <p className="text-[13px] font-semibold">✓ {t("Done")}</p>
+        ) : (
+          <button type="button" onClick={() => record(r, Math.max(1, Math.round(totalSeconds(r) / 60)))} aria-label={t("Mark {x} done", { x: r.name })} className="rounded-full bg-surface-2 px-3 py-1.5 text-[13px]">{t("Mark as done")}</button>
+        )}
+        </div>
+        );
+      })}
       {canEdit ? <Link href="/body/plan/routine" className="inline-block text-[12.5px] underline">+ {t("New routine")}</Link> : null}
-      {waiting ? <p className="text-[12px] text-fg-muted">{t("{n} waiting to send", { n: waiting })}</p> : null}
+      {waiting.length ? <p className="text-[12px] text-fg-muted">{t("{n} waiting to send", { n: waiting.length })}</p> : null}
       {running ? (
         <Timer
           routine={running.routine}
           sound={running.sound}
           onClose={() => setRunning(null)}
-          onSave={(minutes) => {
-            keep([...pending(), { runId: crypto.randomUUID(), ownerId, date, title: running.routine.name, minutes }]);
-            void flush();
-          }}
+          onSave={(minutes) => record(running.routine, minutes)}
         />
       ) : null}
     </section>
