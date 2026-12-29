@@ -19,6 +19,8 @@ export type ScheduleItem = {
   whyVars?: Record<string, string | number>;
   /** Already done today (logged), so it is shown as done at the time it happened. */
   done?: boolean;
+  /** A logged workout, which can be edited. */
+  workout?: boolean;
 };
 
 export type ScheduleInput = {
@@ -40,8 +42,10 @@ export type ScheduleInput = {
   eaten?: Partial<Record<"breakfast" | "lunch" | "snack" | "dinner", number>>;
   /** A workout already done today. */
   trained?: boolean;
+  /** No step walks before this time: the last one was taken or skipped. */
+  walksFrom?: number;
   /** Other things done today (a nap, a weigh-in), shown at their own times. */
-  logged?: { at: number; title: string; vars?: Record<string, string | number> }[];
+  logged?: { at: number; title: string; vars?: Record<string, string | number>; workout?: boolean }[];
 };
 
 const MEAL: Record<"breakfast" | "lunch" | "snack" | "dinner", { ideal: number; from: number; to: number; minutes: number; title: string }> = {
@@ -158,6 +162,8 @@ export function daySchedule(o: ScheduleInput): ScheduleItem[] {
   let left = stepsLeft - planned;
   const lastStart = Math.min(bed - 45, 22 * 60);
   const walk = (at: number, mins: number, why: string) => {
+    // Already walked or skipped that one.
+    if (at < (o.walksFrom ?? 0)) return;
     out.push({ kind: "walk", at, minutes: mins, title: "Walk {n} min", vars: { n: mins }, why, whyVars: { s: (mins * STEPS_PER_MIN).toLocaleString("en-IN") } });
     book(at, mins);
     left -= mins * STEPS_PER_MIN;
@@ -187,8 +193,9 @@ export function daySchedule(o: ScheduleInput): ScheduleItem[] {
   }
 
   // What's already done stays in the day, at the time it happened.
-  if (o.workout && o.trained) out.push({ kind: "workout", at: Math.max(0, o.now - 1), minutes: 0, title: "{session} done", vars: { session: o.workout.title }, why: null, done: true });
-  for (const l of o.logged ?? []) out.push({ kind: "logged", at: l.at, minutes: 0, title: l.title, vars: l.vars, why: null, done: true });
+  // Logged workouts show at their own times; this covers lifting with no finished session.
+  if (o.workout && o.trained && !o.logged?.some((l) => l.workout)) out.push({ kind: "workout", at: Math.max(0, o.now - 1), minutes: 0, title: "{session} done", vars: { session: o.workout.title }, why: null, done: true });
+  for (const l of o.logged ?? []) out.push({ kind: "logged", at: l.at, minutes: 0, title: l.title, vars: l.vars, why: null, done: true, workout: l.workout });
 
   // Your meetings, at their own times (never their titles).
   // Several at exactly the same time (the same call in two calendars) are one line.

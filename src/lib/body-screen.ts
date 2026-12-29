@@ -1,6 +1,7 @@
 import "server-only";
 
 import { sessionDone } from "@/modules/recomp/done";
+import { toLogged } from "@/modules/fitness/log";
 import type { AppSession } from "@/lib/session";
 import { addDays, lastNDays, localDate, localTime, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import { normalBand, readiness, readinessReasons, type ReadinessReason } from "@/modules/body/recomp";
@@ -42,7 +43,7 @@ export async function loadBodyScreen(session: AppSession) {
     on("food_diary") ? session.supabase.from("nutrition_goals").select("calories, protein_g, carbs_g, fat_g, fiber_g").eq("owner_id", me).maybeSingle() : none,
     on("body_recomp") ? session.supabase.from("body_metrics").select("measured_at, weight_kg, body_fat_pct, waist_cm").eq("owner_id", me).gte("measured_at", startOfLocalDayIso(addDays(today, -60))).order("measured_at") : none,
     session.supabase.from("fluid_intake").select("volume_ml, occurred_at").eq("owner_id", me).gte("occurred_at", startOfLocalDayIso(today)).limit(500),
-    on("fitness") ? session.supabase.from("workout_logs").select("performed_on, title, kind, status, duration_minutes, notes, external_id").eq("owner_id", me).gte("performed_on", monday) : none,
+    on("fitness") ? session.supabase.from("workout_logs").select("id, performed_on, title, kind, status, duration_minutes, notes, external_id, started_at, created_at").eq("owner_id", me).gte("performed_on", monday) : none,
     on("fitness") ? session.supabase.from("strength_sets").select("performed_on").eq("owner_id", me).gte("performed_on", monday) : none,
     on("body_recomp") ? loadPlan(session, me) : Promise.resolve(null as BodyPlan | null),
     waterSettings(session.supabase, me),
@@ -71,7 +72,7 @@ export async function loadBodyScreen(session: AppSession) {
   const waterMl = ((water.data ?? []) as { volume_ml: number }[]).reduce((a, w) => a + Number(w.volume_ml ?? 0), 0);
 
   // Workouts this week; today's done?
-  const logs = (workouts.data ?? []) as { performed_on: string; title: string; kind: string; status: string; duration_minutes: number | null; notes: string | null; external_id: string | null }[];
+  const logs = (workouts.data ?? []) as { performed_on: string; title: string; kind: string; status: string; duration_minutes: number | null; notes: string | null; external_id: string | null; id: string; started_at: string | null; created_at: string }[];
   // Walks count toward steps, never as the day's session (a band-synced walk isn't your gym workout).
   const trained = logs.filter((l) => l.status === "done" && l.kind !== "walk");
   const liftDays = new Set(((lifts.data ?? []) as { performed_on: string }[]).map((x) => x.performed_on));
@@ -111,7 +112,9 @@ export async function loadBodyScreen(session: AppSession) {
 
   // Things already done today that the day's plan shows at their own time (meals are added from the diary).
   const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-  const logged: { at: number; title: string; vars?: Record<string, string | number> }[] = [];
+  const logged: { at: number; title: string; vars?: Record<string, string | number>; workout?: boolean }[] = [];
+  const todayLog = logs.filter((l) => l.performed_on === today && l.status === "done").map((l) => toLogged(l, tz)).sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
+  for (const w of todayLog) if (w.time) logged.push({ at: minutesOf(w.time), title: w.minutes ? "{x} · {n} min" : "{x}", vars: { x: w.title, n: w.minutes ?? 0 }, workout: true });
   if (todayRow?.nap_minutes) logged.push({ at: minutesOf(todayRow.nap_at ?? "14:00"), title: "Nap {d}", vars: { d: `${todayRow.nap_minutes} min` } });
   if (weight && weight.day === today) logged.push({ at: minutesOf(localTime(weight.measured_at, tz)), title: "Weighed {kg} kg", vars: { kg: Number(weight.weight_kg) } });
   const mealNames = Object.fromEntries((meals?.slots ?? []).filter((s) => s.state === "planned" && s.meal).map((s) => [s.slot, s.meal!.name])) as Record<string, string>;
@@ -175,6 +178,8 @@ export async function loadBodyScreen(session: AppSession) {
       return a;
     }, {}),
     next, logged, mealNames, groups,
+    workouts: todayLog,
+    liftedOnly: liftDays.has(today) && !todayLog.some((w) => w.kind === "gym"),
     on: { food: on("food_diary"), wear: on("wearables"), body: on("body_recomp"), fit: on("fitness") },
   };
 }

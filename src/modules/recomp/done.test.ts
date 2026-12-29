@@ -24,3 +24,10 @@ it("a cardio routine takes the day's place, unless it was planned on top of a gy
   expect(sessionDone({ kind: "strength", minutes: 45 }, { lifted: false, logs: [extra] })).toBe(false);
   expect(sessionDone({ kind: "rest", minutes: 0 }, { lifted: false, logs: [{ ...cardio, kind: "walk" }] })).toBe(false);
 });
+
+it("a walk taken for the step goal doesn't stand in for the planned walk on its own", () => {
+  const day = { kind: "walk", minutes: 30 };
+  const step = { kind: "walk", duration_minutes: 15, external_id: null, notes: "Step walk" };
+  expect(sessionDone(day, { lifted: false, logs: [step] })).toBe(false);
+  expect(sessionDone(day, { lifted: false, logs: [step, step] })).toBe(true);
+});

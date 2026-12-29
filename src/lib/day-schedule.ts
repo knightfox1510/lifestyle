@@ -20,7 +20,7 @@ export type DaySchedule = { items: ScheduleItem[]; calendar: "connected" | "erro
  */
 export async function loadDaySchedule(session: AppSession, o: {
   today: string; plan: BodyPlan | null; session: PlanDay | null; doneToday: boolean;
-  stepsTarget: number | null; stepsNow: number | null; logged?: { at: number; title: string; vars?: Record<string, string | number> }[]; mealsAt: Partial<Record<"breakfast" | "lunch" | "snack" | "dinner", number>>;
+  stepsTarget: number | null; stepsNow: number | null; logged?: { at: number; title: string; vars?: Record<string, string | number>; workout?: boolean }[]; mealsAt: Partial<Record<"breakfast" | "lunch" | "snack" | "dinner", number>>;
 }): Promise<DaySchedule> {
   const tz = session.profile.timezone;
   const timeout = new Promise<MeetingsResult>((r) => setTimeout(() => r({ connected: false }), 2500));
@@ -48,6 +48,7 @@ export async function loadDaySchedule(session: AppSession, o: {
     eaten: o.mealsAt,
     trained: o.doneToday,
     logged: o.logged,
+    walksFrom: s?.walkQuiet?.date === o.today ? s.walkQuiet.until : 0,
   });
   return { items, calendar: cal.connected ? (cal.error ? "error" : "connected") : "none", meetings: meetings.length };
 }

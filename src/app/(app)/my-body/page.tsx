@@ -16,6 +16,8 @@ import { reasonLine, readinessWord } from "@/components/body-today";
 import { loadDaySchedule } from "@/lib/day-schedule";
 import { missedSession } from "@/lib/missed";
 import { DoToday } from "@/components/workout/quick";
+import { WorkoutLogCard } from "@/components/workout/today-log";
+import { WalkNext } from "@/components/workout/walk-next";
 import { localTime } from "@/lib/dates";
 import { clock } from "@/modules/recomp/schedule";
 
@@ -118,6 +120,7 @@ export default async function BodyScreen() {
           <p className="font-display mt-1 text-[24px] leading-[1.05]">{first.title}</p>
           <p className="mt-1 text-[13px]">{first.detail}</p>
           {first.kind === "easy" && b.plan && !b.mode ? <div className="mt-3"><TakeItEasy ownerId={session.userId} date={b.today} /></div> : null}
+          {first.kind === "walk" && b.on.fit ? <WalkNext key={walk?.at ?? "now"} ownerId={session.userId} date={b.today} minutes={walk?.minutes ?? first.minutes ?? 15} at={walk?.at ?? h * 60 + m} now={h * 60 + m} session={walk && b.session && walk.title === b.session.title ? b.session.title : null} canSkip={Boolean(b.plan && walk)} /> : null}
           {first.kind === "session" ? <Link href="/my-body/workout" className="mt-3 inline-block rounded-full bg-ink px-4 py-2.5 text-[14px] font-semibold text-cream">{t("Start")}</Link> : null}
           {then.length ? (
             <ul className="mt-3 space-y-1 border-t border-yellow-ink/15 pt-2 text-[13px]">
@@ -126,6 +129,8 @@ export default async function BodyScreen() {
           ) : null}
         </section>
       ) : null}
+
+      {b.on.fit ? <WorkoutLogCard title={t("Workouts today")} items={b.workouts} lifted={b.liftedOnly} addHref="/my-body/add" /> : null}
 
       {plan && plan.items.length > 0 ? (
         <Card className="space-y-2">
@@ -147,7 +152,7 @@ export default async function BodyScreen() {
                 <span className="min-w-0 flex-1 text-[13.5px]">
                   {x.kind === "workout" || (x.kind === "walk" && b.session && x.title === b.session.title) ? (
                     <Link href="/my-body/workout" className="mb-0.5 flex items-center justify-between gap-2 rounded-2xl bg-accent px-3 py-2 font-semibold text-accent-fg"><span>{x.done ? "✓ " : ""}{t(x.title, x.vars)}</span><span aria-hidden>›</span></Link>
-                  ) : <span className="font-medium">{x.done ? "✓ " : ""}{t(x.title, x.vars)}</span>}
+                  ) : x.workout ? <a href="#workouts" className="font-medium underline decoration-border underline-offset-4">✓ {t(x.title, x.vars)}</a> : <span className="font-medium">{x.done ? "✓ " : ""}{t(x.title, x.vars)}</span>}
                   {!x.done && b.mealNames[x.kind] ? <span className="text-fg-muted"> · {b.mealNames[x.kind]}</span> : null}
                   {x.why ? <span className="text-fg-muted"> · {t(x.why, x.whyVars)}</span> : null}
                 </span>

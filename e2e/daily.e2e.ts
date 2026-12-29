@@ -150,9 +150,9 @@ test("quick add: log a workout and a task from the ＋ sheet", async ({ page }) 
     await sheet.getByRole("button", { name, exact: true }).click();
   };
   await tile("Workout");
-  await sheet.getByRole("button", { name: /Walk/ }).click();
-  await sheet.getByRole("button", { name: "20 min" }).click();
-  await sheet.getByRole("button", { name: "Log workout" }).click();
+  await sheet.getByRole("button", { name: /^🚶 Walk/ }).click();
+  await sheet.getByRole("button", { name: "20", exact: true }).click();
+  await sheet.getByRole("button", { name: "Add to today" }).click();
   await expect(sheet.getByText("Walk, 20 min logged")).toBeVisible();
   const title = `E2E quick task ${Date.now()}`;
   await tile("Task");
@@ -196,7 +196,7 @@ test("strength: pick from the exercise library and log it", async ({ page }) => 
 });
 
 // Log → Exercise is the same library as Workouts → Strength, and Body's old Strength link lands there.
-test("log: Exercise opens the exercise library; the old Strength address goes to Workouts", async ({ page }) => {
+test("log: Workout → Lifted weights opens the exercise library; the old Strength address goes to Workouts", async ({ page }) => {
   await page.goto("/body/strength");
   await expect(page).toHaveURL(/\/fitness\/strength$/);
   await page.goto("/");
@@ -207,7 +207,8 @@ test("log: Exercise opens the exercise library; the old Strength address goes to
   const sheet = page.getByRole("dialog");
   const more = sheet.getByRole("button", { name: /^More/ });
   if (await more.isVisible()) await more.click();
-  await sheet.getByRole("button", { name: /^Exercise/ }).first().click();
+  await sheet.getByRole("button", { name: "Workout", exact: true }).click();
+  await sheet.getByRole("button", { name: /Lifted weights/ }).click();
   await sheet.getByLabel("Search exercises").fill("deadlift");
   await sheet.getByRole("button", { name: /^Romanian deadlift/ }).click();
   await expect(sheet.getByRole("img", { name: /Romanian deadlift: Start/ })).toBeVisible();
@@ -942,4 +943,30 @@ test("cardio instead: mark a routine done without the timer, the day counts, und
   await undo.click();
   await expect(undo).toHaveCount(0);
   await expect(page.getByText(`✓ Done today: ${name} instead`)).toHaveCount(0);
+});
+
+test("workouts: add one with a time, change it, see it in the day, remove it", async ({ page }) => {
+  await page.goto("/my-body");
+  const card = page.getByRole("region", { name: "Workouts today" });
+  await card.getByRole("link", { name: "Add workout" }).click();
+  await page.getByRole("button", { name: /^🏊 Swim/ }).click();
+  await page.getByRole("button", { name: "20", exact: true }).click();
+  await page.getByLabel("Started at (optional)").fill("00:05");
+  await page.getByRole("button", { name: "Add to today" }).click();
+  await expect(page).toHaveURL(/\/my-body$/);
+  const edit = card.getByRole("button", { name: "Edit Swim" }).first();
+  await expect(edit).toHaveText("12:05 am · 20 min");
+  await edit.click();
+  await card.getByLabel("Minutes").fill("35");
+  await card.getByLabel("Started at").fill("00:10");
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(card.getByRole("button", { name: "Edit Swim" }).first()).toHaveText("12:10 am · 35 min");
+  await expect(page.getByRole("link", { name: "✓ Swim · 35 min" })).toBeVisible();
+  const swims = card.getByRole("button", { name: "Remove Swim" });
+  while (await swims.count()) {
+    const n = await swims.count();
+    await swims.first().click();
+    await card.getByRole("button", { name: "Remove?" }).click();
+    await expect(swims).toHaveCount(n - 1);
+  }
 });

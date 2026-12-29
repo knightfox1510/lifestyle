@@ -94,6 +94,7 @@ async function dayPlanReminders(
     workout: w.kind !== "rest" && w.minutes ? { title: w.title, minutes: w.minutes, gym, walk: w.kind === "walk" } : null,
     gymHours: gym && s.gymOpen && s.gymClose ? { open: mins(s.gymOpen, 0), close: mins(s.gymClose, 1440) } : null,
     stepsTarget: steps,
+    walksFrom: s.walkQuiet?.date === today ? s.walkQuiet.until : 0,
   });
   const now = toMinutes(time);
   if (!dueDayReminders({ items, now, window: WINDOW_MINUTES, trained: false, stepsDone: false }).length) return;
