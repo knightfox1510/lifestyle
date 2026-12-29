@@ -11,6 +11,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Which version of the site an error came from (see lib/report-error).
+  env: { NEXT_PUBLIC_BUILD: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "" },
   // Every screen here is per-user and session-bound, so we use classic dynamic
   // rendering instead of Cache Components / partial prerendering.
   turbopack: {
