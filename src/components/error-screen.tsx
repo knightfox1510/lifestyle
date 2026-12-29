@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { reportError } from "@/components/error-reporter";
+import { reportError } from "@/lib/report-error";
 import { isNetworkError } from "@/lib/error-ignore";
 
 /** Errors that a fresh page load fixes: a new version was deployed while the page was open. */

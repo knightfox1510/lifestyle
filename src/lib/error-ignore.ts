@@ -8,8 +8,9 @@ export function isNetworkError(error: unknown) {
 
 /**
  * Not bugs: a dropped connection (Chrome "Failed to fetch", Safari "Load failed", "network error"), and React's
- * streaming script ($RS / $RC) finding its placeholder gone because a translator or extension edited the page
- * mid-load (React draws that part itself when the page wakes up, so nothing is lost).
+ * streaming script ($RS / $RC) finding its placeholder gone. It follows React redrawing the page itself mid-load,
+ * or a translator or extension editing it, so nothing is lost. When our own page is the cause (the server's and the
+ * phone's versions differ), that mismatch is a separate error (#418) and is logged.
  */
 export function ignorable(message: string, stack?: string | null) {
   if (isNetworkError(message)) return true;
