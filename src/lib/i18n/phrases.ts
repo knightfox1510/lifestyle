@@ -1948,6 +1948,8 @@ export const PHRASES: Record<string, { hi: string; mr: string }> = {
   "Calories are an estimate from speed, incline and your weight.": { hi: "कैलोरी रफ़्तार, ढलान और आपके वज़न से लगाया गया अनुमान है।", mr: "कॅलरी वेग, चढ आणि तुमच्या वजनावरून केलेला अंदाज आहे." },
   "Treadmill walk": { hi: "ट्रेडमिल वॉक", mr: "ट्रेडमिल वॉक" },
   "Treadmill run": { hi: "ट्रेडमिल दौड़", mr: "ट्रेडमिल धावणे" },
+  "also worked by cardio": { hi: "कार्डियो से भी काम हुआ", mr: "कार्डिओनेही काम झाले" },
+  "Stripes: also worked by your cardio routines. Not counted as sets.": { hi: "धारियाँ: आपके कार्डियो रूटीन से भी काम हुआ। इन्हें सेट में नहीं गिना जाता।", mr: "पट्टे: तुमच्या कार्डिओ रूटीननेही काम झाले. हे सेटमध्ये मोजले जात नाहीत." },
   "Plan and chores": { hi: "योजना और घरेलू काम", mr: "योजना आणि घरकामे" },
   "Steps due or late, a day still to plan and chores due (morning), and a journal prompt in the evening.": { hi: "देय या देर से कदम, योजना बनाने को बचा दिन और बाकी घरेलू काम (सुबह), और शाम को जर्नल का सुझाव।", mr: "देय किंवा उशिरा पावले, आखायचा राहिलेला दिवस आणि बाकी घरकामे (सकाळी), आणि संध्याकाळी जर्नलची आठवण." },
   "Start with one goal that matters. Give it a few steps and it shows up on Today and on your plan.": { hi: "एक ज़रूरी लक्ष्य से शुरू करें। कुछ कदम जोड़ें और वह Today और आपकी योजना में दिखेगा।", mr: "एका महत्त्वाच्या ध्येयाने सुरुवात करा. काही पावले जोडा आणि ते Today आणि तुमच्या योजनेत दिसेल." },

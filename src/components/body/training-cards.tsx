@@ -63,7 +63,10 @@ export function SessionCard({ ownerId, date, w, moves, main, help, done, t }: { 
 }
 
 /** This week's hard sets per muscle against the 10–20 that grow muscle, with what the rest of the plan adds and the gaps. */
-export function WeekMusclesCard({ rows, gaps, t }: { rows: { muscle: Muscle; done: number; planned: number }[]; gaps: Gap[]; t: T }) {
+/** Light stripes: worked by a cardio routine, which isn't counted as sets. */
+const STRIPES = { backgroundImage: "repeating-linear-gradient(135deg, color-mix(in oklab, var(--orange) 32%, transparent) 0 2px, transparent 2px 7px)" };
+
+export function WeekMusclesCard({ rows, gaps, also = [], t }: { rows: { muscle: Muscle; done: number; planned: number }[]; gaps: Gap[]; /** Worked by cardio routines this week. */ also?: Muscle[]; t: T }) {
   const pct = (n: number) => Math.min(100, (n / 20) * 100);
   return (
     <section aria-label={t("Muscles this week")} className="space-y-3 rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
@@ -75,7 +78,8 @@ export function WeekMusclesCard({ rows, gaps, t }: { rows: { muscle: Muscle; don
         {rows.map((r) => (
           <li key={r.muscle} className="grid grid-cols-[88px_1fr_64px] items-center gap-2.5 text-[13px]">
             <span>{t(MUSCLE_LABEL[r.muscle])}</span>
-            <div className="relative h-2.5 rounded-full bg-surface-2">
+            <div className="relative h-2.5 overflow-hidden rounded-full bg-surface-2">
+              {also.includes(r.muscle) ? <div role="img" aria-label={t("also worked by cardio")} className="absolute inset-0" style={STRIPES} /> : null}
               <div aria-hidden className="absolute inset-y-0 left-1/2 right-0 rounded-r-full bg-green/15" />
               <div aria-hidden className="absolute inset-y-0 left-0 rounded-full bg-green/35" style={{ width: `${pct(r.done + r.planned)}%` }} />
               <div aria-hidden className="absolute inset-y-0 left-0 rounded-full bg-green" style={{ width: `${pct(r.done)}%` }} />
@@ -85,6 +89,7 @@ export function WeekMusclesCard({ rows, gaps, t }: { rows: { muscle: Muscle; don
         ))}
       </ul>
       <p className="text-[12px] text-fg-muted">{t("Hard sets done, then what the rest of your plan adds. The shaded half is the 10–20 that grow muscle.")}</p>
+      {rows.some((r) => also.includes(r.muscle)) ? <p className="flex items-center gap-2 text-[12px] text-fg-muted"><span aria-hidden className="h-2.5 w-6 shrink-0 rounded-full bg-surface-2" style={STRIPES} />{t("Stripes: also worked by your cardio routines. Not counted as sets.")}</p> : null}
       {gaps.length ? (
         <div className="space-y-1 rounded-2xl bg-yellow p-3 text-yellow-ink">
           <p className="text-[12px] font-semibold uppercase tracking-[0.06em] opacity-75">{t("Fill the gaps")}</p>
