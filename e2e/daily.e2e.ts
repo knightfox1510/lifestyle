@@ -948,6 +948,17 @@ test("cardio instead: mark a routine done without the timer, the day counts, und
 test("workouts: add one with a time, change it, see it in the day, remove it", async ({ page }) => {
   await page.goto("/my-body");
   const card = page.getByRole("region", { name: "Workouts today" });
+  const swims = card.getByRole("button", { name: "Remove Swim" });
+  const clear = async () => {
+    while (await swims.count()) {
+      const n = await swims.count();
+      await swims.first().click();
+      await card.getByRole("button", { name: "Remove?" }).click();
+      await expect(swims).toHaveCount(n - 1);
+    }
+  };
+  await expect(card).toBeVisible();
+  await clear(); // left by an attempt that failed
   await card.getByRole("link", { name: "Add workout" }).click();
   await page.getByRole("button", { name: /^🏊 Swim/ }).click();
   await page.getByRole("button", { name: "20", exact: true }).click();
@@ -962,16 +973,37 @@ test("workouts: add one with a time, change it, see it in the day, remove it", a
   await card.getByRole("button", { name: "Save" }).click();
   await expect(card.getByRole("button", { name: "Edit Swim" }).first()).toHaveText("12:10 am · 35 min");
   await expect(page.getByRole("link", { name: "✓ Swim · 35 min" })).toBeVisible();
-  const swims = card.getByRole("button", { name: "Remove Swim" });
-  while (await swims.count()) {
-    const n = await swims.count();
-    await swims.first().click();
-    await card.getByRole("button", { name: "Remove?" }).click();
-    await expect(swims).toHaveCount(n - 1);
-  }
+  // Today's "day so far" reads the same time, and "When?" moves it in both places.
+  await page.goto("/");
+  const soFar = page.getByRole("region", { name: "Your day so far" });
+  const more = soFar.locator("summary");
+  const swim = soFar.getByRole("listitem").filter({ hasText: "Swim · 35 min" }).first();
+  await expect(swim).toBeAttached(); // the page may still be drawing
+  if (!(await swim.isVisible())) await more.click();
+  await expect(swim).toContainText("12:10 am");
+  await swim.getByRole("button", { name: "Change when: Swim" }).click();
+  await swim.locator('input[type="time"]').fill("00:20");
+  await swim.getByRole("button", { name: /^(Save|Set|Move)$/ }).click();
+  await expect(soFar.getByRole("listitem").filter({ hasText: "Swim · 35 min" }).first()).toContainText("12:20 am");
+  await page.goto("/my-body");
+  await expect(card.getByRole("button", { name: "Edit Swim" }).first()).toHaveText("12:20 am · 35 min");
+  await clear();
 });
 
 test("treadmill: log speed and incline, see distance, change it, start from it next time", async ({ page }) => {
+  await page.goto("/my-body");
+  const card = page.getByRole("region", { name: "Workouts today" });
+  const all = card.getByRole("button", { name: "Remove Treadmill walk" });
+  const clear = async () => {
+    while (await all.count()) {
+      const n = await all.count();
+      await all.first().click();
+      await card.getByRole("button", { name: "Remove?" }).click();
+      await expect(all).toHaveCount(n - 1);
+    }
+  };
+  await expect(card).toBeVisible();
+  await clear(); // left by an attempt that failed
   await page.goto("/my-body/add");
   await page.getByRole("button", { name: /Treadmill$/ }).click();
   await page.getByLabel("Minutes", { exact: true }).fill("30");
@@ -980,7 +1012,6 @@ test("treadmill: log speed and incline, see distance, change it, start from it n
   await expect(page.getByText("30 min · 3 km")).toBeVisible();
   await page.getByRole("button", { name: "Add to today" }).click();
   await expect(page).toHaveURL(/\/my-body$/);
-  const card = page.getByRole("region", { name: "Workouts today" });
   await expect(card.getByText(/^3 km · 6 km\/h, 8% incline/).first()).toBeVisible();
   await card.getByRole("button", { name: "Edit Treadmill walk" }).first().click();
   await card.getByRole("button", { name: "More Speed (km/h)" }).click();
@@ -992,11 +1023,5 @@ test("treadmill: log speed and incline, see distance, change it, start from it n
   await expect(page.getByLabel("Speed (km/h)", { exact: true })).toHaveValue("6.5");
 
   await page.goto("/my-body");
-  const all = card.getByRole("button", { name: "Remove Treadmill walk" });
-  while (await all.count()) {
-    const n = await all.count();
-    await all.first().click();
-    await card.getByRole("button", { name: "Remove?" }).click();
-    await expect(all).toHaveCount(n - 1);
-  }
+  await clear();
 });

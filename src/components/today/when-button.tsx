@@ -9,7 +9,7 @@ import { moveLogTime } from "@/app/(app)/day-log-actions";
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
 /** "When?" on a logged entry: 30 minutes, 1 or 2 hours ago (today), or a time you pick. */
-export function WhenButton({ kind, ids, date, at, today, label }: { kind: "food" | "water" | "dose" | "weight"; ids: string[]; date: string; at: string | null; today: boolean; label: string }) {
+export function WhenButton({ kind, ids, date, at, today, label }: { kind: "food" | "water" | "dose" | "weight" | "workout"; ids: string[]; date: string; at: string | null; today: boolean; label: string }) {
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();

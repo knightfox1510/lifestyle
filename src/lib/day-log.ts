@@ -2,6 +2,7 @@ import "server-only";
 
 import type { AppSession } from "@/lib/session";
 import { addDays, localTime, zonedIso } from "@/lib/dates";
+import { startTime, type LogRow } from "@/modules/fitness/log";
 
 export type LogKind = "food" | "water" | "dose" | "supplement" | "weight" | "workout" | "lifts" | "sleep" | "nap";
 export type LogEntry = {
@@ -14,7 +15,7 @@ export type LogEntry = {
   ids: string[];
 };
 /** The kinds whose time can be changed, and their table and time column. */
-export const MOVABLE = { food: ["food_entries", "eaten_at", "food_diary"], water: ["fluid_intake", "occurred_at", null], dose: ["medicine_doses", "taken_at", "medicines"], weight: ["body_metrics", "measured_at", "body_recomp"] } as const;
+export const MOVABLE = { food: ["food_entries", "eaten_at", "food_diary"], water: ["fluid_intake", "occurred_at", null], dose: ["medicine_doses", "taken_at", "medicines"], weight: ["body_metrics", "measured_at", "body_recomp"], workout: ["workout_logs", "started_at", "fitness"] } as const;
 
 /**
  * Everything you logged on a day, in time order: meals, drinks (grouped within half an hour), medicine doses,
@@ -36,7 +37,7 @@ export async function loadDayLog(session: AppSession, date: string): Promise<Log
     on("medicines") ? db.from("medicine_doses").select("id, taken_at, status, medicines(name)").eq("owner_id", me).eq("scheduled_date", date).eq("status", "taken").limit(100) : none,
     on("supplements") ? db.from("supplement_logs").select("taken_at, supplements(name)").eq("owner_id", me).eq("log_date", date).limit(100) : none,
     on("body_recomp") ? db.from("body_metrics").select("id, measured_at, weight_kg").eq("owner_id", me).gte("measured_at", from).lt("measured_at", to).not("weight_kg", "is", null).limit(10) : none,
-    on("fitness") ? db.from("workout_logs").select("id, created_at, title, duration_minutes, status").eq("owner_id", me).eq("performed_on", date).eq("status", "done").limit(20) : none,
+    on("fitness") ? db.from("workout_logs").select("id, performed_on, created_at, started_at, external_id, title, duration_minutes").eq("owner_id", me).eq("performed_on", date).eq("status", "done").limit(100) : none,
     on("fitness") ? db.from("strength_sets").select("created_at, exercise").eq("owner_id", me).eq("performed_on", date).order("created_at").limit(200) : none,
     on("wearables") ? db.from("wearable_daily").select("sleep_minutes, nap_minutes, nap_at").eq("owner_id", me).eq("day", date).maybeSingle() : Promise.resolve({ data: null }),
   ]);
@@ -73,8 +74,9 @@ export async function loadDayLog(session: AppSession, date: string): Promise<Log
   for (const m of (weights.data ?? []) as { id: string; measured_at: string; weight_kg: number }[]) {
     out.push({ kind: "weight", at: at(m.measured_at), title: "Weighed {kg} kg", detail: String(Number(m.weight_kg)), ids: [m.id] });
   }
-  for (const x of (workouts.data ?? []) as { id: string; created_at: string; title: string; duration_minutes: number | null }[]) {
-    out.push({ kind: "workout", at: at(x.created_at), title: x.title, detail: x.duration_minutes ? `${x.duration_minutes} min` : null, ids: [] });
+  // The same start time as on Body: what you set, else your band's, else worked out from when you logged it.
+  for (const x of (workouts.data ?? []) as (Omit<LogRow, "kind">)[]) {
+    out.push({ kind: "workout", at: startTime(x, tz), title: x.title, detail: x.duration_minutes ? `${x.duration_minutes} min` : null, ids: [x.id] });
   }
   const sets = (lifts.data ?? []) as { created_at: string; exercise: string }[];
   if (sets.length) out.push({ kind: "lifts", at: at(sets[0].created_at), title: "Lifting · {n} sets", detail: String(sets.length), ids: [] });

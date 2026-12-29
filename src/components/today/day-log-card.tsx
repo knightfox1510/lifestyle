@@ -18,16 +18,16 @@ export function DayLogCard({ entries, date, today, t }: { entries: LogEntry[]; d
   const row = (x: LogEntry, i: number) => {
     const title = x.kind === "sleep" ? t("Slept {d}", { d: x.detail ?? "" }) : x.kind === "nap" ? t("Nap {d}", { d: x.detail ?? "" }) : x.kind === "water" ? t("Water {ml} ml", { ml: x.detail ?? "" }) : x.kind === "weight" ? t("Weighed {kg} kg", { kg: x.detail ?? "" }) : x.kind === "lifts" ? t("Lifting · {n} sets", { n: x.detail ?? "" }) : x.title;
     const detail = x.kind === "food" || x.kind === "workout" ? x.detail : null;
-    const movable = (x.kind === "food" || x.kind === "water" || x.kind === "dose" || x.kind === "weight") && x.ids.length > 0;
+    const movable = (x.kind === "food" || x.kind === "water" || x.kind === "dose" || x.kind === "weight" || x.kind === "workout") && x.ids.length > 0;
     return (
       <li key={`${x.kind}-${i}`} className="flex flex-wrap items-start gap-x-3 py-1.5">
-        <span className="w-14 shrink-0 pt-0.5 text-right text-[12px] tabular-nums text-fg-muted">{x.at ? clock(x.at) : t("Night")}</span>
+        <span className="w-14 shrink-0 pt-0.5 text-right text-[12px] tabular-nums text-fg-muted">{x.at ? clock(x.at) : x.kind === "sleep" ? t("Night") : "–"}</span>
         <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: DOT[x.kind] }} />
         <span className="min-w-0 flex-1 text-[13.5px]">
           <span className="font-medium">{title}</span>
           {detail ? <span className="text-fg-muted"> · {t(detail)}</span> : null}
         </span>
-        {movable ? <WhenButton kind={x.kind as "food" | "water" | "dose" | "weight"} ids={x.ids} date={date} at={x.at} today={today} label={title} /> : null}
+        {movable ? <WhenButton kind={x.kind as "food" | "water" | "dose" | "weight" | "workout"} ids={x.ids} date={date} at={x.at} today={today} label={title} /> : null}
       </li>
     );
   };
