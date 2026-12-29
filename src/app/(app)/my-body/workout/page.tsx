@@ -8,6 +8,9 @@ import { DoToday, QuickDone } from "@/components/workout/quick";
 import { loadWorkout } from "@/lib/workout";
 import { missedSession } from "@/lib/missed";
 import { sessionDone } from "@/modules/recomp/done";
+import { Circuits } from "@/components/workout/circuits";
+import { routinesOf } from "@/modules/fitness/circuit";
+import { dowOf } from "@/lib/recomp";
 
 export const metadata = { title: "Workout" };
 
@@ -53,6 +56,12 @@ export default async function WorkoutPage({ searchParams }: PageProps<"/my-body/
           )}
         </Card>
       )}
+      {data.ownerId === data.me ? (
+        <>
+          <Circuits key={date} ownerId={data.me} date={date} routines={routinesOf(plan.setup.routines)} today={data.day.circuits ?? []} canEdit={session.accessTo("body_recomp", data.me) === "write"} />
+          <p className="px-1 text-[13px]"><Link href={`/body/plan/edit?day=${dowOf(date)}`} className="underline">{t("Change this day's exercises")}</Link></p>
+        </>
+      ) : null}
       <p className="px-1 text-[12px] text-fg-muted">
         {t("Forgot to log?")} {[1, 2, 3].map((n) => addDays(today, -n)).map((d) => <Link key={d} href={`/my-body/workout?date=${d}`} className="mr-2 underline">{shortDay(d)}</Link>)}
       </p>

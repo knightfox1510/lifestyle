@@ -1,3 +1,4 @@
+import { hasEdits } from "@/modules/recomp/program";
 import Link from "next/link";
 import { sessionMuscles } from "@/modules/body/training";
 import { MUSCLE_LABEL } from "@/modules/body/muscles";
@@ -45,7 +46,7 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
           <h2 className="font-display text-[24px] leading-tight">{!plan ? t("What do you have to work with?") : only === "schedule" ? t("Days and times") : only === "training" ? t("Where and how you train") : only === "food" ? t("What you eat") : only === "you" ? t("You and your goal") : t("Change your plan")}</h2>
           <p className="text-sm text-fg-muted">{t("The plan only uses what you choose here: your numbers, where you train, your time and what you enjoy. Change it any time.")}</p>
         </div>
-        <PlanSetupForm only={plan ? only : null} ownerId={ownerId} initialSetup={plan ? { ...plan.setup, diet: plan.setup.diet ?? foodDiet, cuisines: plan.setup.cuisines ?? foodCuisines, trainDays: plan.setup.trainDays ?? plan.week.filter((d) => d.kind === "strength").map((d) => d.dow) } : null} foodDefaults={{ diet: foodDiet, cuisines: foodCuisines }} initialPerson={plan ? { ...plan.person, weightKg: p.weightKg || plan.person.weightKg, targetKg: p.targetKg ?? plan.person.targetKg } : p} canFood={canFood} />
+        <PlanSetupForm edited={plan ? hasEdits(plan.week) : false} only={plan ? only : null} ownerId={ownerId} initialSetup={plan ? { ...plan.setup, diet: plan.setup.diet ?? foodDiet, cuisines: plan.setup.cuisines ?? foodCuisines, trainDays: plan.setup.trainDays ?? plan.week.filter((d) => d.kind === "strength").map((d) => d.dow) } : null} foodDefaults={{ diet: foodDiet, cuisines: foodCuisines }} initialPerson={plan ? { ...plan.person, weightKg: p.weightKg || plan.person.weightKg, targetKg: p.targetKg ?? plan.person.targetKg } : p} canFood={canFood} />
         {plan ? <Link href="/body/plan" className="block text-center text-sm text-fg-muted underline">{t("Cancel")}</Link> : null}
       </div>
     );
@@ -101,6 +102,7 @@ export default async function BodyPlanPage({ searchParams }: { searchParams: Pro
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="text-sm font-semibold">{t("Your coming week")}</h3>
           <span className="text-[12px] text-fg-muted">{t("{n} sessions", { n: coming.filter((c) => c.w.kind === "strength" || c.w.kind === "activity").length })}</span>
+          {canWrite && ownerId === session.userId ? <Link href="/body/plan/edit" className="ml-auto rounded-full bg-ink px-3 py-1.5 text-[13px] font-semibold text-cream">{t("Edit program")}</Link> : null}
         </div>
         <ul className="divide-y divide-border">
           {coming.map(({ date, w, mode: m, muscles, food }) => (

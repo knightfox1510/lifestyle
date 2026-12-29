@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n/client";
 import { useToast } from "@/components/toaster";
 import { Button, Input, cx } from "@/components/ui";
 import { Exercise3DPlayer } from "@/components/fitness/exercise-3d";
+import { useAwake } from "@/components/use-awake";
 import { THREE_D } from "@/modules/fitness/three-d";
 import { EXERCISE_BY_ID, EQUIPMENT_LABEL, FAMILY_BY_ID, LIBRARY, alternativesFor, type Equipment, type Exercise } from "@/modules/fitness/library";
 import { MUSCLE_LABEL, weeklyBand, type Muscle } from "@/modules/body/muscles";
@@ -22,19 +23,6 @@ const read = <T,>(key: string, fallback: T): T => {
   try { return JSON.parse(localStorage.getItem(key) ?? "") as T; } catch { return fallback; }
 };
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* full or private mode */ } };
-
-/** Keep the screen on while the workout is open, where the phone allows it. */
-function useAwake() {
-  useEffect(() => {
-    let lock: { release: () => Promise<void> } | null = null;
-    const get = async () => {
-      try { if (document.visibilityState === "visible") lock = await (navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request("screen") ?? null; } catch { lock = null; }
-    };
-    void get();
-    document.addEventListener("visibilitychange", get);
-    return () => { document.removeEventListener("visibilitychange", get); void lock?.release().catch(() => {}); };
-  }, []);
-}
 
 /** When the first exercise of this workout was marked, kept on the phone (for the minutes at the end). */
 const startedAt = (key: string) => read<{ started?: number }>(key, {}).started ?? null;

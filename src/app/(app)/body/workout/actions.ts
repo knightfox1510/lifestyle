@@ -83,7 +83,7 @@ export async function finishWorkout(input: z.input<typeof finishSchema>): Promis
     // The band often sends a strength session as an unnamed "other" workout: that one is this session too.
     const { data } = await db.from("workout_logs").select("id, kind, external_id, duration_minutes").eq("owner_id", ownerId).eq("performed_on", date).in("kind", ["gym", "other"]).eq("status", "done").order("created_at").limit(20);
     const found = (data ?? []) as { id: string; kind: string; external_id: string | null; duration_minutes: number | null }[];
-    const fromBand = found.filter((x) => x.kind === "other" && x.external_id && (x.duration_minutes ?? 0) >= 15).sort((a, b) => Math.abs((a.duration_minutes ?? 0) - minutes) - Math.abs((b.duration_minutes ?? 0) - minutes))[0];
+    const fromBand = found.filter((x) => x.kind === "other" && x.external_id?.startsWith("hc:") && (x.duration_minutes ?? 0) >= 15).sort((a, b) => Math.abs((a.duration_minutes ?? 0) - minutes) - Math.abs((b.duration_minutes ?? 0) - minutes))[0];
     const existing = found.find((x) => x.kind === "gym") ?? fromBand;
     if (existing) {
       joined = Boolean(existing.external_id);
@@ -115,6 +115,23 @@ export async function quickDone(input: { ownerId: string; date: string; kind: Qu
   }
   refresh();
   return { ok: true, message: "Done. Nice." };
+}
+
+/** A cardio routine done. `runId` is made on the phone, so sending it again (after no signal) never doubles it. */
+export async function logCircuit(input: { runId: string; ownerId: string; date: string; title: string; minutes: number }): Promise<ActionResult> {
+  const parsed = z.object({ runId: z.uuid(), ownerId: z.uuid(), date: day, title: z.string().trim().min(1).max(100), minutes: z.number().int().min(1).max(600) }).safeParse(input);
+  if (!parsed.success) return { error: "Couldn't save." };
+  const { runId, ownerId, date, title, minutes } = parsed.data;
+  try {
+    const session = await requireWrite("fitness", ownerId);
+    if (date > todayIn(session.profile.timezone)) return { error: "That day hasn't come yet." };
+    const { error } = await session.supabase.from("workout_logs").insert({ id: runId, owner_id: ownerId, household_id: session.household.id, performed_on: date, kind: "other", title, status: "done", duration_minutes: minutes });
+    if (error && error.code !== "23505") return { error: "Couldn't save." };
+  } catch (err) {
+    return { error: errorMessage(err) };
+  }
+  refresh();
+  return { ok: true };
 }
 
 /** "Hurts": stop suggesting it (now and when the plan is remade), and put a replacement in this session. */
