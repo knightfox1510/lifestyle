@@ -4,7 +4,8 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input } from "@/components/ui";
 import { useToast } from "@/components/toaster";
-import { catalogReview, catalogStep, setCatalogKey } from "./actions";
+import { catalogReview, catalogStep, libraryStep, removeLibrary, setCatalogKey } from "./actions";
+import { LIBRARY_SOURCES, SOURCE_NAME, type LibrarySource } from "@/modules/nutrition/library";
 import { cx } from "@/components/ui";
 import type { BuildKey } from "@/lib/ai/catalog-build";
 
@@ -101,6 +102,60 @@ export function ReviewRow({ id, per100, status }: { id: string; per100: { calori
       ))}
       <Button size="sm" pending={pending} onClick={() => go("approve")}>Approve</Button>
       <Button size="sm" variant="ghost" pending={pending} onClick={() => go("reject")}>Reject</Button>
+    </div>
+  );
+}
+
+/** Imports from public food databases, each removable on its own. */
+export function LibraryImport({ counts, offPage }: { counts: Record<LibrarySource, number>; offPage: number }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [running, setRunning] = useState<LibrarySource | null>(null);
+  const [note, setNote] = useState("");
+  const [confirm, setConfirm] = useState<LibrarySource | null>(null);
+  const stop = useRef(false);
+  async function run(sources: LibrarySource[]) {
+    stop.current = false;
+    for (const source of sources) {
+      setRunning(source);
+      let page: number | null = source === "off" ? offPage : 1;
+      let busy = 0;
+      while (page && !stop.current) {
+        const r: Awaited<ReturnType<typeof libraryStep>> = await libraryStep(source, page).catch((e) => ({ error: String(e) }));
+        if (r.error) { toast(r.error, { tone: "error" }); setNote(r.error); break; }
+        setNote(r.note ?? "");
+        busy = r.busy ? busy + 1 : 0;
+        if (busy >= 10) { setNote("Open Food Facts stayed busy. Press Import later: it carries on from here."); break; }
+        page = r.next ?? null;
+        // Open Food Facts allows about ten searches a minute.
+        if (page && source === "off") await new Promise((res) => setTimeout(res, r.busy ? 45_000 : 6500));
+      }
+      if (stop.current) break;
+    }
+    setRunning(null);
+    router.refresh();
+  }
+  return (
+    <div className="space-y-2">
+      <ul className="divide-y divide-border">
+        {LIBRARY_SOURCES.map((s) => (
+          <li key={s} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13px]">
+            <span><b>{SOURCE_NAME[s]}</b> <span className="tabular-nums text-fg-muted">{counts[s].toLocaleString("en-IN")} foods</span></span>
+            <span className="flex gap-1.5">
+              <Button size="sm" variant="secondary" disabled={Boolean(running)} pending={running === s} onClick={() => run([s])} aria-label={`Import ${SOURCE_NAME[s]}`}>Import</Button>
+              {counts[s] ? (
+                <Button size="sm" variant={confirm === s ? "danger" : "ghost"} disabled={Boolean(running)} onClick={async () => { if (confirm !== s) return setConfirm(s); setConfirm(null); const r = await removeLibrary(s); toast(r.error ?? r.message ?? "Removed.", r.error ? { tone: "error" } : undefined); router.refresh(); }}>{confirm === s ? "Yes, remove" : "Remove"}</Button>
+              ) : null}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => run([...LIBRARY_SOURCES])} disabled={Boolean(running)}>Import all</Button>
+        {running ? <Button variant="ghost" onClick={() => { stop.current = true; }}>Stop after this step</Button> : null}
+      </div>
+      {note ? <p role="status" className="text-[12px] text-fg-muted">{note}</p> : null}
+      <p className="text-[12px] text-fg-muted">Keep this page open. The first two take seconds; Open Food Facts takes half an hour or more, and carries on where it stopped. No AI and nobody’s data is involved.</p>
     </div>
   );
 }

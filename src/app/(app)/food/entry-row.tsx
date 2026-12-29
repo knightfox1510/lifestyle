@@ -6,18 +6,12 @@ import { Button, Field, Input, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import type { Meal } from "@/lib/types";
+import { AmountPicker, useKatori } from "@/components/food/amount-picker";
+import { entryMeasure, toMeasure, withKatori, type Measure } from "@/modules/nutrition/amount";
 import { MEAL_META, MEAL_ORDER } from "@/modules/food/meta";
 import { copyEntries, deleteFood, saveMealTemplate, undoFoodEntries, updateFoodEntry } from "./actions";
 
-const PORTIONS: [number, string][] = [
-  [0.5, "½×"],
-  [0.75, "¾×"],
-  [1, "1×"],
-  [1.5, "1½×"],
-  [2, "2×"],
-];
-
-export type EntrySummary = { id: string; description: string; quantity: string | null; meal: Meal; time: string; calories: number | null; createdAt?: string; /** Signed URL of the meal photo, or an emoji for the food. */ photoUrl?: string | null; emoji?: string };
+export type EntrySummary = { id: string; description: string; quantity: string | null; meal: Meal; time: string; calories: number | null; createdAt?: string; /** Signed URL of the meal photo, or an emoji for the food. */ photoUrl?: string | null; emoji?: string; grams?: number | null; measure?: Measure | null; protein?: number | null; carbs?: number | null; fat?: number | null; fiber?: number | null };
 
 /** A logged food: tap it to rename, change the amount, move it to another meal or time, or delete it. */
 export function FoodEntryRow({ entry, ownerId, meta, canEdit, canDelete, children, date, copyTo = [] }: { entry: EntrySummary; ownerId: string; meta: string; canEdit: boolean; canDelete: boolean; children?: ReactNode; /** The day it's on, for copying. */ date?: string; /** Others it can be copied to (long-press menu). */ copyTo?: { id: string; name: string }[] }) {
@@ -25,11 +19,17 @@ export function FoodEntryRow({ entry, ownerId, meta, canEdit, canDelete, childre
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(entry.description);
-  const [quantity, setQuantity] = useState(entry.quantity ?? "");
   const [meal, setMeal] = useState<Meal>(entry.meal);
   const [time, setTime] = useState(entry.time);
-  const [factor, setFactor] = useState(1);
-  const [custom, setCustom] = useState("");
+  const logged = entryMeasure({ grams: entry.grams ?? null, quantity: entry.quantity, measure: entry.measure });
+  const [picked, setPicked] = useState<{ unit: string; amount: number } | null>(null);
+  const at = picked ?? logged;
+  const katori = useKatori();
+  // A saved measure already has the bowl it was logged with.
+  const units = entry.measure ? logged.units.map((u) => (u.key === "katori" ? { ...u, grams: (u.grams * 150) / katori } : u)) : logged.units;
+  const unit = withKatori(units, katori).find((u) => u.key === at.unit) ?? units[0];
+  const factor = picked ? (at.amount * unit.grams) / logged.base : 1;
+  const scaled = (v: number | null | undefined) => (v == null ? undefined : Number(v) * factor);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, start] = useTransition();
   // Just logged (in the last half minute): glow briefly so it's clear where it went.
@@ -101,22 +101,17 @@ export function FoodEntryRow({ entry, ownerId, meta, canEdit, canDelete, childre
       setRevealed(false);
     }
   };
-  const f = custom ? Number(custom) || 1 : factor;
-  const newKcal = entry.calories == null ? null : Math.round(entry.calories * f);
-
   const reset = () => {
     setName(entry.description);
-    setQuantity(entry.quantity ?? "");
     setMeal(entry.meal);
     setTime(entry.time);
-    setFactor(1);
-    setCustom("");
+    setPicked(null);
     setConfirmDelete(false);
   };
 
   function save() {
     start(async () => {
-      const r = await updateFoodEntry(entry.id, ownerId, { description: name, quantity, meal, time, factor: f });
+      const r = await updateFoodEntry(entry.id, ownerId, { description: name, quantity: entry.quantity ?? "", meal, time, measure: picked ? toMeasure(withKatori(units, katori), unit.key, at.amount) : undefined });
       if (r.error) toast(r.error, { tone: "error" });
       else {
         toast(meal !== entry.meal ? t("Moved to {meal}", { meal: t(MEAL_META[meal].label) }) : t("Saved."));
@@ -234,13 +229,18 @@ export function FoodEntryRow({ entry, ownerId, meta, canEdit, canDelete, childre
             <Field label={t("Name")} className="col-span-2">
               <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
             </Field>
-            <Field label={t("Quantity")}>
-              <Input value={quantity} onChange={(e) => setQuantity(e.target.value)} maxLength={60} placeholder={t("1 katori")} />
-            </Field>
             <Field label={t("Time")}>
               <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
             </Field>
           </div>
+          <AmountPicker
+            units={units}
+            unit={unit.key}
+            amount={at.amount}
+            onChange={(u, amount) => setPicked({ unit: u, amount })}
+            replaces={entry.calories ?? 0}
+            nutrients={{ calories: scaled(entry.calories), protein_g: scaled(entry.protein), carbs_g: scaled(entry.carbs), fat_g: scaled(entry.fat), fiber_g: scaled(entry.fiber) }}
+          />
           <div>
             <p className="mb-1.5 text-xs font-medium text-fg-muted">{t("Meal")}</p>
             <div className="flex flex-wrap gap-1.5">
@@ -251,21 +251,8 @@ export function FoodEntryRow({ entry, ownerId, meta, canEdit, canDelete, childre
               ))}
             </div>
           </div>
-          <div>
-            <p className="mb-1.5 text-xs font-medium text-fg-muted">{t("Amount compared with what was logged")}</p>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {PORTIONS.map(([v, label]) => (
-                <button key={v} type="button" onClick={() => { setFactor(v); setCustom(""); }} aria-pressed={!custom && factor === v} className={cx("rounded-full border px-3 py-1 text-xs tabular-nums", !custom && factor === v ? "border-accent bg-accent-soft font-medium text-accent" : "border-border text-fg-muted")}>
-                  {label}
-                </button>
-              ))}
-              <Input type="number" min={0.1} max={10} step={0.05} value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="×" className="!h-8 w-16 text-xs" aria-label={t("Custom amount")} />
-              {f !== 1 && newKcal != null ? <span className="text-xs text-fg-muted">→ {newKcal} kcal</span> : null}
-            </div>
-            {f !== 1 ? <p className="mt-1 text-xs text-fg-muted">{t("Calories, macros, vitamins and grams all scale. Update the quantity text to match.")}</p> : null}
-          </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={save} disabled={pending || !name.trim()}>{pending ? "…" : t("Save")}</Button>
+            <Button size="sm" onClick={save} disabled={pending || !name.trim() || at.amount <= 0}>{pending ? "…" : t("Save")}</Button>
             <Button size="sm" variant="ghost" onClick={() => { reset(); setOpen(false); }}>{t("Cancel")}</Button>
             {canDelete ? (
               confirmDelete ? (

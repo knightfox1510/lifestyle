@@ -7,7 +7,8 @@ import { BUCKETS, buildKeysAvailable, defaultBuildKey, isBuildKey } from "@/lib/
 import { Card, cx } from "@/components/ui";
 import { ScreenHero, StatChips } from "@/components/blocks";
 import { AdminNav } from "../admin-nav";
-import { BuildButton, ReviewRow } from "./controls";
+import { BuildButton, LibraryImport, ReviewRow } from "./controls";
+import { LIBRARY_SOURCES, type LibrarySource } from "@/modules/nutrition/library";
 
 export const metadata = { title: "Food list" };
 export const maxDuration = 300;
@@ -24,6 +25,11 @@ export default async function CatalogPage({ searchParams }: PageProps<"/admin/ca
   const db = createAdminClient();
   const [keys, { data: keyRow }] = await Promise.all([buildKeysAvailable(session.userId), db.from("app_settings").select("value").eq("key", "catalog_key").maybeSingle()]);
   const savedKey = keyRow?.value as string | undefined;
+  const [{ data: offRow }, ...library] = await Promise.all([
+    db.from("app_settings").select("value").eq("key", "library_off_page").maybeSingle(),
+    ...LIBRARY_SOURCES.map((s) => db.from("food_library").select("id", { count: "exact", head: true }).eq("source", s)),
+  ]);
+  const libraryCounts = Object.fromEntries(LIBRARY_SOURCES.map((s, i) => [s, library[i].count ?? 0])) as Record<LibrarySource, number>;
   const counts = Object.fromEntries(await Promise.all(["pending", "verified", "flagged", "approved", "rejected"].map(async (s) => [s, (await db.from("food_catalog").select("id", { count: "exact", head: true }).eq("status", s)).count ?? 0] as const)));
   const statusFilter = view === "live" ? ["verified", "approved"] : view === "rejected" ? ["rejected"] : ["flagged"];
   let query = db.from("food_catalog").select("id, key, name, category, brand, serving_label, serving_g, per100, status, checks").in("status", statusFilter).order("name").limit(100);
@@ -42,6 +48,11 @@ export default async function CatalogPage({ searchParams }: PageProps<"/admin/ca
         <h2 className="text-[13px] font-semibold">Build</h2>
         <p className="text-[13px] text-fg-muted">For each of {BUCKETS.length} groups, Gemini lists the foods people eat. Then each food gets its nutrition twice: packaged foods from real product labels on Open Food Facts (two agreeing labels need no AI at all), dishes from an ingredient breakdown checked against Daybeat’s food data, anything else from two separate estimates. It goes live only if the two agree, protein, carbs and fat add up to the calories, and the values are plausible for that kind of food. The rest wait for you below.</p>
         <BuildButton total={total} label={anything ? "Carry on building" : "Build the food list"} keys={keys} initialKey={isBuildKey(savedKey) && keys[savedKey] ? savedKey : defaultBuildKey(keys)} />
+      </Card>
+      <Card className="space-y-2">
+        <h2 className="text-[13px] font-semibold">Food databases</h2>
+        <p className="text-[13px] text-fg-muted">Indian recipes and raw foods, and packaged foods sold in India with their label values. They show up in food search, tagged with where they came from.</p>
+        <LibraryImport counts={libraryCounts} offPage={Number(offRow?.value) || 1} />
       </Card>
       <nav className="flex gap-1.5">
         {[["flagged", `To review (${counts.flagged})`], ["live", `Live (${counts.verified + counts.approved})`], ["rejected", `Rejected (${counts.rejected})`]].map(([k, label]) => (

@@ -156,22 +156,45 @@ export const VOLUME_ML = { tsp: 5, tbsp: 15, katori: 150, cup: 240, glass: 250 }
 
 export type Unit = { key: string; label: string; grams: number; note?: string };
 
+/** Poured by volume, so measured in ml, glasses and cups. */
+const LIQUIDS = new Set(["milk_whole", "milk_toned", "milk_double_toned", "milk_skim", "milk_buffalo", "buttermilk", "soy_milk", "oat_milk", "almond_milk", "coconut_milk", "coconut_water", "cola", "juice_orange", "sugarcane_juice", "beer", "wine", "spirits", "cream"]);
+/** Added by the spoon. */
+const SPOONED = new Set(["ghee", "butter", "oil_sunflower", "oil_mustard", "oil_groundnut", "oil_coconut", "oil_olive", "honey", "ketchup", "mayonnaise", "peanut_butter", "sugar", "salt", "red_chilli_powder", "chia", "flax", "sesame", "jaggery"]);
+
+type Volume = keyof typeof VOLUME_ML;
+const isVolume = (w: string): w is Volume => w in VOLUME_ML;
+
+/** "1 bhakri" → a bhakri; "2 idlis" → one idli is half; "1 katori (150 g)" → a katori. */
+export function servingUnit(servingG: number, label?: string | null): Unit {
+  const m = (label ?? "").replace(/\(.*?\)/g, "").trim().match(/^([\d.]+|½|¼)\s+(.+)$/);
+  const n = m ? (m[1] === "½" ? 0.5 : m[1] === "¼" ? 0.25 : Number(m[1]) || 1) : 1;
+  let word = (m ? m[2] : "").split(/\s+(?:with|of)\s+|,/)[0].trim().toLowerCase();
+  if (n > 1) word = word.replace(/(?<=[a-z]{3})s$/, "");
+  if (!word || word === "serving" || word.length > 24) return { key: "serving", label: label && !m ? `serving (${label})` : "serving", grams: servingG };
+  return { key: isVolume(word) ? word : "serving", label: word, grams: Math.round((servingG / n) * 10) / 10 };
+}
+
 /**
- * The ways to measure a food, each as grams of edible food per 1 unit.
- * `servingG` comes from a label or dish; `liquid` marks foods poured by ml
- * when there's no known density (assumed 1 g/ml).
+ * The ways to measure a food, each as grams of edible food per 1 unit, and
+ * only the ones that suit it: milk by the glass, ghee by the spoon, fruit by
+ * the piece. The food's own measure (piece or serving) comes first.
  */
 export function unitsFor(opts: { stapleKey?: string | null; servingG?: number | null; servingLabel?: string | null; liquid?: boolean }): Unit[] {
   const m = measureMeta(opts.stapleKey);
-  const density = m.density ?? (opts.liquid ? 1 : null);
-  const units: Unit[] = [{ key: "g", label: "grams", grams: 1 }];
-  if (opts.servingG) units.push({ key: "serving", label: opts.servingLabel ? `servings (${opts.servingLabel})` : `servings (${opts.servingG} g)`, grams: opts.servingG });
-  if (m.piece) units.push({ key: "piece", label: `${m.piece.label} (≈${m.piece.g} g)`, grams: m.piece.g });
+  const liquid = opts.liquid || LIQUIDS.has(opts.stapleKey ?? "");
+  const d = m.density ?? 1;
+  const units: Unit[] = [];
+  if (opts.servingG) units.push(servingUnit(opts.servingG, opts.servingLabel));
+  if (m.piece) units.push({ key: "piece", label: m.piece.label, grams: m.piece.g });
+  const volumes: Volume[] = liquid ? ["glass", "cup", "tbsp"]
+    : SPOONED.has(opts.stapleKey ?? "") ? ["tsp", "tbsp"]
+    : m.density ? ["katori", "cup", "tbsp"]
+    // Cooked or chopped food goes in a bowl; things you count don't, and neither does a dish with its own measure.
+    : m.piece || opts.servingG ? [] : ["katori", "cup"];
+  for (const k of volumes) if (!units.some((u) => u.key === k)) units.push({ key: k, label: k, grams: Math.round(VOLUME_ML[k] * d * 10) / 10 });
+  units.push({ key: "g", label: "grams", grams: 1 });
+  if (liquid || SPOONED.has(opts.stapleKey ?? "")) units.push({ key: "ml", label: "ml", grams: d });
   if (m.refuse) units.push({ key: "whole_g", label: "grams, weighed whole", grams: 1 - m.refuse, note: `${Math.round(m.refuse * 100)}% is peel, seeds, shell or bone and isn't counted` });
-  // Volume measures are offered for liquids and pourable/spoonable foods, and for cooked dishes (katori/cup at ~1 g/ml).
-  const d = density ?? 1;
-  units.push({ key: "ml", label: "ml", grams: d });
-  for (const [k, ml] of Object.entries(VOLUME_ML)) units.push({ key: k, label: `${k} (${ml} ml${d !== 1 ? ` ≈ ${Math.round(ml * d)} g` : ""})`, grams: ml * d });
   return units;
 }
 

@@ -1031,3 +1031,32 @@ test("treadmill: log speed and incline, see distance, change it, start from it n
   await page.goto("/my-body");
   await clear();
 });
+
+test("food: add from a meal's sheet by its measure, then change it and the numbers follow", async ({ page }) => {
+  await page.goto("/food");
+  await page.getByRole("button", { name: "＋ Add" }).first().click();
+  const sheet = page.getByRole("dialog", { name: "Add to Breakfast" });
+  await sheet.getByRole("tab", { name: "Search" }).click();
+  await sheet.getByLabel("Search foods to log").fill("jowar bhakri");
+  await sheet.getByRole("button", { name: /^Jowar bhakri.*Indian dish/ }).click();
+  const picker = sheet.getByRole("group", { name: "How much" });
+  await expect(picker).toContainText("180");
+  await picker.getByRole("button", { name: "More" }).click();
+  await expect(picker).toContainText("270");
+  await sheet.getByRole("button", { name: "Log it" }).click();
+  await expect(picker).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Close" }).last().click();
+
+  const edit = page.getByRole("button", { name: /^Edit Jowar bhakri/ }).first();
+  await expect(edit).toContainText("1½ bhakri");
+  await edit.click();
+  await page.getByRole("group", { name: "How much" }).getByRole("button", { name: "Less" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(edit).toContainText("1 bhakri");
+  await expect(edit.locator("xpath=..")).toContainText("180");
+
+  await edit.click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(edit).toHaveCount(0);
+});

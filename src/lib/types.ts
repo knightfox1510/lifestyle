@@ -482,7 +482,8 @@ export type FoodRef =
   | { kind: "usda"; id: string }
   | { kind: "recipe"; id: string }
   | { kind: "dish"; key: string }
-  | { kind: "catalog"; key: string };
+  | { kind: "catalog"; key: string }
+  | { kind: "library"; id: string };
 
 export type RecipeIngredient = {
   name: string;

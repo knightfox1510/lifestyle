@@ -7,8 +7,29 @@ import type { FoodRef, Recipe } from "@/lib/types";
 import { MICRO_KEYS, NUTRIENT_META, forGrams, formatNutrient, scale, sum, type Nutrients } from "@/modules/nutrition/nutrients";
 import { IRRITANTS, IRRITANT_META, type Irritant } from "@/modules/nutrition/irritants";
 import { saveRecipeNutrition } from "../actions";
+import { AmountPicker, useKatori } from "@/components/food/amount-picker";
+import { unitsFor } from "@/modules/nutrition/measures";
+import { convert, withKatori } from "@/modules/nutrition/amount";
 
 type Row = { index: number; grams: number; ref: FoodRef | null; match_name: string | null; source?: string | null; per100: Nutrients | null };
+
+/** One ingredient's amount: grams unless you pick another measure. */
+function IngredientAmount({ name, grams, stapleKey, onGrams }: { name: string; grams: number; stapleKey: string | null; onGrams: (g: number) => void }) {
+  const all = unitsFor({ stapleKey });
+  const units = [...all.filter((u) => u.key === "g"), ...all.filter((u) => u.key !== "g")];
+  const sized = withKatori(units, useKatori());
+  const [key, setKey] = useState("g");
+  const unit = sized.find((u) => u.key === key) ?? sized[0];
+  const amount = unit.key === "g" ? Math.round(grams) : Math.round((grams / unit.grams) * 100) / 100;
+  return (
+    <AmountPicker compact label={`${name} amount`} units={units} unit={unit.key} amount={amount} onChange={(next, a) => {
+      const u = sized.find((x) => x.key === next) ?? sized[0];
+      setKey(u.key);
+      // Switching measure keeps the food's weight, to the nearest quarter of the new one.
+      onGrams(next !== unit.key ? (grams ? Math.round(convert(grams, u) * u.grams) : 0) : Math.round(a * u.grams * 10) / 10);
+    }} />
+  );
+}
 
 /** Ingredient-by-ingredient nutrition: grams × food data → per serving (macros + micronutrients). */
 export function RecipeNutrition({ recipe }: { recipe: Recipe }) {
@@ -82,11 +103,10 @@ export function RecipeNutrition({ recipe }: { recipe: Recipe }) {
               return (
                 <li key={i} className="space-y-1 py-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Input type="number" min={0} value={r.grams} onChange={(e) => upd(i, { grams: Math.max(0, Number(e.target.value) || 0) })} className="!h-8 w-20" aria-label={`${ing.name} grams`} />
-                    <span>g</span>
                     <span className="font-medium">{ing.name}</span>
                     {ing.quantity ? <span className="text-xs text-fg-muted">({ing.quantity})</span> : null}
                   </div>
+                  <IngredientAmount name={ing.name} grams={r.grams} stapleKey={r.ref?.kind === "staple" ? r.ref.key : null} onGrams={(grams) => upd(i, { grams })} />
                   <div className="flex flex-wrap items-center gap-2 pl-1 text-xs">
                     <span className={cx(r.per100 ? "text-fg-muted" : r.grams > 0 ? "text-danger" : "text-fg-muted")}>
                       → {r.match_name ? `${r.match_name}${r.source ? ` · ${r.source}` : ""}` : r.grams > 0 ? "no food matched" : "skipped"}

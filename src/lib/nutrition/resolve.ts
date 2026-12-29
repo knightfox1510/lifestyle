@@ -7,7 +7,8 @@ import { DISH_BY_KEY, dishNutrition, dishPer100, searchDishes, type Dish } from 
 import { parseFdcFood, type FdcSearchFood } from "@/modules/nutrition/sources";
 import { plausibleKcal, rankUsda } from "@/modules/nutrition/usda-rank";
 import { dishKey } from "@/modules/food/plan";
-import { NUTRIENT_KEYS, type Nutrients } from "@/modules/nutrition/nutrients";
+import { NUTRIENT_KEYS, forGrams, type Nutrients } from "@/modules/nutrition/nutrients";
+import { SOURCE_NAME, rankLibrary, type LibrarySource } from "@/modules/nutrition/library";
 import { cleanIrritants, type Irritant } from "@/modules/nutrition/irritants";
 import { catalogPerServing, loadCatalog, searchCatalog } from "@/lib/nutrition/catalog";
 import type { CatalogEntry } from "@/modules/nutrition/local-meal";
@@ -16,10 +17,11 @@ import type { CatalogEntry } from "@/modules/nutrition/local-meal";
 export type ResolvedFood = {
   ref: FoodRef;
   name: string;
-  source: "Built-in" | "Your foods" | "USDA" | "Recipe" | "Indian dish" | "Daybeat foods" | "Your pick" | "Remembered";
+  source: "Built-in" | "Your foods" | "USDA" | "Recipe" | "Indian dish" | "Daybeat foods" | "Your pick" | "Remembered" | "Indian Nutrient Databank" | "IFCT 2017" | "Open Food Facts";
   per100: Nutrients | null;
   perServing?: Nutrients | null;
   servingG?: number | null;
+  servingLabel?: string | null;
   irritants: Irritant[];
 };
 
@@ -49,11 +51,30 @@ function fromRecipe(r: Recipe): ResolvedFood | null {
 }
 
 export function fromCatalog(e: CatalogEntry): ResolvedFood {
-  return { ref: { kind: "catalog", key: e.key }, name: e.name, source: "Daybeat foods", per100: e.per100, perServing: catalogPerServing(e), servingG: e.servingG, irritants: [] };
+  return { ref: { kind: "catalog", key: e.key }, name: e.name, source: "Daybeat foods", per100: e.per100, perServing: catalogPerServing(e), servingG: e.servingG, servingLabel: e.servingLabel, irritants: [] };
+}
+
+type LibraryFood = { id: string; source: LibrarySource; name: string; brand: string | null; serving_label: string | null; serving_g: number | null; per100: Nutrients };
+const LIBRARY_COLUMNS = "id, source, name, brand, serving_label, serving_g, per100";
+
+export function fromLibrary(f: LibraryFood): ResolvedFood {
+  const servingG = f.serving_g ? Number(f.serving_g) : null;
+  const name = f.brand && !f.name.toLowerCase().includes(f.brand.toLowerCase()) ? `${f.brand} ${f.name}` : f.name;
+  return { ref: { kind: "library", id: f.id }, name, source: SOURCE_NAME[f.source], per100: f.per100, perServing: servingG ? forGrams(f.per100, servingG) : null, servingG, servingLabel: f.serving_label, irritants: [] };
+}
+
+/** Foods imported from public databases (empty on a database that hasn't been updated yet). */
+export async function searchLibrary(session: AppSession, query: string, limit = 8): Promise<ResolvedFood[]> {
+  const words = query.toLowerCase().replace(/[%_\\,()]/g, " ").split(/\s+/).filter((w) => w.length > 1).slice(0, 5);
+  if (!words.length) return [];
+  let q = session.supabase.from("food_library").select(LIBRARY_COLUMNS);
+  for (const w of words) q = q.ilike("search", `%${w}%`);
+  const { data } = await q.limit(80);
+  return rankLibrary((data ?? []) as LibraryFood[], words.join(" "), limit).map(fromLibrary);
 }
 
 export function fromDish(d: Dish): ResolvedFood {
-  return { ref: { kind: "dish", key: d.key }, name: d.name, source: "Indian dish", per100: dishPer100(d), perServing: dishNutrition(d), servingG: d.servingG, irritants: d.irritants ?? [] };
+  return { ref: { kind: "dish", key: d.key }, name: d.name, source: "Indian dish", per100: dishPer100(d), perServing: dishNutrition(d), servingG: d.servingG, servingLabel: d.serving, irritants: d.irritants ?? [] };
 }
 
 async function fdcFetch(path: string, timeoutMs = 5000): Promise<unknown | null> {
@@ -126,6 +147,11 @@ export async function resolveRef(session: AppSession, ref: FoodRef, cache?: Awai
     const e = (await loadCatalog()).find((x) => x.key === ref.key);
     return e ? fromCatalog(e) : null;
   }
+  if (ref.kind === "library") {
+    if (!/^[0-9a-f-]{36}$/.test(ref.id)) return null;
+    const { data } = await session.supabase.from("food_library").select(LIBRARY_COLUMNS).eq("id", ref.id).maybeSingle();
+    return data ? fromLibrary(data as LibraryFood) : null;
+  }
   const hh = cache ?? (await householdFoods(session));
   if (ref.kind === "custom") {
     const f = hh.foods.find((x) => x.id === ref.id);
@@ -145,8 +171,8 @@ export async function searchFoods(session: AppSession, query: string, opts: { us
   const dishes = searchDishes(q, 5).map(fromDish);
   const catalog = searchCatalog(await loadCatalog(), q, 6).map(fromCatalog);
   const staples = searchStaples(q, 6).map((s) => ({ ref: { kind: "staple" as const, key: s.key }, name: s.name, source: "Built-in" as const, per100: s.per100, irritants: s.irritants }));
-  const usda = opts.usda === false ? [] : await usdaSearch(query, 6);
-  return [...mine, ...recipes, ...dishes, ...catalog, ...staples, ...usda];
+  const [library, usda] = await Promise.all([searchLibrary(session, query), opts.usda === false ? Promise.resolve([]) : usdaSearch(query, 6)]);
+  return [...mine, ...recipes, ...dishes, ...catalog, ...staples, ...library, ...usda];
 }
 
 /**

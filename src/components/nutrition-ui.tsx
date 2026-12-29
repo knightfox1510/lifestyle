@@ -5,7 +5,7 @@ import { Badge, Input, cx } from "@/components/ui";
 import type { FoodRef } from "@/lib/types";
 import type { Nutrients } from "@/modules/nutrition/nutrients";
 
-export type FoodHit = { ref: FoodRef; name: string; source: string; per100: Nutrients | null; perServing?: Nutrients | null; servingG?: number | null; irritants: string[] };
+export type FoodHit = { ref: FoodRef; name: string; source: string; per100: Nutrients | null; perServing?: Nutrients | null; servingG?: number | null; servingLabel?: string | null; irritants: string[] };
 
 export function AccuracyBadge({ accuracy }: { accuracy: "calculated" | "label" | "estimated" | undefined }) {
   if (accuracy === "calculated") return <Badge tone="accent">✓ calculated</Badge>;

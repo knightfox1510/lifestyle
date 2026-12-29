@@ -1,5 +1,6 @@
 "use server";
 
+import { amountText, entryMeasure, quantityText, scaleMeasure } from "@/modules/nutrition/amount";
 import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { lateEatenAt } from "@/lib/meal-time";
@@ -127,6 +128,7 @@ export async function repeatFood(entryId: string, ownerId: string, meal: (typeof
     source: data.source,
     micros: data.micros ?? {},
     grams: data.grams,
+    measure: data.measure ?? null,
     accuracy: data.accuracy ?? "estimated",
     irritants: data.irritants ?? [],
     ...(eatenAt ? { eaten_at: eatenAt } : late ? { eaten_at: late.iso } : {}),
@@ -167,6 +169,7 @@ function scaledRows(items: FoodLike[], targets: { ownerId: string; factor: numbe
       fat_g: k(e.fat_g),
       fiber_g: k(e.fiber_g),
       grams: k(e.grams),
+      measure: scaleMeasure(e.measure, factor),
       micros: Object.fromEntries(Object.entries((e.micros ?? {}) as Record<string, number>).map(([key, v]) => [key, Math.round(Number(v) * factor * 100) / 100])),
       recipe_id: e.recipe_id ?? null,
       dish_id: e.dish_id ?? null,
@@ -225,7 +228,7 @@ export async function copyEntries(input: unknown): Promise<ActionResult & { ids?
 
 // ------------------------------------------------------------ saved meals --
 
-const templateItemKeys = ["description", "quantity", "calories", "protein_g", "carbs_g", "fat_g", "fiber_g", "grams", "micros", "accuracy", "irritants", "source", "recipe_id", "dish_id", "photo_path"] as const;
+const templateItemKeys = ["description", "quantity", "calories", "protein_g", "carbs_g", "fat_g", "fiber_g", "grams", "measure", "micros", "accuracy", "irritants", "source", "recipe_id", "dish_id", "photo_path"] as const;
 
 /** Saves the foods in a meal as a named meal ("Our usual breakfast") for the household. */
 export async function saveMealTemplate(input: unknown): Promise<ActionResult> {
@@ -308,13 +311,21 @@ export async function deleteFood(id: string, ownerId: string): Promise<ActionRes
   return { ok: true, message: "Deleted." };
 }
 
+const measureSchema = z.object({
+  unit: z.string().min(1).max(12),
+  amount: z.number().min(0.01).max(10000),
+  units: z.array(z.object({ key: z.string().min(1).max(12), label: z.string().max(40), grams: z.number().min(0.01).max(5000) })).min(1).max(8),
+});
+
 const editSchema = z.object({
   description: z.string().trim().min(1, "Give it a name").max(200),
   quantity: z.preprocess(blank, z.string().trim().max(60).nullable()),
   meal: z.enum(MEALS),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Pick a time"),
   /** Portion change: 0.5 = half of what was logged, 2 = double. Nutrients and grams scale with it. */
-  factor: z.number().min(0.1).max(10),
+  factor: z.number().min(0.01).max(100).default(1),
+  /** Or the new amount in a measure; it decides the portion change. */
+  measure: measureSchema.optional(),
 });
 
 /** Rename a logged food, change the amount, move it to another meal or time (same day). */
@@ -328,12 +339,25 @@ export async function updateFoodEntry(id: string, ownerId: string, input: unknow
     if (!e) return { error: "Entry not found." };
     const tz = session.profile.timezone;
     const date = localDate(e.eaten_at, tz);
-    const f = v.factor;
+    let f = v.factor;
+    let quantity = v.quantity;
+    let measure = f === 1 ? (e.measure ?? null) : scaleMeasure(e.measure, f);
+    if (v.measure) {
+      const before = entryMeasure(e);
+      const unit = v.measure.units.find((u) => u.key === v.measure!.unit);
+      if (!unit) return { error: "Pick a measure." };
+      f = (unit.grams * v.measure.amount) / before.base;
+      if (Math.abs(f - 1) > 0.001 || v.measure.unit !== before.unit) {
+        quantity = unit.key === "portion" ? `${amountText(v.measure.amount)} × ${e.quantity ?? "as logged"}`.slice(0, 60) : quantityText(v.measure.amount, unit);
+        measure = e.grams ? v.measure : null;
+      } else f = 1;
+    }
     const r1 = (n: unknown) => (n == null ? null : Math.round(Number(n) * f * 10) / 10);
     const micros = Object.fromEntries(Object.entries((e.micros ?? {}) as Record<string, number>).map(([k, n]) => [k, Math.round(Number(n) * f * 100) / 100]));
     const patch = {
       description: v.description,
-      quantity: v.quantity,
+      quantity,
+      measure,
       meal: v.meal,
       eaten_at: zonedIso(date, v.time, tz),
       ...(f !== 1
@@ -424,6 +448,7 @@ const detailedItemSchema = z.object({
   description: z.string().trim().min(1).max(200),
   quantity: z.string().trim().max(60).nullable(),
   grams: z.number().min(0).max(10000).nullable(),
+  measure: measureSchema.nullable().optional(),
   nutrients: nutrientsSchema,
   accuracy: z.enum(["calculated", "label", "estimated"]),
   irritants: z.array(z.string()).max(8),
@@ -464,6 +489,7 @@ export async function logFoodForPeople(people: unknown, meal: (typeof MEALS)[num
         description: i.description,
         quantity: person.factor === 1 ? i.quantity : `${i.quantity ? `${i.quantity}, ` : ""}${Math.round(person.factor * 100)}% portion`.slice(0, 60),
         grams: i.grams ? Math.round(i.grams * person.factor * 10) / 10 : null,
+        measure: scaleMeasure(i.measure, person.factor),
         calories: Math.min(5000, calories),
         protein_g,
         carbs_g,
@@ -564,6 +590,7 @@ export async function copyMeal(ownerId: string, fromDate: string, meal: (typeof 
         source: e.source,
         micros: e.micros ?? {},
         grams: e.grams,
+        measure: e.measure ?? null,
         accuracy: e.accuracy ?? "estimated",
         irritants: e.irritants ?? [],
       })),
