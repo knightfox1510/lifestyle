@@ -1,6 +1,8 @@
 import "server-only";
 
 import { EQUIPMENT_LABEL, EXERCISE_BY_ID, alternativesFor } from "@/modules/fitness/library";
+import { alsoWorked } from "@/modules/fitness/circuit-muscles";
+import { routinesOf } from "@/modules/fitness/circuit";
 import type { AppSession } from "@/lib/session";
 import { addDays } from "@/lib/dates";
 import { dowOf, type BodyPlan, planDayOn } from "@/lib/recomp";
@@ -15,7 +17,10 @@ const SHOWN: Muscle[] = ["chest", "upper_back", "lats", "shoulders", "quads", "h
 /** Today's session moves with weights from your history, and this week's sets per muscle with the gaps. Your own. */
 export async function loadTraining(session: AppSession, today: string, plan: BodyPlan | null, w: PlanDay | null) {
   const monday = addDays(today, -dowOf(today));
-  const { data } = await session.supabase.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps").eq("owner_id", session.userId).gte("performed_on", addDays(today, -60)).limit(5000);
+  const [{ data }, { data: circuits }] = await Promise.all([
+    session.supabase.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps").eq("owner_id", session.userId).gte("performed_on", addDays(today, -60)).limit(5000),
+    session.supabase.from("workout_logs").select("kind, title, external_id").eq("owner_id", session.userId).eq("status", "done").eq("kind", "other").gte("performed_on", monday).lte("performed_on", today).limit(500),
+  ]);
   const sets = ((data ?? []) as StrengthSet[]).filter((s) => isMuscle(s.muscle));
 
   // Today's moves: last time's sets of the same lift (by the library's name, so aliases match), and today's weight.
@@ -41,5 +46,6 @@ export async function loadTraining(session: AppSession, today: string, plan: Bod
   const coming = plannedSets(rest);
   const rows = SHOWN.map((m) => ({ muscle: m, done: done[m], planned: coming[m] })).filter((r) => r.done + r.planned > 0 || plan);
   const gaps = weekGaps(done, rest, plan ? availableEquipment(plan.setup) : null, plan?.setup.hurts);
-  return { moves, main, help, rows: rows.length && (sets.some((s) => s.performed_on >= monday) || plan) ? rows : [], gaps: plan || sets.length ? gaps : [] };
+  const also = alsoWorked((circuits ?? []) as { kind: string; title: string; external_id: string | null }[], routinesOf(plan?.setup.routines));
+  return { moves, main, help, also, rows: rows.length && (sets.some((s) => s.performed_on >= monday) || plan) ? rows : [], gaps: plan || sets.length ? gaps : [] };
 }

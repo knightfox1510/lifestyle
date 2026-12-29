@@ -937,6 +937,12 @@ test("cardio instead: mark a routine done without the timer, the day counts, und
   const name = (await mark.getAttribute("aria-label"))!.replace(/^Mark (.+) done$/, "$1");
   await mark.click();
   await expect(undo).toHaveCount(1);
+  // The starter circuit's muscles show as also worked, apart from the set counts.
+  if (name === "Cardio circuit") {
+    await page.goto("/my-body");
+    await expect(page.getByText("Stripes: also worked by your cardio routines. Not counted as sets.")).toBeVisible();
+    await page.goto("/my-body/workout");
+  }
   // A rest day has no session to stand in for.
   if (!(await page.getByText("Recover: sleep well, a short walk is fine").isVisible())) await expect(page.getByText(/^✓ Done today: .+ instead$/)).toBeVisible();
   // Earlier runs may have left a routine of another name logged, so only this one is checked afterwards.
