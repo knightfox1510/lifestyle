@@ -1,5 +1,6 @@
 "use server";
 
+import { keepEdits } from "@/modules/recomp/program";
 import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { lateEatenAt } from "@/lib/meal-time";
@@ -53,7 +54,7 @@ const personSchema = z.object({
  * Make (or remake) the plan from what the person has. Targets are calculated here, with the safety limits. With
  * `applyFood`, the calories, protein and water become their Food targets too.
  */
-export async function savePlan(ownerId: string, raw: { setup: unknown; person: unknown; applyFood: boolean }): Promise<ActionResult> {
+export async function savePlan(ownerId: string, raw: { setup: unknown; person: unknown; applyFood: boolean; keepEdits?: boolean }): Promise<ActionResult> {
   const s = setupSchema.safeParse(raw.setup);
   const p = personSchema.safeParse(raw.person);
   if (!s.success || !p.success) return { error: "Check the plan details." };
@@ -62,10 +63,12 @@ export async function savePlan(ownerId: string, raw: { setup: unknown; person: u
     const session = await requireWrite("body_recomp", ownerId);
     const prev = await loadPlan(session, ownerId);
     // What was set on the workout screen (exercises that hurt, notes, gym weights) isn't part of this form: keep it.
-    const { hurts, exerciseNotes, gym } = prev?.setup ?? {};
-    const setup = { ...(s.data as Setup), ...(hurts ? { hurts } : {}), ...(exerciseNotes ? { exerciseNotes } : {}), ...(gym ? { gym } : {}) };
+    const { hurts, exerciseNotes, gym, routines } = prev?.setup ?? {};
+    const setup = { ...(s.data as Setup), ...(hurts ? { hurts } : {}), ...(exerciseNotes ? { exerciseNotes } : {}), ...(gym ? { gym } : {}), ...(routines ? { routines } : {}) };
     const targets = planTargets(p.data, setup);
-    const week = planWeek(setup);
+    // Days you edited keep your exercises unless you chose to start afresh; cardio routines stay either way.
+    const fresh = planWeek(setup);
+    const week = !prev ? fresh : raw.keepEdits === false ? fresh.map((d) => (prev.week[d.dow]?.circuits?.length ? { ...d, circuits: prev.week[d.dow].circuits } : d)) : keepEdits(prev.week, fresh);
     const { error } = await session.supabase.from("body_plans").upsert(
       {
         owner_id: ownerId, household_id: session.household.id, setup, person: p.data, targets, week, active: true,
@@ -341,7 +344,7 @@ export async function swapExercise(ownerId: string, dow: number, from: string, t
     const day = plan?.week[dow];
     if (!plan || !day?.exercises?.some((x) => x.id === from)) return { error: "That isn't in your usual session, so it can't be swapped." };
     if (day.exercises.some((x) => x.id === to)) return { error: "That one is already in the session." };
-    const week = plan.week.map((d, i) => (i === dow ? { ...d, exercises: d.exercises?.map((x) => (x.id === from ? { ...x, id: next.id, name: next.name } : x)) } : d));
+    const week = plan.week.map((d, i) => (i === dow ? { ...d, exercises: d.exercises?.map((x) => (x.id === from ? { ...x, id: next.id, name: next.name } : x)), edited: true } : d));
     const { error } = await session.supabase.from("body_plans").update({ week }).eq("owner_id", ownerId);
     if (error) return { error: "Couldn't swap it." };
   } catch (e) {

@@ -22,7 +22,7 @@ const TIMES: [NonNullable<Setup["time"]>, string][] = [["morning", "Morning"], [
 export type SetupPart = "you" | "schedule" | "training" | "food";
 
 /** One-time setup (and "Change plan"): what they have, their numbers, and a live preview of the targets. */
-export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, foodDefaults, only = null }: { ownerId: string; initialSetup: Setup | null; initialPerson: Person; canFood: boolean; foodDefaults: { diet: Diet; cuisines: Cuisine[] }; /** Change just this part (the rest stays as it is). */ only?: SetupPart | null }) {
+export function PlanSetupForm({ edited = false, ownerId, initialSetup, initialPerson, canFood, foodDefaults, only = null }: { ownerId: string; initialSetup: Setup | null; initialPerson: Person; canFood: boolean; foodDefaults: { diet: Diet; cuisines: Cuisine[] }; /** Change just this part (the rest stays as it is). */ only?: SetupPart | null ; edited?: boolean}) {
   const show = (part: SetupPart) => !only || only === part;
   const t = useT();
   const router = useRouter();
@@ -55,6 +55,7 @@ export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, f
   });
   const [p, setP] = useState<Person>(initialPerson);
   const [applyFood, setApplyFood] = useState(true);
+  const [keep, setKeep] = useState(true);
   const preview = useMemo(() => (p.weightKg >= 30 ? planTargets(p, s) : null), [p, s]);
   const toggle = <K extends "where" | "equipment" | "activities" | "limits">(k: K, v: Setup[K][number]) =>
     setS((x) => ({ ...x, [k]: (x[k] as string[]).includes(v as string) ? (x[k] as string[]).filter((y) => y !== v) : [...(x[k] as string[]), v] }));
@@ -73,7 +74,7 @@ export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, f
   const num = (v: string) => (v.trim() === "" ? null : Number(v));
   const save = () =>
     start(async () => {
-      const r = await savePlan(ownerId, { setup: { ...s, trainDays: days, days: Math.max(2, Math.min(6, days.length)) }, person: p, applyFood });
+      const r = await savePlan(ownerId, { setup: { ...s, trainDays: days, days: Math.max(2, Math.min(6, days.length)) }, person: p, applyFood, keepEdits: keep });
       if (r.error) toast(r.error, { tone: "error" });
       else { toast(t("Plan saved.")); router.push("/body/plan"); router.refresh(); }
     });
@@ -146,6 +147,12 @@ export function PlanSetupForm({ ownerId, initialSetup, initialPerson, canFood, f
         <label className="flex items-start gap-2 px-1 text-sm">
           <input type="checkbox" className="mt-1" checked={applyFood} onChange={(e) => setApplyFood(e.target.checked)} />
           <span>{t("Also set my Food targets (calories, protein, water) from this plan")}</span>
+        </label>
+      ) : null}
+      {edited ? (
+        <label className="flex items-start gap-2 px-1 text-sm">
+          <input type="checkbox" className="mt-1" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+          <span>{t("Keep the exercises I changed myself")}</span>
         </label>
       ) : null}
       <Button className="w-full" disabled={pending || !preview || (show("schedule") && days.length < 2)} onClick={save}>{pending ? "…" : initialSetup ? t("Update my plan") : t("Make my plan")}</Button>

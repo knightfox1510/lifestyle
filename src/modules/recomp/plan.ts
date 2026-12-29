@@ -39,6 +39,8 @@ export type Setup = {
   hurts?: string[];
   exerciseNotes?: Record<string, string>;
   gym?: { barKg: number; plateKg: number; dumbbellKg: number };
+  /** Your cardio routines (see modules/fitness/circuit). */
+  routines?: import("@/modules/fitness/circuit").Routine[];
   /** When you like to train. */
   time?: "morning" | "lunch" | "evening" | "any";
   minutes: number; // per session, 20–90
@@ -135,6 +137,10 @@ export type PlanDay = {
   session?: SessionKind;
   activity?: Activity;
   exercises?: { id: string; name: string; sets: number; reps: string }[];
+  /** You changed this day's exercises yourself. */
+  edited?: boolean;
+  /** Cardio routines on this weekday (ids in the setup's routines). */
+  circuits?: string[];
 };
 
 const SPLIT: Record<number, { days: number[]; kinds: SessionKind[] }> = {

@@ -869,3 +869,52 @@ test("workout: log with one tap, finish, and find it saved", async ({ page }) =>
   await page.getByRole("button", { name: "Delete for good" }).click();
   await expectToast(page, /Plan deleted/);
 });
+
+test("program: change a day's sets, build a cardio routine, run it and find it logged", async ({ page }) => {
+  await page.goto("/body/plan");
+  if (await page.getByRole("button", { name: "Make my plan" }).isVisible()) {
+    await page.getByLabel("Weight now (kg)").fill("82");
+    await page.getByLabel("Goal weight (kg)").fill("72");
+    await page.getByRole("button", { name: "Make my plan" }).click();
+    await expect(page.getByText(/Week 1 of/)).toBeVisible();
+  }
+
+  // Sets change and stay after a reload.
+  await page.goto("/body/plan/edit?day=0");
+  const sets = page.getByRole("group", { name: /^Sets of / }).first();
+  const before = Number(await sets.locator("b").innerText());
+  await sets.getByRole("button", { name: before < 8 ? /^More / : /^Less / }).click();
+  const after = String(before < 8 ? before + 1 : before - 1);
+  await page.getByRole("button", { name: "Save Mon" }).click();
+  await expectToast(page, /Saved/);
+  await page.reload();
+  await expect(page.getByRole("group", { name: /^Sets of / }).first().locator("b")).toHaveText(after);
+
+  // A routine of two short moves, made from scratch.
+  const name = `E2E circuit ${Date.now()}`;
+  await page.goto("/body/plan/routine");
+  await page.getByLabel("Routine name").fill(name);
+  for (const x of ["High knees", "Mountain climbers", "Burpees"]) await page.getByRole("button", { name: `Remove ${x}` }).click();
+  for (let i = 0; i < 2; i++) await page.getByRole("group", { name: "Rounds" }).getByRole("button", { name: "Less Rounds" }).click();
+  await page.getByRole("button", { name: "Save routine" }).click();
+  await expectToast(page, /Routine saved/);
+
+  // Run it, skipping ahead to the end.
+  await page.goto("/my-body/workout");
+  await page.getByRole("button", { name: `Start ${name}` }).click();
+  const timer = page.getByRole("dialog", { name });
+  await expect(timer.getByText("Get ready", { exact: true })).toBeVisible();
+  for (let i = 0; i < 4; i++) await timer.getByRole("button", { name: "Skip" }).click();
+  await expect(timer.getByText("Done. Nice work.")).toBeVisible();
+  await timer.getByRole("button", { name: "Close" }).click();
+  await page.goto("/fitness");
+  await expect(page.getByText(name).first()).toBeVisible();
+
+  // Tidy up.
+  await page.goto("/body/plan/edit");
+  await page.goto("/my-body/workout");
+  await page.locator("div", { hasText: name }).getByRole("link", { name: "Edit" }).last().click();
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Delete routine" }).click();
+  await expectToast(page, /Routine deleted/);
+});
