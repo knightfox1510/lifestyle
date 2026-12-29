@@ -41,7 +41,7 @@ test("medicine: add one with a time, take today's dose, undo", async ({ page }) 
   const item = page.locator("li").filter({ hasText: name }).first();
   await item.getByRole("button", { name: "Take" }).click();
   await expectToast(page, /Dose taken/);
-  await page.getByRole("status").filter({ hasText: /Dose taken/ }).getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("status").filter({ hasText: /Dose taken/ }).getByRole("button", { name: "Undo", exact: true }).click();
   await expectToast(page, /Undone/);
 });
 
@@ -91,7 +91,7 @@ test("offline: a tap is kept, then synced when back online", async ({ page, cont
 test("water: undo really removes it", async ({ page }) => {
   await page.goto("/food");
   await page.getByRole("button", { name: "+250 ml" }).first().click();
-  await page.getByRole("status").filter({ hasText: /\+250 ml/ }).getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("status").filter({ hasText: /\+250 ml/ }).getByRole("button", { name: "Undo", exact: true }).click();
   await expectToast(page, /^Undone$/);
 });
 
@@ -604,7 +604,7 @@ test("body plan: setup, on Today, unwell day, days, move and delete", async ({ p
   await expect(food.getByText(choice, { exact: true })).toBeVisible();
   await food.getByRole("button", { name: /^Log / }).first().click();
   await expectToast(page, /logged/);
-  await page.getByRole("button", { name: "Undo" }).last().click();
+  await page.getByRole("button", { name: "Undo", exact: true }).last().click();
 
   // The plan lives on the Body tab now, with the day's calories and the body's day.
   await page.goto("/my-body");
@@ -786,7 +786,7 @@ test("workout: log with one tap, finish, and find it saved", async ({ page }) =>
   expect(url).not.toBe("");
   // Start clean if an earlier run logged this day.
   await expect(page.getByRole("link", { name: "Close" })).toBeVisible();
-  const undo = page.getByRole("button", { name: "Undo" });
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
   while (await undo.count()) { const n = await undo.count(); await undo.first().click(); await expect(undo).toHaveCount(n - 1); }
 
   // A second screen opened before anything is logged: it goes out of date below.
@@ -802,12 +802,12 @@ test("workout: log with one tap, finish, and find it saved", async ({ page }) =>
   await card.getByRole("button", { name: `Set 1 of ${name}` }).click();
   await card.getByRole("button", { name: "More reps" }).click();
   await card.getByRole("button", { name: `Done: ${name}` }).click();
-  await expect(card.getByRole("button", { name: "Undo" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("hearth:lift-queue"))).toBe("[]");
   // The old screen can't overwrite it: it says so and shows what's saved.
   await stale.getByRole("button", { name: `Done: ${name}`, exact: true }).click();
   await expectToast(stale, /changed somewhere else/);
-  await expect(stale.getByRole("region", { name, exact: true }).getByRole("button", { name: "Undo" })).toBeVisible();
+  await expect(stale.getByRole("region", { name, exact: true }).getByRole("button", { name: "Undo", exact: true })).toBeVisible();
   await stale.close();
   // Choices made on the screen survive leaving it.
   await page.getByRole("button", { name: "Go lighter" }).click();
@@ -822,14 +822,14 @@ test("workout: log with one tap, finish, and find it saved", async ({ page }) =>
   await expect(page.getByRole("listitem").filter({ hasText: "Treadmill run · 10 min" }).first()).toBeVisible();
   // A save that never comes back: the set still shows, the other buttons still work, and it's sent next time.
   await page.route("**/my-body/workout**", (r) => (r.request().method() === "POST" ? undefined : r.continue()));
-  const before = await page.getByRole("button", { name: "Undo" }).count();
+  const before = await page.getByRole("button", { name: "Undo", exact: true }).count();
   await page.getByRole("button", { name: /^Done: / }).first().click();
-  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(before + 1);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(before + 1);
   await expect(page.getByRole("button", { name: /^Done: / }).first()).toBeEnabled();
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.reload();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("hearth:lift-queue")), { timeout: 15_000 }).toBe("[]");
-  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(before + 1);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(before + 1);
 
   // No signal: the set waits on the phone and is sent when it's back.
   await page.context().setOffline(true);
@@ -917,4 +917,29 @@ test("program: change a day's sets, build a cardio routine, run it and find it l
   page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "Delete routine" }).click();
   await expectToast(page, /Routine deleted/);
+});
+
+test("cardio instead: mark a routine done without the timer, the day counts, undo brings it back", async ({ page }) => {
+  await page.goto("/body/plan");
+  if (await page.getByRole("button", { name: "Make my plan" }).isVisible()) {
+    await page.getByLabel("Weight now (kg)").fill("82");
+    await page.getByLabel("Goal weight (kg)").fill("72");
+    await page.getByRole("button", { name: "Make my plan" }).click();
+    await expect(page.getByText(/Week 1 of/)).toBeVisible();
+  }
+  await page.goto("/my-body/workout");
+  const card = page.getByRole("region", { name: "Cardio routines" });
+  await expect(card).toBeVisible();
+  const undo = card.getByRole("button", { name: /^Undo / });
+  while (await undo.count()) { const n = await undo.count(); await undo.first().click(); await expect(undo).toHaveCount(n - 1); }
+  const mark = card.getByRole("button", { name: /^Mark .+ done$/ }).first();
+  const name = (await mark.getAttribute("aria-label"))!.replace(/^Mark (.+) done$/, "$1");
+  await mark.click();
+  await expect(undo).toHaveCount(1);
+  // A rest day has no session to stand in for.
+  if (!(await page.getByText("Recover: sleep well, a short walk is fine").isVisible())) await expect(page.getByText(/^✓ Done today: .+ instead$/)).toBeVisible();
+  // Earlier runs may have left a routine of another name logged, so only this one is checked afterwards.
+  await undo.click();
+  await expect(undo).toHaveCount(0);
+  await expect(page.getByText(`✓ Done today: ${name} instead`)).toHaveCount(0);
 });

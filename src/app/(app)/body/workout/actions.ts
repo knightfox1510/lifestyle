@@ -5,7 +5,8 @@ import { errorMessage, refreshModule, requireWrite } from "@/lib/guards";
 import { saved } from "@/lib/saved";
 import type { ActionResult } from "@/lib/types";
 import { addDays, todayIn } from "@/lib/dates";
-import { dowOf, loadPlan } from "@/lib/recomp";
+import { dowOf, loadPlan, planDayOn } from "@/lib/recomp";
+import { CARDIO_EXTRA, CARDIO_NOTE } from "@/modules/recomp/done";
 import { availableEquipment } from "@/modules/recomp/plan";
 import { EXERCISE_BY_ID, alternativesFor } from "@/modules/fitness/library";
 import { QUICK_KINDS, sameSets, type QuickKind } from "@/modules/fitness/workout";
@@ -118,14 +119,18 @@ export async function quickDone(input: { ownerId: string; date: string; kind: Qu
 }
 
 /** A cardio routine done. `runId` is made on the phone, so sending it again (after no signal) never doubles it. */
-export async function logCircuit(input: { runId: string; ownerId: string; date: string; title: string; minutes: number }): Promise<ActionResult> {
-  const parsed = z.object({ runId: z.uuid(), ownerId: z.uuid(), date: day, title: z.string().trim().min(1).max(100), minutes: z.number().int().min(1).max(600) }).safeParse(input);
+export async function logCircuit(input: { runId: string; ownerId: string; date: string; title: string; minutes: number; routineId?: string }): Promise<ActionResult> {
+  const parsed = z.object({ runId: z.uuid(), ownerId: z.uuid(), date: day, title: z.string().trim().min(1).max(100), minutes: z.number().int().min(1).max(600), routineId: z.string().max(40).optional() }).safeParse(input);
   if (!parsed.success) return { error: "Couldn't save." };
-  const { runId, ownerId, date, title, minutes } = parsed.data;
+  const { runId, ownerId, date, title, minutes, routineId } = parsed.data;
   try {
     const session = await requireWrite("fitness", ownerId);
     if (date > todayIn(session.profile.timezone)) return { error: "That day hasn't come yet." };
-    const { error } = await session.supabase.from("workout_logs").insert({ id: runId, owner_id: ownerId, household_id: session.household.id, performed_on: date, kind: "other", title, status: "done", duration_minutes: minutes });
+    // Planned on top of a gym session, it's an extra; otherwise it's what you did that day.
+    const plan = routineId ? await loadPlan(session, ownerId) : null;
+    const planned = plan ? planDayOn(plan, date).workout : null;
+    const notes = planned?.kind === "strength" && planned.circuits?.includes(routineId!) ? CARDIO_EXTRA : CARDIO_NOTE;
+    const { error } = await session.supabase.from("workout_logs").insert({ id: runId, notes, owner_id: ownerId, household_id: session.household.id, performed_on: date, kind: "other", title, status: "done", duration_minutes: minutes });
     if (error && error.code !== "23505") return { error: "Couldn't save." };
   } catch (err) {
     return { error: errorMessage(err) };

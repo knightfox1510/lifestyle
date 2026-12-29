@@ -7,7 +7,7 @@ import { WorkoutScreen } from "@/components/workout/workout-screen";
 import { DoToday, QuickDone } from "@/components/workout/quick";
 import { loadWorkout } from "@/lib/workout";
 import { missedSession } from "@/lib/missed";
-import { sessionDone } from "@/modules/recomp/done";
+import { CARDIO_EXTRA, CARDIO_NOTE, sessionDone } from "@/modules/recomp/done";
 import { Circuits } from "@/components/workout/circuits";
 import { routinesOf } from "@/modules/fitness/circuit";
 import { dowOf } from "@/lib/recomp";
@@ -29,6 +29,8 @@ export default async function WorkoutPage({ searchParams }: PageProps<"/my-body/
   const { data, plan } = w;
   const missed = date === today && data.ownerId === data.me ? await missedSession(session, plan, today) : null;
   const gymDay = data.day.kind === "strength" || Object.keys(data.done).length > 0;
+  const cardio = data.logs.filter((l) => l.notes === CARDIO_NOTE || l.notes === CARDIO_EXTRA);
+  const instead = data.day.kind !== "rest" ? data.logs.find((l) => l.notes === CARDIO_NOTE) : undefined;
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2 px-1">
@@ -39,6 +41,7 @@ export default async function WorkoutPage({ searchParams }: PageProps<"/my-body/
         <Link href="/my-body" className="rounded-full bg-surface-2 px-3 py-1.5 text-[13px]">{t("Close")}</Link>
       </div>
       {missed ? <DoToday ownerId={data.me} from={missed.date} label={`${shortDay(missed.date)} · ${t(missed.title)}`} /> : null}
+      {instead ? <p className="rounded-[22px] bg-accent-soft px-4 py-3 text-[14px] font-semibold">✓ {t("Done today: {x} instead", { x: instead.title })}</p> : null}
       {gymDay ? (
         <WorkoutScreen key={`${data.ownerId}:${date}`} data={data} />
       ) : data.day.kind === "rest" ? (
@@ -47,7 +50,7 @@ export default async function WorkoutPage({ searchParams }: PageProps<"/my-body/
         <Card className="space-y-3">
           {data.logs.length ? <ul className="space-y-1 text-sm">{data.logs.map((l, i) => <li key={i}>✓ {l.title}{l.duration_minutes ? ` · ${t("{n} min", { n: l.duration_minutes })}` : ""}</li>)}</ul> : null}
           {sessionDone(data.day, { lifted: false, logs: data.logs }) ? (
-            <p className="text-sm font-semibold">{t("Done today")}</p>
+            instead ? null : <p className="text-sm font-semibold">{t("Done today")}</p>
           ) : (
             <>
               <p className="text-sm text-fg-muted">{data.day.kind === "walk" ? t("A walk day. One tap when you've walked.") : t("One tap when you're done.")}</p>
@@ -58,7 +61,7 @@ export default async function WorkoutPage({ searchParams }: PageProps<"/my-body/
       )}
       {data.ownerId === data.me ? (
         <>
-          <Circuits key={date} ownerId={data.me} date={date} routines={routinesOf(plan.setup.routines)} today={data.day.circuits ?? []} canEdit={session.accessTo("body_recomp", data.me) === "write"} />
+          <Circuits key={date} ownerId={data.me} date={date} routines={routinesOf(plan.setup.routines)} today={data.day.circuits ?? []} canEdit={session.accessTo("body_recomp", data.me) === "write"} done={cardio} />
           <p className="px-1 text-[13px]"><Link href={`/body/plan/edit?day=${dowOf(date)}`} className="underline">{t("Change this day's exercises")}</Link></p>
         </>
       ) : null}
