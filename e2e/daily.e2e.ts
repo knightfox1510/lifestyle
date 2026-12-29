@@ -962,6 +962,19 @@ test("workouts: add one with a time, change it, see it in the day, remove it", a
   await card.getByRole("button", { name: "Save" }).click();
   await expect(card.getByRole("button", { name: "Edit Swim" }).first()).toHaveText("12:10 am · 35 min");
   await expect(page.getByRole("link", { name: "✓ Swim · 35 min" })).toBeVisible();
+  // Today's "day so far" reads the same time, and "When?" moves it in both places.
+  await page.goto("/");
+  const soFar = page.getByRole("region", { name: "Your day so far" });
+  const more = soFar.locator("summary");
+  const swim = soFar.getByRole("listitem").filter({ hasText: "Swim · 35 min" }).first();
+  if (!(await swim.isVisible())) await more.click();
+  await expect(swim).toContainText("12:10 am");
+  await swim.getByRole("button", { name: "Change when: Swim" }).click();
+  await swim.locator('input[type="time"]').fill("00:20");
+  await swim.getByRole("button", { name: /^(Save|Set|Move)$/ }).click();
+  await expect(soFar.getByRole("listitem").filter({ hasText: "Swim · 35 min" }).first()).toContainText("12:20 am");
+  await page.goto("/my-body");
+  await expect(card.getByRole("button", { name: "Edit Swim" }).first()).toHaveText("12:20 am · 35 min");
   const swims = card.getByRole("button", { name: "Remove Swim" });
   while (await swims.count()) {
     const n = await swims.count();
