@@ -8,6 +8,8 @@ import { useToast } from "@/components/toaster";
 import { Skeleton, cx } from "@/components/ui";
 import { addWorkout, getAddWorkout } from "@/app/(app)/fitness/log-actions";
 import { Timer, flushRuns, queueRun } from "@/components/workout/circuits";
+import { TreadmillEditor, ready } from "@/components/workout/treadmill-editor";
+import { treadmillMinutes, type Segment } from "@/modules/fitness/treadmill";
 import { KIND_META } from "@/modules/fitness/meta";
 import { totalSeconds, type Routine } from "@/modules/fitness/circuit";
 import type { QuickKind } from "@/modules/fitness/workout";
@@ -31,6 +33,7 @@ export function AddWorkout({ done, onLift }: { done: (message: string) => void; 
   const [kind, setKind] = useState<QuickKind | null>(null);
   const [minutes, setMinutes] = useState(30);
   const [time, setTime] = useState("");
+  const [parts, setParts] = useState<Segment[] | null>(null);
   const [running, setRunning] = useState<{ routine: Routine; sound: AudioContext | null } | null>(null);
   const [pending, start] = useTransition();
 
@@ -48,6 +51,13 @@ export function AddWorkout({ done, onLift }: { done: (message: string) => void; 
       const r = await addWorkout({ ownerId: data.ownerId, date: on, kind: k, title, minutes: mins, time: time || null });
       if (r.error) return void toast(t(r.error), { tone: "error" });
       done(t("{what}, {n} min logged", { what: t(title), n: mins }));
+    } catch { toast(t("No signal. Try again when you're back online."), { tone: "error" }); }
+  });
+  const addTreadmill = (list: Segment[]) => start(async () => {
+    try {
+      const r = await addWorkout({ ownerId: data.ownerId, date: on, kind: "walk", title: "Treadmill", minutes: 1, time: time || null, treadmill: list });
+      if (r.error) return void toast(t(r.error), { tone: "error" });
+      done(t("{what}, {n} min logged", { what: t("Treadmill"), n: treadmillMinutes(list) }));
     } catch { toast(t("No signal. Try again when you're back online."), { tone: "error" }); }
   });
   const routineDone = (routine: Routine, mins: number) => start(async () => {
@@ -72,7 +82,18 @@ export function AddWorkout({ done, onLift }: { done: (message: string) => void; 
         {other ? <input type="date" aria-label={t("Date")} max={data.today} min={addDays(data.today, -60)} value={on} onChange={(e) => e.target.value && setDate(e.target.value)} className="rounded-xl border border-border bg-bg px-3 py-2 text-[14px]" /> : null}
       </div>
 
-      {kind ? (
+      {parts ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-display text-[22px]">🏃 {t("Treadmill")}</p>
+            <button type="button" onClick={() => setParts(null)} className="text-[13px] underline">{t("Change")}</button>
+          </div>
+          <TreadmillEditor value={parts} onChange={setParts} />
+          <label className="flex items-center gap-2 text-[13px] text-fg-muted">{t("Started at (optional)")}<input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="rounded-xl border border-border bg-bg px-3 py-2 text-[14px] text-fg" /></label>
+          <button type="button" disabled={pending} onClick={() => addTreadmill(parts.map(ready))} className={cx(go, "w-full py-3 text-[15px]")}>{on === data.today ? t("Add to today") : t("Add to {day}", { day: `${shortDay(on)} ${shortDate(on)}` })}</button>
+          <p className="text-[12px] text-fg-muted">{t("Calories are an estimate from speed, incline and your weight.")}</p>
+        </div>
+      ) : kind ? (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <p className="font-display text-[22px]">{KIND_META[kind].icon} {t(KIND_META[kind].label)}</p>
@@ -120,6 +141,7 @@ export function AddWorkout({ done, onLift }: { done: (message: string) => void; 
           ) : null}
           <p className={head}>{t("Something else")}</p>
           <div className="flex flex-wrap gap-1.5">
+            <button type="button" disabled={stale} onClick={() => { setParts(data.treadmill ?? [{ minutes: 20, speed: 5, incline: 0 }]); setTime(""); }} className={chip(false)}>🏃 {t("Treadmill")}</button>
             {KINDS.map((k) => <button key={k} type="button" onClick={() => { setKind(k); setTime(""); }} className={chip(false)}>{KIND_META[k].icon} {t(KIND_META[k].label)}</button>)}
           </div>
           {onLift && on === data.today ? (

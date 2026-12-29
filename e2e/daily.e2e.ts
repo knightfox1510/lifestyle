@@ -970,3 +970,33 @@ test("workouts: add one with a time, change it, see it in the day, remove it", a
     await expect(swims).toHaveCount(n - 1);
   }
 });
+
+test("treadmill: log speed and incline, see distance, change it, start from it next time", async ({ page }) => {
+  await page.goto("/my-body/add");
+  await page.getByRole("button", { name: /Treadmill$/ }).click();
+  await page.getByLabel("Minutes", { exact: true }).fill("30");
+  await page.getByLabel("Speed (km/h)", { exact: true }).fill("6");
+  await page.getByLabel("Incline (%)", { exact: true }).fill("8");
+  await expect(page.getByText("30 min · 3 km")).toBeVisible();
+  await page.getByRole("button", { name: "Add to today" }).click();
+  await expect(page).toHaveURL(/\/my-body$/);
+  const card = page.getByRole("region", { name: "Workouts today" });
+  await expect(card.getByText(/^3 km · 6 km\/h, 8% incline/).first()).toBeVisible();
+  await card.getByRole("button", { name: "Edit Treadmill walk" }).first().click();
+  await card.getByRole("button", { name: "More Speed (km/h)" }).click();
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(card.getByText(/^3\.25 km · 6\.5 km\/h, 8% incline/).first()).toBeVisible();
+
+  await page.goto("/my-body/add");
+  await page.getByRole("button", { name: /Treadmill$/ }).click();
+  await expect(page.getByLabel("Speed (km/h)", { exact: true })).toHaveValue("6.5");
+
+  await page.goto("/my-body");
+  const all = card.getByRole("button", { name: "Remove Treadmill walk" });
+  while (await all.count()) {
+    const n = await all.count();
+    await all.first().click();
+    await card.getByRole("button", { name: "Remove?" }).click();
+    await expect(all).toHaveCount(n - 1);
+  }
+});

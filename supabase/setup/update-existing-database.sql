@@ -2492,3 +2492,7 @@ create policy "strength_sets: delete own entry" on public.strength_sets for dele
 -- ------------------------------------------------------------ 20270201000001_workout_started_at.sql
 -- When a workout happened, so it sits at the right time in the day. Null: worked out from how it was logged.
 alter table public.workout_logs add column if not exists started_at timestamptz;
+
+-- ------------------------------------------------------------ 20270202000001_workout_treadmill.sql
+-- A treadmill session's segments (minutes, speed, incline) and estimated calories.
+alter table public.workout_logs add column if not exists treadmill jsonb check (pg_column_size(treadmill) <= 2000);

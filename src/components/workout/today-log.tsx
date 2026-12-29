@@ -8,6 +8,8 @@ import { useT } from "@/lib/i18n/client";
 import { useToast } from "@/components/toaster";
 import { deleteWorkout } from "@/app/(app)/fitness/actions";
 import { editWorkout } from "@/app/(app)/fitness/log-actions";
+import { TreadmillEditor, ready } from "@/components/workout/treadmill-editor";
+import { treadmillKm, type Segment, type Treadmill } from "@/modules/fitness/treadmill";
 import { clock } from "@/modules/recomp/schedule";
 import type { LoggedWorkout } from "@/modules/fitness/log";
 
@@ -24,6 +26,7 @@ export function WorkoutLogCard({ title, items, addHref, lifted = false }: { titl
   const [asked, setAsked] = useState<string | null>(null);
   const [time, setTime] = useState("");
   const [minutes, setMinutes] = useState("");
+  const [parts, setParts] = useState<Segment[] | null>(null);
   const count = items.length + (lifted ? 1 : 0);
   const run = (f: () => Promise<{ error?: string }>) => start(async () => {
     try {
@@ -34,6 +37,10 @@ export function WorkoutLogCard({ title, items, addHref, lifted = false }: { titl
       router.refresh();
     } catch { toast(t("No signal. Try again when you're back online."), { tone: "error" }); }
   });
+  const detail = (m: Treadmill) => {
+    const one = (s: Segment) => [t("{n} km/h", { n: s.speed }), s.incline ? t("{n}% incline", { n: s.incline }) : null].filter(Boolean).join(", ");
+    return [t("{n} km", { n: treadmillKm(m.segments) }), m.segments.length === 1 ? one(m.segments[0]) : m.segments.map((s) => `${t("{n} min", { n: s.minutes })} ${one(s)}`).join(" → "), m.kcal ? t("about {n} kcal", { n: m.kcal }) : null].filter(Boolean).join(" · ");
+  };
   return (
     <section id="workouts" aria-label={title} className="scroll-mt-20 space-y-2 rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
       <div className="flex items-baseline justify-between gap-2">
@@ -48,7 +55,7 @@ export function WorkoutLogCard({ title, items, addHref, lifted = false }: { titl
             <div className="flex items-center gap-2 text-[14px]">
               <span aria-hidden>✓</span>
               <span className="min-w-0 flex-1 truncate">{x.title}{x.band ? <span aria-hidden className="text-fg-muted"> · ⌚</span> : null}</span>
-              <button type="button" aria-expanded={open === x.id} aria-label={t("Edit {x}", { x: x.title })} onClick={() => { setOpen(open === x.id ? null : x.id); setAsked(null); setTime(x.time ?? ""); setMinutes(x.minutes ? String(x.minutes) : ""); }} className="rounded-full bg-surface-2 px-3 py-1.5 text-[12.5px] tabular-nums">
+              <button type="button" aria-expanded={open === x.id} aria-label={t("Edit {x}", { x: x.title })} onClick={() => { setOpen(open === x.id ? null : x.id); setAsked(null); setTime(x.time ?? ""); setMinutes(x.minutes ? String(x.minutes) : ""); setParts(x.treadmill?.segments ?? null); }} className="rounded-full bg-surface-2 px-3 py-1.5 text-[12.5px] tabular-nums">
                 {[x.time ? clock(toMin(x.time)) : null, x.minutes ? t("{n} min", { n: x.minutes }) : null].filter(Boolean).join(" · ") || t("Edit")}
               </button>
               {asked === x.id ? (
@@ -57,10 +64,11 @@ export function WorkoutLogCard({ title, items, addHref, lifted = false }: { titl
                 <button type="button" aria-label={t("Remove {x}", { x: x.title })} onClick={() => setAsked(x.id)} className="grid size-8 place-items-center rounded-full text-fg-muted"><X className="size-4" aria-hidden /></button>
               )}
             </div>
+            {x.treadmill ? <p className="pl-6 text-[12px] tabular-nums text-fg-muted">{detail(x.treadmill)}</p> : null}
             {open === x.id ? (
-              <form className="grid grid-cols-[1fr_1fr_auto] items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(() => editWorkout({ id: x.id, time: time || null, minutes: minutes ? Number(minutes) : null })); }}>
+              <form className={parts ? "space-y-2" : "grid grid-cols-[1fr_1fr_auto] items-end gap-2"} onSubmit={(e) => { e.preventDefault(); run(() => editWorkout({ id: x.id, time: time || null, minutes: parts ? null : minutes ? Number(minutes) : null, ...(parts ? { treadmill: parts.map(ready) } : {}) })); }}>
                 <label className="text-[12px] text-fg-muted">{t("Started at")}<input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} /></label>
-                <label className="text-[12px] text-fg-muted">{t("Minutes")}<input type="number" inputMode="numeric" min={1} max={600} value={minutes} onChange={(e) => setMinutes(e.target.value)} className={field} /></label>
+                {parts ? <TreadmillEditor value={parts} onChange={setParts} /> : <label className="text-[12px] text-fg-muted">{t("Minutes")}<input type="number" inputMode="numeric" min={1} max={600} value={minutes} onChange={(e) => setMinutes(e.target.value)} className={field} /></label>}
                 <button type="submit" disabled={pending} className="rounded-xl bg-accent px-4 py-2 text-[13px] font-bold text-accent-fg">{t("Save")}</button>
               </form>
             ) : null}
