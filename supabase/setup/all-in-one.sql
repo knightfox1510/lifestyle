@@ -4871,6 +4871,7 @@ alter table public.workout_logs add column if not exists treadmill jsonb check (
 -- ============================================================
 
 -- Foods imported from public databases, each tagged with where it came from so any one source can be removed.
+create schema if not exists extensions;
 create extension if not exists pg_trgm with schema extensions;
 
 create table if not exists public.food_library (
