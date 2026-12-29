@@ -9,6 +9,10 @@ import { BUCKETS, QuotaError, buildKeysAvailable, detailNext, isBuildKey, listBu
 import { resetCatalogCache } from "@/lib/nutrition/catalog";
 import { energyAddsUp } from "@/modules/nutrition/catalog-verify";
 import type { ActionResult } from "@/lib/types";
+import { importIfct, importIndb, importOffPage } from "@/lib/nutrition/library-import";
+import { LIBRARY_SOURCES, SOURCE_NAME, type LibrarySource } from "@/modules/nutrition/library";
+
+const isLibrarySource = (v: string): v is LibrarySource => (LIBRARY_SOURCES as readonly string[]).includes(v);
 
 async function admin() {
   const session = await getSession();
@@ -98,6 +102,43 @@ export async function catalogRelist(bucketId: string): Promise<ActionResult> {
     await createAdminClient().from("app_settings").upsert({ key: "catalog_lists", value: done, updated_at: new Date().toISOString() });
     revalidatePath("/admin/catalog");
     return { ok: true, message: "It will be listed again (new foods only) on the next build." };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+/** One step of a public database import. Open Food Facts comes a page at a time; the others in one go. */
+export async function libraryStep(source: string, page = 1): Promise<ActionResult & { note?: string; next?: number | null; busy?: boolean }> {
+  try {
+    await admin();
+    if (!isLibrarySource(source) || !Number.isInteger(page) || page < 1 || page > 2000) return { error: "Unknown database." };
+    if (source !== "off") {
+      const n = source === "indb" ? await importIndb() : await importIfct();
+      revalidatePath("/admin/catalog");
+      return { ok: true, note: `${SOURCE_NAME[source]}: ${n} foods.`, next: null };
+    }
+    const r = await importOffPage(page);
+    if (r.busy) return { ok: true, busy: true, next: page, note: "Open Food Facts is busy: trying that page again." };
+    const next = page < r.pages ? page + 1 : null;
+    await createAdminClient().from("app_settings").upsert({ key: "library_off_page", value: next ?? 1, updated_at: new Date().toISOString() });
+    if (!next) revalidatePath("/admin/catalog");
+    return { ok: true, next, note: `Open Food Facts: page ${page} of ${r.pages}, ${r.saved} foods saved.` };
+  } catch (e) {
+    return { error: (e as Error).message === "busy" ? "That site is busy. Try again in a minute." : (e as Error).message };
+  }
+}
+
+/** Takes one database's foods out again. What's already in diaries stays. */
+export async function removeLibrary(source: string): Promise<ActionResult> {
+  try {
+    await admin();
+    if (!isLibrarySource(source)) return { error: "Unknown database." };
+    const db = createAdminClient();
+    const { error } = await db.from("food_library").delete().eq("source", source);
+    if (error) return { error: error.message };
+    if (source === "off") await db.from("app_settings").delete().eq("key", "library_off_page");
+    revalidatePath("/admin/catalog");
+    return { ok: true, message: `${SOURCE_NAME[source]} removed.` };
   } catch (e) {
     return { error: (e as Error).message };
   }

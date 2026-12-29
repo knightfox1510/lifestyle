@@ -30,6 +30,9 @@ export default function Terms() {
         <li>We may change the price with at least 30 days’ notice in the app; it applies from your next renewal.</li>
       </ul>
 
+      <h2>Food data</h2>
+      <p>Food numbers are estimates. Some come from <a href="https://world.openfoodfacts.org">Open Food Facts</a> (available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>), the <a href="https://www.anuvaad.org.in/indian-nutrient-databank/">Indian Nutrient Databank</a>, the Indian Food Composition Tables 2017 (National Institute of Nutrition, ICMR) and USDA FoodData Central.</p>
+
       <h2>Fair use</h2>
       <p>Don’t misuse the app: no attacks, scraping, reselling, or anything illegal. We may suspend accounts that do.</p>
 

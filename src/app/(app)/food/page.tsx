@@ -32,6 +32,8 @@ import { mealBudgets } from "@/modules/food/meal-budget";
 import { foodEmoji } from "@/modules/food/emoji";
 import { RestaurantPicker } from "./restaurant-picker";
 import { FoodEntryRow } from "./entry-row";
+import { DayKcalProvider } from "@/components/food/amount-picker";
+import type { Measure } from "@/modules/nutrition/amount";
 import { proteinIdeas, type Diet } from "@/modules/nutrition/protein-ideas";
 
 export const metadata = { title: "Food diary" };
@@ -126,6 +128,8 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
   ];
   const budgets = goals?.calories ? mealBudgets(goals.calories, Object.fromEntries(MEAL_ORDER.map((m) => [m, totals(entries.filter((x) => x.meal === m)).calories]))) : [];
   // Recently logged foods (one per name and meal), for search and one-tap re-adding.
+  const often = new Map<string, number>();
+  for (const x of (recent ?? []) as FoodEntry[]) often.set(`${x.description.toLowerCase()}|${x.meal}`, (often.get(`${x.description.toLowerCase()}|${x.meal}`) ?? 0) + 1);
   const recentSeen = new Set<string>();
   const recentFoods = ((recent ?? []) as FoodEntry[])
     .filter((x) => {
@@ -135,7 +139,7 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
       return true;
     })
     .slice(0, 60)
-    .map((x) => ({ id: x.id, description: x.description, quantity: x.quantity, calories: x.calories, meal: x.meal }));
+    .map((x) => ({ id: x.id, description: x.description, quantity: x.quantity, calories: x.calories, meal: x.meal, grams: x.grams == null ? null : Number(x.grams), times: often.get(`${x.description.toLowerCase()}|${x.meal}`) ?? 1 }));
 
   const seen = new Set<string>();
   const favourites = ((recent ?? []) as FoodEntry[]).filter((x) => {
@@ -197,6 +201,7 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
   ];
 
   return (
+    <DayKcalProvider value={{ eaten: tot.calories, target: goals?.calories ?? null }}>
     <PullToRefresh>
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -350,7 +355,7 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
                 {list.map((x) => (
                   <FoodEntryRow
                     key={x.id}
-                    entry={{ id: x.id, description: x.description, quantity: x.quantity, meal: x.meal, time: localTime(x.eaten_at, tz), calories: x.calories, createdAt: (x as { created_at?: string }).created_at, emoji: foodEmoji(x.description), photoUrl: x.photo_path && photoShownOn.get(x.photo_path) === x.id ? (photoUrl.get(x.photo_path) ?? null) : null }}
+                    entry={{ id: x.id, description: x.description, quantity: x.quantity, meal: x.meal, time: localTime(x.eaten_at, tz), calories: x.calories, createdAt: (x as { created_at?: string }).created_at, emoji: foodEmoji(x.description), grams: x.grams == null ? null : Number(x.grams), measure: (x as { measure?: Measure | null }).measure ?? null, protein: x.protein_g, carbs: x.carbs_g, fat: x.fat_g, fiber: x.fiber_g, photoUrl: x.photo_path && photoShownOn.get(x.photo_path) === x.id ? (photoUrl.get(x.photo_path) ?? null) : null }}
                     ownerId={ownerId}
                     date={date}
                     copyTo={people.filter((p) => p.id !== ownerId).map((p) => ({ id: p.id, name: p.name }))}
@@ -412,5 +417,6 @@ export default async function FoodDiaryPage({ searchParams }: PageProps<"/food">
       ) : null}
     </div>
     </PullToRefresh>
+    </DayKcalProvider>
   );
 }

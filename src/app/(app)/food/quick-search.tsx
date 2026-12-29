@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Search, X } from "lucide-react";
-import { Card, Input, cx } from "@/components/ui";
+import { Plus, Search, X } from "lucide-react";
+import { Button, Card, Input, cx } from "@/components/ui";
+import { useT } from "@/lib/i18n/client";
+import { foodEmoji } from "@/modules/food/emoji";
 import { useToast } from "@/components/toaster";
 import { VoiceButton } from "@/components/voice-input";
 import type { FoodHit, PersonPortion } from "@/components/nutrition-ui";
@@ -12,7 +14,7 @@ import type { Nutrients } from "@/modules/nutrition/nutrients";
 import { FoodAmountLogger } from "./food-logger";
 import { repeatFood, undoFoodEntries } from "./actions";
 
-export type RecentFood = { id: string; description: string; quantity: string | null; calories: number | null; meal: Meal };
+export type RecentFood = { id: string; description: string; quantity: string | null; calories: number | null; meal: Meal; grams?: number | null; /** How many times it has been had at this meal. */ times?: number };
 
 /**
  * One search for everything you can log: what you've had recently (one tap
@@ -21,6 +23,7 @@ export type RecentFood = { id: string; description: string; quantity: string | n
  */
 export function FoodQuickSearch({ ownerId, people, day, meal, recent, compact }: { ownerId: string; people: PersonPortion[]; day: LogDay; meal?: Meal; recent: RecentFood[]; compact?: boolean }) {
   const { toast } = useToast();
+  const t = useT();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<FoodHit[]>([]);
   const [loading, setLoading] = useState(false);
@@ -32,7 +35,7 @@ export function FoodQuickSearch({ ownerId, people, day, meal, recent, compact }:
   useEffect(() => {
     if (q.trim().length < 2) return;
     const id = ++seq.current;
-    const t = window.setTimeout(async () => {
+    const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
         const res = await fetch(`/api/food/search?q=${encodeURIComponent(q.trim())}`);
@@ -44,13 +47,28 @@ export function FoodQuickSearch({ ownerId, people, day, meal, recent, compact }:
         if (id === seq.current) setLoading(false);
       }
     }, 300);
-    return () => window.clearTimeout(t);
+    return () => window.clearTimeout(timer);
   }, [q]);
 
   const query = q.trim().toLowerCase();
   const recentHits = query.length >= 2 ? recent.filter((r) => r.description.toLowerCase().includes(query)).slice(0, 4) : [];
-  // With an empty box inside a meal card, offer what's usually had at that meal.
-  const usual = !query && meal ? recent.filter((r) => r.meal === meal).slice(0, 6) : [];
+  // With an empty box inside a meal card, offer what's usually had at that meal: the most often first.
+  const usual = !query && meal ? recent.filter((r) => r.meal === meal).sort((a, b) => (b.times ?? 1) - (a.times ?? 1)).slice(0, 5) : [];
+  const regular = usual.filter((r) => (r.times ?? 1) > 1).slice(0, 4);
+
+  const addAll = () =>
+    start(async () => {
+      const ids: string[] = [];
+      for (const r of regular) {
+        const res = await repeatFood(r.id, ownerId, targetMeal, eatenAtFor(day, targetMeal));
+        if (res.error) {
+          toast(res.error, { tone: "error" });
+          break;
+        }
+        if (res.id) ids.push(res.id);
+      }
+      if (ids.length) toast(t("{n} added", { n: ids.length }), { kind: "food", undo: () => undoFoodEntries(ids) });
+    });
 
   const again = (r: RecentFood) =>
     start(async () => {
@@ -74,7 +92,7 @@ export function FoodQuickSearch({ ownerId, people, day, meal, recent, compact }:
           name={picked.name}
           per100={per100 as Nutrients}
           servingG={servingG}
-          servingLabel={picked.per100 ? null : "1 serving"}
+          servingLabel={picked.per100 ? (picked.servingLabel ?? null) : "1 serving"}
           irritants={picked.irritants}
           accuracy={picked.ref.kind === "custom" ? "label" : "calculated"}
           me={ownerId}
@@ -98,12 +116,27 @@ export function FoodQuickSearch({ ownerId, people, day, meal, recent, compact }:
         <VoiceButton onText={(text) => setQ(text.trim())} />
       </div>
       {usual.length ? (
-        <div className="flex flex-wrap gap-1.5">
-          {usual.map((r) => (
-            <button key={r.id} type="button" disabled={pending} onClick={() => again(r)} className="rounded-full border border-border px-2.5 py-1 text-xs hover:border-accent hover:text-accent">
-              + {r.description}{r.calories != null ? <span className="text-fg-muted"> {r.calories}</span> : null}
-            </button>
-          ))}
+        <div className="space-y-1">
+          <p className="px-1 text-xs text-fg-muted">{t("You usually have")}</p>
+          <ul className="divide-y divide-border">
+            {usual.map((r) => (
+              <li key={r.id} className="flex items-center gap-2.5 py-1.5">
+                <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2">{foodEmoji(r.description)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm">{r.description}</span>
+                  <span className="block truncate text-xs text-fg-muted tabular-nums">{[r.quantity, r.grams ? `${Math.round(r.grams)} g` : null, r.calories != null ? `${r.calories} kcal` : null].filter(Boolean).join(" · ")}</span>
+                </span>
+                <button type="button" disabled={pending} onClick={() => again(r)} className="pressable grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent" aria-label={t("Add {name}", { name: r.description })}>
+                  <Plus className="size-4" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {regular.length > 1 ? (
+            <Button size="sm" variant="secondary" disabled={pending} onClick={addAll}>
+              {t("Add all {n} · {kcal} kcal", { n: regular.length, kcal: regular.reduce((a, r) => a + (r.calories ?? 0), 0) })}
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {loading ? <p className="text-xs text-fg-muted">Searching…</p> : null}
