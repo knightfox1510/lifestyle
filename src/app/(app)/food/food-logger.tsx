@@ -13,6 +13,7 @@ import { quantityText, toMeasure, withKatori } from "@/modules/nutrition/amount"
 import { AmountPicker, useKatori } from "@/components/food/amount-picker";
 
 import { logFoodForPeople } from "./actions";
+import type { PlateItem } from "./plate";
 import { useT } from "@/lib/i18n/client";
 
 /** Log an amount of a food with per-100 g data (packaged product, own food). */
@@ -28,6 +29,8 @@ export function FoodAmountLogger({
   meal: presetMeal,
   day,
   onLogged,
+  onPlate,
+  plating,
   stapleKey,
   liquid,
 }: {
@@ -43,6 +46,9 @@ export function FoodAmountLogger({
   meal?: Meal;
   day?: LogDay;
   onLogged?: () => void;
+  /** In the add sheet: put it on the plate instead of logging it now. */
+  onPlate?: (item: Omit<PlateItem, "id">) => void;
+  plating?: boolean;
   /** Built-in food key, for its piece weight, peel/seed share and density. */
   stapleKey?: string | null;
   /** Poured by ml (drinks); assumed 1 g/ml unless the food's density is known. */
@@ -69,16 +75,24 @@ export function FoodAmountLogger({
         <Input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={200} />
       </Field>
       <AmountPicker units={standard} unit={unit.key} amount={amount} onChange={(u, a) => setPicked({ unit: u, amount: a })} nutrients={n} />
-      <Field label={t("Meal")} className="w-40">
-        <Select value={meal} onChange={(e) => setMeal(e.target.value as Meal)}>
-          {MEAL_ORDER.map((m) => (
-            <option key={m} value={m}>{t(MEAL_META[m].label)}</option>
-          ))}
-        </Select>
-      </Field>
-      <PeoplePortions people={people} value={who} onChange={setWho} />
+      {onPlate ? null : (
+        <Field label={t("Meal")} className="w-40">
+          <Select value={meal} onChange={(e) => setMeal(e.target.value as Meal)}>
+            {MEAL_ORDER.map((m) => (
+              <option key={m} value={m}>{t(MEAL_META[m].label)}</option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      {plating ? null : <PeoplePortions people={people} value={who} onChange={setWho} />}
       {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
-      <Button
+      <div className="flex flex-wrap gap-2">
+      {onPlate ? (
+        <Button size="sm" variant={plating ? "primary" : "secondary"} disabled={grams <= 0 || !label.trim()} onClick={() => onPlate({ name: label.trim(), units: standard, unit: unit.key, amount, nutrients: per100, base: 100, weighed: true, accuracy, irritants })}>
+          {t("Add to plate")}
+        </Button>
+      ) : null}
+      {plating ? null : <Button
         size="sm"
         disabled={pending || grams <= 0 || !label.trim() || !Object.values(who).some((v) => v > 0)}
         onClick={() =>
@@ -98,7 +112,8 @@ export function FoodAmountLogger({
         }
       >
         {t("Log it")}
-      </Button>
+      </Button>}
+      </div>
     </div>
   );
 }

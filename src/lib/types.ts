@@ -1,4 +1,6 @@
 export type Profile = {
+  /** Food diary: "plan", "ideas", "water" switched off. */
+  diary_hidden?: string[];
   id: string;
   display_name: string;
   timezone: string;

@@ -39,6 +39,7 @@ export default async function SettingsPage() {
           items={[
             { href: "/settings/profile", name: t("Profile & language"), hint: [p.display_name, lang, p.timezone].filter(Boolean).join(" · "), icon: <UserRound />, tint: "var(--accent)" },
             { href: "/settings/look", name: t("Look & theme"), hint: `${t(lookName)} · ${t("light or dark")}`, icon: <Palette />, tint: "var(--sun)" },
+            ...(session.isModuleEnabled("food_diary") ? [{ href: "/food?options=1", name: t("Food diary options"), hint: t("Plan meals, protein ideas and water buttons"), icon: <Utensils />, tint: "var(--cat-food)" }] : []),
             { href: "/settings/features", name: t("Features"), hint: t("On or off for you, or for everyone in the household."), icon: <SlidersHorizontal />, tint: "var(--cat-check)" },
             { href: "/settings/calendar", name: t("Work calendar"), hint: t("Connect Outlook so Daybeat can plan your day around meetings."), icon: <CalendarDays />, tint: "var(--cat-water)" },
           ]}

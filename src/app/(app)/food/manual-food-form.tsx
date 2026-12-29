@@ -8,18 +8,10 @@ import type { Meal } from "@/lib/types";
 import { useT } from "@/lib/i18n/client";
 import { addManualFood } from "./actions";
 
-export function ManualFoodForm({ ownerId, day, meal: preset, defaultOpen = false }: { ownerId: string; day?: LogDay; meal?: Meal; defaultOpen?: boolean }) {
+export function ManualFoodForm({ ownerId, day, meal: preset }: { ownerId: string; day?: LogDay; meal?: Meal }) {
   const t = useT();
-  const [open, setOpen] = useState(defaultOpen);
   const [meal, setMeal] = useState<Meal>(preset ?? mealForHour(new Date().getHours()));
   const [state, action] = useActionState(addManualFood, null);
-  if (!open) {
-    return (
-      <button onClick={() => setOpen(true)} className="text-sm text-fg-muted hover:text-fg">
-        + {t("Enter calories yourself")}
-      </button>
-    );
-  }
   return (
     <Card>
       <form action={action} className="grid gap-3 sm:grid-cols-6">
@@ -51,7 +43,6 @@ export function ManualFoodForm({ ownerId, day, meal: preset, defaultOpen = false
         ))}
         <div className="flex items-end gap-2 sm:col-span-6">
           <SubmitButton>Add</SubmitButton>
-          <button type="button" onClick={() => setOpen(false)} className="h-10 px-3 text-sm text-fg-muted">Close</button>
           <ActionMessage state={state} />
         </div>
       </form>
