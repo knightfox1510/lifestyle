@@ -19,6 +19,24 @@ type Run = { runId: string; ownerId: string; date: string; title: string; minute
 const pending = (): Run[] => { try { return JSON.parse(localStorage.getItem(PENDING) ?? "[]") as Run[]; } catch { return []; } };
 const keep = (list: Run[]) => { try { localStorage.setItem(PENDING, JSON.stringify(list)); } catch { /* full or private mode */ } };
 
+/** Put a finished routine on the phone's queue; flushRuns sends it. */
+export const queueRun = (run: Omit<Run, "runId">) => keep([...pending(), { ...run, runId: crypto.randomUUID() }]);
+
+/** Send what's waiting. Anything that can't be sent for lack of signal stays. */
+export async function flushRuns(): Promise<{ sent: number; left: number; error?: string }> {
+  let sent = 0;
+  let error: string | undefined;
+  for (const run of pending()) {
+    try {
+      const r = await logCircuit(run);
+      if (r.error) error = r.error;
+      keep(pending().filter((x) => x.runId !== run.runId));
+      sent += 1;
+    } catch { /* still no signal */ }
+  }
+  return { sent, left: pending().length, error };
+}
+
 /** The day's cardio routines, with a Start for each. */
 export function Circuits({ ownerId, date, routines, today, canEdit, done }: { ownerId: string; date: string; routines: Routine[]; today: string[]; canEdit: boolean; /** Routines already logged on this day. */ done: { id: string; title: string }[] }) {
   const t = useT();
@@ -30,15 +48,8 @@ export function Circuits({ ownerId, date, routines, today, canEdit, done }: { ow
 
   // Anything done with no signal is sent when there is one.
   const flush = useCallback(async () => {
-    let sent = 0;
-    for (const run of pending()) {
-      try {
-        const r = await logCircuit(run);
-        if (r.error) toast(t(r.error), { tone: "error" });
-        keep(pending().filter((x) => x.runId !== run.runId));
-        sent += 1;
-      } catch { /* still no signal */ }
-    }
+    const { sent, error } = await flushRuns();
+    if (error) toast(t(error), { tone: "error" });
     setWaiting(pending());
     if (sent) router.refresh();
   }, [router, toast, t]);
@@ -56,9 +67,8 @@ export function Circuits({ ownerId, date, routines, today, canEdit, done }: { ow
     setRunning({ routine, sound });
   };
   const record = (routine: Routine, minutes: number) => {
-    const list = [...pending(), { runId: crypto.randomUUID(), ownerId, date, title: routine.name, minutes, routineId: routine.id }];
-    keep(list);
-    setWaiting(list);
+    queueRun({ ownerId, date, title: routine.name, minutes, routineId: routine.id });
+    setWaiting(pending());
     void flush();
   };
   const undo = (id: string) => startBusy(async () => {
@@ -111,7 +121,7 @@ export function Circuits({ ownerId, date, routines, today, canEdit, done }: { ow
 }
 
 /** Full-screen countdown. The position comes from the clock, so it stays right if the phone slows the page down. */
-function Timer({ routine, sound, onClose, onSave }: { routine: Routine; sound: AudioContext | null; onClose: () => void; onSave: (minutes: number) => void }) {
+export function Timer({ routine, sound, onClose, onSave }: { routine: Routine; sound: AudioContext | null; onClose: () => void; onSave: (minutes: number) => void }) {
   const t = useT();
   useAwake();
   const segments = useMemo(() => timeline(routine), [routine]);

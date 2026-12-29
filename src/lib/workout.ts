@@ -7,6 +7,7 @@ import { loadBodyToday } from "@/lib/body-today";
 import { sessionExercises, type PlanDay } from "@/modules/recomp/plan";
 import { exerciseInfo, setsByMuscle, type StrengthSet } from "@/modules/body/muscles";
 import { DEFAULT_GYM, type Gym, type LiftDay, type LiftSet } from "@/modules/fitness/workout";
+import { toLogged, type LogRow, type LoggedWorkout } from "@/modules/fitness/log";
 
 export type Spec = { id: string; name: string; sets: number; reps: string };
 export type WorkoutData = {
@@ -32,6 +33,7 @@ export type WorkoutData = {
   tz: string;
   /** Other workouts already logged that day (walks, cardio, classes). */
   logs: { id: string; kind: string; title: string; duration_minutes: number | null; notes: string | null; external_id: string | null }[];
+  logged: LoggedWorkout[];
   weekSets: Partial<Record<string, number>>;
 };
 
@@ -48,7 +50,7 @@ export async function loadWorkout(session: AppSession, date: string, who: string
   const monday = addDays(date, -((dayOfWeek(date) + 6) % 7));
   const [rows, logs, theirs, body] = await Promise.all([
     db.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps, created_at").eq("owner_id", ownerId).gte("performed_on", addDays(date, -180)).lte("performed_on", date).order("performed_on", { ascending: false }).order("created_at").limit(4000),
-    db.from("workout_logs").select("id, kind, title, external_id, duration_minutes, notes").eq("owner_id", ownerId).eq("performed_on", date).eq("status", "done").order("created_at").limit(100),
+    db.from("workout_logs").select("id, kind, title, external_id, duration_minutes, notes, performed_on, created_at, started_at").eq("owner_id", ownerId).eq("performed_on", date).eq("status", "done").order("created_at").limit(100),
     other ? db.from("strength_sets").select("exercise").eq("owner_id", ownerId === me ? other.user_id : me).eq("performed_on", date).limit(200) : Promise.resolve({ data: [] as { exercise: string }[] }),
     ownerId === me && date === today ? loadBodyToday(session, me, { plan }).catch(() => null) : Promise.resolve(null),
   ]);
@@ -65,7 +67,7 @@ export async function loadWorkout(session: AppSession, date: string, who: string
     else if (list.length < 4) list.push({ day: s.performed_on, sets: [set] });
   }
   const spec = (x: { id: string; name: string; sets: number; reps: string }) => ({ id: x.id, name: x.name, sets: x.sets, reps: x.reps });
-  const dayLogs = (logs.data ?? []) as { id: string; kind: string; title: string; external_id: string | null; duration_minutes: number | null; notes: string | null }[];
+  const dayLogs = (logs.data ?? []) as (LogRow & { notes: string | null })[];
   const log = dayLogs.find((l) => l.kind === "gym");
   return {
     plan,
@@ -73,6 +75,7 @@ export async function loadWorkout(session: AppSession, date: string, who: string
       date, today, ownerId, me, day,
       tz: session.profile.timezone,
       logs: dayLogs.filter((l) => l.kind !== "gym").map((l) => ({ id: l.id, kind: l.kind, title: l.title, duration_minutes: l.duration_minutes, notes: l.notes, external_id: l.external_id })),
+      logged: dayLogs.filter((l) => l.kind !== "gym").map((l) => toLogged(l, session.profile.timezone)),
       plan: (day.exercises ?? []).filter((x) => !plan.setup.hurts?.includes(x.id)).map(spec),
       away: day.session ? (sessionExercises(day.session, day.minutes, new Set(["bodyweight", "dumbbell"]), plan.setup.limits, 0, plan.setup.hurts) ?? []).map(spec) : [],
       history, done,

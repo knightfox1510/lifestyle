@@ -2488,3 +2488,7 @@ create trigger strength_sets_keep_logged_by before update on public.strength_set
 drop policy if exists "strength_sets: delete own entry" on public.strength_sets;
 create policy "strength_sets: delete own entry" on public.strength_sets for delete to authenticated
   using (logged_by = auth.uid() and public.has_module_access(owner_id, 'fitness', 'write'));
+
+-- ------------------------------------------------------------ 20270201000001_workout_started_at.sql
+-- When a workout happened, so it sits at the right time in the day. Null: worked out from how it was logged.
+alter table public.workout_logs add column if not exists started_at timestamptz;

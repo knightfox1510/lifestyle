@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Droplet, Pill, Scale, Smile, Utensils, X, Toilet, Dumbbell, Footprints, Wine, ListTodo, ShoppingBasket, Sparkles, Brush, PiggyBank, StickyNote, Camera, ChevronDown } from "lucide-react";
+import { ArrowLeft, Check, Droplet, Pill, Scale, Smile, Utensils, X, Toilet, Dumbbell, Wine, ListTodo, ShoppingBasket, Sparkles, Brush, PiggyBank, StickyNote, Camera, ChevronDown } from "lucide-react";
 import { ExtraStepView, type ExtraStep } from "@/components/quick-extras";
 import { RecordMomentHost } from "@/components/body/record-moment";
 import { rankTiles, recordUse, type Usage } from "@/modules/quick";
@@ -102,8 +102,7 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
     { key: "bladder" as const, on: config.bladder, label: t("Bladder"), Icon: Toilet, tint: "text-fg" },
     { key: "weight" as const, on: config.body, label: t("Weight"), Icon: Scale, tint: "text-fg" },
     { key: "check" as const, on: config.checkin, label: t("Check-in"), Icon: Smile, tint: "text-cat-check" },
-    { key: "lift" as const, on: Boolean(config.fitness), label: t("Exercise"), Icon: Dumbbell, tint: "text-blue" },
-    { key: "workout" as const, on: Boolean(config.fitness), label: t("Workout"), Icon: Footprints, tint: "text-sun" },
+    { key: "workout" as const, on: Boolean(config.fitness), label: t("Workout"), Icon: Dumbbell, tint: "text-blue" },
     { key: "drinks" as const, on: Boolean(config.drinks), label: t("Drinks"), Icon: Wine, tint: "text-cat-food" },
     { key: "task" as const, on: Boolean(config.goals), label: t("Task"), Icon: ListTodo, tint: "text-fg" },
     { key: "grocery" as const, on: Boolean(config.groceries), label: t("Grocery"), Icon: ShoppingBasket, tint: "text-accent" },
@@ -300,7 +299,7 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
         ) : null}
 
         {step === "lift" || step === "workout" || step === "drinks" || step === "task" || step === "grocery" || step === "habit" || step === "chore" || step === "jar" || step === "note" ? (
-          <ExtraStepView step={step} ownerId={config.ownerId} done={(m) => done(m)} />
+          <ExtraStepView step={step} ownerId={config.ownerId} done={(m) => done(m)} onLift={() => setStep("lift")} />
         ) : null}
         <RecordMomentHost />
 

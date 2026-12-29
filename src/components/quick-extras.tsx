@@ -11,14 +11,13 @@ import { ExerciseBrowser } from "@/components/fitness/exercise-picker";
 import { DrinkPicker } from "@/app/(app)/private/drink-picker";
 import { getDrinkPickerData } from "@/app/(app)/private/actions";
 import { repeatSession } from "@/app/(app)/body/strength-actions";
-import { logGoalSession } from "@/app/(app)/fitness/actions";
 import { addTask } from "@/app/(app)/plan/tasks-actions";
 import { quickAddGrocery } from "@/app/(app)/groceries/actions";
 import { toggleHabit } from "@/app/(app)/habits/actions";
 import { completeChore } from "@/app/(app)/chores/actions";
 import { addEntry } from "@/app/(app)/jars/actions";
 import { setDayNote } from "@/app/(app)/close/actions";
-import { KIND_META } from "@/modules/fitness/meta";
+import { AddWorkout } from "@/components/workout/add-workout";
 import { addDays } from "@/lib/dates";
 
 export type ExtraStep = "lift" | "workout" | "drinks" | "task" | "grocery" | "habit" | "chore" | "jar" | "note";
@@ -29,7 +28,7 @@ const chip = (on: boolean) => cx("pressable rounded-full px-3.5 py-2 text-[14px]
 const row = "flex items-center gap-3 rounded-[18px] bg-surface p-3 shadow-[0_0_0_1px_var(--border)]";
 
 /** The extra ＋ tiles: each a two-tap screen. Data loads when one opens. */
-export function ExtraStepView({ step, ownerId, done }: { step: ExtraStep; ownerId: string; done: Done }) {
+export function ExtraStepView({ step, ownerId, done, onLift }: { step: ExtraStep; ownerId: string; done: Done; onLift: () => void }) {
   const [x, setX] = useState<Extras | null>(null);
   useEffect(() => {
     let alive = true;
@@ -40,7 +39,7 @@ export function ExtraStepView({ step, ownerId, done }: { step: ExtraStep; ownerI
   if (needsData && !x) return <div className="space-y-2"><Skeleton className="h-14" /><Skeleton className="h-14" /></div>;
   switch (step) {
     case "lift": return <Lift x={x!} ownerId={ownerId} done={done} />;
-    case "workout": return <Workout ownerId={ownerId} done={done} />;
+    case "workout": return <AddWorkout done={done} onLift={onLift} />;
     case "drinks": return <Drinks done={done} />;
     case "task": return <TaskStep done={done} />;
     case "grocery": return <Grocery done={done} />;
@@ -92,26 +91,6 @@ function Drinks({ done }: { done: Done }) {
   if (d === undefined) return <Skeleton className="h-64" />;
   if (!d) return null;
   return <DrinkPicker date={d.today} today={d.today} recent={d.recent} onDone={done} quiet />;
-}
-
-const WORKOUT_KINDS = ["walk", "run", "yoga", "cycle", "gym", "swim", "dance", "sport"] as const;
-function Workout({ ownerId, done }: { ownerId: string; done: Done }) {
-  const t = useT();
-  const { pending, run } = useRun();
-  const [kind, setKind] = useState<(typeof WORKOUT_KINDS)[number]>("walk");
-  const [min, setMin] = useState(30);
-  const today = new Date().toLocaleDateString("en-CA");
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("What did you do?")}>
-        {WORKOUT_KINDS.map((k) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={chip(kind === k)}>{KIND_META[k].icon} {t(KIND_META[k].label)}</button>)}
-      </div>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Minutes")}>
-        {[15, 20, 30, 45, 60, 90].map((m) => <button key={m} type="button" aria-pressed={min === m} onClick={() => setMin(m)} className={chip(min === m)}>{m} {t("min")}</button>)}
-      </div>
-      <Button className="w-full" disabled={pending} onClick={() => run(() => logGoalSession(ownerId, kind, today, min), () => done(t("{what}, {n} min logged", { what: t(KIND_META[kind].label), n: min })))}>{t("Log workout")}</Button>
-    </div>
-  );
 }
 
 function TaskStep({ done }: { done: Done }) {

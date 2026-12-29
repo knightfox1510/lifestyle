@@ -40,6 +40,8 @@ export type Setup = {
   exerciseNotes?: Record<string, string>;
   gym?: { barKg: number; plateKg: number; dumbbellKg: number };
   /** Your cardio routines (see modules/fitness/circuit). */
+  /** No step walks are suggested before this minute on this day: taken or skipped. */
+  walkQuiet?: { date: string; until: number };
   routines?: import("@/modules/fitness/circuit").Routine[];
   /** When you like to train. */
   time?: "morning" | "lunch" | "evening" | "any";

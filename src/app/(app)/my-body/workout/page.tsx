@@ -8,6 +8,7 @@ import { DoToday, QuickDone } from "@/components/workout/quick";
 import { loadWorkout } from "@/lib/workout";
 import { missedSession } from "@/lib/missed";
 import { CARDIO_EXTRA, CARDIO_NOTE, sessionDone } from "@/modules/recomp/done";
+import { WorkoutLogCard } from "@/components/workout/today-log";
 import { Circuits } from "@/components/workout/circuits";
 import { routinesOf } from "@/modules/fitness/circuit";
 import { dowOf } from "@/lib/recomp";
@@ -48,7 +49,6 @@ export default async function WorkoutPage({ searchParams }: PageProps<"/my-body/
         <Card><p className="text-sm">{t("Recover: sleep well, a short walk is fine")}</p></Card>
       ) : (
         <Card className="space-y-3">
-          {data.logs.length ? <ul className="space-y-1 text-sm">{data.logs.map((l, i) => <li key={i}>✓ {l.title}{l.duration_minutes ? ` · ${t("{n} min", { n: l.duration_minutes })}` : ""}</li>)}</ul> : null}
           {sessionDone(data.day, { lifted: false, logs: data.logs }) ? (
             instead ? null : <p className="text-sm font-semibold">{t("Done today")}</p>
           ) : (
@@ -61,6 +61,7 @@ export default async function WorkoutPage({ searchParams }: PageProps<"/my-body/
       )}
       {data.ownerId === data.me ? (
         <>
+          <WorkoutLogCard title={date === today ? t("Logged today") : t("Logged that day")} items={data.logged} addHref={null} />
           <Circuits key={date} ownerId={data.me} date={date} routines={routinesOf(plan.setup.routines)} today={data.day.circuits ?? []} canEdit={session.accessTo("body_recomp", data.me) === "write"} done={cardio} />
           <p className="px-1 text-[13px]"><Link href={`/body/plan/edit?day=${dowOf(date)}`} className="underline">{t("Change this day's exercises")}</Link></p>
         </>
