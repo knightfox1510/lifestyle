@@ -1,5 +1,6 @@
 import "server-only";
 
+import { supplementNutrientsByDay } from "@/lib/supplement-nutrients";
 import { sessionDone } from "@/modules/recomp/done";
 import { toLogged } from "@/modules/fitness/log";
 import type { AppSession } from "@/lib/session";
@@ -62,7 +63,9 @@ export async function loadBodyScreen(session: AppSession) {
   const entries = ((food.data ?? []) as Food[]).map((e) => ({ ...e, day: localDate(e.eaten_at, tz) }));
   const todays = entries.filter((e) => e.day === today);
   const sum = (xs: typeof entries, k: keyof Food) => Math.round(xs.reduce((a, e) => a + Number(e[k] ?? 0), 0));
-  const eaten = { kcal: sum(todays, "calories"), protein: sum(todays, "protein_g"), carbs: sum(todays, "carbs_g"), fat: sum(todays, "fat_g"), fiber: sum(todays, "fiber_g") };
+  // Protein and calories in supplements you ticked (whey) count, as in the Food diary.
+  const supp = on("food_diary") ? (await supplementNutrientsByDay(session, me, today, today))[today] ?? {} : {};
+  const eaten = { kcal: sum(todays, "calories") + Math.round(supp.calories ?? 0), protein: Math.round(sum(todays, "protein_g") + (supp.protein_g ?? 0)), carbs: sum(todays, "carbs_g"), fat: sum(todays, "fat_g"), fiber: sum(todays, "fiber_g") };
   const g = goals.data as { calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null; fiber_g: number | null } | null;
 
   // The plan's day (after any mode), or your own targets.

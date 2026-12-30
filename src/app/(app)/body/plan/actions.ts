@@ -8,7 +8,7 @@ import { errorMessage, refreshModule, requireWrite } from "@/lib/guards";
 import type { ActionResult } from "@/lib/types";
 import { todayIn, addDays } from "@/lib/dates";
 import { ACTIVITIES, DAY_MODES, planTargets, planWeek, stepsForWeek, type Setup } from "@/modules/recomp/plan";
-import { dowOf, effectiveTargets, loadPlan, planCheckin, planWeekNo, type CheckinRecord } from "@/lib/recomp";
+import { dowOf, effectiveTargets, loadPlan, planCheckin, planWeekNo, type CheckinRecord, planDayOn, type BodyPlan } from "@/lib/recomp";
 import { MEAL_BY_ID, SLOTS, type Slot } from "@/modules/recomp/meals";
 import { EXERCISE_BY_ID } from "@/modules/fitness/library";
 
@@ -61,7 +61,9 @@ export async function savePlan(ownerId: string, raw: { setup: unknown; person: u
   if (p.data.age !== null && p.data.age < 18) return { error: "Plans like this are for adults (18+). Please talk to a doctor or coach." };
   try {
     const session = await requireWrite("body_recomp", ownerId);
-    const prev = await loadPlan(session, ownerId);
+    // A stopped plan counts too: its routines, notes, gym weights and edited days come back with the new one.
+    const { data: kept } = await session.supabase.from("body_plans").select("*").eq("owner_id", ownerId).maybeSingle();
+    const prev = kept as BodyPlan | null;
     // What was set on the workout screen (exercises that hurt, notes, gym weights) isn't part of this form: keep it.
     const { hurts, exerciseNotes, gym, routines } = prev?.setup ?? {};
     const setup = { ...(s.data as Setup), ...(hurts ? { hurts } : {}), ...(exerciseNotes ? { exerciseNotes } : {}), ...(gym ? { gym } : {}), ...(routines ? { routines } : {}) };
@@ -74,7 +76,7 @@ export async function savePlan(ownerId: string, raw: { setup: unknown; person: u
         owner_id: ownerId, household_id: session.household.id, setup, person: p.data, targets, week, active: true,
         overrides: {}, day_modes: prev?.day_modes ?? {},
         // A remake keeps the week count going only if it's a tweak of the same goal.
-        started_on: prev && prev.setup.goal === setup.goal ? prev.started_on : todayIn(session.profile.timezone),
+        started_on: prev?.active && prev.setup.goal === setup.goal ? prev.started_on : todayIn(session.profile.timezone),
       },
       { onConflict: "owner_id" },
     );
@@ -146,7 +148,12 @@ export async function setDayMode(ownerId: string, date: string, mode: string | n
     const keep = addDays(todayIn(session.profile.timezone), -21);
     const modes = Object.fromEntries(Object.entries(plan.day_modes ?? {}).filter(([d]) => d >= keep && d !== date));
     if (mode) modes[date] = mode as never;
-    saved(await session.supabase.from("body_plans").update({ day_modes: modes }).eq("owner_id", ownerId));
+    // A mode that changes the workout is the newer choice, so it replaces one made with "Change".
+    const bare = { ...plan, day_swaps: {} };
+    const changes = Boolean(mode) && JSON.stringify(planDayOn(bare, date, mode as never).workout) !== JSON.stringify(planDayOn(bare, date, null).workout);
+    const swaps = { ...plan.day_swaps };
+    if (changes) delete swaps[date];
+    saved(await session.supabase.from("body_plans").update({ day_modes: modes, ...(changes && plan.day_swaps?.[date] ? { day_swaps: swaps } : {}) }).eq("owner_id", ownerId));
   } catch (e) {
     return { error: errorMessage(e) };
   }
@@ -178,7 +185,12 @@ export async function moveSession(ownerId: string, from: string, to: string): Pr
     const set = (d: string, dow: number) => { if (dow === dowOf(d)) delete moves[d]; else moves[d] = dow; };
     set(to, a);
     set(from, b);
-    const { error } = await session.supabase.from("body_plans").update({ day_moves: moves }).eq("owner_id", ownerId);
+    // Moving a session is the newer choice on both dates, so it replaces ones made with "Change".
+    const swaps = { ...plan.day_swaps };
+    const dropped = Boolean(swaps[from] || swaps[to]);
+    delete swaps[from];
+    delete swaps[to];
+    const { error } = await session.supabase.from("body_plans").update({ day_moves: moves, ...(dropped ? { day_swaps: swaps } : {}) }).eq("owner_id", ownerId);
     if (error) return { error: "Couldn't move it." };
   } catch (e) {
     return { error: errorMessage(e) };

@@ -1,20 +1,25 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { MEAL_META, MEAL_ORDER, eatenAtFor, mealForHour, type LogDay } from "@/modules/food/meta";
 import type { Meal } from "@/lib/types";
 import { useT } from "@/lib/i18n/client";
 import { addManualFood } from "./actions";
+import { safeAction } from "@/lib/offline-safe";
 
 export function ManualFoodForm({ ownerId, day, meal: preset }: { ownerId: string; day?: LogDay; meal?: Meal }) {
   const t = useT();
   const [meal, setMeal] = useState<Meal>(preset ?? mealForHour(new Date().getHours()));
-  const [state, action] = useActionState(addManualFood, null);
+  const [state, action] = useActionState(safeAction(addManualFood), null);
+  const form = useRef<HTMLFormElement>(null);
+  const [saving, start] = useTransition();
+  // Cleared only once it saved: with no signal, what you typed stays.
+  useEffect(() => { if (state?.ok) form.current?.reset(); }, [state]);
   return (
     <Card>
-      <form action={action} className="grid gap-3 sm:grid-cols-6">
+      <form ref={form} onSubmit={(e) => { e.preventDefault(); const data = new FormData(e.currentTarget); start(() => action(data)); }} className="grid gap-3 sm:grid-cols-6">
         <input type="hidden" name="ownerId" value={ownerId} />
         <input type="hidden" name="eaten_at" value={eatenAtFor(day, meal) ?? ""} />
         <Field label="Food" className="sm:col-span-3">
@@ -42,7 +47,7 @@ export function ManualFoodForm({ ownerId, day, meal: preset }: { ownerId: string
           </Field>
         ))}
         <div className="flex items-end gap-2 sm:col-span-6">
-          <SubmitButton>Add</SubmitButton>
+          <SubmitButton pending={saving}>Add</SubmitButton>
           <ActionMessage state={state} />
         </div>
       </form>

@@ -6,6 +6,7 @@ import { Button, Input, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import type { Meal } from "@/lib/types";
 import { copyEntries, deleteMealTemplate, logMealTemplate, saveMealTemplate, templateToGroceries, undoFoodEntries } from "./actions";
+import { safely } from "@/lib/offline-safe";
 
 export type CopySource = {
   key: string;
@@ -82,7 +83,7 @@ export function CopyPicker({ source, ownerId, people, meal, date, onDone }: { so
               onClick={() =>
                 confirm(`Delete the saved meal “${source.label}”?`) &&
                 start(async () => {
-                  const r = await deleteMealTemplate(source.templateId!);
+                  const r = await safely(() => deleteMealTemplate(source.templateId!));
                   toast(r.error ?? r.message ?? "Deleted.", r.error ? { tone: "error" } : undefined);
                 })
               }
@@ -129,10 +130,10 @@ export function CopyPicker({ source, ownerId, people, meal, date, onDone }: { so
         disabled={!picked.length}
         onClick={() =>
           start(async () => {
-            const r =
+            const r = await safely(async () =>
               source.kind === "template"
                 ? await logMealTemplate({ templateId: source.templateId, items: picked.map(Number), targets, meal, toDate: date })
-                : await copyEntries({ entryIds: picked, targets, meal, toDate: date });
+                : await copyEntries({ entryIds: picked, targets, meal, toDate: date }));
             if (r.error) return toast(r.error, { tone: "error" });
             toast(r.message ?? "Added.", { kind: "food", undo: r.ids?.length ? () => undoFoodEntries(r.ids!) : undefined });
             setOpen(false);
@@ -150,7 +151,7 @@ export function CopyPicker({ source, ownerId, people, meal, date, onDone }: { so
           disabled={pending || !picked.length}
           onClick={() =>
             start(async () => {
-              const r = await templateToGroceries(source.templateId!, picked.map(Number));
+              const r = await safely(() => templateToGroceries(source.templateId!, picked.map(Number)));
               toast(r.error ?? r.message ?? "Added.", r.error ? { tone: "error" } : { kind: "cart" });
             })
           }
@@ -183,7 +184,7 @@ export function SaveMealButton({ entryIds, meal, suggestion }: { entryIds: strin
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const r = await saveMealTemplate({ entryIds, name, meal });
+          const r = await safely(() => saveMealTemplate({ entryIds, name, meal }));
           if (r.error) return toast(r.error, { tone: "error" });
           toast(r.message ?? "Saved.", { kind: "save" });
           setOpen(false);

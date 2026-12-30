@@ -39,22 +39,34 @@ export function AddFoodProvider({ ownerId, people, day, recent, copies, extra, c
   const [meal, setMeal] = useState<Meal | null>(null);
   const [plate, setPlate] = useState<PlateItem[]>([]);
   const nextId = useRef(0);
+  // The meal and day an unfinished plate was left on.
+  const left = useRef("");
   const asked = params.get("meal");
   const wants = params.has("add") || MEAL_ORDER.includes(asked as Meal);
 
+  /** A plate left unlogged is only kept for the same meal and day. */
+  const open = (m?: Meal) => {
+    const next = m ?? mealForHour(new Date().getHours());
+    if (left.current && left.current !== `${day.date}|${next}`) setPlate([]);
+    left.current = "";
+    setMeal(next);
+  };
+
   useEffect(() => {
     if (!wants && window.location.hash !== "#add") return;
-    const timer = window.setTimeout(() => setMeal(MEAL_ORDER.find((m) => m === asked) ?? mealForHour(new Date().getHours())), 0);
+    const timer = window.setTimeout(() => open(MEAL_ORDER.find((m) => m === asked)), 0);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- opens once per link, not on every render
   }, [wants, asked]);
 
   const close = () => {
+    left.current = meal ? `${day.date}|${meal}` : "";
     setMeal(null);
     if (wants || window.location.hash === "#add") router.replace(day.date === day.today ? path : `${path}?date=${day.date}`, { scroll: false });
   };
 
   return (
-    <AddFood.Provider value={(m) => setMeal(m ?? mealForHour(new Date().getHours()))}>
+    <AddFood.Provider value={open}>
       {children}
       <Sheet open={meal !== null} onClose={close} title={t("Add food")}>
         {meal ? (
@@ -84,7 +96,7 @@ export function AddFoodProvider({ ownerId, people, day, recent, copies, extra, c
               plating={plate.length > 0}
               onPlate={(item) => setPlate((xs) => [...xs, { ...item, id: ++nextId.current }])}
             />
-            <PlateView items={plate} onChange={setPlate} me={ownerId} people={people} meal={meal} day={day} />
+            <PlateView items={plate} onChange={setPlate} me={ownerId} people={people} meal={meal} day={day} onLogged={close} />
           </div>
         ) : null}
       </Sheet>

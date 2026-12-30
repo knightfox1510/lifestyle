@@ -15,6 +15,7 @@ import { AmountPicker, useKatori } from "@/components/food/amount-picker";
 import { logFoodForPeople } from "./actions";
 import type { PlateItem } from "./plate";
 import { useT } from "@/lib/i18n/client";
+import { safely } from "@/lib/offline-safe";
 
 /** Log an amount of a food with per-100 g data (packaged product, own food). */
 export function FoodAmountLogger({
@@ -97,13 +98,13 @@ export function FoodAmountLogger({
         disabled={pending || grams <= 0 || !label.trim() || !Object.values(who).some((v) => v > 0)}
         onClick={() =>
           start(async () => {
-            const r = await logFoodForPeople(
+            const r = await safely(() => logFoodForPeople(
               Object.entries(who).filter(([, f]) => f > 0).map(([ownerId, factor]) => ({ ownerId, factor })),
               meal,
               [{ description: label.trim(), quantity: quantityText(amount, unit), grams, measure: toMeasure(units, unit.key, amount), nutrients: n as Record<string, number>, accuracy, irritants, source: "manual" }],
               eatenAtFor(day, meal),
-            );
-            setMsg(r.error ? { tone: "danger", text: r.error } : { tone: "accent", text: r.message ?? "Logged." });
+            ));
+            setMsg(r.error ? { tone: "danger", text: t(r.error) } : { tone: "accent", text: r.message ?? "Logged." });
             if (!r.error) {
               toast(r.message ?? "Logged.", { kind: "food" });
               onLogged?.();

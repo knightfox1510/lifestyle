@@ -146,12 +146,12 @@ export default async function BodyScreen() {
           ) : null}
           <ol className="space-y-1.5">
             {plan.items.map((x, i) => (
-              <li key={`${x.kind}-${i}`} className={`flex items-start gap-3 ${x.done ? "opacity-55" : ""}`}>
+              <li key={`${x.kind}-${i}`} className={`flex items-start gap-3 ${x.done || x.workout ? "text-accent" : ""}`}>
                 <span className="w-16 shrink-0 pt-0.5 text-right text-[12px] tabular-nums text-fg-muted">{clock(x.at)}</span>
                 <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: DOT[x.kind] }} />
                 <span className="min-w-0 flex-1 text-[13.5px]">
                   {x.kind === "workout" || (x.kind === "walk" && b.session && x.title === b.session.title) ? (
-                    <Link href="/my-body/workout" className="mb-0.5 flex items-center justify-between gap-2 rounded-2xl bg-accent px-3 py-2 font-semibold text-accent-fg"><span>{x.done ? "✓ " : ""}{t(x.title, x.vars)}</span><span aria-hidden>›</span></Link>
+                    <Link href="/my-body/workout" className={`mb-0.5 flex items-center justify-between gap-2 rounded-2xl px-3 py-2 font-semibold ${x.done ? "is-done" : "bg-accent text-accent-fg"}`}><span>{x.done ? "✓ " : ""}{t(x.title, x.vars)}</span><span aria-hidden>›</span></Link>
                   ) : x.workout ? <a href="#workouts" className="font-medium underline decoration-border underline-offset-4">✓ {t(x.title, x.vars)}</a> : <span className="font-medium">{x.done ? "✓ " : ""}{t(x.title, x.vars)}</span>}
                   {!x.done && b.mealNames[x.kind] ? <span className="text-fg-muted"> · {b.mealNames[x.kind]}</span> : null}
                   {x.why ? <span className="text-fg-muted"> · {t(x.why, x.whyVars)}</span> : null}
@@ -168,7 +168,7 @@ export default async function BodyScreen() {
 
       {checkin && b.plan ? <CheckinCard c={checkin} week={checkinWeek} record={null} ownerId={session.userId} canWrite t={t} /> : null}
       {missed ? <DoToday ownerId={session.userId} from={missed.date} label={t(missed.title)} /> : null}
-      {b.session && training ? <SessionCard ownerId={session.userId} date={b.today} w={b.session} moves={training.moves} main={training.main} help={training.help} done={b.doneToday} t={t} /> : null}
+      {b.session && training ? <SessionCard ownerId={session.userId} date={b.today} w={b.session} moves={training.moves} main={training.main} help={training.help} worked={training.worked} sex={training.sex} done={b.doneToday} t={t} /> : null}
       {b.plan && now ? <PlanTodayCard plan={b.plan} now={now} ownerId={session.userId} canWrite canLogFood={b.on.food} t={t} bars={false} workout={false} top={calories} /> : calories ? <Card className="space-y-3">{calories}</Card> : null}
       {training && training.rows.length ? <WeekMusclesCard rows={training.rows} gaps={training.gaps} also={training.also} t={t} /> : null}
 

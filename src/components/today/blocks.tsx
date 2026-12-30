@@ -43,13 +43,13 @@ export function DayBlocks({ items }: { items: BlockItem[] }) {
   return (
     <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
       {items.map((b, i) => (
-        <div key={b.key} className={cx("relative h-[128px] overflow-hidden rounded-[22px] p-4 [animation:rise-in_.45s_cubic-bezier(.2,.8,.2,1)_both]", TONE[b.tone])} style={{ animationDelay: `${i * 60}ms` }}>
+        <div key={b.key} className={cx("relative h-[128px] overflow-hidden rounded-[22px] p-4 [animation:rise-in_.45s_cubic-bezier(.2,.8,.2,1)_both]", TONE[b.tone], b.done && "is-done")} style={{ animationDelay: `${i * 60}ms` }}>
           <Link href={b.href} className="pressable absolute inset-0 rounded-[22px]" aria-label={`${b.label}: ${b.value}, ${b.sub}`} />
           <p className="pointer-events-none relative text-[12px] font-semibold opacity-85">{b.label}</p>
           <p className="font-display pointer-events-none relative mt-2 text-[32px] leading-none tabular-nums">{b.value}</p>
           <p className="pointer-events-none relative mt-1 truncate pr-12 text-[12px] opacity-90">{b.sub}</p>
           <span className="pointer-events-none absolute right-3 top-3 origin-top-right scale-[.8]">{typeof b.art === "string" && b.art in art ? art[b.art as keyof typeof art] : b.art}</span>
-          {b.done ? <span aria-hidden className="pointer-events-none absolute bottom-3 right-3.5 grid size-7 place-items-center rounded-full bg-white/90 text-[13px] font-bold text-ink [animation:pop_.5s_.5s_ease-out_both]">✓</span> : null}
+          {b.done ? <span aria-hidden className="pointer-events-none absolute bottom-3 right-3.5 grid size-7 place-items-center rounded-full bg-accent text-[13px] font-bold text-accent-fg [animation:pop_.5s_.5s_ease-out_both]">✓</span> : null}
           {b.action ? <span className="absolute bottom-3 right-3">{b.action}</span> : null}
         </div>
       ))}
@@ -101,7 +101,7 @@ export function blocksFor(opts: {
     const done = r.pct >= 1;
     if (r.key === "water") {
       const left = Math.max(0, Math.ceil((r.target - r.value) / 250));
-      out.push({ key: "water", tone: "blue", label: t("Water"), value: `${glasses(r.value)}/${glassesTarget(r.target)}`, sub: done ? t("Goal reached") : left === 1 ? t("1 glass to go") : t("{n} glasses to go", { n: left }), href: "/log", art: "glass", action: done ? undefined : opts.waterAction });
+      out.push({ key: "water", tone: "blue", label: t("Water"), value: `${glasses(r.value)}/${glassesTarget(r.target)}`, sub: done ? t("Goal reached") : left === 1 ? t("1 glass to go") : t("{n} glasses to go", { n: left }), href: "/log", art: "glass", done, action: done ? undefined : opts.waterAction });
     } else if (r.key === "food") {
       out.push({ key: "food", tone: "orange", label: t("Meals"), value: `${r.value}/${r.target}`, sub: done ? t("All logged") : opts.nextMeal ? t("next: {meal}", { meal: opts.nextMeal }) : t("Say it or snap it"), href: `/food${opts.dateQuery}`, art: "bowl", done });
     } else if (r.key === "meds") {

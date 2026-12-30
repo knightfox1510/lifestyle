@@ -199,7 +199,9 @@ export async function doToday(ownerId: string, from: string): Promise<ActionResu
     const today = todayIn(session.profile.timezone);
     if (from >= today || from < addDays(today, -6)) return { error: "Only this week's missed session can move to today." };
     const moves = { ...(plan.day_moves ?? {}), [today]: plan.day_moves?.[from] ?? dowOf(from) };
-    saved(await session.supabase.from("body_plans").update({ day_moves: moves }).eq("owner_id", ownerId));
+    const swaps = { ...plan.day_swaps };
+    delete swaps[today];
+    saved(await session.supabase.from("body_plans").update({ day_moves: moves, ...(plan.day_swaps?.[today] ? { day_swaps: swaps } : {}) }).eq("owner_id", ownerId));
   } catch (err) {
     return { error: errorMessage(err) };
   }

@@ -19,6 +19,7 @@ import type { RecentFood } from "./quick-search";
 import { MeasureInput } from "./measure-input";
 import { PantryUsePrompt } from "@/components/pantry-use-prompt";
 import { useT } from "@/lib/i18n/client";
+import { safely } from "@/lib/offline-safe";
 
 type Item = CalcItem & { keep: boolean; open: boolean; fixing?: number | null };
 
@@ -48,7 +49,7 @@ export function FoodAiAdd({ ownerId, people, day, meal: preset, recent = [] }: {
     start(async () => {
       const ids: string[] = [];
       for (const f of known) {
-        const r = await repeatFood(f.id, ownerId, meal, day ? eatenAtFor(day, meal) : undefined);
+        const r = await safely(() => repeatFood(f.id, ownerId, meal, day ? eatenAtFor(day, meal) : undefined));
         if (r.error) return toast(r.error, { tone: "error" });
         if (r.id) ids.push(r.id);
       }
@@ -119,7 +120,7 @@ export function FoodAiAdd({ ownerId, people, day, meal: preset, recent = [] }: {
           /* no photo kept */
         }
       }
-      const res = await logFoodForPeople(chosen, meal, payload, eatenAtFor(day, meal), photoPath);
+      const res = await safely(() => logFoodForPeople(chosen, meal, payload, eatenAtFor(day, meal), photoPath));
       if (res.error) setMsg({ tone: "danger", text: res.error });
       else {
         setMsg({ tone: "accent", text: res.message ?? "Added." });

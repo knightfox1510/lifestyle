@@ -123,6 +123,22 @@ test("strength: log sets and see the body map", async ({ page }) => {
   await expect(page.getByText("Sets by muscle").first()).toBeVisible();
 });
 
+test("food: with no signal, adding says so and keeps the page", async ({ page, context }) => {
+  const name = `E2E upma ${Date.now()}`;
+  await page.goto("/food");
+  await openTypeIt(page);
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Food", { exact: true }).fill(name);
+  await context.setOffline(true);
+  await sheet.getByRole("button", { name: "Add", exact: true }).click();
+  await expectToast(page, /Couldn't reach Daybeat/);
+  await expect(sheet.getByLabel("Food", { exact: true })).toHaveValue(name);
+  await sheet.getByRole("button", { name: "Back to search" }).click();
+  await sheet.getByLabel("Search foods to log").fill("roti");
+  await expect(sheet.getByText(/Couldn't search just now/)).toBeVisible();
+  await context.setOffline(false);
+});
+
 test("a quick delete that can't reach the server says so", async ({ page, context }) => {
   await page.goto("/fitness/strength");
   await openSetForm(page);
@@ -1108,8 +1124,8 @@ test("food: build a plate of two things and log it once, then hide the water but
   await expect(plate).toContainText("Dinner plate · 2 items");
   await plate.getByRole("button", { name: /^More Jowar bhakri/ }).click();
   await plate.getByRole("button", { name: "Log plate" }).click();
-  await expect(plate).toHaveCount(0);
-  await sheet.getByRole("button", { name: "Close", exact: true }).last().click();
+  // The plate is the whole meal: the sheet closes itself.
+  await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/\/food$/);
 
   for (const name of [/^Edit Jowar bhakri/, /^Edit Dal tadka/i]) {
@@ -1159,7 +1175,22 @@ test("workout: change one day to your own, add exercises as you go, add a set, g
   await expect(sets).toHaveCount(before + 1);
   await card.getByRole("button", { name: "Remove this set" }).click();
   await expect(sets).toHaveCount(before);
-  await change.click();
-  await page.getByRole("dialog").getByRole("button", { name: "Back to the plan" }).click();
+  // The other choices, and what you added comes along however the day is changed.
+  const choose = async (...names: (string | RegExp)[]) => {
+    await change.click();
+    for (const name of names) await page.getByRole("dialog").getByRole("button", { name }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+  await choose(/^Walk/);
+  await expect(page.getByRole("heading", { level: 2, name: "Brisk walk" })).toBeVisible();
+  await choose(/^Another session/, /^Push$/);
+  await expect(page.getByRole("heading", { level: 2, name: /Push/ })).toBeVisible();
+  await choose(/^Cardio routine only/);
+  await expect(page.getByRole("heading", { level: 2, name: "Cardio routine" })).toBeVisible();
+  await choose(/^Rest/);
+  await expect(page.getByRole("heading", { level: 2, name: "Rest" })).toBeVisible();
+  await choose(/^Build my own/);
+  await expect(card).toBeVisible();
+  await choose("Back to the plan");
   await expect(page.getByRole("heading", { level: 2, name: "Own workout" })).toHaveCount(0);
 });

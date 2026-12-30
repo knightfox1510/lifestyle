@@ -24,6 +24,8 @@ export function AddExercise({ open, onClose, taken, hurts, onAdd, cardio, pendin
   const muscles = GROUPS.find(([name]) => name === group)?.[1];
   const found = searchLibrary(q, { equipment: kit ? [kit] : null }).filter((e) => (!muscles || muscles.includes(e.muscle)) && !taken.includes(e.id) && !hurts.includes(e.id));
   const chip = (on: boolean, label: string, click: () => void) => <button key={label} type="button" aria-pressed={on} onClick={click} className={cx("h-8 shrink-0 rounded-full px-3 text-[13px]", on ? "bg-fg font-semibold text-bg" : "bg-surface-2")}>{label}</button>;
+  // The next one starts from the whole list again.
+  const clear = () => { setQ(""); setGroup(null); setKit(null); setTimed(null); };
   return (
     <Sheet open={open} onClose={onClose} title={t("Add exercise")}>
       <div className="space-y-2.5">
@@ -33,7 +35,7 @@ export function AddExercise({ open, onClose, taken, hurts, onAdd, cardio, pendin
         <ul className="space-y-1.5">
           {found.slice(0, 40).map((e) => (
             <li key={e.id}>
-              <button type="button" onClick={() => { if (e.unit === "time") setTimed(timed === e.id ? null : e.id); else onAdd(e); }} className="flex w-full items-center gap-2.5 rounded-2xl bg-surface p-2 text-left shadow-[0_0_0_1px_var(--border)]">
+              <button type="button" onClick={() => { if (e.unit === "time") setTimed(timed === e.id ? null : e.id); else { onAdd(e); clear(); } }} className="flex w-full items-center gap-2.5 rounded-2xl bg-surface p-2 text-left shadow-[0_0_0_1px_var(--border)]">
                 <span className="grid h-11 w-14 shrink-0 place-items-center rounded-lg bg-white/70"><ExerciseFigure id={e.id} pose={e.pose} label="" className="h-10 w-14" /></span>
                 <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold leading-tight">{e.name}</span><span className="block text-[12px] text-fg-muted">{e.unit === "time" ? t("by time") : t(MUSCLE_LABEL[e.muscle])} · {t(EQUIPMENT_LABEL[e.equipment])}</span></span>
                 <span aria-hidden className="pr-1 text-xl text-accent">+</span>
