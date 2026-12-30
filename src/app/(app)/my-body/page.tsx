@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { DateJump } from "@/components/date-jump";
+import { addDays } from "@/lib/dates";
 import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 import { ScreenHero } from "@/components/blocks";
@@ -47,25 +50,26 @@ function Ring({ pct, color, value, label }: { pct: number; color: string; value:
  * thing to do next, calories and macros, the plan's session and meals, your body's day so far, and every number
  * against your usual, each opening its detail page.
  */
-export default async function BodyScreen() {
+export default async function BodyScreen({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const session = await getSession();
   const t = await getT(session);
-  const b = await loadBodyScreen(session);
-  const now = b.plan ? await planToday(session, session.userId) : null;
+  const picked = (await searchParams).date;
+  const b = await loadBodyScreen(session, picked && /^\d{4}-\d{2}-\d{2}$/.test(picked) && !Number.isNaN(Date.parse(picked)) ? picked : undefined);
+  const now = b.plan && !b.past ? await planToday(session, session.userId) : null;
   const [training, plan] = await Promise.all([
-    b.on.fit || b.plan ? loadTraining(session, b.today, b.plan, b.session) : Promise.resolve(null),
-    b.plan || b.on.food ? loadDaySchedule(session, { today: b.today, plan: b.plan, session: b.session, doneToday: b.doneToday, stepsTarget: b.steps.target, stepsNow: b.steps.value, mealsAt: b.mealsAt, logged: b.logged }) : Promise.resolve(null),
+    !b.past && (b.on.fit || b.plan) ? loadTraining(session, b.today, b.plan, b.session) : Promise.resolve(null),
+    !b.past && (b.plan || b.on.food) ? loadDaySchedule(session, { today: b.today, plan: b.plan, session: b.session, doneToday: b.doneToday, stepsTarget: b.steps.target, stepsNow: b.steps.value, mealsAt: b.mealsAt, logged: b.logged }) : Promise.resolve(null),
   ]);
   // The weekly check-in lives here now (Sunday and Monday, until applied or dismissed).
   const checkinWeek = b.plan ? planWeekNo(b.plan, b.today) : 0;
-  const checkin = b.plan && [6, 0].includes(dowOf(b.today)) && !b.plan.checkins?.some((x) => x.week === checkinWeek) ? await planCheckin(session, b.plan, b.today) : null;
+  const checkin = !b.past && b.plan && [6, 0].includes(dowOf(b.today)) && !b.plan.checkins?.some((x) => x.week === checkinWeek) ? await planCheckin(session, b.plan, b.today) : null;
   const hm = (m: number) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`);
   const anything = b.on.food || b.on.wear || b.on.body || b.on.fit;
   if (!anything) return <EmptyState title={t("Nothing to show yet")}>{t("Turn on Steps & sleep, Body or the Food diary in Settings → Features.")}</EmptyState>;
   // "Next up" points at the day's next planned walk, not one long walk of its own.
   const [h, m] = localTime(new Date(), session.profile.timezone).split(":").map(Number);
   const walk = plan?.items.find((x) => x.kind === "walk" && !x.done && x.at + x.minutes >= h * 60 + m);
-  const missed = b.plan && b.on.fit ? await missedSession(session, b.plan, b.today) : null;
+  const missed = !b.past && b.plan && b.on.fit ? await missedSession(session, b.plan, b.today) : null;
   const [first, ...then] = b.next.map((x) => (x.kind === "walk" && walk ? { ...x, title: t("Walk {n} min", { n: walk.minutes }), detail: `${clock(walk.at)} · ${x.detail}` } : x));
   const kcalPct = b.target.kcal ? Math.round((b.eaten.kcal / b.target.kcal) * 100) : null;
   const macro = (label: string, have: number, goal: number | null, color: string) => (
@@ -78,8 +82,8 @@ export default async function BodyScreen() {
   const calories = b.on.food ? (
         <>
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-[13px] font-semibold">{t("Calories today")}</h2>
-            <Link href="/food" className="text-[13px] font-medium text-accent">{t("Food diary")} →</Link>
+            <h2 className="text-[13px] font-semibold">{b.past ? t("Calories") : t("Calories today")}</h2>
+            <Link href={b.past ? `/food?date=${b.today}` : "/food"} className="text-[13px] font-medium text-accent">{t("Food diary")} →</Link>
           </div>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <p className="font-display text-[30px] leading-none tabular-nums">{b.eaten.kcal.toLocaleString("en-IN")}{b.target.kcal ? <span className="font-sans text-[14px] font-normal text-fg-muted"> / {b.target.kcal.toLocaleString("en-IN")} kcal</span> : <span className="font-sans text-[14px] font-normal text-fg-muted"> kcal</span>}</p>
@@ -98,23 +102,33 @@ export default async function BodyScreen() {
         </>
   ) : null;
 
+  const locale = `${session.profile.language ?? "en"}-IN`;
+  const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const before = addDays(b.today, -1);
+  const after = addDays(b.today, 1);
+  const arrow = "pressable grid size-9 place-items-center rounded-full hover:bg-surface-2";
   return (
     <div className="space-y-4">
+      <nav aria-label={t("Pick a day")} className="flex items-center justify-center gap-1 text-[14px]">
+        <Link href={`/my-body?date=${before}`} scroll={false} className={arrow} aria-label={t("Previous day")}><ChevronLeft className="size-4" aria-hidden /></Link>
+        <DateJump date={b.today} today={b.now} basePath="/my-body" label={!b.past ? t("Today") : b.today === addDays(b.now, -1) ? t("Yesterday") : dayName(b.today)} />
+        {b.past ? <Link href={after === b.now ? "/my-body" : `/my-body?date=${after}`} scroll={false} className={arrow} aria-label={t("Next day")}><ChevronRight className="size-4" aria-hidden /></Link> : <span className="size-9" />}
+      </nav>
       <ScreenHero
-        kicker={b.ready ? `${t("Readiness")} ${b.ready.score}${b.stale ? ` · ${t("from yesterday")}` : ""}` : undefined}
-        title={b.ready ? readinessWord(b.ready.score, t) : t("Your body today")}
-        subtitle={b.ready ? (b.ready.reason && b.ready.reason.effect === "bad" ? reasonLine(b.ready.reason, t) : b.ready.score >= 70 ? t("A good day for a hard session.") : t("Train as planned, nothing heroic.")) : undefined}
+        kicker={b.ready ? `${t("Readiness")} ${b.ready.score}${b.stale && !b.past ? ` · ${t("from yesterday")}` : ""}` : undefined}
+        title={b.past ? dayName(b.today) : b.ready ? readinessWord(b.ready.score, t) : t("Your body today")}
+        subtitle={b.ready && !b.past ? (b.ready.reason && b.ready.reason.effect === "bad" ? reasonLine(b.ready.reason, t) : b.ready.score >= 70 ? t("A good day for a hard session.") : t("Train as planned, nothing heroic.")) : undefined}
       >
         <div className="mt-4 flex justify-start gap-5">
           {b.ready ? <Ring pct={b.ready.score} color="var(--yellow)" value={String(b.ready.score)} label={t("Readiness")} /> : null}
-          {b.sleep !== null ? <Ring pct={(b.sleep / 420) * 100} color="#5a9ef0" value={hm(b.sleep).replace(" ", "")} label={b.stale ? t("Yesterday") : t("Sleep")} /> : null}
+          {b.sleep !== null ? <Ring pct={(b.sleep / 420) * 100} color="#5a9ef0" value={hm(b.sleep).replace(" ", "")} label={b.stale ? (b.past ? t("Night before") : t("Yesterday")) : t("Sleep")} /> : null}
           {b.steps.value !== null || b.steps.target ? <Ring pct={b.steps.target ? ((b.steps.value ?? 0) / b.steps.target) * 100 : 0} color="var(--orange)" value={`${((b.steps.value ?? 0) / 1000).toLocaleString("en-IN", { maximumFractionDigits: 1 })}k`} label={t("Steps")} /> : null}
           {kcalPct !== null ? <Ring pct={kcalPct} color="var(--mint)" value={`${kcalPct}%`} label={t("Calories")} /> : null}
         </div>
       </ScreenHero>
       <AreaNav items={AREAS.body.filter((i) => !i.module || session.isShown(i.module)).map((i) => ({ href: i.href, label: t(i.label) }))} />
 
-      {first ? (
+      {first && !b.past ? (
         <section aria-label={t("Next up")} className="rounded-[22px] bg-yellow p-4 text-yellow-ink">
           <p className="text-[12px] font-semibold uppercase tracking-[0.06em] opacity-75">{t("Next up")}</p>
           <p className="font-display mt-1 text-[24px] leading-[1.05]">{first.title}</p>
@@ -130,7 +144,13 @@ export default async function BodyScreen() {
         </section>
       ) : null}
 
-      {b.on.fit ? <WorkoutLogCard title={t("Workouts today")} items={b.workouts} lifted={b.liftedOnly} addHref="/my-body/add" /> : null}
+      {b.on.fit ? <WorkoutLogCard key={b.today} title={b.past ? t("Workouts") : t("Workouts today")} items={b.workouts} lifted={b.liftedOnly && !b.past} addHref={b.past ? null : "/my-body/add"} /> : null}
+      {b.past && b.liftedList.length ? (
+        <Card className="space-y-2">
+          <h2 className="text-[13px] font-semibold">{t("Lifting")}</h2>
+          <ul className="space-y-1.5">{b.liftedList.map((x) => <li key={x.exercise} className="text-[13.5px]"><span className="font-medium">{x.exercise}</span><span className="block text-[12px] tabular-nums text-fg-muted">{x.sets.join(" · ")}</span></li>)}</ul>
+        </Card>
+      ) : null}
 
       {plan && plan.items.length > 0 ? (
         <Card className="space-y-2">
@@ -168,8 +188,14 @@ export default async function BodyScreen() {
 
       {checkin && b.plan ? <CheckinCard c={checkin} week={checkinWeek} record={null} ownerId={session.userId} canWrite t={t} /> : null}
       {missed ? <DoToday ownerId={session.userId} from={missed.date} label={t(missed.title)} /> : null}
+      {b.past && b.eatenList.length ? (
+        <Card className="space-y-2">
+          <h2 className="text-[13px] font-semibold">{t("What you ate")}</h2>
+          <ul className="space-y-1.5">{b.eatenList.map((x, i) => <li key={i} className="flex gap-3 text-[13.5px]"><span className="w-16 shrink-0 text-right text-[12px] tabular-nums text-fg-muted">{clock(Number(x.time.slice(0, 2)) * 60 + Number(x.time.slice(3, 5)))}</span><span className="min-w-0 flex-1">{x.name}</span><span className="shrink-0 text-[12px] tabular-nums text-fg-muted">{x.kcal} kcal · {x.protein} g</span></li>)}</ul>
+        </Card>
+      ) : null}
       {b.session && training ? <SessionCard ownerId={session.userId} date={b.today} w={b.session} moves={training.moves} main={training.main} help={training.help} worked={training.worked} sex={training.sex} done={b.doneToday} t={t} /> : null}
-      {b.plan && now ? <PlanTodayCard plan={b.plan} now={now} ownerId={session.userId} canWrite canLogFood={b.on.food} t={t} bars={false} workout={false} top={calories} /> : calories ? <Card className="space-y-3">{calories}</Card> : null}
+      {b.plan && now && !b.past ? <PlanTodayCard plan={b.plan} now={now} ownerId={session.userId} canWrite canLogFood={b.on.food} t={t} bars={false} workout={false} top={calories} /> : calories ? <Card className="space-y-3">{calories}</Card> : null}
       {training && training.rows.length ? <WeekMusclesCard rows={training.rows} gaps={training.gaps} also={training.also} t={t} /> : null}
 
 

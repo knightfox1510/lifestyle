@@ -1244,3 +1244,13 @@ test("motivation: the banner speaks, and your voice, why, promise and treat are 
   await expect(page.locator("header").getByRole("link", { name: "Change voice" })).toBeVisible();
   await expect(page.getByText("Walk after dinner").first()).toBeVisible();
 });
+
+test("body: go back to an earlier day and return to today", async ({ page }) => {
+  await page.goto("/my-body");
+  await page.getByRole("link", { name: "Previous day" }).click();
+  await expect(page).toHaveURL(/\/my-body\?date=\d{4}-\d{2}-\d{2}$/);
+  await expect(page.getByText("Yesterday", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Next up" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Next day" }).click();
+  await expect(page).toHaveURL(/\/my-body$/);
+});

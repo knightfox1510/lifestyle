@@ -30,23 +30,28 @@ function spark(values: (number | null)[], band: { low: number; high: number } | 
   return { pts, bandY: band ? y(band.high) : 0, bandH: band ? Math.max(2, y(band.low) - y(band.high)) : 0 };
 }
 
-/** Everything the Body screen shows, your own, in one go. */
-export async function loadBodyScreen(session: AppSession) {
+/** Everything the Body screen shows, your own, in one go. `date` shows an earlier day as it was. */
+export async function loadBodyScreen(session: AppSession, date?: string) {
   const me = session.userId;
   const tz = session.profile.timezone;
-  const today = todayIn(tz);
+  const now = todayIn(tz);
+  const past = Boolean(date && date < now);
+  /** The day being shown (called today below: it is, unless you picked an earlier one). */
+  const today = past ? date! : now;
+  /** Nothing after the day shown. */
+  const end = startOfLocalDayIso(addDays(today, 1));
   const on = (m: string) => session.isModuleEnabled(m) && session.isShown(m);
   const none = Promise.resolve({ data: null });
   const monday = addDays(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
   const [wear, food, goals, metrics, water, workouts, lifts, plan, waterTarget] = await Promise.all([
-    on("wearables") ? session.supabase.from("wearable_daily").select("*").eq("owner_id", me).gte("day", addDays(today, -70)).order("day") : none,
-    on("food_diary") ? session.supabase.from("food_entries").select("eaten_at, meal, description, calories, protein_g, carbs_g, fat_g, fiber_g").eq("owner_id", me).gte("eaten_at", startOfLocalDayIso(addDays(today, -13))).limit(3000) : none,
+    on("wearables") ? session.supabase.from("wearable_daily").select("*").eq("owner_id", me).gte("day", addDays(today, -70)).lte("day", today).order("day") : none,
+    on("food_diary") ? session.supabase.from("food_entries").select("eaten_at, meal, description, calories, protein_g, carbs_g, fat_g, fiber_g").eq("owner_id", me).gte("eaten_at", startOfLocalDayIso(addDays(today, -13))).lt("eaten_at", end).limit(3000) : none,
     on("food_diary") ? session.supabase.from("nutrition_goals").select("calories, protein_g, carbs_g, fat_g, fiber_g").eq("owner_id", me).maybeSingle() : none,
-    on("body_recomp") ? session.supabase.from("body_metrics").select("measured_at, weight_kg, body_fat_pct, waist_cm").eq("owner_id", me).gte("measured_at", startOfLocalDayIso(addDays(today, -60))).order("measured_at") : none,
-    session.supabase.from("fluid_intake").select("volume_ml, occurred_at").eq("owner_id", me).gte("occurred_at", startOfLocalDayIso(today)).limit(500),
-    on("fitness") ? session.supabase.from("workout_logs").select("id, performed_on, title, kind, status, duration_minutes, notes, external_id, started_at, created_at, treadmill").eq("owner_id", me).gte("performed_on", monday) : none,
-    on("fitness") ? session.supabase.from("strength_sets").select("performed_on").eq("owner_id", me).gte("performed_on", monday) : none,
-    on("body_recomp") ? loadPlan(session, me) : Promise.resolve(null as BodyPlan | null),
+    on("body_recomp") ? session.supabase.from("body_metrics").select("measured_at, weight_kg, body_fat_pct, waist_cm").eq("owner_id", me).gte("measured_at", startOfLocalDayIso(addDays(today, -60))).lt("measured_at", end).order("measured_at") : none,
+    session.supabase.from("fluid_intake").select("volume_ml, occurred_at").eq("owner_id", me).gte("occurred_at", startOfLocalDayIso(today)).lt("occurred_at", end).limit(500),
+    on("fitness") ? session.supabase.from("workout_logs").select("id, performed_on, title, kind, status, duration_minutes, notes, external_id, started_at, created_at, treadmill").eq("owner_id", me).gte("performed_on", monday).lte("performed_on", today) : none,
+    on("fitness") ? session.supabase.from("strength_sets").select("performed_on, exercise, weight_kg, reps").eq("owner_id", me).gte("performed_on", monday).lte("performed_on", today).order("created_at") : none,
+    on("body_recomp") ? loadPlan(session, me).then((p) => (p && past && today < p.started_on ? null : p)) : Promise.resolve(null as BodyPlan | null),
     waterSettings(session.supabase, me),
   ]);
   const rows = (wear.data ?? []) as Wear[];
@@ -133,7 +138,7 @@ export async function loadBodyScreen(session: AppSession) {
   const series = (k: keyof Wear) => days14.map((d) => (byDay.get(d)?.[k] as number | null | undefined) ?? null);
   const groups: { title: string; note: string; rows: PanelRow[] }[] = [];
   if (on("wearables") && rows.length) {
-    groups.push({ title: "Recovery", note: "last night", rows: [
+    groups.push({ title: "Recovery", note: past ? "the night before" : "last night", rows: [
       { key: "sleep", label: "Sleep", value: fresh?.sleep_minutes != null ? hm(fresh.sleep_minutes) : "–", ...(fresh?.sleep_minutes != null ? (fresh.sleep_minutes >= 420 ? { vs: "7 h or more", tone: "good" as const } : { vs: `${420 - fresh.sleep_minutes} min short of 7 h`, tone: (fresh.sleep_minutes < 390 ? "bad" : "ok") as PanelRow["tone"] }) : { vs: "–", tone: "ok" as const }), href: "/wearables", spark: spark(series("sleep_minutes"), band("sleep_minutes")) },
       { key: "deep", label: "Deep sleep", value: fresh?.deep_sleep_minutes != null ? hm(fresh.deep_sleep_minutes) : "–", ...vsBand(fresh?.deep_sleep_minutes, band("deep_sleep_minutes"), true, " min"), href: "/wearables", spark: spark(series("deep_sleep_minutes"), band("deep_sleep_minutes")) },
       { key: "hrv", label: "HRV", value: fresh?.hrv_ms != null ? `${fresh.hrv_ms} ms` : "–", ...vsBand(fresh?.hrv_ms, band("hrv_ms"), true), href: "/wearables", spark: spark(series("hrv_ms"), band("hrv_ms")) },
@@ -143,12 +148,12 @@ export async function loadBodyScreen(session: AppSession) {
   const activity: PanelRow[] = [];
   if (on("wearables")) {
     activity.push({ key: "active", label: "Active", value: todayRow?.active_minutes != null ? `${todayRow.active_minutes} min` : "–", ...vsBand(todayRow?.active_minutes, band("active_minutes"), true, " min"), href: "/wearables", spark: spark(series("active_minutes"), band("active_minutes")) });
-    activity.push({ key: "burn", label: "Burned", value: todayRow?.calories_burned != null ? todayRow.calories_burned.toLocaleString("en-IN") : "–", vs: "kcal so far", tone: "ok", href: "/wearables", spark: spark(series("calories_burned"), band("calories_burned")) });
+    activity.push({ key: "burn", label: "Burned", value: todayRow?.calories_burned != null ? todayRow.calories_burned.toLocaleString("en-IN") : "–", vs: past ? "kcal" : "kcal so far", tone: "ok", href: "/wearables", spark: spark(series("calories_burned"), band("calories_burned")) });
   }
-  if (on("fitness")) activity.push({ key: "workouts", label: "Workouts", value: planSessions ? `${weekSessions} of ${planSessions}` : String(weekSessions), vs: doneToday ? "done today" : w && hard ? `${w.title} today` : "this week", tone: doneToday ? "good" : "ok", href: "/fitness", spark: null });
-  if (activity.length) groups.push({ title: "Activity", note: "today so far", rows: activity });
+  if (on("fitness")) activity.push({ key: "workouts", label: "Workouts", value: planSessions ? `${weekSessions} of ${planSessions}` : String(weekSessions), vs: past ? "that week" : doneToday ? "done today" : w && hard ? `${w.title} today` : "this week", tone: doneToday ? "good" : "ok", href: "/fitness", spark: null });
+  if (activity.length) groups.push({ title: "Activity", note: past ? "" : "today so far", rows: activity });
   if (on("food_diary")) {
-    groups.push({ title: "Fuel", note: target.kcal ? `target ${target.kcal.toLocaleString("en-IN")} kcal · ${target.protein ?? "–"} g` : "today", rows: [
+    groups.push({ title: "Fuel", note: target.kcal ? `target ${target.kcal.toLocaleString("en-IN")} kcal · ${target.protein ?? "–"} g` : past ? "" : "today", rows: [
       { key: "water", label: "Water", value: `${(waterMl / 1000).toLocaleString("en-IN", { maximumFractionDigits: 1 })} L`, vs: `of ${(target.waterMl / 1000).toLocaleString("en-IN", { maximumFractionDigits: 1 })} L`, tone: waterMl >= target.waterMl ? "good" : "ok", href: "/food", spark: null },
     ] });
   }
@@ -156,13 +161,22 @@ export async function loadBodyScreen(session: AppSession) {
     const fat = lastOf("body_fat_pct"), waist = lastOf("waist_cm"), fat0 = monthAgo("body_fat_pct"), waist0 = monthAgo("waist_cm");
     const delta = (a: number, b: number, unit: string, days: string) => `${a - b > 0 ? "+" : a - b < 0 ? "−" : "±"}${Math.abs(Math.round((a - b) * 10) / 10)}${unit} ${days}`;
     groups.push({ title: "Body", note: "", rows: [
-      { key: "weight", label: "Weight", value: `${Number(weight.weight_kg)} kg`, vs: weekAgo ? delta(Number(weight.weight_kg), Number(weekAgo.weight_kg), " kg", "this week") : "–", tone: "ok", href: "/body", spark: spark(wSeries, null) },
+      { key: "weight", label: "Weight", value: `${Number(weight.weight_kg)} kg`, vs: weekAgo ? delta(Number(weight.weight_kg), Number(weekAgo.weight_kg), " kg", past ? "that week" : "this week") : "–", tone: "ok", href: "/body", spark: spark(wSeries, null) },
       ...(fat ? [{ key: "fat", label: "Body fat", value: `${Number(fat.body_fat_pct)}%`, vs: fat0 && fat0 !== fat ? delta(Number(fat.body_fat_pct), Number(fat0.body_fat_pct), " pts", "in 30 days") : "–", tone: "ok" as const, href: "/body", spark: null }] : []),
       ...(waist ? [{ key: "waist", label: "Waist", value: `${Number(waist.waist_cm)} cm`, vs: waist0 && waist0 !== waist ? delta(Number(waist.waist_cm), Number(waist0.waist_cm), " cm", "in 30 days") : "–", tone: "ok" as const, href: "/body", spark: null }] : []),
     ] });
   }
 
+  // For an earlier day: what you ate and lifted, line by line.
+  const eatenList = todays.slice().sort((a, b) => a.eaten_at.localeCompare(b.eaten_at)).map((e) => ({ time: localTime(e.eaten_at, tz), name: e.description, kcal: Math.round(Number(e.calories ?? 0)), protein: Math.round(Number(e.protein_g ?? 0)) }));
+  const liftedSets = new Map<string, string[]>();
+  for (const x of (lifts.data ?? []) as { performed_on: string; exercise: string; weight_kg: number | null; reps: number | null }[]) {
+    if (x.performed_on !== today) continue;
+    liftedSets.set(x.exercise, [...(liftedSets.get(x.exercise) ?? []), x.weight_kg ? `${Number(x.weight_kg)} kg × ${x.reps ?? "–"}` : `× ${x.reps ?? "–"}`]);
+  }
+
   return {
+    past, now, eatenList, liftedList: [...liftedSets].map(([exercise, sets]) => ({ exercise, sets })),
     today, plan, mode, fresh,
     ready: r ? { score: r.score, reason: readinessReasons(r)[0] ?? null as ReadinessReason | null } : null,
     steps: { value: todayRow?.steps ?? null, target: target.steps },
