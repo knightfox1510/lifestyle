@@ -20,7 +20,7 @@ export default async function LookPage() {
         <Card className="space-y-3">
           <h2 className="font-semibold">{t("Light or dark")}</h2>
           <ThemeChoice />
-          <FestiveChoice initial={jar.get(FESTIVE_COOKIE)?.value !== "off"} />
+          <FestiveChoice initial={jar.get(FESTIVE_COOKIE)?.value === "on"} />
         </Card>
         <Card className="space-y-3">
           <h2 className="font-semibold">{t("Look")}</h2>

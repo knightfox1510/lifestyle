@@ -44,6 +44,8 @@ import { sessionDone, type DoneLog } from "@/modules/recomp/done";
 import { dowOf, planDayOn, planStepsToday, type BodyPlan } from "@/lib/recomp";
 import { WINDOW_MINUTES, dueWaterSlot, inQuietHours, inWindow, shouldRemind, toMinutes, usualCloseNudge } from "@/modules/notifications/timing";
 import { supplementNutrients } from "@/lib/supplement-nutrients";
+import { reminderWords } from "@/modules/motivation/pick";
+import { VOICES, type Voice } from "@/modules/motivation/lines";
 
 const DEFAULT_PREFS: Omit<NotificationPrefs, "user_id"> = {
   medicines: true,
@@ -73,6 +75,13 @@ const DEFAULT_PREFS: Omit<NotificationPrefs, "user_id"> = {
 };
 
 /** Reminders from the body plan's day (the same schedule Body → Overview shows), around your meetings. */
+/** The voice someone picked for motivation (straight talk until they choose). */
+async function voiceOf(admin: SupabaseClient, userId: string): Promise<Voice> {
+  const { data } = await admin.from("motivation").select("voice").eq("owner_id", userId).maybeSingle();
+  const v = (data as { voice?: string } | null)?.voice;
+  return (VOICES as readonly string[]).includes(v ?? "") ? (v as Voice) : "straight";
+}
+
 async function dayPlanReminders(
   admin: SupabaseClient, profile: Profile, today: string, time: string, tr: ReturnType<typeof makeT>,
   send: (kind: string, refKey: string, title: string, body: string, url: string) => Promise<void>,
@@ -108,11 +117,13 @@ async function dayPlanReminders(
   const trained = sessionDone(w, { lifted: Boolean(lifts?.length), logs: (logs ?? []) as DoneLog[] });
   // A walk day already walked has no session walk left to remind about.
   const left = trained && w.kind === "walk" ? items.filter((x) => x.title !== w.title) : items;
+  const voice = await voiceOf(admin, profile.id);
+  const words = (key: "remindWalk" | "remindWorkout") => reminderWords(key, voice, profile.language ?? "en", today);
   for (const r of dueDayReminders({ items: left, now, window: WINDOW_MINUTES, trained, stepsDone: Boolean(steps) && done >= steps })) {
     const url = r.kind === "workout" ? "/my-body/workout" : r.kind === "walk" ? "/my-body" : "/wearables";
     const [title, body] =
-      r.kind === "walk" ? [`🚶 ${tr("Walk {n} min", { n: r.item.minutes })}`, steps ? tr("{n} steps to your target", { n: Math.max(0, steps - done).toLocaleString("en-IN") }) : tr("Part of today's plan.")]
-      : r.kind === "workout" ? [`🏋️ ${tr("{title} at {at}", { title: tr(r.item.title), at: clock(r.at) })}`, tr("Time to get ready.")]
+      r.kind === "walk" ? [`🚶 ${words("remindWalk")} · ${tr("Walk {n} min", { n: r.item.minutes })}`, steps ? tr("{n} steps to your target", { n: Math.max(0, steps - done).toLocaleString("en-IN") }) : tr("Part of today's plan.")]
+      : r.kind === "workout" ? [`🏋️ ${tr("{title} at {at}", { title: tr(r.item.title), at: clock(r.at) })}`, words("remindWorkout")]
       : [`🌙 ${tr("Bed by {at}", { at: clock(r.at) })}`, tr("Wind down for 7 hours of sleep.")];
     await send("body_day", `day:${today}:${r.key}`, title, body, url);
   }
@@ -344,6 +355,7 @@ async function remindUser(
       const goal = (ng as { protein_g: number | null } | null)?.protein_g ?? ((lastW as { weight_kg: number } | null)?.weight_kg ? proteinTarget(Number((lastW as { weight_kg: number }).weight_kg)) : null);
       const extra = (await supplementNutrients(admin, profile.id, today, today, { supplements: on("supplements"), medicines: on("medicines") }))[today]?.protein_g ?? 0;
       const n = proteinNudge({ protein: extra + todays.reduce((a, e) => a + Number(e.protein_g ?? 0), 0), goal, mealsLogged: todays.length }, tr);
+      if (n) n.body = reminderWords("remindProtein", await voiceOf(admin, profile.id), profile.language ?? "en", today);
       if (n) await send("body", `protein:${today}`, n.title, n.body, n.url);
     }
   }

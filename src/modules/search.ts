@@ -51,6 +51,7 @@ const PAGES: PageEntry[] = [
   { href: "/assistant", title: "Ask AI", hint: "Questions about your health, food and plans", module: null, words: "chat assistant gemini" },
   { href: "/customize", title: "Home widgets", hint: "Extra cards under your day", module: null, words: "customise dashboard" },
   { href: "/settings", title: "Settings", hint: "Language, Home view, profile", module: null, words: "language hindi marathi" },
+  { href: "/motivation", title: "Motivation", hint: "Your voice, your why, a weekly promise and a treat", module: null, words: "motivate push promise streak reward treat why tone comeback progress" },
   { href: "/settings/times", title: "Supplement times", hint: "When morning, with a meal, bedtime… mean for you", module: "supplements", words: "timing schedule reminder time" },
   { href: "/settings/features", title: "Features", hint: "On or off for you, or for everyone", module: null, words: "turn off hide disable" },
   { href: "/settings/sharing", title: "Sharing", hint: "What your partner can see or edit", module: null, words: "privacy partner access" },

@@ -33,7 +33,10 @@ export function PartnerCard({
   partner,
   cheers,
   us,
+  promise = null,
 }: {
+  /** Their promise for this week, to cheer them on. */
+  promise?: { title: string; target: number } | null;
   partner: { id: string; name: string; streak: number; loggedToday: boolean };
   cheers: { name: string; emoji: string }[];
   /** Both of your days side by side, the joint weekly goal and a hint (when your partner shares their day). */
@@ -77,6 +80,7 @@ export function PartnerCard({
           ))}
         </div>
       </div>
+      {promise ? <p className="mt-2.5 rounded-xl bg-surface-2/70 px-3 py-2 text-[13px]">🤝 {t("This week: {title}, {n} times", { title: promise.title, n: promise.target })}</p> : null}
       {us ? (
         <div className="mt-3 space-y-2.5 border-t border-border pt-3">
           <div className="grid grid-cols-2 gap-3">

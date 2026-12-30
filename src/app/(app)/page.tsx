@@ -68,6 +68,8 @@ import { AREA_BY_KEY, dueLabel, nextMilestones, overallProgress } from "@/module
 import { minutesOn } from "@/modules/goals/plan";
 import type { FocusSession, Task } from "@/lib/types";
 import { SettingsText } from "@/components/settings-text";
+import { TodayMotivation } from "@/components/today/motivation";
+import { mondayOf, motivationData, todaysLine } from "@/lib/motivation";
 
 /** Sunday from 5 pm, or Monday morning: time for the weekly review. */
 function reviewTime(today: string, hour: number) {
@@ -89,10 +91,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   if (asked > today) return <AheadView session={session} date={asked > addDays(today, 60) ? addDays(today, 60) : asked} today={today} t={t} />;
   const viewDate = asked < addDays(today, -365) ? addDays(today, -365) : asked;
   const past = viewDate < today;
-  // Festival skies (on unless turned off in Settings). ?sky=diwali or ?sky=christmas previews one any day.
-  const festiveOff = (await cookies()).get(FESTIVE_COOKIE)?.value === "off";
+  // Festival skies (only if turned on in Settings: the banner is for your own motivation). ?sky=diwali or ?sky=christmas previews one any day.
+  const festiveOn = (await cookies()).get(FESTIVE_COOKIE)?.value === "on";
   const dayRangeMode: DayRangeMode = (await cookies()).get(DAY_RANGE_COOKIE)?.value === "full" ? "full" : "day";
-  const festival = isFestival(skyParam) ? skyParam : festiveOff ? null : festivalOn(viewDate);
+  const festival = isFestival(skyParam) ? skyParam : festiveOn ? festivalOn(viewDate) : null;
   const now = past ? "23:59" : localTime(new Date(), tz);
   const locale = `${session.profile.language ?? "en"}-IN`;
   const can = (m: string) => session.isShown(m) && session.accessTo(m, subject.user_id) !== "none";
@@ -134,6 +136,15 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   // Your partner's day for the "Us" card: only what they share with you.
   const pid = isSelf && session.partner && !past ? session.partner.user_id : null;
   const canP = (m: string) => Boolean(pid) && session.isModuleEnabled(m) && session.accessTo(m, pid!) !== "none";
+  // Today's line and the cards under the banner: your own day only. A failure just leaves them out.
+  const motivationP = isSelf && !past && ["fitness", "body_recomp", "food_diary"].some((k) => session.isShown(k))
+    ? motivationData(session)
+        .then(async (data) => ({ data, line: await todaysLine(session, data, { title: data.facts.title ? t(data.facts.title) : "", sinceLabel: (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" }) }) }))
+        .catch(() => null)
+    : Promise.resolve(null);
+  const partnerPromiseP = pid && !past
+    ? session.supabase.from("weekly_promises").select("title, target").eq("owner_id", pid).eq("week_start", mondayOf(today)).maybeSingle().then((r) => (r.data ?? null) as { title: string; target: number } | null)
+    : Promise.resolve(null);
   const [day, me, partner, widgetsRes, { data: photoRows }, partnerDays] = await Promise.all([
     loadDays(session.supabase, subject.user_id, {
       tz,
@@ -172,6 +183,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   ]);
   const plates = dayPhotos.map((p) => ({ ...p, url: photoLinks.find((l) => l.path === p.photo_path)?.signedUrl ?? null })).filter((p) => p.url);
 
+  const [motivation, partnerPromise] = await Promise.all([motivationP, partnerPromiseP]);
   const [[yearGoals, yearTasks, yearFocus], { data: wearRows }, cal] = await Promise.all([yearP, wearP, calP]);
   const wear = (wearRows ?? []) as { day: string; hrv_ms: number | null; resting_hr: number | null; sleep_minutes: number | null }[];
   // Only fresh data counts: last night's (today) or the night before's row.
@@ -282,6 +294,14 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         mood={day.moodToday}
         festival={festival}
         festivalLabel={festival === "christmas" ? (viewDate.slice(5) >= "12-28" || viewDate.slice(5) === "01-01" ? t("Happy New Year") : t("Merry Christmas")) : festival === "diwali" ? t("Happy Diwali") : undefined}
+        line={motivation ? {
+          text: motivation.line.text,
+          ...(["gym", "lift", "oneLeft", "lowSleep"].includes(motivation.line.situation) ? { href: "/my-body/workout", cta: t("Open workout") }
+            : ["walk", "rest"].includes(motivation.line.situation) ? { href: "/my-body", cta: t("Open plan") }
+            : ["done", "protein"].includes(motivation.line.situation) ? { href: "/food", cta: t("Open food") }
+            : { href: "/motivation", cta: t("See your progress") }),
+          change: t("Change voice"),
+        } : null}
         nav={
           <div className="-ml-3 flex items-center gap-0.5 text-[13px] font-medium text-fg/70">
             <Link href={`/?date=${addDays(viewDate, -1)}`} scroll={false} className="pressable grid size-8 place-items-center rounded-full hover:bg-surface/50" aria-label={t("Previous day")}>
@@ -315,6 +335,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           tuck={!(medsCard && !closedToday)}
         />
       ) : null}
+      {motivation ? <TodayMotivation session={session} data={motivation.data} /> : null}
       {/* Your body has its own tab now: one line here opens it. */}
       {bodyToday ? <BodyLine b={bodyToday} t={t} /> : null}
       {/* Everything you logged, in the order it happened (with "When?" for late logs). */}
@@ -522,7 +543,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       ) : null}
 
       {partner && session.partner ? (
-        <div className="order-6"><PartnerCard
+        <div className="order-6"><PartnerCard promise={partnerPromise}
           partner={{ id: session.partner.user_id, name: session.partner.display_name, streak: partner.streak, loggedToday: partner.loggedToday }}
           cheers={cheers.map((c) => ({ name: c.name, emoji: c.emoji }))}
           us={

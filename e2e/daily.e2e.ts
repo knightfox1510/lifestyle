@@ -1222,3 +1222,25 @@ test("workout: change one day to your own, add exercises as you go, add a set, g
   await choose("Back to the plan");
   await expect(page.getByRole("heading", { level: 2, name: "Own workout" })).toHaveCount(0);
 });
+
+test("motivation: the banner speaks, and your voice, why, promise and treat are kept", async ({ page }) => {
+  await page.goto("/motivation");
+  await page.getByRole("radio", { name: /Funny/ }).click();
+  await expect(page.getByRole("radio", { name: /Funny/ })).toBeChecked();
+  await page.getByLabel("Why you started").fill("E2E to keep up with the kids");
+  await page.getByRole("button", { name: "Save" }).first().click();
+  await expectToast(page, /Saved/);
+  await page.getByRole("button", { name: /Make the promise|Change the promise/ }).click();
+  await expectToast(page, /Promise made/);
+  await page.getByLabel("Treat", { exact: true }).fill("E2E shoes");
+  await page.getByLabel("It costs (₹)").fill("3000");
+  await page.getByLabel("Each workout adds (₹)").fill("150");
+  await page.getByRole("button", { name: "Save" }).last().click();
+  await expect(page.getByText("Saving towards E2E shoes")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("radio", { name: /Funny/ })).toBeChecked();
+  await expect(page.getByLabel("Why you started")).toHaveValue("E2E to keep up with the kids");
+  await page.goto("/");
+  await expect(page.locator("header").getByRole("link", { name: "Change voice" })).toBeVisible();
+  await expect(page.getByText("Walk after dinner").first()).toBeVisible();
+});

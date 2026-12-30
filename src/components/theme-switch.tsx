@@ -53,7 +53,7 @@ export function ThemeChoice() {
   );
 }
 
-/** Festival skies on Today (Christmas, Diwali): on unless turned off. Kept in a cookie, like the theme. */
+/** Festival skies on Today (Christmas, Diwali): off unless turned on. Kept in a cookie, like the theme. */
 export function FestiveChoice({ initial }: { initial: boolean }) {
   const t = useT();
   const router = useRouter();
