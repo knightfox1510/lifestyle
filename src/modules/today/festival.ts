@@ -16,7 +16,7 @@ export const DIWALI: Record<number, string> = {
   2029: "2029-11-05",
 };
 
-/** Off with this cookie set to "off"; on by default. */
+/** On with this cookie set to "on"; off by default. */
 export const FESTIVE_COOKIE = "hearth_festive";
 
 const dayNumber = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))) / 86400000;

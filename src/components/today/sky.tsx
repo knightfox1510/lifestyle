@@ -3,13 +3,14 @@ import type { ReactNode } from "react";
 import { Flame, Shield, ShieldOff } from "lucide-react";
 import type { Festival } from "@/modules/today/festival";
 import { FestiveAir, FestiveGround, FestiveTop } from "@/components/today/festive";
+import Link from "next/link";
 
 /**
  * Today's header, as in the agreed mockup: a sky with hills and the sun (the moon after dark),
  * the greeting, the date set big ("Mon. 21"), and the day's load on the right.
  * Colours come from the theme (--sky-*, --hill-*), so dark mode gets the dusk version.
  */
-export function TodaySky({ hour, kicker, weekday, day, status, side, streak, streakLabel, rest = "none", restLabel, score, scoreLabel, nav, closed = false, mood = null, festival = null, festivalLabel }: {
+export function TodaySky({ hour, kicker, weekday, day, status, side, streak, streakLabel, rest = "none", restLabel, score, scoreLabel, nav, closed = false, mood = null, festival = null, festivalLabel, line = null }: {
   hour: number;
   /** "Good morning", or whose day it is. */
   kicker: string;
@@ -33,6 +34,8 @@ export function TodaySky({ hour, kicker, weekday, day, status, side, streak, str
   /** Christmas or Diwali: lights, snow or lanterns, a village on the hill. */
   festival?: Festival | null;
   festivalLabel?: string;
+  /** Today's motivational line: the banner's main message. */
+  line?: { text: string; href: string; cta: string; change: string } | null;
 }) {
   // The day's progress warms the sky: a golden glow around the sun grows with the score.
   const warmth = score === null ? 0 : Math.min(1, score / 100);
@@ -87,7 +90,7 @@ export function TodaySky({ hour, kicker, weekday, day, status, side, streak, str
           <div className="pt-1 text-right text-[13px] leading-[1.45] text-fg/80">{side}</div>
         </div>
         {/* The status gets its own line on phones, so the pills below stay on one row; side by side from sm up. */}
-        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 pb-14">
+        <div className={`mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 ${line ? "pb-3" : "pb-14"}`}>
           {status ? <span className="w-full text-[15px] font-semibold sm:w-auto">{status}</span> : null}
           <span className="inline-flex items-center gap-1 rounded-full bg-surface/85 px-2.5 py-1 text-[13px] font-semibold tabular-nums shadow-[0_0_0_1px_var(--border)] backdrop-blur" title={streakLabel}>
             <Flame className={`size-3.5 origin-bottom text-orange ${streak > 0 ? "[animation:flick_1.8s_ease-in-out_infinite]" : "opacity-50"}`} aria-hidden />
@@ -111,6 +114,15 @@ export function TodaySky({ hour, kicker, weekday, day, status, side, streak, str
             </span>
           ) : null}
         </div>
+        {line ? (
+          <div className="mb-12 rounded-[20px] bg-ink px-4 py-3.5 text-cream [animation:rise-in_.6s_ease-out_both]">
+            <p className="text-[18px] font-semibold leading-snug tracking-[-0.015em]">{line.text}</p>
+            <div className="mt-2.5 flex items-center justify-between gap-3 text-[13px] font-semibold">
+              <Link href={line.href} className="pressable rounded-full bg-accent px-3.5 py-1.5 text-accent-fg">{line.cta}</Link>
+              <Link href="/motivation" className="underline opacity-70">{line.change}</Link>
+            </div>
+          </div>
+        ) : null}
       </div>
     </header>
   );

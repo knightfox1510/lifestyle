@@ -14,6 +14,7 @@ const PERSONAL: [string, "owner_id" | "user_id"][] = [
   ["jars", "owner_id"], ["library_items", "owner_id"],
   ["coach_reports", "owner_id"], ["cycle_days", "owner_id"], ["cycle_settings", "owner_id"], ["day_closes", "owner_id"], ["fitness_goals", "owner_id"], ["private_logs", "owner_id"],
   ["progress_photos", "owner_id"], ["quiet_periods", "owner_id"], ["routines", "owner_id"], ["routine_runs", "owner_id"], ["strength_sets", "owner_id"],
+  ["motivation", "owner_id"], ["weekly_promises", "owner_id"],
   ["milestones", "user_id"], ["share_access_log", "owner_id"],
   ["notification_prefs", "user_id"], ["digests", "user_id"], ["user_widgets", "user_id"], ["module_shares", "owner_id"], ["ai_usage", "user_id"],
 ];

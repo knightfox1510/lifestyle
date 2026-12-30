@@ -9,7 +9,7 @@ import { getT } from "@/lib/i18n/server";
 import { LANG_META, isLang } from "@/lib/i18n/meta";
 import { LOOK_META, LOOK_DEVICE_COOKIE, isLook } from "@/lib/looks";
 import { SETTINGS_INDEX } from "@/modules/settings-index";
-import { Bell, CalendarDays, Clock, Home, Lock, Palette, Pill, SlidersHorizontal, Smartphone, Sparkles, Target, UserRound, Users, Utensils } from "lucide-react";
+import { Bell, CalendarDays, Clock, Flame, Home, Lock, Palette, Pill, SlidersHorizontal, Smartphone, Sparkles, Target, UserRound, Users, Utensils } from "lucide-react";
 import { SettingsSearch } from "./settings-search";
 
 export const metadata = { title: "Settings" };
@@ -38,6 +38,7 @@ export default async function SettingsPage() {
           title={t("You")}
           items={[
             { href: "/settings/profile", name: t("Profile & language"), hint: [p.display_name, lang, p.timezone].filter(Boolean).join(" · "), icon: <UserRound />, tint: "var(--accent)" },
+            { href: "/motivation", name: t("Motivation"), hint: t("Your voice, your why, a weekly promise"), icon: <Flame />, tint: "var(--orange)" },
             { href: "/settings/look", name: t("Look & theme"), hint: `${t(lookName)} · ${t("light or dark")}`, icon: <Palette />, tint: "var(--sun)" },
             ...(session.isModuleEnabled("food_diary") ? [{ href: "/food?options=1", name: t("Food diary options"), hint: t("Plan meals, protein ideas and water buttons"), icon: <Utensils />, tint: "var(--cat-food)" }] : []),
             { href: "/settings/features", name: t("Features"), hint: t("On or off for you, or for everyone in the household."), icon: <SlidersHorizontal />, tint: "var(--cat-check)" },
