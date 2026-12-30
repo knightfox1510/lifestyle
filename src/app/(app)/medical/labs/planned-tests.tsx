@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState } from "react";
 import { Check, Pencil } from "lucide-react";
 import { Button, Checkbox, Field, Input, Select, Textarea } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
@@ -12,6 +12,7 @@ import { useT } from "@/lib/i18n/client";
 import { TEST_KINDS, TEST_KIND_META, type PlannedTest, type TestKind } from "@/modules/medical/planned";
 import { deletePlannedTest, markPlannedTestDone, savePlannedTest } from "../actions";
 import { MenuDelete } from "../record-actions";
+import { useSafeTransition, useSafeActionState } from "@/lib/use-safe";
 
 type Preset = Partial<Pick<PlannedTest, "title" | "kind" | "due_on" | "repeat_months" | "fasting">>;
 
@@ -19,7 +20,7 @@ function PlannedTestForm({ ownerId, test, preset, today, onDone }: { ownerId: st
   const t = useT();
   const v = { ...preset, ...test };
   const [kind, setKind] = useState<TestKind>(v.kind ?? "blood");
-  const [state, action] = useActionState(async (prev: Awaited<ReturnType<typeof savePlannedTest>> | null, form: FormData) => {
+  const [state, action] = useSafeActionState(async (prev: Awaited<ReturnType<typeof savePlannedTest>> | null, form: FormData) => {
     const r = await savePlannedTest(prev, form);
     if (r.ok) onDone();
     return r;
@@ -87,7 +88,7 @@ export function PlannedTestActions({ test, ownerId, today, canDelete }: { test: 
   const t = useT();
   const { toast } = useToast();
   const [editing, setEditing] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <span className="flex items-center gap-1">
       <Button type="button" size="sm" variant="ghost" pending={pending} onClick={() => start(async () => {

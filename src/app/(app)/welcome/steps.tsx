@@ -1,17 +1,18 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { finishWelcome } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Three steps with a progress bar; each step's content comes from the server page. */
 export function WelcomeSteps({ steps }: { steps: { title: string; intro: string; body: ReactNode }[] }) {
   const router = useRouter();
   const { toast } = useToast();
   const [i, setI] = useState(0);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const last = i === steps.length - 1;
   const done = () =>
     start(async () => {

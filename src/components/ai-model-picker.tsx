@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { CHOICE_LABEL, MODEL_CHOICES, TIERS, TIER_LABEL, type ModelChoice, type Tier, type TierModels } from "@/lib/ai/tiers";
 import type { ActionResult } from "@/lib/types";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Rough ₹ per 100 uses of each tier on each model (typical prompt sizes; Google's list prices). */
 const PER_100: Record<Tier, Record<Exclude<ModelChoice, "auto">, number>> = {
@@ -23,7 +24,7 @@ const AUTO_HINT: Record<Tier, string> = {
 export function AiModelPicker({ value, save, allowPro = true, disabled = false }: { value: TierModels; save: (v: TierModels) => Promise<ActionResult>; allowPro?: boolean; disabled?: boolean }) {
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [v, setV] = useState<TierModels>(value);
   const changed = TIERS.some((t) => (v[t] ?? "auto") !== (value[t] ?? "auto"));
   return (

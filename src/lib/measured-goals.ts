@@ -6,6 +6,7 @@ import { goalPace, weeklyRate } from "@/modules/body/recomp";
 import { goalProgress, withLiftDays, type FitnessGoal } from "@/modules/fitness/goals";
 import { totals } from "@/modules/food/meta";
 import type { BodyGoals, FoodEntry, WorkoutLog } from "@/lib/types";
+import { supplementNutrientsByDay, supplementRows } from "@/lib/supplement-nutrients";
 
 /** A target the app measures for you, shown in Plan next to your own goals. */
 export type MeasuredGoal = {
@@ -89,7 +90,9 @@ export async function measuredGoals(session: AppSession, today: string, t: T): P
   // Protein: days in the last week you hit it.
   const protein = (ng.data as { protein_g: number | null } | null)?.protein_g ?? null;
   if (protein) {
-    const entries = (food.data ?? []) as FoodEntry[];
+    const meals = (food.data ?? []) as FoodEntry[];
+    const supps = on("food_diary") ? await supplementNutrientsByDay(session, me, addDays(today, -7), today) : {};
+    const entries = [...meals, ...supplementRows(supps, tz, meals) as FoodEntry[]];
     const days = lastNDays(today, 7);
     const hit = days.filter((d) => totals(entries.filter((e) => localDate(e.eaten_at, tz) === d)).protein_g >= protein).length;
     const logged = days.filter((d) => entries.some((e) => localDate(e.eaten_at, tz) === d)).length;

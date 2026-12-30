@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
@@ -12,6 +12,7 @@ import { TreadmillEditor, ready } from "@/components/workout/treadmill-editor";
 import { treadmillKm, type Segment, type Treadmill } from "@/modules/fitness/treadmill";
 import { clock } from "@/modules/recomp/schedule";
 import type { LoggedWorkout } from "@/modules/fitness/log";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const field = "w-full rounded-xl border border-border bg-bg px-3 py-2 text-[14px]";
@@ -21,7 +22,7 @@ export function WorkoutLogCard({ title, items, addHref, lifted = false }: { titl
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [open, setOpen] = useState<string | null>(null);
   const [asked, setAsked] = useState<string | null>(null);
   const [time, setTime] = useState("");

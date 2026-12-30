@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, Input, Notice } from "@/components/ui";
 import type { PersonPortion } from "@/components/nutrition-ui";
@@ -10,13 +10,14 @@ import type { Nutrients } from "@/modules/nutrition/nutrients";
 import { FoodAmountLogger } from "../food-logger";
 import { copyDishToRecipes } from "@/app/(app)/recipes/actions";
 import { useT } from "@/lib/i18n/client";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export type DishView = Pick<Dish, "key" | "name" | "aliases" | "region" | "serving" | "servingG"> & { irritants: string[]; perServing: Nutrients; per100: Nutrients };
 
 export function DishBrowser({ dishes, me, people, canLog, recipesOn }: { dishes: DishView[]; me: string; people: PersonPortion[]; canLog: boolean; recipesOn: boolean }) {
   const [q, setQ] = useState("");
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const router = useRouter();
   const t = useT();
 

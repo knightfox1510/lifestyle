@@ -1,14 +1,15 @@
 "use client";
 
-import { useActionState } from "react";
+
 import { Card, Field, Input, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { addHabit } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 const ICONS = ["✅", "🚶", "💧", "🧘", "🏋️", "📖", "🥗", "😴", "🚭", "☕", "🧴", "📵"];
 
 export function AddHabitForm({ ownerId }: { ownerId: string }) {
-  const [state, action] = useActionState(addHabit, null);
+  const [state, action] = useSafeActionState(addHabit, null);
   return (
     <Card>
       <form action={action} className="grid gap-3 sm:grid-cols-[5rem_1fr_9rem_auto] sm:items-end">

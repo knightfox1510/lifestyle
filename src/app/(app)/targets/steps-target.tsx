@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { setStepsTarget } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** A daily step target in steps of 500, with a nudge from your recent average (a little above it). */
 export function StepsTarget({ current, average }: { current: number | null; average: number | null }) {
@@ -14,7 +15,7 @@ export function StepsTarget({ current, average }: { current: number | null; aver
   const { toast } = useToast();
   const suggest = average ? Math.min(15000, Math.max(5000, Math.ceil((average + 1000) / 500) * 500)) : 8000;
   const [steps, setSteps] = useState(current ?? suggest);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const save = (v: number | null) => start(async () => { const r = await setStepsTarget(v); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : undefined); if (!r.error) router.refresh(); });
   return (
     <div className="space-y-3">

@@ -1,14 +1,15 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { VAULT_DOC_TYPES } from "@/lib/types";
 import { DOC_LABEL } from "./labels";
 import { saveDocument } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 export function DocForm() {
-  const [state, action] = useActionState(saveDocument, null);
+  const [state, action] = useSafeActionState(saveDocument, null);
   const [open, setOpen] = useState(false);
   if (!open) {
     return (

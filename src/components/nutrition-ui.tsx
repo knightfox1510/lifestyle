@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Badge, Input, cx } from "@/components/ui";
 import type { FoodRef } from "@/lib/types";
 import type { Nutrients } from "@/modules/nutrition/nutrients";
+import { useT } from "@/lib/i18n/client";
 
 export type FoodHit = { ref: FoodRef; name: string; source: string; per100: Nutrients | null; perServing?: Nutrients | null; servingG?: number | null; servingLabel?: string | null; irritants: string[] };
 
@@ -18,24 +19,27 @@ export function FoodSearch({ onPick, placeholder = "Search a food (e.g. paneer, 
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<FoodHit[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState("");
   const seq = useRef(0);
+  const t = useT();
 
   useEffect(() => {
     if (q.trim().length < 2) return;
     const id = ++seq.current;
-    const t = window.setTimeout(async () => {
+    const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
         const res = await fetch(`/api/food/search?q=${encodeURIComponent(q.trim())}`);
+        if (!res.ok) throw new Error(String(res.status));
         const body = await res.json();
-        if (id === seq.current) setHits(body.results ?? []);
+        if (id === seq.current) { setHits(body.results ?? []); setFailed(""); }
       } catch {
-        if (id === seq.current) setHits([]);
+        if (id === seq.current) { setHits([]); setFailed(q.trim()); }
       } finally {
         if (id === seq.current) setLoading(false);
       }
     }, 350);
-    return () => window.clearTimeout(t);
+    return () => window.clearTimeout(timer);
   }, [q]);
 
   const shown = q.trim().length < 2 ? [] : hits;
@@ -43,6 +47,7 @@ export function FoodSearch({ onPick, placeholder = "Search a food (e.g. paneer, 
     <div className="space-y-1">
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label="Search foods" autoFocus={autoFocus} className="!h-9" />
       {loading ? <p className="text-xs text-fg-muted">Searching…</p> : null}
+      {!loading && failed && failed === q.trim() ? <p role="alert" className="text-xs text-danger">{t("Couldn't search just now. Check your connection and type again.")}</p> : null}
       {shown.length ? (
         <ul className="max-h-56 divide-y divide-border overflow-auto rounded-lg border border-border bg-surface text-sm">
           {shown.map((h, i) => (

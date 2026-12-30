@@ -1,17 +1,18 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Notice } from "@/components/ui";
 import { PeoplePortions, type PersonPortion } from "@/components/nutrition-ui";
 import { mealForHour } from "@/modules/food/meta";
 import { eatLeftover } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Log portions of a leftover (from its recipe's nutrition) and count them down. */
 export function LeftoverEat({ pantryId, people, me }: { pantryId: string; people: PersonPortion[]; me: string }) {
   const [open, setOpen] = useState(false);
   const [who, setWho] = useState<Record<string, number>>({ [me]: 1 });
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (!open) {
     return (
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>

@@ -1,17 +1,18 @@
 "use client";
 
-import { useTransition } from "react";
+
 import { useRouter } from "next/navigation";
 import { Moon } from "lucide-react";
 import { Button, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { endQuiet, startQuiet } from "@/lib/quiet-actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 function useRun() {
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const run = (f: () => Promise<{ error?: string; message?: string }>) =>
     start(async () => {
       const r = await f();

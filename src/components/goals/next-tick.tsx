@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { cx } from "@/components/ui";
@@ -9,6 +9,7 @@ import { Confetti } from "@/components/today/celebrate";
 import { useT } from "@/lib/i18n/client";
 import { Burst } from "@/components/goals/burst";
 import { toggleMilestone } from "@/app/(app)/plan/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export type NextStep = { id: string; title: string; goalId: string; goalTitle: string; color: string; due: string; overdue: boolean };
 
@@ -20,7 +21,7 @@ export function NextSteps({ steps, canWrite = true }: { steps: NextStep[]; canWr
   const t = useT();
   const { toast } = useToast();
   const [ticked, setTicked] = useOptimistic<string[], string>([], (cur, id) => [...cur, id]);
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   const [burst, setBurst] = useState<string | null>(null);
   const [confetti, setConfetti] = useState(0);
 

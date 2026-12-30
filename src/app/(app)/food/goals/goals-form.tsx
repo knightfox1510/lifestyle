@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Checkbox, Field, Input, Notice, Select, Textarea } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import type { NutritionGoals } from "@/lib/types";
 import { ACTIVITY_LABEL, COOKING_LABEL, DIET_LABEL, GOAL_LABEL } from "@/modules/food/meta";
 import { saveNutritionGoals } from "../actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 type Targets = { calories: string; protein_g: string; carbs_g: string; fat_g: string; fiber_g: string; water_ml: string };
 const str = (v: number | null | undefined) => (v == null ? "" : String(v));
@@ -28,7 +29,7 @@ export function GoalsForm({
   /** With a body plan, its calories, protein, diet and cuisines are shown here and changed in the plan. */
   plan?: { kcal: number; protein: number; diet: NutritionGoals["diet_type"]; cuisines: string[] } | null;
 }) {
-  const [state, action] = useActionState(saveNutritionGoals, null);
+  const [state, action] = useSafeActionState(saveNutritionGoals, null);
   const formRef = useRef<HTMLFormElement>(null);
   const [targets, setTargets] = useState<Targets>({
     calories: str(plan?.kcal ?? goals?.calories),

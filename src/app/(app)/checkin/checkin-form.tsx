@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Input, Textarea, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import type { DailyCheckin } from "@/lib/types";
 import { saveCheckinField } from "@/app/(app)/checkin/actions";
 import { SCALES, type ScaleField } from "@/modules/checkin/meta";
 import { SettingsText } from "@/components/settings-text";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /**
  * The day's check-in. Each tap saves on its own. The value shown is kept
@@ -28,7 +29,7 @@ export function CheckinForm({
   canWrite: boolean;
 }) {
   const { toast } = useToast();
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   const [values, setValues] = useState<Record<ScaleField, number | null>>({
     sleep_quality: checkin?.sleep_quality ?? null,
     mood: checkin?.mood ?? null,

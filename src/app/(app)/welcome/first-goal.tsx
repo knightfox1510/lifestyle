@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Check } from "lucide-react";
 import { Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
@@ -10,11 +10,12 @@ import type { GoalTemplate } from "@/modules/goals/templates";
 import { TemplateChips } from "@/components/goals/template-chips";
 import { addGoal } from "@/app/(app)/plan/actions";
 import type { ActionResult } from "@/lib/types";
+import { useSafeActionState } from "@/lib/use-safe";
 
 /** The first welcome step: one goal that matters, with up to three steps. It can be skipped with Next. */
 export function FirstGoal() {
   const t = useT();
-  const [state, action] = useActionState(async (prev: ActionResult | null, form: FormData) => addGoal(prev, form), null);
+  const [state, action] = useSafeActionState(async (prev: ActionResult | null, form: FormData) => addGoal(prev, form), null);
   const [tpl, setTpl] = useState<GoalTemplate | null>(null);
   const saved = Boolean(state?.ok);
   if (saved) {

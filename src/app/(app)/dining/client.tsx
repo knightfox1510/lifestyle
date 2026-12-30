@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Card, Checkbox, Field, Input, Notice, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import type { OrderSuggestion } from "@/lib/ai/phase2-schemas";
@@ -8,6 +8,7 @@ import { addFoodItems } from "@/app/(app)/food/actions";
 import { mealForHour } from "@/modules/food/meta";
 import { matchDish } from "@/modules/dining/menu";
 import { addDish, addPlace, logDish, logOrder } from "./actions";
+import { useSafeTransition, useSafeActionState } from "@/lib/use-safe";
 
 type Ref = { id: string; name: string };
 
@@ -36,7 +37,7 @@ export function WhatToOrder({
   const [result, setResult] = useState<OrderSuggestion | null>(null);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const myName = members.find((m) => m.id === me)?.name;
 
   async function ask() {
@@ -113,7 +114,7 @@ export function WhatToOrder({
 }
 
 export function AddPlaceForm() {
-  const [state, action] = useActionState(addPlace, null);
+  const [state, action] = useSafeActionState(addPlace, null);
   const [open, setOpen] = useState(false);
   if (!open) return <button onClick={() => setOpen(true)} className="w-full rounded-2xl border border-dashed border-border px-4 py-3 text-left text-sm text-fg-muted hover:bg-surface">+ Add a place</button>;
   return (
@@ -142,7 +143,7 @@ export function AddPlaceForm() {
 }
 
 export function AddDishForm({ placeId, members }: { placeId: string; members: { id: string; name: string }[] }) {
-  const [state, action] = useActionState(addDish, null);
+  const [state, action] = useSafeActionState(addDish, null);
   return (
     <form action={action} className="grid gap-2 sm:grid-cols-6 sm:items-end">
       <input type="hidden" name="placeId" value={placeId} />
@@ -171,7 +172,7 @@ export function AddDishForm({ placeId, members }: { placeId: string; members: { 
 }
 
 export function LogOrderForm({ places }: { places: { id: string; name: string }[] }) {
-  const [state, action] = useActionState(logOrder, null);
+  const [state, action] = useSafeActionState(logOrder, null);
   return (
     <form action={action} className="grid gap-2 sm:grid-cols-6 sm:items-end">
       <Field label="From" className="sm:col-span-2">

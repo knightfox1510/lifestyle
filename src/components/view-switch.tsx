@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { cx } from "@/components/ui";
 import { setViewMode } from "@/app/(app)/view-actions";
 import { useT } from "@/lib/i18n/client";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
@@ -33,7 +34,7 @@ export function ViewSwitch({
   meName: string;
   partnerName: string | null;
 }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const t = useT();
 
   if (!partnerName) {
@@ -81,7 +82,7 @@ export function ViewSwitch({
 
 /** A clear strip under the header while you're looking at your partner's data. */
 export function PartnerViewBanner({ partnerName }: { partnerName: string }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const t = useT();
   return (
     <div className="flex items-center justify-between gap-3 border-b border-accent/30 bg-accent-soft px-4 py-2 text-sm md:px-8 print:hidden">
@@ -100,7 +101,7 @@ export function PartnerViewBanner({ partnerName }: { partnerName: string }) {
  * It opens a small menu: your view, your partner's shared view, and sharing settings.
  */
 export function PersonMenu({ mode, meName, partnerName }: { mode: "me" | "partner"; meName: string; partnerName: string | null }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [open, setOpen] = useState(false);
   const t = useT();
   const shown = mode === "partner" && partnerName ? partnerName : meName;

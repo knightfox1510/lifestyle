@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Button, Card, Input, Notice, Select, Textarea, buttonClass, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
@@ -13,13 +13,14 @@ import { addToGroceryList, saveIdeaAsRecipe } from "@/app/(app)/recipes/actions"
 import { addPlanEntries, copyPreviousWeek, fillFromBodyPlan, linkPlanRecipe, logPlannedMeal, removePlanEntry, setPlanPortions, setShoppingDay, updatePlanEntry } from "./actions";
 import { EditRecord } from "@/components/edit-record";
 import { SettingsText } from "@/components/settings-text";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type ShopItem = { name: string; quantity: string | null; category: GroceryCategory };
 
 export function ShoppingDayPicker({ day }: { day: number }) {
   const t = useT();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [value, setValue] = useState(day);
   const pick = (d: number) => {
     setValue(d);
@@ -80,7 +81,7 @@ export function PlannedDish({
   const [open, setOpen] = useState(false);
   const [forUser, setForUser] = useState(entry.for_user ?? "");
   const [portions, setPortions] = useState<Record<string, number>>(entry.portions ?? {});
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [making, setMaking] = useState(false);
 
   async function makeRecipe() {
@@ -170,7 +171,7 @@ export function PlannedDish({
 }
 
 export function RemovePlanned({ id, label }: { id: string; label: string }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const { toast } = useToast();
   return (
     <button
@@ -192,7 +193,7 @@ export function SlotAdd({ date, meal, usuals, recipes, servings, people }: { dat
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [forUser, setForUser] = useState<string>("");
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const add = (entry: { title?: string; recipe_id?: string }) =>
     start(async () => {
       const r = await addPlanEntries([{ plan_date: date, meal, servings: forUser ? 1 : servings, for_user: forUser || null, ...entry }]);
@@ -250,7 +251,7 @@ export function SlotAdd({ date, meal, usuals, recipes, servings, people }: { dat
 export function CopyWeekButton({ weekStart }: { weekStart: string }) {
   const t = useT();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <Button variant="secondary" size="sm" disabled={pending} onClick={() => start(async () => { const r = await copyPreviousWeek(weekStart); toast(r.error ?? r.message ?? t("Done"), r.error ? { tone: "error" } : undefined); })}>
       {pending ? "…" : `↻ ${t("Copy last week")}`}
@@ -262,7 +263,7 @@ export function CopyWeekButton({ weekStart }: { weekStart: string }) {
 export function FillFromBodyPlan({ weekStart }: { weekStart: string }) {
   const t = useT();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <Button variant="secondary" size="sm" disabled={pending} onClick={() => start(async () => { const r = await fillFromBodyPlan(weekStart); toast(r.error ?? r.message ?? t("Done"), r.error ? { tone: "error" } : undefined); })}>
       {pending ? "…" : `◆ ${t("Fill from my body plan")}`}
@@ -272,7 +273,7 @@ export function FillFromBodyPlan({ weekStart }: { weekStart: string }) {
 
 export function GroceryListButton({ items, label }: { items: ShopItem[]; label: string }) {
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (!items.length) return null;
   return (
     <Button variant="secondary" disabled={pending} onClick={() => start(async () => { const r = await addToGroceryList(items); toast(r.error ?? r.message ?? "Added.", r.error ? { tone: "error" } : undefined); })}>
@@ -321,7 +322,7 @@ export function AiWeekPlanner({ weekStart, groceriesOn, learnedFrom, people }: {
   const [error, setError] = useState<string | null>(null);
   const [plan, setPlan] = useState<{ meals: Suggested[]; note: string | null } | null>(null);
   const [skip, setSkip] = useState<Set<string>>(new Set());
-  const [saving, start] = useTransition();
+  const [saving, start] = useSafeTransition();
 
   async function run() {
     setLoading(true);

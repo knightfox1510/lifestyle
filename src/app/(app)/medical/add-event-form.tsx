@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { useT } from "@/lib/i18n/client";
 import { Sheet } from "@/components/sheet";
 import { AddButton } from "@/components/reveal";
@@ -10,6 +10,7 @@ import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { CATEGORY_META } from "@/modules/medical/meta";
 import { MEDICAL_CATEGORIES, type MedicalCategory, type MedicalEvent } from "@/lib/types";
 import { addMedicalEvent, updateMedicalEvent } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 /** Adds a timeline entry, or edits one (`event`) — including entries read from papers. */
 export function AddEventForm({
@@ -33,7 +34,7 @@ export function AddEventForm({
   const [category, setCategory] = useState<MedicalCategory>(event?.category ?? "illness");
   const [ongoing, setOngoing] = useState(event?.ongoing ?? false);
   // React resets uncontrolled fields after a successful action; reset the controlled one here.
-  const [state, action] = useActionState(async (prev: Awaited<ReturnType<typeof addMedicalEvent>> | null, form: FormData) => {
+  const [state, action] = useSafeActionState(async (prev: Awaited<ReturnType<typeof addMedicalEvent>> | null, form: FormData) => {
     const result = editing ? await updateMedicalEvent(prev, form) : await addMedicalEvent(prev, form);
     if (result.ok) {
       if (editing) onDone?.();

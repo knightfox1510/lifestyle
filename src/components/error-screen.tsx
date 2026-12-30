@@ -2,19 +2,13 @@
 
 import { useEffect } from "react";
 import { reportError } from "@/lib/report-error";
-import { isNetworkError } from "@/lib/error-ignore";
-
-/** Errors that a fresh page load fixes: a new version was deployed while the page was open. */
-export function isStaleDeployError(error: unknown) {
-  const msg = String((error as { message?: string })?.message ?? error ?? "").toLowerCase();
-  return msg.includes("failed to find server action") || (msg.includes("server action") && msg.includes("not found")) || msg.includes("chunkloaderror") || msg.includes("loading chunk") || msg.includes("failed to fetch dynamically imported module");
-}
+import { isNetworkError, isStaleDeployError } from "@/lib/error-ignore";
 
 /**
  * The connection dropped while loading a screen or saving ("Failed to fetch" in Chrome, "Load failed" in Safari,
  * "network error"): not a bug, and the screen comes back once the phone is online.
  */
-export { isNetworkError } from "@/lib/error-ignore";
+export { isNetworkError, isStaleDeployError } from "@/lib/error-ignore";
 
 /**
  * Reload once (per page) when the error came from an outdated version of the app; try again by itself when the

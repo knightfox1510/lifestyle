@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pencil } from "lucide-react";
 import { Field, Input } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
@@ -10,12 +10,13 @@ import { MenuDelete } from "../record-actions";
 import { ItemMenu } from "@/components/item-menu";
 import { Sheet } from "@/components/sheet";
 import { useT } from "@/lib/i18n/client";
+import { useSafeActionState } from "@/lib/use-safe";
 
 /** Fix a lab value (e.g. one AI misread from a report) or delete it. */
 export function LabRowActions({ result, ownerId, canDelete, children }: { result: LabResult; ownerId: string; canDelete: boolean; children?: ReactNode }) {
   const t = useT();
   const [editing, setEditing] = useState(false);
-  const [state, action] = useActionState(async (prev: Awaited<ReturnType<typeof updateLabResult>> | null, form: FormData) => {
+  const [state, action] = useSafeActionState(async (prev: Awaited<ReturnType<typeof updateLabResult>> | null, form: FormData) => {
     const r = await updateLabResult(prev, form);
     if (r.ok) setEditing(false);
     return r;

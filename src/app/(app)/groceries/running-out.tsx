@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { markUsedUp, setRunningLow } from "@/app/(app)/pantry/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** From the grocery list: "we're out of X" / "X is running low", picked from the pantry. */
 export function RunningOut({ items }: { items: { id: string; name: string; staple: boolean; running_low: boolean }[] }) {
@@ -14,7 +15,7 @@ export function RunningOut({ items }: { items: { id: string; name: string; stapl
   const router = useRouter();
   const [q, setQ] = useState("");
   const [gone, setGone] = useState<Set<string>>(new Set());
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const list = useMemo(() => {
     const n = q.trim().toLowerCase();
     return items.filter((i) => !gone.has(i.id) && (!n || i.name.toLowerCase().includes(n))).slice(0, n ? 12 : 8);

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Bookmark, Copy, ShoppingCart, Trash2 } from "lucide-react";
 import { Button, Input, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import type { Meal } from "@/lib/types";
 import { copyEntries, deleteMealTemplate, logMealTemplate, saveMealTemplate, templateToGroceries, undoFoodEntries } from "./actions";
 import { safely } from "@/lib/offline-safe";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export type CopySource = {
   key: string;
@@ -48,7 +49,7 @@ export function CopyPicker({ source, ownerId, people, meal, date, onDone }: { so
   const [factor, setFactor] = useState(1);
   // Others who can be added too (a shared dinner): off by default.
   const [also, setAlso] = useState<Record<string, number | null>>({});
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const subtotal = source.items.filter((i) => picked.includes(i.id)).reduce((a, i) => a + Number(i.calories ?? 0), 0);
   const kcal = Math.round(subtotal * factor);
   const me = people.find((p) => p.id === ownerId);
@@ -169,7 +170,7 @@ export function SaveMealButton({ entryIds, meal, suggestion }: { entryIds: strin
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(suggestion);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (!entryIds.length) return null;
   if (!open) {
     return (

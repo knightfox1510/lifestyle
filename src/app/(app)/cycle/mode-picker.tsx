@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, Input, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import type { CycleMode } from "@/modules/cycle/logic";
 import { setCycleMode } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const MODES: [CycleMode, string, string][] = [
   ["periods", "🩸", "Tracking periods"],
@@ -19,7 +20,7 @@ export function ModePicker({ mode, dueDate }: { mode: CycleMode; dueDate: string
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [picked, setPicked] = useState<CycleMode>(mode);
   const [due, setDue] = useState(dueDate ?? "");
   const [lmp, setLmp] = useState("");

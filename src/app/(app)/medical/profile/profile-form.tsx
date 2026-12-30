@@ -1,15 +1,16 @@
 "use client";
 
-import { useActionState } from "react";
+
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import type { MedicalProfile } from "@/lib/types";
 import { saveMedicalProfile } from "../actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 export function ProfileForm({ ownerId, profile, readOnly }: { ownerId: string; profile: MedicalProfile | null; readOnly: boolean }) {
-  const [state, action] = useActionState(saveMedicalProfile, null);
+  const [state, action] = useSafeActionState(saveMedicalProfile, null);
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="ownerId" value={ownerId} />

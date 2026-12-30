@@ -43,6 +43,7 @@ import { dueDayReminders } from "@/modules/notifications/day-plan";
 import { sessionDone, type DoneLog } from "@/modules/recomp/done";
 import { dowOf, planDayOn, planStepsToday, type BodyPlan } from "@/lib/recomp";
 import { WINDOW_MINUTES, dueWaterSlot, inQuietHours, inWindow, shouldRemind, toMinutes, usualCloseNudge } from "@/modules/notifications/timing";
+import { supplementNutrients } from "@/lib/supplement-nutrients";
 
 const DEFAULT_PREFS: Omit<NotificationPrefs, "user_id"> = {
   medicines: true,
@@ -341,7 +342,8 @@ async function remindUser(
       ]);
       const todays = ((food ?? []) as { eaten_at: string; protein_g: number | null }[]).filter((e) => localDate(e.eaten_at, tz) === today);
       const goal = (ng as { protein_g: number | null } | null)?.protein_g ?? ((lastW as { weight_kg: number } | null)?.weight_kg ? proteinTarget(Number((lastW as { weight_kg: number }).weight_kg)) : null);
-      const n = proteinNudge({ protein: todays.reduce((a, e) => a + Number(e.protein_g ?? 0), 0), goal, mealsLogged: todays.length }, tr);
+      const extra = (await supplementNutrients(admin, profile.id, today, today, { supplements: on("supplements"), medicines: on("medicines") }))[today]?.protein_g ?? 0;
+      const n = proteinNudge({ protein: extra + todays.reduce((a, e) => a + Number(e.protein_g ?? 0), 0), goal, mealsLogged: todays.length }, tr);
       if (n) await send("body", `protein:${today}`, n.title, n.body, n.url);
     }
   }

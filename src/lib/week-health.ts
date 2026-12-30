@@ -6,6 +6,7 @@ import { loadDays, waterSettings } from "@/lib/today";
 import { proteinTarget } from "@/modules/body/recomp";
 import type { WeekStats } from "@/modules/planner/next-week";
 import type { WorkoutLog } from "@/lib/types";
+import { supplementNutrientsByDay, supplementRows } from "@/lib/supplement-nutrients";
 
 /** Your body and health numbers for one week (Mon–Sun), for the weekly review. Only what you track. */
 export async function weekHealth(session: AppSession, start: string, today: string): Promise<WeekStats> {
@@ -32,7 +33,8 @@ export async function weekHealth(session: AppSession, start: string, today: stri
   if (food.data) {
     const goal = (ng.data as { protein_g: number | null } | null)?.protein_g ?? (w?.length ? proteinTarget(Number(w.at(-1)!.weight_kg)) : null);
     const per = new Map<string, number>();
-    for (const e of food.data as { eaten_at: string; protein_g: number | null }[]) per.set(localDate(e.eaten_at, tz), (per.get(localDate(e.eaten_at, tz)) ?? 0) + Number(e.protein_g ?? 0));
+    const rows = food.data as { eaten_at: string; protein_g: number | null }[];
+    for (const e of [...rows, ...supplementRows(await supplementNutrientsByDay(session, me, start, end), tz, rows)]) per.set(localDate(e.eaten_at, tz), (per.get(localDate(e.eaten_at, tz)) ?? 0) + Number(e.protein_g ?? 0));
     proteinDays = goal ? [...per.values()].filter((p) => p >= goal).length : null;
   }
   return {

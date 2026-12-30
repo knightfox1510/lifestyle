@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SwipeRow } from "@/components/swipe-row";
 import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -12,6 +12,7 @@ import { cacheGetAll, cachePutMany, outboxAdd, outboxAll, outboxRemove } from "@
 import { Badge, Button, Card, EmptyState, Input, Select, cx } from "@/components/ui";
 import { GROCERY_CATEGORIES, type GroceryCategory, type GroceryItem } from "@/lib/types";
 import { CATEGORY_META, guessCategory } from "@/modules/groceries/meta";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const COLLECTION = "grocery";
 type Status = "synced" | "syncing" | "offline" | "error";
@@ -52,7 +53,7 @@ export function GroceryList({
   const t = useT();
   const { toast } = useToast();
   const router = useRouter();
-  const [restocking, startRestock] = useTransition();
+  const [restocking, startRestock] = useSafeTransition();
   const [items, setItems] = useState<Map<string, GroceryItem>>(() => new Map(initialItems.map((i) => [i.id, i])));
   const [status, setStatus] = useState<Status>("synced");
   const [pending, setPending] = useState(0);

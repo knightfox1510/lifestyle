@@ -1,7 +1,7 @@
 "use client";
 
 import { PhotoButtons } from "@/components/photo-buttons";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { Button, Field, Input, Notice } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
@@ -9,6 +9,7 @@ import { compressImage } from "@/lib/compress-image";
 import { NUTRIENT_META } from "@/modules/nutrition/nutrients";
 import { SUPPLEMENT_KEYS, searchSupplementCatalog } from "@/modules/nutrition/supplements";
 import { saveSupplementNutrients } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Source = "manual" | "label" | "catalog";
 
@@ -34,7 +35,7 @@ export function SupplementNutrientsEditor({
   const [query, setQuery] = useState(name);
   const [scanning, setScanning] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const hits = useMemo(() => searchSupplementCatalog(query, 5), [query]);
 
   const fill = (n: Record<string, number | null | undefined>, s: string | null, src: Source) => {

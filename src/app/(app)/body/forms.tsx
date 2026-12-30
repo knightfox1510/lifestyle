@@ -1,13 +1,14 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import type { BodyGoals } from "@/lib/types";
 import { logBodyMetric, saveBodyBasics, saveBodyGoals } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 export function WeightForm({ ownerId, last }: { ownerId: string; last: number | null }) {
-  const [state, action] = useActionState(logBodyMetric, null);
+  const [state, action] = useSafeActionState(logBodyMetric, null);
   const [more, setMore] = useState(false);
   return (
     <Card>
@@ -47,7 +48,7 @@ export function WeightForm({ ownerId, last }: { ownerId: string; last: number | 
 }
 
 export function VitalsForm({ ownerId }: { ownerId: string }) {
-  const [state, action] = useActionState(logBodyMetric, null);
+  const [state, action] = useSafeActionState(logBodyMetric, null);
   return (
     <Card>
       <form action={action} className="space-y-3">
@@ -84,7 +85,7 @@ export function VitalsForm({ ownerId }: { ownerId: string }) {
 }
 
 export function BodyGoalsForm({ ownerId, goals, current }: { ownerId: string; goals: BodyGoals | null; current: number | null }) {
-  const [state, action] = useActionState(saveBodyGoals, null);
+  const [state, action] = useSafeActionState(saveBodyGoals, null);
   const [open, setOpen] = useState(!goals);
   const [start, setStart] = useState(goals?.start_weight_kg?.toString() ?? current?.toString() ?? "");
   const [target, setTarget] = useState(goals?.target_weight_kg?.toString() ?? "");
@@ -138,7 +139,7 @@ export function BodyGoalsForm({ ownerId, goals, current }: { ownerId: string; go
 
 /** Asks only for what's missing (height, sex, date of birth) to work out BMI and calorie needs. */
 export function BodyBasicsForm({ ownerId, need, height }: { ownerId: string; need: { height: boolean; sex: boolean; dob: boolean }; height: number | null }) {
-  const [state, action] = useActionState(saveBodyBasics, null);
+  const [state, action] = useSafeActionState(saveBodyBasics, null);
   const [open, setOpen] = useState(need.height);
   if (!open) {
     return (

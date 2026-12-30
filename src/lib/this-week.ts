@@ -5,6 +5,7 @@ import { addDays, dayOfWeek, localDate, zonedIso } from "@/lib/dates";
 import { waterSettings } from "@/lib/today";
 import { effectiveTargets, type BodyPlan } from "@/lib/recomp";
 import { thisWeekRows, type WeekRow } from "@/modules/planner/this-week";
+import { supplementNutrientsByDay, supplementRows } from "@/lib/supplement-nutrients";
 
 /** This week's counts for your own Today, from your lifts, gym workouts, food and water logs. */
 export async function loadThisWeek(session: AppSession, today: string, plan: BodyPlan | null): Promise<WeekRow[]> {
@@ -27,12 +28,14 @@ export async function loadThisWeek(session: AppSession, today: string, plan: Bod
   ]);
   const byDay = <T extends Record<string, unknown>>(rows: T[], at: keyof T, value: keyof T) =>
     rows.reduce<Record<string, number>>((a, r) => { const d = localDate(r[at] as string, tz); a[d] = (a[d] ?? 0) + Number(r[value] ?? 0); return a; }, {});
+  const meals = (food.data ?? []) as { eaten_at: string; protein_g: number | null }[];
+  const supps = on("food_diary") ? await supplementNutrientsByDay(session, me, monday, today) : {};
   const strengthTarget = plan ? plan.week.filter((d) => d.kind === "strength").length : (gymGoal.data as { times_per_week: number } | null)?.times_per_week ?? 0;
   const protein = plan ? effectiveTargets(plan).protein : (goals.data as { protein_g: number | null } | null)?.protein_g ?? null;
   return thisWeekRows({
     days,
     strength: on("fitness") && strengthTarget ? { target: strengthTarget, dates: [...((lifts.data ?? []) as { performed_on: string }[]), ...((logs.data ?? []) as { performed_on: string }[])].map((x) => x.performed_on) } : null,
-    protein: on("food_diary") && protein ? { goal: protein, byDay: byDay((food.data ?? []) as { eaten_at: string; protein_g: number | null }[], "eaten_at", "protein_g") } : null,
+    protein: on("food_diary") && protein ? { goal: protein, byDay: byDay([...meals, ...supplementRows(supps, tz, meals)], "eaten_at", "protein_g") } : null,
     water: { goal: water.target, byDay: byDay((fluid.data ?? []) as { occurred_at: string; volume_ml: number }[], "occurred_at", "volume_ml") },
   });
 }

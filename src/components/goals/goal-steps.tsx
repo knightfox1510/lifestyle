@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState } from "react";
 import { Check, Trash2 } from "lucide-react";
 import { Card, Field, Input, cx } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
@@ -14,6 +14,7 @@ import { goalProgress } from "@/modules/goals/logic";
 import type { Goal, GoalMilestone } from "@/lib/types";
 import { addMilestone, deleteMilestone, toggleMilestone, updateMilestone } from "@/app/(app)/plan/actions";
 import { ActionForm } from "@/components/action-form";
+import { useSafeTransition, useSafeActionState } from "@/lib/use-safe";
 
 type Step = Pick<GoalMilestone, "id" | "title" | "due_date" | "done_at" | "position">;
 
@@ -26,10 +27,10 @@ export function GoalSteps({ goal, steps, canWrite, dueText }: { goal: Pick<Goal,
   const t = useT();
   const { toast } = useToast();
   const [items, setItems] = useOptimistic(steps, (cur, a: { id: string; done: boolean }) => cur.map((m) => (m.id === a.id ? { ...m, done_at: a.done ? "now" : null } : m)));
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   const [burst, setBurst] = useState<string | null>(null);
   const [confetti, setConfetti] = useState(0);
-  const [addState, addAction] = useActionState(addMilestone.bind(null, goal.id), null);
+  const [addState, addAction] = useSafeActionState(addMilestone.bind(null, goal.id), null);
 
   // While the save is in flight the goal may still say "active"; judge by the steps shown.
   const progress = goalProgress({ status: "active" }, items);

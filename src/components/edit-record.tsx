@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { Button, Field, Input, Select, Textarea, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/types";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export type EditValue = string | number | boolean | null;
 export type EditField =
@@ -37,7 +38,7 @@ export function EditRecord({
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [v, setV] = useState<Record<string, EditValue>>(values);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const set = (k: string, x: EditValue) => setV({ ...v, [k]: x });
 
   if (!open) {

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { setWaterTarget } from "@/app/(app)/settings/notifications/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Daily water target in glasses-sized steps, with a suggestion from body weight (about 35 ml per kg). */
 export function WaterTarget({ current, weight }: { current: number; weight: number | null }) {
@@ -13,7 +14,7 @@ export function WaterTarget({ current, weight }: { current: number; weight: numb
   const router = useRouter();
   const { toast } = useToast();
   const [ml, setMl] = useState(current);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const suggest = weight ? Math.min(4000, Math.max(1500, Math.round((weight * 35) / 250) * 250)) : null;
   return (
     <div className="space-y-3">

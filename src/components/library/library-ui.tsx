@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState } from "react";
 import { Check, Plus, Star, Trash2 } from "lucide-react";
 import { Button, Card, Checkbox, Field, Input, Select, cx } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
@@ -10,6 +10,7 @@ import { useT } from "@/lib/i18n/client";
 import { addItem, deleteItem, finishItem, logPages, rateItem, reopenItem, startItem } from "@/app/(app)/library/actions";
 import { KINDS } from "@/modules/library/logic";
 import type { ActionResult } from "@/lib/types";
+import { useSafeTransition, useSafeActionState } from "@/lib/use-safe";
 
 export type ReadingRow = { id: string; title: string; author: string | null; emoji: string; unit: "pages" | "lessons"; page: number; total: number | null; pct: number | null; pace: number; eta: string | null; goalTitle: string | null };
 
@@ -31,7 +32,7 @@ export function Stars({ value, onChange, disabled }: { value: number | null; onC
 export function ReadingCard({ row, canWrite, etaText }: { row: ReadingRow; canWrite: boolean; etaText: string | null }) {
   const t = useT();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [page, setPage] = useState("");
   const [rating, setRating] = useState<number | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -103,7 +104,7 @@ export function ReadingCard({ row, canWrite, etaText }: { row: ReadingRow; canWr
 export function WantRow({ id, title, author, emoji, canWrite, canDelete, total, unit }: { id: string; title: string; author: string | null; emoji: string; canWrite: boolean; canDelete: boolean; total: number | null; unit: string }) {
   const t = useT();
   const { toast } = useToast();
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-3 py-2.5">
       <span className="text-[20px]" aria-hidden>{emoji}</span>
@@ -123,7 +124,7 @@ export function WantRow({ id, title, author, emoji, canWrite, canDelete, total, 
 export function DoneRow({ id, title, author, emoji, rating, finished, canWrite }: { id: string; title: string; author: string | null; emoji: string; rating: number | null; finished: string; canWrite: boolean }) {
   const t = useT();
   const { toast } = useToast();
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   const [r, setR] = useState(rating);
   return (
     <div className="flex items-start gap-3 py-2.5">
@@ -141,7 +142,7 @@ export function DoneRow({ id, title, author, emoji, rating, finished, canWrite }
 export function AddItemForm({ goals }: { goals: { id: string; title: string }[] }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const [state, action] = useActionState(async (prev: ActionResult | null, form: FormData) => addItem(prev, form), null);
+  const [state, action] = useSafeActionState(async (prev: ActionResult | null, form: FormData) => addItem(prev, form), null);
   if (!open) {
     return (
       <button onClick={() => setOpen(true)} className="pressable flex w-full items-center gap-2 rounded-[20px] border border-dashed border-border px-4 py-3.5 text-left text-[15px] text-fg-muted hover:bg-surface">

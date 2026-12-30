@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ChevronRight, Minus, Plus } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { useToast } from "@/components/toaster";
@@ -14,6 +14,7 @@ import { KIND_META } from "@/modules/fitness/meta";
 import { totalSeconds, type Routine } from "@/modules/fitness/circuit";
 import type { QuickKind } from "@/modules/fitness/workout";
 import { addDays, shortDate, shortDay } from "@/lib/dates";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const KINDS = ["walk", "run", "cycle", "swim", "yoga", "sport", "dance", "other"] as const satisfies readonly QuickKind[];
 const chip = (on: boolean) => cx("pressable rounded-full px-3.5 py-2 text-[14px] font-medium", on ? "bg-ink text-cream" : "bg-surface shadow-[0_0_0_1px_var(--border)]");
@@ -35,7 +36,7 @@ export function AddWorkout({ done, onLift }: { done: (message: string) => void; 
   const [time, setTime] = useState("");
   const [parts, setParts] = useState<Segment[] | null>(null);
   const [running, setRunning] = useState<{ routine: Routine; sound: AudioContext | null } | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   const load = useCallback((on: string | null) => getAddWorkout(on ?? undefined).then(setData).catch(() => setData(null)), []);
   useEffect(() => { void load(date); }, [date, load]);

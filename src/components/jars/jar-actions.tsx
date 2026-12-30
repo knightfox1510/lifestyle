@@ -3,7 +3,7 @@
 import { AddButton } from "@/components/reveal";
 import { Sheet } from "@/components/sheet";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Checkbox, Field, Input, Select, cx } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { useToast, haptic } from "@/components/toaster";
@@ -11,12 +11,13 @@ import { useT } from "@/lib/i18n/client";
 import { addEntry, addJar } from "@/app/(app)/jars/actions";
 import { QUICK_ADD, formatMoney } from "@/modules/jars/logic";
 import type { ActionResult } from "@/lib/types";
+import { useSafeTransition, useSafeActionState } from "@/lib/use-safe";
 
 /** One-tap deposits, plus a custom amount and taking money out. */
 export function QuickAdd({ jarId, currency, locale, funded }: { jarId: string; currency: string; locale: string; funded: boolean }) {
   const t = useT();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [custom, setCustom] = useState(false);
   const [amount, setAmount] = useState("");
   const [dir, setDir] = useState<"in" | "out">("in");
@@ -65,7 +66,7 @@ export function QuickAdd({ jarId, currency, locale, funded }: { jarId: string; c
 export function AddJarForm({ canShare, goals }: { canShare: boolean; goals: { id: string; title: string }[] }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const [state, action] = useActionState(async (prev: ActionResult | null, form: FormData) => {
+  const [state, action] = useSafeActionState(async (prev: ActionResult | null, form: FormData) => {
     const r = await addJar(prev, form);
     if (r.ok) setOpen(false);
     return r;

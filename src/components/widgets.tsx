@@ -41,6 +41,7 @@ import { finishEta, readPct } from "@/modules/library/logic";
 import type { BodyGoals, BodyMetric, FoodEntry, LabResult, MealPlanEntry, NutritionGoals, PantryItem, Recipe } from "@/lib/types";
 import type { BladderEvent, DailyCheckin, FluidIntake, GroceryItem, Habit, HabitLog, Medicine, MedicineDose, PelvicFloorSession, Supplement } from "@/lib/types";
 import { emptyKcalByDay } from "@/lib/empty-kcal";
+import { supplementNutrientsByDay, supplementRows } from "@/lib/supplement-nutrients";
 
 const span: Record<WidgetSize, string> = {
   sm: "col-span-1",
@@ -411,7 +412,9 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
         session.supabase.from("nutrition_goals").select("*").eq("owner_id", subject.user_id).maybeSingle(),
       ]);
       const empty = (await emptyKcalByDay(session, subject.user_id, today, today)).get(today) ?? 0;
-      const food = totals(((f ?? []) as FoodEntry[]).filter((x) => localDate(x.eaten_at, tz) === today));
+      const meals = ((f ?? []) as FoodEntry[]).filter((x) => localDate(x.eaten_at, tz) === today);
+      const supps = await supplementNutrientsByDay(session, subject.user_id, today, today);
+      const food = totals([...meals, ...supplementRows(supps, tz, meals, today) as FoodEntry[]]);
       const tot = { ...food, calories: food.calories + empty };
       const goals = g as NutritionGoals | null;
       const pct = goals?.calories ? Math.min(100, (tot.calories / goals.calories) * 100) : 0;

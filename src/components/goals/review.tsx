@@ -1,16 +1,17 @@
 "use client";
 
-import { useActionState } from "react";
+
 import { Card, Field, Textarea } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { useT } from "@/lib/i18n/client";
 import { saveReflection } from "@/app/(app)/plan/review-actions";
 import type { ActionResult } from "@/lib/types";
+import { useSafeActionState } from "@/lib/use-safe";
 
 /** One win, and what comes next. Saved per week; leaving both empty clears it. */
 export function ReflectionForm({ week, win, nextFocus, canWrite }: { week: string; win: string; nextFocus: string; canWrite: boolean }) {
   const t = useT();
-  const [state, action] = useActionState(async (prev: ActionResult | null, form: FormData) => saveReflection(prev, form), null);
+  const [state, action] = useSafeActionState(async (prev: ActionResult | null, form: FormData) => saveReflection(prev, form), null);
   return (
     <Card className="space-y-3">
       <h2 className="text-[13px] font-medium uppercase tracking-[0.08em] text-fg-muted">{t("Your reflection")}</h2>

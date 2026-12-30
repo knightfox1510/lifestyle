@@ -16,6 +16,7 @@ import { localDate } from "@/lib/dates";
 import { bodyWeekLine } from "@/modules/body/week-line";
 import { proteinTarget, readiness, weeklyRate } from "@/modules/body/recomp";
 import { topLifts, type StrengthSet } from "@/modules/body/muscles";
+import { supplementNutrientsByDay, supplementRows } from "@/lib/supplement-nutrients";
 
 export function weekStart(today: string) {
   return addDays(today, -((dayOfWeek(today) + 6) % 7));
@@ -97,7 +98,9 @@ async function bodyLine(session: AppSession, ws: string, today: string): Promise
   const thisWeek = sets.filter((s) => s.performed_on >= ws);
   const trained = new Set([...thisWeek.map((s) => s.performed_on), ...((workouts?.data ?? []) as { performed_on: string }[]).map((r) => r.performed_on)]);
   const byDay = new Map<string, number>();
-  for (const e of (food?.data ?? []) as { eaten_at: string; protein_g: number | null }[]) {
+  const meals = (food?.data ?? []) as { eaten_at: string; protein_g: number | null }[];
+  const supps = on("food_diary") ? await supplementNutrientsByDay(session, me, ws, today) : {};
+  for (const e of [...meals, ...supplementRows(supps, tz, meals)]) {
     const d = localDate(e.eaten_at, tz);
     if (d < today) byDay.set(d, (byDay.get(d) ?? 0) + Number(e.protein_g ?? 0));
   }

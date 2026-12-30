@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input } from "@/components/ui";
 import { useToast } from "@/components/toaster";
@@ -8,6 +8,8 @@ import { catalogReview, catalogStep, libraryStep, removeLibrary, setCatalogKey }
 import { LIBRARY_SOURCES, SOURCE_NAME, type LibrarySource } from "@/modules/nutrition/library";
 import { cx } from "@/components/ui";
 import type { BuildKey } from "@/lib/ai/catalog-build";
+import { useSafeTransition } from "@/lib/use-safe";
+import { safely } from "@/lib/offline-safe";
 
 const KEY_INFO: Record<BuildKey, { name: string; what: string; missing: string }> = {
   free: { name: "Free key", what: "GEMINI_BUILD_KEY on Google’s free tier: costs nothing, but Google’s daily limits spread the build over a few days (it pauses and tells you).", missing: "Add a free key as GEMINI_BUILD_KEY in Vercel to use this." },
@@ -55,7 +57,7 @@ export function BuildButton({ total, label, keys, initialKey }: { total: number;
   const choose = async (k: BuildKey) => {
     const before = source;
     setSource(k);
-    const r = await setCatalogKey(k);
+    const r = await safely(() => setCatalogKey(k));
     if (r.error) { toast(r.error, { tone: "error" }); setSource(before); }
   };
   return (
@@ -91,7 +93,7 @@ export function BuildButton({ total, label, keys, initialKey }: { total: number;
 export function ReviewRow({ id, per100, status }: { id: string; per100: { calories?: number; protein_g?: number; carbs_g?: number; fat_g?: number } | null; status: string }) {
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [v, setV] = useState({ calories: per100?.calories ?? 0, protein_g: per100?.protein_g ?? 0, carbs_g: per100?.carbs_g ?? 0, fat_g: per100?.fat_g ?? 0 });
   const go = (decision: "approve" | "reject" | "restore") => start(async () => { const r = await catalogReview({ id, decision, ...(decision === "approve" ? v : {}) }); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : undefined); if (!r.error) router.refresh(); });
   if (status !== "flagged") return <Button size="sm" variant="ghost" pending={pending} onClick={() => go(status === "rejected" ? "restore" : "reject")}>{status === "rejected" ? "Restore" : "Take out"}</Button>;

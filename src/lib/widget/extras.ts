@@ -9,6 +9,7 @@ import { planStepsToday, type BodyPlan, planDayOn } from "@/lib/recomp";
 
 import { buildBody, buildChores, buildCooking, buildFitness, buildFood, buildGoals, buildJars, buildPlan, buildReading, buildUpcoming, type ExtraSection, type Extras } from "@/modules/widget/extras";
 import type { WidgetCtx } from "./auth";
+import { supplementNutrients, supplementRows } from "@/lib/supplement-nutrients";
 
 /**
  * The optional blocks, only for the sections asked for and only for modules the
@@ -42,7 +43,8 @@ export async function loadExtras(ctx: WidgetCtx, want: Set<ExtraSection>, today:
   if (on("body")) out.body = await loadBody(ctx, today);
   if (on("goals") || on("plan") || on("chores") || on("jars") || on("reading")) await loadPlanner(ctx, want, today, out);
   if (on("food")) {
-    const todays = ((food.data ?? []) as { eaten_at: string; calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null }[]).filter((e) => localDate(e.eaten_at, tz) === today);
+    const logged = ((food.data ?? []) as { eaten_at: string; calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null }[]).filter((e) => localDate(e.eaten_at, tz) === today);
+    const todays = [...logged, ...supplementRows(await supplementNutrients(db, userId, today, today), tz, logged, today)];
     out.food = buildFood(todays, goals.data as { calories: number | null; protein_g: number | null } | null);
   }
   // The body plan (steps target and today's session) and your own step target, for the Body widget.
@@ -165,7 +167,8 @@ async function loadBody(ctx: WidgetCtx, today: string) {
   const fresh = w.at(-1) && w.at(-1)!.day >= addDays(today, -1);
   const pts = [...new Map(((weights ?? []) as { measured_at: string; weight_kg: number }[]).map((r) => [localDate(r.measured_at, tz), Number(r.weight_kg)])).entries()].map(([date, value]) => ({ date, value }));
   const latest = pts.at(-1)?.value ?? null;
-  const protein = ((food ?? []) as { eaten_at: string; protein_g: number | null }[]).filter((e) => localDate(e.eaten_at, tz) === today).reduce((a, e) => a + Number(e.protein_g ?? 0), 0);
+  const protein = ((food ?? []) as { eaten_at: string; protein_g: number | null }[]).filter((e) => localDate(e.eaten_at, tz) === today).reduce((a, e) => a + Number(e.protein_g ?? 0), 0)
+    + ((await supplementNutrients(db, userId, today, today))[today]?.protein_g ?? 0);
   return buildBody({
     readiness: fresh ? (readiness(w, today)?.score ?? null) : null,
     protein,

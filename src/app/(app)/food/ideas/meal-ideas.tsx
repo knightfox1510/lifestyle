@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Badge, Button, Card, Checkbox, Field, Input, Notice, Select } from "@/components/ui";
 import type { MealIdea } from "@/lib/ai/phase2-schemas";
 import type { Meal } from "@/lib/types";
 import { MEAL_META, MEAL_ORDER, mealForHour } from "@/modules/food/meta";
 import { addToGroceryList, logRecipe, saveIdeaAsRecipe } from "@/app/(app)/recipes/actions";
 import { addFoodItems } from "@/app/(app)/food/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Mode = "pantry" | "expiring" | "any";
 
@@ -130,7 +131,7 @@ export function MealIdeas({
 }
 
 function IdeaCard({ idea, meal, subjectId, canLog, recipesOn, groceriesOn }: { idea: MealIdea; meal: Meal; subjectId: string; canLog: boolean; recipesOn: boolean; groceriesOn: boolean }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
   const missing = idea.ingredients.filter((i) => !i.in_pantry);

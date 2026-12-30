@@ -1,17 +1,18 @@
 "use client";
 
-import { useTransition } from "react";
+
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
 import { useToast } from "@/components/toaster";
 import { addWorkout, quietWalks } from "@/app/(app)/fitness/log-actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** "I walked" and "Skip" for the walk that's next up. */
 export function WalkNext({ ownerId, date, minutes, at, now, session, canSkip }: { ownerId: string; date: string; minutes: number; /** When it was suggested, minutes from midnight. */ at: number; now: number; /** The planned walk's title, when this is that walk. */ session: string | null; canSkip: boolean }) {
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const run = (walked: boolean) => start(async () => {
     try {
       const r = walked ? await addWorkout({ ownerId, date, kind: "walk", title: session ?? "Walk", minutes, stepWalk: !session }) : { ok: true as const };

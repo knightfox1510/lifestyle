@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { Button, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { planNextWeek } from "@/app/(app)/plan/review-actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Tick what you'll aim for next week; each becomes a task on Monday. */
 export function PlanNextWeek({ week, items }: { week: string; items: string[] }) {
@@ -14,7 +15,7 @@ export function PlanNextWeek({ week, items }: { week: string; items: string[] })
   const router = useRouter();
   const { toast } = useToast();
   const [picked, setPicked] = useState<string[]>(items.slice(0, 3));
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [saved, setSaved] = useState(false);
   if (saved) return <p className="rounded-2xl bg-green/15 px-4 py-3 text-[14px]">✓ {t("Planned. You'll see them on Today on Monday.")}</p>;
   return (

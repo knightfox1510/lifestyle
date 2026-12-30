@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { Button, cx } from "@/components/ui";
@@ -13,6 +13,8 @@ import { logDose } from "@/app/(app)/medicines/actions";
 import { toggleSupplement } from "@/app/(app)/supplements/actions";
 import { TIMING_LABEL } from "@/modules/supplements/meta";
 import type { CardDose, DoseGroup, SuppGroup } from "@/modules/medicines/today-card";
+import { useSafeTransition } from "@/lib/use-safe";
+import { safely } from "@/lib/offline-safe";
 
 /**
  * Today's medicines, near the top: late doses first, each with how much to take, one tap to take it (or a whole
@@ -22,7 +24,7 @@ export function MedsCard({ groups, suppGroups, done, total, ownerId, date }: { g
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   // What was tapped here, before the page refreshes: "dose:<id>:<time>" / "supp:<id>".
   const [marked, setMarked] = useState<Record<string, "taken" | "skipped">>({});
   const doseKey = (d: CardDose) => `dose:${d.medicineId}:${d.time}`;
@@ -32,7 +34,7 @@ export function MedsCard({ groups, suppGroups, done, total, ownerId, date }: { g
   const logDoses = (list: CardDose[], status: "taken" | "skipped") => start(async () => {
     setMarked((m) => ({ ...m, ...Object.fromEntries(list.map((d) => [doseKey(d), status])) }));
     for (const d of list) {
-      const r = await runOrQueue({ kind: "dose", label: status === "taken" ? "Dose taken" : "Dose skipped", args: { medicineId: d.medicineId, ownerId, date, time: d.time, status } }, () => logDose(d.medicineId, ownerId, date, d.time, status));
+      const r = await safely(() => runOrQueue({ kind: "dose", label: status === "taken" ? "Dose taken" : "Dose skipped", args: { medicineId: d.medicineId, ownerId, date, time: d.time, status } }, () => logDose(d.medicineId, ownerId, date, d.time, status)));
       if (!("queued" in r) && r.error) { toast(r.error, { tone: "error" }); setMarked((m) => { const n = { ...m }; delete n[doseKey(d)]; return n; }); return; }
     }
     toast(status === "skipped" ? t("Dose skipped") : list.length > 1 ? t("{n} doses taken", { n: list.length }) : t("{name} taken", { name: list[0].name }), { kind: "dose" });
@@ -41,8 +43,8 @@ export function MedsCard({ groups, suppGroups, done, total, ownerId, date }: { g
   const takeSupps = (ids: { id: string; name: string }[]) => start(async () => {
     setMarked((m) => ({ ...m, ...Object.fromEntries(ids.map((x) => [`supp:${x.id}`, "taken" as const])) }));
     for (const x of ids) {
-      const r = await runOrQueue({ kind: "supplement", label: `${x.name} taken`, args: { supplementId: x.id, ownerId, date } }, () => toggleSupplement(x.id, ownerId, date, true));
-      if (!("queued" in r) && r.error) { toast(r.error, { tone: "error" }); return; }
+      const r = await safely(() => runOrQueue({ kind: "supplement", label: `${x.name} taken`, args: { supplementId: x.id, ownerId, date } }, () => toggleSupplement(x.id, ownerId, date, true)));
+      if (!("queued" in r) && r.error) { toast(r.error, { tone: "error" }); setMarked((m) => { const n = { ...m }; delete n[`supp:${x.id}`]; return n; }); return; }
     }
     toast(ids.length > 1 ? t("{n} supplements taken", { n: ids.length }) : t("{name} taken", { name: ids[0].name }), { kind: "dose" });
     router.refresh();

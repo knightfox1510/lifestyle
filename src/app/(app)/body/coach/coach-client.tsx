@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, Field, Notice, Select, Textarea, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { COACH_GOALS, COACH_GOAL_LABEL, factLines, type CoachFacts, type CoachGoal } from "@/modules/coach/facts";
 import type { CoachResult } from "@/lib/ai/coach-schema";
 import { applyCoachPlan, deleteCoachReport } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export type CoachReport = {
   id: string | null;
@@ -36,7 +37,7 @@ export function CoachClient({ storageKey, sources, reports, canApply, person }: 
   const [fresh, setFresh] = useState<CoachReport | null>(null);
   const [shownId, setShownId] = useState<string | null>(reports[0]?.id ?? null);
   const [showForm, setShowForm] = useState(reports.length === 0);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   // Remember the last choices on this device.
   useEffect(() => {

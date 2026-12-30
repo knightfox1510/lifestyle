@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { runFoodLabAction } from "../actions";
 import type { LabConfig, LabRow } from "@/lib/ai/food-lab";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const OPTIONS: { config: LabConfig; label: string; approx: number }[] = [
   { config: { model: "lite", thinking: "minimal" }, label: "Flash-Lite", approx: 3 },
@@ -19,7 +20,7 @@ const name = (c: LabConfig) => OPTIONS.find((o) => o.config.model === c.model &&
 export function FoodLab({ last, local }: { last: { at: string; rows: LabRow[] } | null; local: { handled: number; inRange: number; meals: number } }) {
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [picked, setPicked] = useState<number[]>([0, 2]);
   const rows = last?.rows ?? [];
   const cost = picked.reduce((a, i) => a + OPTIONS[i].approx, 0);

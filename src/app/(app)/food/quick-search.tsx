@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Plus, Search, X } from "lucide-react";
 import { Button, Card, Input, cx } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
@@ -16,6 +16,7 @@ import { repeatFood, undoFoodEntries } from "./actions";
 import { fromRecent, type PlateItem } from "./plate";
 import type { Measure } from "@/modules/nutrition/amount";
 import { safely } from "@/lib/offline-safe";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export type RecentFood = { id: string; description: string; quantity: string | null; calories: number | null; meal: Meal; grams?: number | null; /** How many times it has been had at this meal. */ times?: number; measure?: Measure | null; protein_g?: number | null; carbs_g?: number | null; fat_g?: number | null; fiber_g?: number | null; micros?: Record<string, number> | null; accuracy?: "calculated" | "label" | "estimated" | null; irritants?: string[] | null; recipe_id?: string | null; dish_id?: string | null };
 
@@ -32,7 +33,7 @@ export function FoodQuickSearch({ ownerId, people, day, meal, recent, actions, p
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState("");
   const [picked, setPicked] = useState<FoodHit | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const seq = useRef(0);
   const [picking, setPicking] = useState(false);
   const toPlate = plating || picking;

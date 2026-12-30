@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PhotoButtons } from "@/components/photo-buttons";
 import { Badge, Button, Card, Input, Notice, Textarea, cx } from "@/components/ui";
@@ -8,6 +8,7 @@ import { MAX_UPLOAD_BYTES, compressImage } from "@/lib/compress-image";
 import type { DiningImport } from "@/lib/ai/phase2-schemas";
 import { PLATFORM_LABEL, placeKey } from "@/modules/dining/bulk";
 import { importDiningBulk } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Row = DiningImport["places"][number] & { keep: boolean };
 const MAX_FILES = 10;
@@ -26,7 +27,7 @@ export function BulkImport({ savedNames, initialFiles, onDone, defaultOpen = fal
   const [note, setNote] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
-  const [saving, start] = useTransition();
+  const [saving, start] = useSafeTransition();
   const saved = new Set(savedNames.map(placeKey));
 
   if (!open) {

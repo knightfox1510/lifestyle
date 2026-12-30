@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Card, Field, Input, Notice } from "@/components/ui";
 import { NUTRIENT_KEYS, NUTRIENT_META, type NutrientKey } from "@/modules/nutrition/nutrients";
 import { saveCustomFood } from "../actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Add a food by hand (values per 100 g), e.g. from a pack or a homemade staple. */
 export function ManualFoodCreator() {
@@ -13,7 +14,7 @@ export function ManualFoodCreator() {
   const [vals, setVals] = useState<Partial<Record<NutrientKey, string>>>({});
   const [more, setMore] = useState(false);
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (!open) return <button onClick={() => setOpen(true)} className="text-sm text-fg-muted hover:text-fg">+ Add a food by hand</button>;
   const keys = more ? NUTRIENT_KEYS : (["calories", "protein_g", "carbs_g", "fat_g", "fiber_g", "sugar_g", "sodium_mg"] as const);
   return (

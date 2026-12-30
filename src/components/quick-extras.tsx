@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { Check, Repeat } from "lucide-react";
 import { Button, Input, Skeleton, Textarea, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
@@ -19,6 +19,7 @@ import { addEntry } from "@/app/(app)/jars/actions";
 import { setDayNote } from "@/app/(app)/close/actions";
 import { AddWorkout } from "@/components/workout/add-workout";
 import { addDays } from "@/lib/dates";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export type ExtraStep = "lift" | "workout" | "drinks" | "task" | "grocery" | "habit" | "chore" | "jar" | "note";
 type Extras = Awaited<ReturnType<typeof getQuickExtras>>;
@@ -52,7 +53,7 @@ export function ExtraStepView({ step, ownerId, done, onLift }: { step: ExtraStep
 
 function useRun() {
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const run = (f: () => Promise<{ error?: string; message?: string }>, ok: (r: { message?: string }) => void) =>
     start(async () => {
       const r: { error?: string; message?: string } = await f().catch(() => ({ error: "That didn't work. Check your connection and try again." }));

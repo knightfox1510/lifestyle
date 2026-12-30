@@ -1,12 +1,14 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useT } from "@/lib/i18n/client";
 import { Button, Checkbox, Field, Input, Notice, Select } from "@/components/ui";
 
 import type { NotificationPrefs } from "@/lib/types";
 import { removePushSubscription, saveNotificationPrefs, savePushSubscription, sendTestNotification } from "./actions";
+import { useSafeTransition, useSafeActionState } from "@/lib/use-safe";
+import { safely } from "@/lib/offline-safe";
 
 function urlBase64ToUint8Array(base64: string) {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
@@ -19,7 +21,7 @@ type State = "checking" | "unsupported" | "ios-install" | "denied" | "off" | "on
 export function PushToggle({ vapidKey }: { vapidKey: string }) {
   const [state, setState] = useState<State>("checking");
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   useEffect(() => {
     let cancelled = false;
@@ -52,7 +54,7 @@ export function PushToggle({ vapidKey }: { vapidKey: string }) {
     const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register("/sw.js"));
     await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidKey) });
-    const res = await savePushSubscription(sub.toJSON(), navigator.userAgent);
+    const res = await safely(() => savePushSubscription(sub.toJSON(), navigator.userAgent));
     if (res.error) setMsg({ tone: "danger", text: res.error });
     else {
       setState("on");
@@ -169,8 +171,8 @@ function Section({ id, title, summary, open, children }: { id: string; title: st
  */
 export function PrefsForm({ prefs, waterGoal, modules }: { prefs: NotificationPrefs | null; waterGoal: number | null; modules: string[] }) {
   const t = useT();
-  const [state, action] = useActionState(saveNotificationPrefs, null);
-  const [, startSaving] = useTransition();
+  const [state, action] = useSafeActionState(saveNotificationPrefs, null);
+  const [, startSaving] = useSafeTransition();
   const p = { ...DEFAULTS, ...(prefs ?? {}) } as typeof DEFAULTS & Record<string, unknown>;
   const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v === "boolean")) as Record<string, boolean>);
   const [vals, setVals] = useState({ daily_hour: String(p.daily_hour), quiet_start: (p.quiet_start as string | null)?.slice(0, 5) ?? "", quiet_end: (p.quiet_end as string | null)?.slice(0, 5) ?? "", water_interval_min: String(p.water_interval_min), water_start: String(p.water_start).slice(0, 5), water_end: String(p.water_end).slice(0, 5), close_day_time: String(p.close_day_time).slice(0, 5), dose_alert_after: String(p.dose_alert_after ?? 60) });

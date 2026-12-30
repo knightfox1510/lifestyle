@@ -1,19 +1,20 @@
 "use client";
 
-import { useTransition } from "react";
+
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { toggleTask } from "@/app/(app)/plan/tasks-actions";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { buttonClass, cx } from "@/components/ui";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Ticks a planned task off from Today's list. */
 export function TaskTick({ taskId, title }: { taskId: string; title: string }) {
   const t = useT();
   const { toast } = useToast();
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <button
       type="button"

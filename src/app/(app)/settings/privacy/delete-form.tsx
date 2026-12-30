@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+
 import { Field, Input } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { deleteAccount } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 export function DeleteAccountForm() {
-  const [state, action] = useActionState(deleteAccount, null);
+  const [state, action] = useSafeActionState(deleteAccount, null);
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">
       <Field label='Type "DELETE" to confirm' className="w-48">

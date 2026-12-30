@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -9,6 +9,7 @@ import { addProgressPhoto } from "@/app/(app)/body/photo-actions";
 import { Field, Input, Select, buttonClass, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Take or pick a progress photo: it's shrunk on the phone, stored in your private folder and only you can see it. */
 export function PhotoUpload({ today, lastWeight }: { today: string; lastWeight: number | null }) {
@@ -19,7 +20,7 @@ export function PhotoUpload({ today, lastWeight }: { today: string; lastWeight: 
   const [pose, setPose] = useState<"front" | "side" | "back">("front");
   const [date, setDate] = useState(today);
   const [weight, setWeight] = useState(lastWeight ? String(lastWeight) : "");
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const upload = (file: File) =>
     start(async () => {
       try {

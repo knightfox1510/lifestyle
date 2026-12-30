@@ -1,16 +1,17 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Button, Card, Checkbox, Field, Input, Notice, Select, cx } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { LOG_META } from "@/modules/child/vaccines";
 import type { CHILD_LOG_KINDS } from "@/lib/types";
 import { addDependent, addGrowth, addVaccine, logChild } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 type Kind = (typeof CHILD_LOG_KINDS)[number];
 
 export function AddDependentForm({ first }: { first: boolean }) {
-  const [state, action] = useActionState(addDependent, null);
+  const [state, action] = useSafeActionState(addDependent, null);
   const [open, setOpen] = useState(first);
   const [kind, setKind] = useState<"child" | "pet">("child");
   if (!open) return <button onClick={() => setOpen(true)} className="text-sm text-fg-muted hover:text-fg">+ Add another child</button>;
@@ -49,7 +50,7 @@ export function AddDependentForm({ first }: { first: boolean }) {
 
 export function ChildQuickLog({ dependentId, lastMedicine }: { dependentId: string; lastMedicine: { detail: string; ago: string; by: string } | null }) {
   const [kind, setKind] = useState<Kind | null>(null);
-  const [state, action] = useActionState(async (p: Awaited<ReturnType<typeof logChild>> | null, f: FormData) => {
+  const [state, action] = useSafeActionState(async (p: Awaited<ReturnType<typeof logChild>> | null, f: FormData) => {
     const r = await logChild(p, f);
     if (r.ok) setKind(null);
     return r;
@@ -122,7 +123,7 @@ export function ChildQuickLog({ dependentId, lastMedicine }: { dependentId: stri
 }
 
 export function VaccineForm({ dependentId }: { dependentId: string }) {
-  const [state, action] = useActionState(addVaccine, null);
+  const [state, action] = useSafeActionState(addVaccine, null);
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="dependentId" value={dependentId} />
@@ -139,7 +140,7 @@ export function VaccineForm({ dependentId }: { dependentId: string }) {
 }
 
 export function GrowthForm({ dependentId, today }: { dependentId: string; today: string }) {
-  const [state, action] = useActionState(addGrowth, null);
+  const [state, action] = useSafeActionState(addGrowth, null);
   return (
     <form action={action} className="grid grid-cols-2 gap-2 sm:grid-cols-5 sm:items-end">
       <input type="hidden" name="dependentId" value={dependentId} />

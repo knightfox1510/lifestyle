@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Card, Checkbox, Field, Input, Textarea, cx } from "@/components/ui";
 import { VoiceButton } from "@/components/voice-input";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { BLADDER_TRIGGERS, DRINKS, LEAK_AMOUNTS, type ActionResult } from "@/lib/types";
 import { AMOUNT_LABEL, DRINK_META, KIND_META, TRIGGER_LABEL } from "@/modules/bladder/meta";
 import { logBladderEvent, logFluid } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 type Mode = "leak" | "urge" | "void" | "drink";
 
@@ -54,8 +55,8 @@ export function BladderLogForm({ ownerId, day }: { ownerId: string; day?: string
     if (res.ok) reset();
     return res;
   };
-  const [eventState, eventAction] = useActionState(wrap(logBladderEvent), null);
-  const [fluidState, fluidAction] = useActionState(wrap(logFluid), null);
+  const [eventState, eventAction] = useSafeActionState(wrap(logBladderEvent), null);
+  const [fluidState, fluidAction] = useSafeActionState(wrap(logFluid), null);
   const occurredAt = time ? new Date(time).toISOString() : "";
 
   const buttons: { mode: Mode; label: string; icon: string }[] = [

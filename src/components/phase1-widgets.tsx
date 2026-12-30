@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+
 import Link from "next/link";
 import { Button, Input } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
@@ -11,9 +11,10 @@ import { useT } from "@/lib/i18n/client";
 import { useToast } from "@/components/toaster";
 import { undoQuickLog } from "@/lib/quick-actions";
 import { useRouter } from "next/navigation";
+import { useSafeTransition, useSafeActionState } from "@/lib/use-safe";
 
 export function BladderQuickButtons({ ownerId, counts }: { ownerId: string; counts: { leaks: number; voids: number; fluidMl: number } }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const t = useT();
   const { toast } = useToast();
   const router = useRouter();
@@ -54,7 +55,7 @@ export function BladderQuickButtons({ ownerId, counts }: { ownerId: string; coun
 }
 
 export function GroceryQuickAdd() {
-  const [state, action] = useActionState(quickAddGrocery, null);
+  const [state, action] = useSafeActionState(quickAddGrocery, null);
   const t = useT();
   return (
     <form action={action} className="space-y-1.5">
@@ -68,7 +69,7 @@ export function GroceryQuickAdd() {
 }
 
 export function QuickWeighIn({ ownerId, last }: { ownerId: string; last: number | null }) {
-  const [state, action] = useActionState(logBodyMetric, null);
+  const [state, action] = useSafeActionState(logBodyMetric, null);
   return (
     <form action={action} className="space-y-1">
       <input type="hidden" name="ownerId" value={ownerId} />

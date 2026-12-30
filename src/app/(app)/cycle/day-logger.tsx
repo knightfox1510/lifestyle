@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Textarea, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { FLOWS, FLOW_LABEL, SYMPTOMS, SYMPTOM_LABEL, type Flow, type Symptom } from "@/modules/cycle/logic";
 import { periodStarted, saveCycleDay } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const FLOW_DOTS: Record<Flow, string> = { spotting: "•", light: "💧", medium: "💧💧", heavy: "💧💧💧" };
 
@@ -16,7 +17,7 @@ export function DayLogger({ ownerId, day, initial }: { ownerId: string; day: str
   const [flow, setFlow] = useState<Flow | null>(initial.flow);
   const [symptoms, setSymptoms] = useState<string[]>(initial.symptoms);
   const [notes, setNotes] = useState(initial.notes ?? "");
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const dirty = flow !== initial.flow || notes !== (initial.notes ?? "") || symptoms.slice().sort().join() !== initial.symptoms.slice().sort().join();
 
   const save = () =>
@@ -65,7 +66,7 @@ export function DayLogger({ ownerId, day, initial }: { ownerId: string; day: str
 
 export function PeriodStartedButton({ ownerId, day, label }: { ownerId: string; day: string; label: string }) {
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <Button size="sm" variant="secondary" disabled={pending} onClick={() => start(async () => { const r = await periodStarted(ownerId, day); toast(r.error ?? "Logged. Add how heavy it is below.", r.error ? { tone: "error" } : undefined); })}>
       🩸 {pending ? "…" : label}

@@ -1,14 +1,15 @@
 "use client";
 
-import { useActionState } from "react";
+
 import { Field, Input } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { useT } from "@/lib/i18n/client";
 import { saveSupplementTimes } from "../actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 export function TimesForm({ rows }: { rows: { key: string; label: string; value: string; placeholder: string; effective: string | null }[] }) {
   const t = useT();
-  const [state, action] = useActionState(saveSupplementTimes, null);
+  const [state, action] = useSafeActionState(saveSupplementTimes, null);
   return (
     <form action={action} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">

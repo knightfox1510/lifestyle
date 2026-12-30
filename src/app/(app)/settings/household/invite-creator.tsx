@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Notice } from "@/components/ui";
 import { createInvite } from "../actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export function InviteCreator() {
   const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   const link = code ? `${window.location.origin}/onboarding?code=${code}` : "";
 

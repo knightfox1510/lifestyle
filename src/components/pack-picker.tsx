@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { Button, cx } from "@/components/ui";
@@ -8,6 +8,7 @@ import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { PACKS, type PackKey } from "@/modules/packs";
 import { applyPacks } from "@/app/(app)/settings/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /**
  * "What are you here for?": pick one or more packs and apply. Everything outside them is hidden
@@ -18,7 +19,7 @@ export function PackPicker({ initial, auto = false }: { initial: PackKey[]; auto
   const router = useRouter();
   const { toast } = useToast();
   const [picked, setPicked] = useState<PackKey[]>(initial);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const save = (keys: PackKey[]) =>
     start(async () => {
       const r = await applyPacks(keys);

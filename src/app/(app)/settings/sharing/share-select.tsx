@@ -1,11 +1,12 @@
 "use client";
 
-import { useTransition } from "react";
+
 import { Select } from "@/components/ui";
 import { setShare } from "../actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export function ShareSelect({ granteeId, moduleKey, value }: { granteeId: string; moduleKey: string; value: "none" | "read" | "write" }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <Select
       aria-label="Access level"

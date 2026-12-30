@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Card, Field, Input, Notice, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import type { Recipe, RecipeIngredient } from "@/lib/types";
@@ -8,6 +8,7 @@ import { MEAL_META, MEAL_ORDER } from "@/modules/food/meta";
 import { addToGroceryList, addToPlan } from "../actions";
 import { RecipeLog } from "./recipe-log";
 import type { PersonPortion } from "@/components/nutrition-ui";
+import { useSafeTransition, useSafeActionState } from "@/lib/use-safe";
 
 /** Scales a leading number in a quantity string ("200 g" × 1.5 → "300 g"). */
 function scaleQty(q: string | null, factor: number) {
@@ -38,9 +39,9 @@ export function RecipeActions({
   today: string;
 }) {
   const [servings, setServings] = useState(recipe.servings);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
-  const [planState, planAction] = useActionState(addToPlan, null);
+  const [planState, planAction] = useSafeActionState(addToPlan, null);
   const factor = servings / recipe.servings;
   const missing = ingredients.filter((i) => !i.have);
   const done = (r: { error?: string; message?: string }) => setMsg(r.error ? { tone: "danger", text: r.error } : { tone: "accent", text: r.message ?? "Done." });

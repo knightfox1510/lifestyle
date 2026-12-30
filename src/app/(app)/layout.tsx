@@ -22,6 +22,7 @@ import { ThemeButton } from "@/components/theme-switch";
 import { addDays, todayIn } from "@/lib/dates";
 import { CONSENT_VERSION } from "@/lib/brand";
 import { redirect } from "next/navigation";
+import { OfflineForms } from "@/components/offline-forms";
 
 // Pages by feature, for the device-only "last opened" note.
 const FEATURE_HREFS = MODULES.filter((m) => m.href && m.status === "available").map((m) => ({ key: m.key, href: m.href! }));
@@ -101,6 +102,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <I18nProvider lang={lang} dict={dictFor(lang)}>
     <ToastProvider>
+    <OfflineForms />
     <script dangerouslySetInnerHTML={{ __html: `(function(){try{if(!/(?:^|; )${LOOK_DEVICE_COOKIE}=/.test(document.cookie))document.documentElement.dataset.look=${JSON.stringify(accountLook)}}catch(e){}})()` }} />
     <div className="min-h-dvh md:grid md:grid-cols-[248px_1fr] print:block">
       <AppNav groups={groups} tabs={tabs} householdName={session.household.name} quickLog={quickLog} logLabel={t("Log")} />

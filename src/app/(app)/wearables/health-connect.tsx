@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Notice } from "@/components/ui";
 import { createIngestToken, finishHealthConnectImport, saveHealthConnectChunk } from "./actions";
 import { readExportInBrowser } from "./read-export";
+import { useSafeTransition } from "@/lib/use-safe";
+import { isNetworkError } from "@/lib/error-ignore";
+import { UNREACHABLE } from "@/lib/offline-safe";
 
 export type SyncStatus = { last_run_at: string | null; last_status: string | null; last_message: string | null; last_day: string | null; days_imported: number } | null;
 
@@ -59,7 +62,7 @@ export function HealthConnectSync({ origin, status, tz }: { origin: string; stat
   const [busy, setBusy] = useState<string | null>(null);
   const [script, setScript] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   async function upload(file: File) {
     setMsg(null);
@@ -85,7 +88,7 @@ export function HealthConnectSync({ origin, status, tz }: { origin: string; stat
       router.refresh();
     } catch (e) {
       const m = (e as Error).message;
-      setMsg({ tone: "danger", text: /memory|allocation|Array buffer/i.test(m) ? "This device ran out of memory reading the export. Use the daily Google Drive sync below, or try on a computer." : m });
+      setMsg({ tone: "danger", text: isNetworkError(e) ? UNREACHABLE : /memory|allocation|Array buffer/i.test(m) ? "This device ran out of memory reading the export. Use the daily Google Drive sync below, or try on a computer." : m });
     } finally {
       setBusy(null);
     }

@@ -1,15 +1,16 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { Button, Card, Checkbox, Field, Input, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import type { WatchInfo } from "@/lib/ai/watch-schemas";
 import { addWatchItem } from "./actions";
 import { InfoLine } from "./info-line";
+import { useSafeActionState } from "@/lib/use-safe";
 
 export function AddWatchForm() {
-  const [state, action] = useActionState(addWatchItem, null);
+  const [state, action] = useSafeActionState(addWatchItem, null);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState("series");

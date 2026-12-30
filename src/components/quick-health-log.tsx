@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Input, cx } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { addMedicalEvent } from "@/app/(app)/medical/actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 const QUICK = [
   { category: "illness", label: "🤒 Illness", placeholder: "Cold, fever, stomach bug…" },
@@ -13,7 +14,7 @@ const QUICK = [
 
 export function QuickHealthLog({ ownerId }: { ownerId: string }) {
   const [kind, setKind] = useState<(typeof QUICK)[number]>(QUICK[0]);
-  const [state, action] = useActionState(addMedicalEvent, null);
+  const [state, action] = useSafeActionState(addMedicalEvent, null);
   const today = new Date().toLocaleDateString("en-CA");
 
   return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Button, Card, Field, Input, Select, Textarea, cx } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
@@ -8,6 +8,7 @@ import { shortDate, zonedIso } from "@/lib/dates";
 import { AMOUNT_LABEL, TRIGGER_LABEL } from "@/modules/bladder/meta";
 import { parseWhatsAppLeaks, type LeakAmount, type ParsedLeak, type SkippedLine } from "@/modules/bladder/whatsapp";
 import { importBladderEvents, type ImportResult } from "../actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Row = ParsedLeak & { id: number; on: boolean };
 const AMOUNTS: LeakAmount[] = ["drops", "small", "large"];
@@ -21,7 +22,7 @@ export function WhatsAppImporter({ ownerId, ownerName, isSelf, tz, today }: { ow
   const [rows, setRows] = useState<Row[] | null>(null);
   const [skipped, setSkipped] = useState<SkippedLine[]>([]);
   const [result, setResult] = useState<ImportResult | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   function preview() {
     const r = parseWhatsAppLeaks(chat, { today, tz, year, ownerName: ownerName.split(" ")[0] });

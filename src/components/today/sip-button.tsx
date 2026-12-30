@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { runOrQueue } from "@/lib/offline-queue";
@@ -9,10 +9,11 @@ import { undoQuickLog } from "@/lib/quick-actions";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { cx } from "@/components/ui";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** The round "+" on the Water block: one glass (250 ml), with Undo. */
 export function SipButton({ date, ownerId }: { date?: string; ownerId?: string }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const { toast } = useToast();
   const router = useRouter();
   const t = useT();

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, cx } from "@/components/ui";
 import { Confetti } from "@/components/today/celebrate";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { closeDay } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export type LeftItem = { key: string; label: string; icon: string };
 
@@ -22,7 +23,7 @@ export function CloseDayButton({ date, left, streak, note: note0, skipped: skipp
   const [skipped, setSkipped] = useState<string[]>(skipped0);
   const [note, setNote] = useState(note0 ?? "");
   const [done, setDone] = useState<null | "all" | "some">(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const stillMissed = left.filter((i) => !skipped.includes(i.key));
 
   if (done) {

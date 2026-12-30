@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { CalendarPlus } from "lucide-react";
 import { Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
@@ -9,13 +9,14 @@ import { useT } from "@/lib/i18n/client";
 import type { ActionResult } from "@/lib/types";
 import { DIARY_EVENT_META, DIARY_EVENT_TYPES, type DiaryEventType } from "@/modules/bladder/events";
 import { addDiaryEvent } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 /** "＋ Add event": surgery, stent removal, a medicine started… */
 export function AddDiaryEvent({ ownerId, today }: { ownerId: string; today: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<DiaryEventType>("surgery");
-  const [state, action] = useActionState(async (p: ActionResult | null, f: FormData) => {
+  const [state, action] = useSafeActionState(async (p: ActionResult | null, f: FormData) => {
     const r = await addDiaryEvent(p, f);
     if (r.ok) setOpen(false);
     return r;

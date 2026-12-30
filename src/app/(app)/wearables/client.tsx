@@ -1,15 +1,16 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Card, Field, Input, Notice } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { parseWearableCsv, type DailyMetric } from "@/modules/wearables/csv";
 import { createIngestToken, importRows, saveManualDay } from "./actions";
+import { useSafeTransition, useSafeActionState } from "@/lib/use-safe";
 
 export function CsvImport() {
   const [preview, setPreview] = useState<{ name: string; kind: string; rows: DailyMetric[] }[]>([]);
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   async function pick(files: FileList | null) {
     setMsg(null);
@@ -60,7 +61,7 @@ export function CsvImport() {
 }
 
 export function ManualDayForm({ today }: { today: string }) {
-  const [state, action] = useActionState(saveManualDay, null);
+  const [state, action] = useSafeActionState(saveManualDay, null);
   return (
     <form action={action} className="grid grid-cols-2 gap-2 sm:grid-cols-6 sm:items-end">
       <Field label="Date"><Input name="day" type="date" defaultValue={today} max={today} required /></Field>
@@ -77,7 +78,7 @@ export function ManualDayForm({ today }: { today: string }) {
 export function TokenCreator({ origin }: { origin: string }) {
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const example = `curl -X POST ${origin}/api/ingest/wearable \\
   -H "Authorization: Bearer ${token ?? "<your token>"}" \\
   -H "Content-Type: application/json" \\

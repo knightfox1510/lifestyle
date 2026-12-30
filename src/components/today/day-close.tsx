@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { PenLine } from "lucide-react";
 import { Button, Input } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { reopenDay, setDayNote } from "@/app/(app)/close/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** The day's one-line note: shown, and editable by its owner. */
 export function DayNote({ date, note, canEdit }: { date: string; note: string | null; canEdit: boolean }) {
@@ -13,7 +14,7 @@ export function DayNote({ date, note, canEdit }: { date: string; note: string | 
   const { toast } = useToast();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(note ?? "");
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (editing) {
     return (
       <form
@@ -44,7 +45,7 @@ export function DayNote({ date, note, canEdit }: { date: string; note: string | 
 export function ReopenDayButton({ date }: { date: string }) {
   const t = useT();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <button
       type="button"

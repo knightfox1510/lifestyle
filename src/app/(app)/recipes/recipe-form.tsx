@@ -1,15 +1,16 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Card, Field, Input, Textarea } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import type { Recipe } from "@/lib/types";
 import { saveRecipe } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 export function RecipeForm({ recipe }: { recipe?: Recipe }) {
   const router = useRouter();
-  const [state, action] = useActionState(saveRecipe, null);
+  const [state, action] = useSafeActionState(saveRecipe, null);
   useEffect(() => {
     if (state?.ok && state.id) router.push(`/recipes/${state.id}`);
   }, [state, router]);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Checkbox, Field, Input, Notice, Select, Textarea, cx } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
@@ -10,10 +10,11 @@ import { ITEM_META } from "@/modules/travel/templates";
 import { addPacking, addTrip, addTripItem, applyTemplate, importPlan, togglePacked, updatePacking } from "./actions";
 import { EditRecord } from "@/components/edit-record";
 import { useToast } from "@/components/toaster";
+import { useSafeTransition, useSafeActionState } from "@/lib/use-safe";
 
 export function AddTripForm() {
   const router = useRouter();
-  const [state, action] = useActionState(addTrip, null);
+  const [state, action] = useSafeActionState(addTrip, null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (state?.id) router.push(`/travel/${state.id}`);
@@ -46,7 +47,7 @@ export function AddTripForm() {
 }
 
 export function TripItemForm({ tripId, days }: { tripId: string; days: string[] }) {
-  const [state, action] = useActionState(addTripItem, null);
+  const [state, action] = useSafeActionState(addTripItem, null);
   return (
     <form action={action} className="grid gap-2 sm:grid-cols-6 sm:items-end">
       <input type="hidden" name="tripId" value={tripId} />
@@ -83,8 +84,8 @@ export function TripItemForm({ tripId, days }: { tripId: string; days: string[] 
 }
 
 export function PackingList({ tripId, items, members, templates }: { tripId: string; items: PackingItem[]; members: { id: string; name: string }[]; templates: { key: string; name: string }[] }) {
-  const [, start] = useTransition();
-  const [state, action] = useActionState(addPacking, null);
+  const [, start] = useSafeTransition();
+  const [state, action] = useSafeActionState(addPacking, null);
   const [msg, setMsg] = useState<string | null>(null);
   const [list, setPacked] = useOptimistic(items, (s, c: { id: string; packed: boolean }) => s.map((i) => (i.id === c.id ? { ...i, packed: c.packed } : i)));
   const { toast } = useToast();
@@ -174,7 +175,7 @@ export function TripPlanner({ tripId, defaultUseHealth }: { tripId: string; defa
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
   const [parts, setParts] = useState({ itinerary: true, packing: true });
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   async function run() {
     setLoading(true);
