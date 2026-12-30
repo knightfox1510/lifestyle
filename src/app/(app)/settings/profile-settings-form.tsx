@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useRef } from "react";
 import { useFormStatus } from "react-dom";
 import { Checkbox, Field, Input, Select } from "@/components/ui";
 import { ActionMessage } from "@/components/form-status";
@@ -8,11 +8,12 @@ import type { Profile } from "@/lib/types";
 import { saveProfile } from "./actions";
 import { LANGS, LANG_META } from "@/lib/i18n/meta";
 import { useT } from "@/lib/i18n/client";
+import { useSafeActionState } from "@/lib/use-safe";
 
 const TIMEZONES = ["Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Asia/Tokyo", "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles", "Australia/Sydney", "UTC"];
 
 export function ProfileSettingsForm({ profile }: { profile: Profile }) {
-  const [state, action] = useActionState(saveProfile, null);
+  const [state, action] = useSafeActionState(saveProfile, null);
   const t = useT();
   const zones = TIMEZONES.includes(profile.timezone) ? TIMEZONES : [profile.timezone, ...TIMEZONES];
   const form = useRef<HTMLFormElement>(null);

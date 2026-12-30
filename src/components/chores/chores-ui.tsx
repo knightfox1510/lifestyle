@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState } from "react";
 import { Check, Plus, Undo2 } from "lucide-react";
 import { Button, Card, Field, Input, Select, cx } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
@@ -10,6 +10,7 @@ import { Burst } from "@/components/goals/burst";
 import { useT } from "@/lib/i18n/client";
 import { addChore, archiveChore, completeChore, deleteChore, undoChore, updateChore } from "@/app/(app)/chores/actions";
 import type { ActionResult } from "@/lib/types";
+import { useSafeTransition, useSafeActionState } from "@/lib/use-safe";
 
 export type ChoreRow = { id: string; name: string; emoji: string; points: number; every: number; due: string; overdue: boolean; turn: string | null; mine: boolean; everyLabel: string };
 
@@ -19,7 +20,7 @@ export function ChoreItem({ row }: { row: ChoreRow }) {
   const { toast } = useToast();
   const [done, setDone] = useOptimistic(false, (_, v: boolean) => v);
   const [burst, setBurst] = useState(0);
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
 
   function complete() {
     start(async () => {
@@ -67,7 +68,7 @@ export function ChoreItem({ row }: { row: ChoreRow }) {
 export function ChoreAdmin({ id, name }: { id: string; name: string }) {
   const t = useT();
   const { toast } = useToast();
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   return (
     <div className="flex items-center gap-3 py-2 text-[14px]">
       <span className="min-w-0 flex-1 truncate">{name}</span>
@@ -81,7 +82,7 @@ export function ChoreAdmin({ id, name }: { id: string; name: string }) {
 export function RecentRow({ logId, chore, who, when, points, mine }: { logId: string; chore: string; who: string; when: string; points: number; mine: boolean }) {
   const t = useT();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <li className="flex items-center gap-3 py-2.5 text-[14px]">
       <span className="min-w-0 flex-1">
@@ -101,7 +102,7 @@ export function RecentRow({ logId, chore, who, when, points, mine }: { logId: st
 export function AddChoreForm({ canAlternate }: { canAlternate: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const [state, action] = useActionState(async (prev: ActionResult | null, form: FormData) => addChore(prev, form), null);
+  const [state, action] = useSafeActionState(async (prev: ActionResult | null, form: FormData) => addChore(prev, form), null);
   if (!open) {
     return (
       <button onClick={() => setOpen(true)} className="pressable flex w-full items-center gap-2 rounded-[20px] border border-dashed border-border px-4 py-3.5 text-left text-[15px] text-fg-muted hover:bg-surface">

@@ -139,6 +139,34 @@ test("food: with no signal, adding says so and keeps the page", async ({ page, c
   await context.setOffline(false);
 });
 
+test("with no signal, a tap or a form says so and keeps the page and what was typed", async ({ page, context }) => {
+  const chore = `E2E chore ${Date.now()}`;
+  await page.goto("/chores");
+  await page.getByRole("button", { name: "Add a chore" }).click();
+  await page.getByLabel("Chore", { exact: true }).fill(chore);
+  await page.getByLabel("Chore", { exact: true }).press("Enter");
+  const done = page.getByRole("button", { name: `Mark ${chore} done` });
+  await expect(page.getByText(chore).first()).toBeVisible();
+  await page.reload();
+  // A tap: a message, not the "connection dropped" screen.
+  await context.setOffline(true);
+  await done.click();
+  await expectToast(page, /Couldn't reach Daybeat/);
+  await expect(page.getByText(chore).first()).toBeVisible();
+  await expect(page.getByText("The connection dropped")).toHaveCount(0);
+  await context.setOffline(false);
+  // A form: it isn't sent, so it isn't emptied.
+  await page.goto("/body");
+  await page.getByRole("button", { name: "Log", exact: true }).first().click();
+  const weight = page.locator("input[name=weight_kg]:visible").first();
+  await weight.fill("81.4");
+  await context.setOffline(true);
+  await weight.press("Enter");
+  await expectToast(page, /You're offline\. Nothing was saved/);
+  await expect(weight).toHaveValue("81.4");
+  await context.setOffline(false);
+});
+
 test("a quick delete that can't reach the server says so", async ({ page, context }) => {
   await page.goto("/fitness/strength");
   await openSetForm(page);
@@ -150,7 +178,7 @@ test("a quick delete that can't reach the server says so", async ({ page, contex
   await page.reload();
   await context.setOffline(true);
   await page.getByRole("button", { name: "Delete set" }).first().click();
-  await expectToast(page, /didn't work/);
+  await expectToast(page, /You're offline\. Nothing was saved/);
   await context.setOffline(false);
 });
 

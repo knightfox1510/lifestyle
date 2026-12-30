@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic } from "react";
 import { Button, cx } from "@/components/ui";
 import { PillIcon } from "@/components/pill-icon";
 import { useT } from "@/lib/i18n/client";
@@ -8,6 +8,7 @@ import { useToast } from "@/components/toaster";
 import { TIMING_LABEL } from "@/modules/supplements/meta";
 import type { Supplement } from "@/lib/types";
 import { toggleSupplement } from "@/app/(app)/supplements/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
@@ -38,7 +39,7 @@ export function SupplementChecklist({
 }) {
   const t = useT();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [taken, setTaken] = useOptimistic(new Set(takenIds), (state, change: { ids: string[]; on: boolean }) => {
     const next = new Set(state);
     for (const id of change.ids) {

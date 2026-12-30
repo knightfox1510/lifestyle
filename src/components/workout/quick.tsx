@@ -1,19 +1,20 @@
 "use client";
 
-import { useTransition } from "react";
+
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
 import { useToast } from "@/components/toaster";
 import { Button } from "@/components/ui";
 import { doToday, quickDone } from "@/app/(app)/body/workout/actions";
 import type { PlanDay } from "@/modules/recomp/plan";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** A walk or class day, done in one tap. */
 export function QuickDone({ ownerId, date, day }: { ownerId: string; date: string; day: PlanDay }) {
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const walk = day.kind === "walk";
   const kind = walk ? "walk" : day.activity === "yoga" ? "yoga" : "sport";
   const log = (minutes: number) => start(async () => {
@@ -34,7 +35,7 @@ export function DoToday({ ownerId, from, label }: { ownerId: string; from: strin
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <div className="flex items-center justify-between gap-2 rounded-2xl bg-yellow/25 px-3.5 py-3 text-[13px]">
       <span>{t("Missed: {x}", { x: label })}</span>

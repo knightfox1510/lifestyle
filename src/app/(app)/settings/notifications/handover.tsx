@@ -1,15 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Field, Input, Select } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { setAlarmHandover } from "./actions";
 import { SettingsText } from "@/components/settings-text";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** "Hand my alarms to…": while unwell, medicine alarms also ring on a family member's phone until a date. */
 export function AlarmHandover({ carers, current, until, today, maxDate }: { carers: { id: string; name: string }[]; current: string | null; until: string | null; today: string; maxDate: string }) {
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [to, setTo] = useState(current ?? carers[0]?.id ?? "");
   const [date, setDate] = useState(until ?? today);
   const active = Boolean(current && until && until >= today);

@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+
 import { Button, Checkbox, Notice } from "@/components/ui";
 import { acceptConsent } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 export function ConsentForm({ next }: { next: string }) {
-  const [state, action, pending] = useActionState(acceptConsent, null);
+  const [state, action, pending] = useSafeActionState(acceptConsent, null);
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="next" value={next} />

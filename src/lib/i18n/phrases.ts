@@ -2039,6 +2039,8 @@ export const PHRASES: Record<string, { hi: string; mr: string }> = {
   "Not today": { hi: "आज नहीं", mr: "आज नाही" },
   "Couldn't search just now. Check your connection and type again.": { hi: "अभी खोज नहीं हो पाई। अपना कनेक्शन जाँचें और फिर लिखें।", mr: "आत्ता शोधता आले नाही. तुमचे कनेक्शन तपासा आणि पुन्हा लिहा." },
   "Couldn't reach Daybeat. Check your connection, then check it wasn't saved before trying again.": { hi: "Daybeat तक नहीं पहुँच पाए। कनेक्शन जाँचें, और दोबारा करने से पहले देख लें कि यह सेव तो नहीं हुआ।", mr: "Daybeat पर्यंत पोहोचता आले नाही. कनेक्शन तपासा आणि पुन्हा करण्याआधी ते सेव्ह झाले नाही ना हे पाहा." },
+  "That didn't work. Try again.": { hi: "यह नहीं हुआ। फिर कोशिश करें।", mr: "हे झाले नाही. पुन्हा प्रयत्न करा." },
+  "You're offline. Nothing was saved. Try again when you're back online.": { hi: "आप ऑफ़लाइन हैं। कुछ सेव नहीं हुआ। इंटरनेट आने पर फिर करें।", mr: "तुम्ही ऑफलाइन आहात. काहीही सेव्ह झाले नाही. इंटरनेट आल्यावर पुन्हा करा." },
   "Plan and chores": { hi: "योजना और घरेलू काम", mr: "योजना आणि घरकामे" },
   "Steps due or late, a day still to plan and chores due (morning), and a journal prompt in the evening.": { hi: "देय या देर से कदम, योजना बनाने को बचा दिन और बाकी घरेलू काम (सुबह), और शाम को जर्नल का सुझाव।", mr: "देय किंवा उशिरा पावले, आखायचा राहिलेला दिवस आणि बाकी घरकामे (सकाळी), आणि संध्याकाळी जर्नलची आठवण." },
   "Start with one goal that matters. Give it a few steps and it shows up on Today and on your plan.": { hi: "एक ज़रूरी लक्ष्य से शुरू करें। कुछ कदम जोड़ें और वह Today और आपकी योजना में दिखेगा।", mr: "एका महत्त्वाच्या ध्येयाने सुरुवात करा. काही पावले जोडा आणि ते Today आणि तुमच्या योजनेत दिसेल." },

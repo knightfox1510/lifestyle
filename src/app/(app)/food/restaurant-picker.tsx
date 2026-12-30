@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { Button, Card, Field, Notice, Select } from "@/components/ui";
 import type { Meal } from "@/lib/types";
 import { MEAL_META, MEAL_ORDER, mealForHour, eatenAtFor, type LogDay } from "@/modules/food/meta";
 import { portionOptions } from "@/modules/dining/menu";
 import { logDish } from "@/app/(app)/dining/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Dish = { id: string; name: string; place_id: string; calories: number | null; section: string | null };
 
@@ -17,7 +18,7 @@ export function RestaurantPicker({ ownerId, places, dishes, day }: { ownerId: st
   const [portion, setPortion] = useState("full");
   const [meal, setMeal] = useState<Meal>(() => mealForHour(new Date().getHours()));
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const portions = portionOptions();
   const list = useMemo(() => dishes.filter((d) => d.place_id === placeId), [dishes, placeId]);
   const dish = list.find((d) => d.id === dishId);

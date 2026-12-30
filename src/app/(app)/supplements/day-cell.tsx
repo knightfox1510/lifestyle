@@ -1,15 +1,16 @@
 "use client";
 
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic } from "react";
 import { cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { toggleSupplement } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** One day in the history grid: tap to mark taken or not (fixes a missed or wrong tick). */
 export function SupplementDayCell({ supplementId, ownerId, date, taken, label }: { supplementId: string; ownerId: string; date: string; taken: boolean; label: string }) {
   const { toast } = useToast();
   const [shown, setShown] = useOptimistic(taken);
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   return (
     <button
       type="button"

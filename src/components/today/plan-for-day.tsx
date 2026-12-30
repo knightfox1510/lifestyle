@@ -1,16 +1,17 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useRef } from "react";
 import { Input } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { useT } from "@/lib/i18n/client";
 import { addTask } from "@/app/(app)/plan/tasks-actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 /** Plan a task for a day ahead, from that day's view. */
 export function PlanForDay({ date }: { date: string }) {
   const t = useT();
   const ref = useRef<HTMLFormElement>(null);
-  const [state, action] = useActionState(async (prev: Awaited<ReturnType<typeof addTask>> | null, form: FormData) => {
+  const [state, action] = useSafeActionState(async (prev: Awaited<ReturnType<typeof addTask>> | null, form: FormData) => {
     const r = await addTask(prev, form);
     if (r.ok) ref.current?.reset();
     return r;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Check, Pause, Play, X } from "lucide-react";
@@ -18,6 +18,7 @@ import { toggleHabit } from "@/app/(app)/habits/actions";
 import { setDayNote } from "@/app/(app)/close/actions";
 import { CheckinForm } from "@/app/(app)/checkin/checkin-form";
 import type { Routine } from "@/lib/routines";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Res = { error?: string; message?: string };
 
@@ -29,7 +30,7 @@ export function RoutineRunner({ routine, ownerId, label, className }: { routine:
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<string[]>(routine.done);
   const [skipped, setSkipped] = useState<string[]>([]);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const date = new Date().toLocaleDateString("en-CA");
   const step = nextStep(routine.steps, [...done, ...skipped]);
   const finished = open && !step;

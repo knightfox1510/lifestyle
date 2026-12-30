@@ -1,7 +1,7 @@
 "use client";
 
 import { PhotoButtons } from "@/components/photo-buttons";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Card, Input, Notice, cx } from "@/components/ui";
 import type { PersonPortion } from "@/components/nutrition-ui";
 import { compressImage } from "@/lib/compress-image";
@@ -9,6 +9,7 @@ import { MICRO_KEYS, NUTRIENT_META, formatNutrient, type Nutrients } from "@/mod
 import { IRRITANT_META, type Irritant } from "@/modules/nutrition/irritants";
 import { FoodAmountLogger } from "../food-logger";
 import { saveCustomFood } from "../actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Product = { name: string; brand: string | null; per100: Nutrients; serving_g: number | null; serving_label: string | null; irritants: string[]; barcode: string | null; source: "openfoodfacts" | "label" | "manual"; savedId?: string };
 
@@ -26,7 +27,7 @@ export function ProductScanner({ me, people, recent = [] }: { me: string; people
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
   const [supported, setSupported] = useState<boolean | null>(null);
-  const [saving, start] = useTransition();
+  const [saving, start] = useSafeTransition();
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
 

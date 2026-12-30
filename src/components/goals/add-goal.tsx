@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Card, Checkbox, Field, Input, Select, Textarea } from "@/components/ui";
@@ -12,6 +12,7 @@ import { TemplateChips } from "@/components/goals/template-chips";
 import { addGoal } from "@/app/(app)/plan/actions";
 import { MeasuredHint, type MeasuredContext } from "@/components/goals/measured-hint";
 import type { ActionResult } from "@/lib/types";
+import { useSafeActionState } from "@/lib/use-safe";
 
 /** A new goal: pick a life area, say why it matters, set the finish line and list the steps (one per line). */
 export function AddGoalForm({ canShare, measured }: { canShare: boolean; measured: MeasuredContext }) {
@@ -20,7 +21,7 @@ export function AddGoalForm({ canShare, measured }: { canShare: boolean; measure
   const [open, setOpen] = useState(false);
   const [tpl, setTpl] = useState<GoalTemplate | null>(null);
   const [title, setTitle] = useState("");
-  const [state, action] = useActionState(async (prev: ActionResult | null, form: FormData) => {
+  const [state, action] = useSafeActionState(async (prev: ActionResult | null, form: FormData) => {
     const r = await addGoal(prev, form);
     if (r.ok && r.id) router.push(`/plan/${r.id}`);
     return r;

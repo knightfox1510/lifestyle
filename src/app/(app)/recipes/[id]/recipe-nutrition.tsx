@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { Button, Card, Field, Input, Notice, cx } from "@/components/ui";
 import { FoodSearch } from "@/components/nutrition-ui";
 import type { FoodRef, Recipe } from "@/lib/types";
@@ -10,6 +10,7 @@ import { saveRecipeNutrition } from "../actions";
 import { AmountPicker, useKatori } from "@/components/food/amount-picker";
 import { unitsFor } from "@/modules/nutrition/measures";
 import { convert, withKatori } from "@/modules/nutrition/amount";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Row = { index: number; grams: number; ref: FoodRef | null; match_name: string | null; source?: string | null; per100: Nutrients | null };
 
@@ -41,7 +42,7 @@ export function RecipeNutrition({ recipe }: { recipe: Recipe }) {
   const [editing, setEditing] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
-  const [saving, start] = useTransition();
+  const [saving, start] = useSafeTransition();
   const [open, setOpen] = useState(!recipe.nutrition);
 
   const perServing = useMemo(() => {

@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+
 import { cx } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
 import { DAY_RANGE_COOKIE, type DayRangeMode } from "@/modules/day-range";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const save = (m: DayRangeMode) => {
   document.cookie = `${DAY_RANGE_COOKIE}=${m}; path=/; max-age=31536000; samesite=lax`;
@@ -14,7 +15,7 @@ const save = (m: DayRangeMode) => {
 export function DayRangeToggle({ mode }: { mode: DayRangeMode }) {
   const t = useT();
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const pick = (m: DayRangeMode) => {
     save(m);
     start(() => router.refresh());

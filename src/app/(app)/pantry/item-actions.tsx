@@ -1,17 +1,18 @@
 "use client";
 
-import { useTransition } from "react";
+
 import { Star } from "lucide-react";
 import { Button, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { markUsedUp, setRunningLow, setStaple } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Used up / Running low / Used up + rebuy, and the staple star, with confirmations. */
 export function PantryItemActions({ id, staple, runningLow, groceriesOn }: { id: string; staple: boolean; runningLow: boolean; groceriesOn: boolean }) {
   const t = useT();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const run = (fn: () => Promise<{ error?: string; message?: string }>) =>
     start(async () => {
       const r = await fn();

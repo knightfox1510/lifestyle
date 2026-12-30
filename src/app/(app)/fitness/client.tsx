@@ -1,15 +1,16 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Card, Field, Input, Select, Textarea, cx } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { WORKOUT_KINDS, type FitnessClass } from "@/lib/types";
 import { DAY_LETTERS } from "@/modules/medicines/logic";
 import { KIND_META } from "@/modules/fitness/meta";
 import { logWorkout, markClass, saveClass } from "./actions";
+import { useSafeTransition, useSafeActionState } from "@/lib/use-safe";
 
 export function ClassButtons({ classId, ownerId, date, status }: { classId: string; ownerId: string; date: string; status: "done" | "skipped" | null }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const set = (s: "done" | "skipped" | null) => start(async () => void (await markClass(classId, ownerId, date, s)));
   if (status) {
     return (
@@ -27,7 +28,7 @@ export function ClassButtons({ classId, ownerId, date, status }: { classId: stri
 }
 
 export function WorkoutForm({ ownerId, today }: { ownerId: string; today: string }) {
-  const [state, action] = useActionState(logWorkout, null);
+  const [state, action] = useSafeActionState(logWorkout, null);
   const [open, setOpen] = useState(false);
   if (!open) {
     return (
@@ -73,7 +74,7 @@ export function WorkoutForm({ ownerId, today }: { ownerId: string; today: string
 }
 
 export function ClassForm({ ownerId, cls, onDone }: { ownerId: string; cls?: FitnessClass; onDone?: () => void }) {
-  const [state, action] = useActionState(async (p: Awaited<ReturnType<typeof saveClass>> | null, f: FormData) => {
+  const [state, action] = useSafeActionState(async (p: Awaited<ReturnType<typeof saveClass>> | null, f: FormData) => {
     const r = await saveClass(p, f);
     if (r.ok) onDone?.();
     return r;

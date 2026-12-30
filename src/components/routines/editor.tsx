@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { Button, Input, Select, cx } from "@/components/ui";
@@ -10,6 +10,7 @@ import { useT } from "@/lib/i18n/client";
 import { STEP_KINDS, stepKey, type Part, type Step, type StepKind } from "@/modules/routines";
 import { addRoutineFromTemplate, deleteRoutine, saveRoutine } from "@/app/(app)/routines/actions";
 import type { Routine } from "@/lib/routines";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const KIND_LABEL: Record<StepKind, string> = { water: "Water", supplements: "Supplements due", weight: "Weigh in", timer: "Timer", habit: "A habit", checkin: "Check-in", note: "Note for the day", custom: "Anything else" };
 
@@ -18,7 +19,7 @@ export function AddRoutine({ has }: { has: string[] }) {
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const add = (w: "morning" | "evening") => start(async () => { const r = await addRoutineFromTemplate(w); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : { kind: "habit" }); router.refresh(); });
   return (
     <div className="grid grid-cols-2 gap-2">
@@ -38,7 +39,7 @@ export function EditRoutine({ routine, habits }: { routine: Routine; habits: { i
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [name, setName] = useState(routine.name);
   const [part, setPart] = useState<Part>(routine.part);
   const [steps, setSteps] = useState<Step[]>(routine.steps);

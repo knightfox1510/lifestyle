@@ -1,12 +1,13 @@
 "use client";
 
 import { PhotoButtons } from "@/components/photo-buttons";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { Button, Card, Input, Notice, Textarea, cx } from "@/components/ui";
 import { MAX_UPLOAD_BYTES, compressImage } from "@/lib/compress-image";
 import type { MenuItem } from "@/lib/ai/phase2-schemas";
 import { importMenu } from "./actions";
 import { dishesFromCsv, menuToCsv, splitMenuText } from "@/modules/dining/csv";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Row = MenuItem & { keep: boolean };
 const CITY_KEY = "hearth.dining.city";
@@ -34,7 +35,7 @@ export function MenuImport({ placeId, placeName, initialFiles, initialText, onDo
   const [note, setNote] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
-  const [saving, start] = useTransition();
+  const [saving, start] = useSafeTransition();
   const [city, setCity] = useState("");
   const [searching, setSearching] = useState(false);
 

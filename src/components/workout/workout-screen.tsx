@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
 import { useToast } from "@/components/toaster";
@@ -16,6 +16,7 @@ import { shortDate, shortDay, todayIn } from "@/lib/dates";
 import { AddExercise } from "@/components/workout/add-exercise";
 import { finishWorkout, markHurts, quickDone, saveExercise, saveWorkoutPrefs } from "@/app/(app)/body/workout/actions";
 import type { Spec, WorkoutData } from "@/lib/workout";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const QUEUE = "hearth:lift-queue";
 const LOWER: Muscle[] = ["quads", "hamstrings", "glutes", "calves"];
@@ -47,7 +48,7 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, run] = useTransition();
+  const [pending, run] = useSafeTransition();
   useAwake();
   const { date, today, ownerId, me, day, gym } = data;
   const stateKey = `hearth:workout:${ownerId}:${date}`;

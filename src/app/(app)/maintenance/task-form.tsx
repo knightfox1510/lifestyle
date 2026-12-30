@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { saveTask } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 export function TaskForm() {
-  const [state, action] = useActionState(saveTask, null);
+  const [state, action] = useSafeActionState(saveTask, null);
   const [open, setOpen] = useState(false);
   if (!open) return <button onClick={() => setOpen(true)} className="text-sm text-fg-muted hover:text-fg">+ Add a custom task</button>;
   return (

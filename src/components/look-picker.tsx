@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { Check } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
@@ -11,6 +11,7 @@ import { LOOKS, LOOK_META, LOOK_PREVIEW, type Look } from "@/lib/looks";
 import { MOTION_KEY, lookChanged } from "@/components/look-ambient";
 import { paintLook, rememberAccountLook, setDeviceLook } from "@/components/look-sync";
 import { saveLook } from "@/app/(app)/settings/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const motionListeners = new Set<() => void>();
 const readMotion = () => { try { return localStorage.getItem(MOTION_KEY) !== "off"; } catch { return true; } };
@@ -22,7 +23,7 @@ const readMotion = () => { try { return localStorage.getItem(MOTION_KEY) !== "of
 export function LookPicker({ account: initialAccount, device: initialDevice }: { account: Look; device: Look | null }) {
   const t = useT();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [account, setAccount] = useState<Look>(initialAccount);
   const [device, setDevice] = useState<Look | null>(initialDevice);
   const [scope, setScope] = useState<"account" | "device">(device ? "device" : "account");

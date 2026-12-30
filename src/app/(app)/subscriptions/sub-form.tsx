@@ -1,13 +1,14 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Card, Checkbox, Field, Input, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { BILLING_CYCLES, SUB_CATEGORIES } from "@/lib/types";
 import { addSubscription } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 export function SubForm({ members }: { members: { id: string; name: string }[] }) {
-  const [state, action] = useActionState(addSubscription, null);
+  const [state, action] = useSafeActionState(addSubscription, null);
   const [open, setOpen] = useState(false);
   if (!open) {
     return (

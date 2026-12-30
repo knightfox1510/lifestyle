@@ -1,12 +1,13 @@
 "use client";
 
 import { PhotoButtons } from "@/components/photo-buttons";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Card, Input, Notice, Select, cx } from "@/components/ui";
 import type { ScanItem } from "@/lib/ai/phase2-schemas";
 import { compressImage } from "@/lib/compress-image";
 import { addScannedToPantry } from "../actions";
 import { addToGroceryList } from "@/app/(app)/recipes/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Mode = "receipt" | "shelf" | "list";
 const MODES: { mode: Mode; label: string; hint: string; dest: "pantry" | "grocery" }[] = [
@@ -23,7 +24,7 @@ export function Scanner({ pantryOn, groceriesOn }: { pantryOn: boolean; grocerie
   const [dest, setDest] = useState<"pantry" | "grocery">(pantryOn ? "pantry" : "grocery");
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
-  const [saving, start] = useTransition();
+  const [saving, start] = useSafeTransition();
 
   function pick(f: File | null) {
     setFile(f);

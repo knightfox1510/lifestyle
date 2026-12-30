@@ -1,12 +1,13 @@
 "use client";
 
-import { useSyncExternalStore, useTransition } from "react";
+import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { logPlanMeal } from "@/app/(app)/body/plan/actions";
 import { deleteFood } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const KEY = "hearth:plan-line-hidden";
 const listeners = new Set<() => void>();
@@ -27,7 +28,7 @@ export function PlanLine({ slot, mealId, name, ownerId, date, canLog }: { slot: 
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const mark = `${date}:${slot}`;
   if (useSyncExternalStore(subscribe, hidden, () => "") === mark) return null;
   const log = () =>

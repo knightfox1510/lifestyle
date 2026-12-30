@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+
 import { useRouter } from "next/navigation";
 import { Repeat, Plus } from "lucide-react";
 import { addSetLike, repeatSession } from "@/app/(app)/body/strength-actions";
@@ -8,6 +8,7 @@ import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { buttonClass, cx } from "@/components/ui";
 import { celebrateRecord } from "@/components/body/record-moment";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export type PastSession = { date: string; label: string; summary: string; sets: number };
 
@@ -16,7 +17,7 @@ export function RepeatSessions({ ownerId, today, sessions }: { ownerId: string; 
   const t = useT();
   const { toast } = useToast();
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (!sessions.length) return null;
   return (
     <ul className="space-y-2">
@@ -45,7 +46,7 @@ export function SetAgain({ setId, today, hasWeight }: { setId: string; today: st
   const t = useT();
   const { toast } = useToast();
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const go = (add: number) => start(async () => { const r = await addSetLike(setId, today, add); celebrateRecord(r.record); if (!r.record) toast(r.error ?? r.message ?? "", r.error ? { tone: "error" as const } : { kind: "workout" as const }); router.refresh(); });
   return (
     <span className="flex items-center gap-1">

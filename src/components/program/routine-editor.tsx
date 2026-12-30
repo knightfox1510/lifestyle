@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
@@ -10,6 +10,7 @@ import { Button, Input, cx } from "@/components/ui";
 import { Stepper } from "./stepper";
 import { deleteRoutine, saveRoutine } from "@/app/(app)/body/plan/program-actions";
 import { CARDIO_MOVES, LIMITS, clockText, totalSeconds, type Move, type Routine } from "@/modules/fitness/circuit";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const within = (n: number, [min, max]: readonly [number, number]) => Math.min(max, Math.max(min, n));
@@ -20,7 +21,7 @@ export function RoutineEditor({ routine, days, isNew }: { routine: Routine; days
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, run] = useTransition();
+  const [pending, run] = useSafeTransition();
   const [r, setR] = useState(routine);
   const [on, setOn] = useState(days);
   const [own, setOwn] = useState("");

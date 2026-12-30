@@ -1,12 +1,13 @@
 "use client";
 
-import { useTransition } from "react";
+
 import { Button } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { moveProgress, rateItem } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export function ProgressControls({ itemId, isSeries }: { itemId: string; isSeries: boolean }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const { toast } = useToast();
   const run = (p: () => Promise<{ error?: string }>) => start(async () => { const r = await p(); if (r.error) toast(r.error, { tone: "error" }); });
   if (!isSeries) return null;
@@ -20,7 +21,7 @@ export function ProgressControls({ itemId, isSeries }: { itemId: string; isSerie
 }
 
 export function Stars({ itemId, value }: { itemId: string; value: number | null }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const { toast } = useToast();
   return (
     <span className="inline-flex" role="radiogroup" aria-label="Your rating">

@@ -1,12 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
+
 import { Badge, Field, Input } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { removeGeminiKey, renameHousehold, saveAiLimit, saveGeminiKey, testAi } from "../actions";
+import { useSafeActionState } from "@/lib/use-safe";
+import { safely } from "@/lib/offline-safe";
 
 export function RenameHousehold({ name }: { name: string }) {
-  const [state, action] = useActionState(renameHousehold, null);
+  const [state, action] = useSafeActionState(renameHousehold, null);
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">
       <Field label="Household name" className="min-w-48 flex-1">
@@ -37,9 +39,9 @@ export function AiSettings({
   searchLimit?: number | null;
   spentInr?: number;
 }) {
-  const [limitState, limitAction] = useActionState(saveAiLimit, null);
-  const [testState, testAction] = useActionState(async () => testAi(), null);
-  const [keyState, keyAction] = useActionState(saveGeminiKey, null);
+  const [limitState, limitAction] = useSafeActionState(saveAiLimit, null);
+  const [testState, testAction] = useSafeActionState(async () => testAi(), null);
+  const [keyState, keyAction] = useSafeActionState(saveGeminiKey, null);
 
   return (
     <div className="space-y-4">
@@ -84,7 +86,7 @@ export function AiSettings({
               {hasCustomKey ? (
                 <>
                   <Badge tone="accent">custom key active</Badge>
-                  <button formAction={async () => { await removeGeminiKey(); }} className="text-sm text-danger hover:underline">
+                  <button formAction={async () => { await safely(() => removeGeminiKey()); }} className="text-sm text-danger hover:underline">
                     Remove key
                   </button>
                 </>

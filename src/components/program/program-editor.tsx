@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
@@ -14,6 +14,7 @@ import { isHold } from "@/modules/fitness/workout";
 import { clockText, totalSeconds, type Routine } from "@/modules/fitness/circuit";
 import { repChoices, type DayExercise } from "@/modules/recomp/program";
 import type { PlanDay } from "@/modules/recomp/plan";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 type Draft = { exercises: DayExercise[]; circuits: string[] };
@@ -24,7 +25,7 @@ export function ProgramEditor({ week, routines, start }: { week: PlanDay[]; rout
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, run] = useTransition();
+  const [pending, run] = useSafeTransition();
   const [dow, setDow] = useState(start);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [adding, setAdding] = useState("");

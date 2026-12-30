@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Field, Input, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { EXERCISES, MUSCLES, MUSCLE_LABEL, exerciseInfo } from "@/modules/body/muscles";
@@ -8,12 +8,12 @@ import { addSets } from "@/app/(app)/body/strength-actions";
 import { SetRows, type SetRow } from "@/components/body/set-rows";
 import { useT } from "@/lib/i18n/client";
 import { celebrateRecord } from "@/components/body/record-moment";
-import { safeAction } from "@/lib/offline-safe";
+import { useSafeActionState } from "@/lib/use-safe";
 
 /** Log sets: pick or type the exercise (known lifts fill in the muscle), then each set's weight and reps. */
 export function SetForm({ ownerId, today, recent }: { ownerId: string; today: string; /** Exercises you logged lately, first in the list. */ recent: string[] }) {
   const t = useT();
-  const [state, action] = useActionState(safeAction(addSets), null);
+  const [state, action] = useSafeActionState(addSets, null);
   // A new personal best gets its own moment (the page's RecordMomentHost shows it).
   useEffect(() => celebrateRecord(state?.record), [state]);
   const [exercise, setExercise] = useState(recent[0] ?? "");

@@ -1,12 +1,13 @@
 "use client";
 
-import { useTransition } from "react";
+
 import { useRouter } from "next/navigation";
 import { Badge, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { MyFeatureToggle } from "./toggle";
 import { setModuleEnabled } from "../actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /**
  * One feature, both choices in one place: the switch is "on my menus"; under it, turning it off (or on) for the
@@ -16,7 +17,7 @@ export function FeatureRow({ moduleKey, icon, name, description, sensitive, hous
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const setHousehold = (on: boolean) => start(async () => {
     await setModuleEnabled(moduleKey, on);
     toast(on ? t("{name} is on for everyone", { name }) : t("{name} is off for everyone", { name }), { kind: "save", undo: () => setModuleEnabled(moduleKey, !on).then(() => router.refresh()) });

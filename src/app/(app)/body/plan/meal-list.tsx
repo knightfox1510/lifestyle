@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, cx } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
@@ -8,6 +8,7 @@ import { useToast } from "@/components/toaster";
 import { deleteFood } from "@/app/(app)/food/actions";
 import type { DayMealSlot, Meal, Slot } from "@/modules/recomp/meals";
 import { logPlanMeal, setMealPick } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const SLOT_LABEL: Record<Slot, string> = { breakfast: "Breakfast", lunch: "Lunch", snack: "Snack", dinner: "Dinner" };
 
@@ -19,7 +20,7 @@ export function MealList({ slots, extras = [], ownerId, date, canSwap, canLog, c
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [swapping, setSwapping] = useState<Slot | null>(null);
   const [all, setAll] = useState(!compact);
   const next = slots.find((s) => s.state === "planned");

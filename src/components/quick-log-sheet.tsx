@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Droplet, Pill, Scale, Smile, Utensils, X, Toilet, Dumbbell, Wine, ListTodo, ShoppingBasket, Sparkles, Brush, PiggyBank, StickyNote, Camera, ChevronDown } from "lucide-react";
@@ -19,6 +19,7 @@ import { toggleSupplement } from "@/app/(app)/supplements/actions";
 import { useT } from "@/lib/i18n/client";
 import { haptic, useToast } from "@/components/toaster";
 import { inferDetail, inferKind } from "@/lib/feedback-kind";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export type QuickLogConfig = {
   ownerId: string; medicines: boolean; supplements?: boolean; bladder: boolean; body: boolean; checkin: boolean; food: boolean;
@@ -43,7 +44,7 @@ export function QuickLogSheet({ open, onClose, config }: { open: boolean; onClos
     setStepRaw(s);
   };
   const [data, setData] = useState<Data | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [added, setAdded] = useState<{ id: number; label: string; undo?: () => Promise<unknown> }[]>([]);
   const seq = useRef(0);
   const panel = useRef<HTMLDivElement>(null);

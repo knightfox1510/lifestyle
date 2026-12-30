@@ -3,7 +3,7 @@
 import { useToast } from "@/components/toaster";
 
 import { PhotoButtons } from "@/components/photo-buttons";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Card, Input, Notice, Select, Textarea } from "@/components/ui";
 import { VoiceButton } from "@/components/voice-input";
 import { AccuracyBadge, FoodSearch, PeoplePortions, type FoodHit, type PersonPortion } from "@/components/nutrition-ui";
@@ -20,6 +20,7 @@ import { MeasureInput } from "./measure-input";
 import { PantryUsePrompt } from "@/components/pantry-use-prompt";
 import { useT } from "@/lib/i18n/client";
 import { safely } from "@/lib/offline-safe";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Item = CalcItem & { keep: boolean; open: boolean; fixing?: number | null };
 
@@ -38,7 +39,7 @@ export function FoodAiAdd({ ownerId, people, day, meal: preset, recent = [] }: {
   const [who, setWho] = useState<Record<string, number>>({ [ownerId]: 1 });
   const [msg, setMsg] = useState<{ tone: "danger" | "accent"; text: string } | null>(null);
   const { toast } = useToast();
-  const [saving, start] = useTransition();
+  const [saving, start] = useSafeTransition();
   const [usedNames, setUsedNames] = useState<string[] | null>(null);
   const t = useT();
   // Everything typed was logged before: add it again with the same numbers, no AI needed.

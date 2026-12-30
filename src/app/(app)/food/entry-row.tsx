@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bookmark, Copy, Pencil, Trash2 } from "lucide-react";
 import { Button, Field, Input, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
@@ -10,6 +10,7 @@ import { AmountPicker, useKatori } from "@/components/food/amount-picker";
 import { entryMeasure, toMeasure, withKatori, type Measure } from "@/modules/nutrition/amount";
 import { MEAL_META, MEAL_ORDER } from "@/modules/food/meta";
 import { copyEntries, deleteFood, saveMealTemplate, undoFoodEntries, updateFoodEntry } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export type EntrySummary = { id: string; description: string; quantity: string | null; meal: Meal; time: string; calories: number | null; createdAt?: string; /** Signed URL of the meal photo, or an emoji for the food. */ photoUrl?: string | null; emoji?: string; grams?: number | null; measure?: Measure | null; protein?: number | null; carbs?: number | null; fat?: number | null; fiber?: number | null };
 
@@ -31,7 +32,7 @@ export function FoodEntryRow({ entry, ownerId, meta, canEdit, canDelete, childre
   const factor = picked ? (at.amount * unit.grams) / logged.base : 1;
   const scaled = (v: number | null | undefined) => (v == null ? undefined : Number(v) * factor);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   // Just logged (in the last half minute): glow briefly so it's clear where it went.
   const [fresh, setFresh] = useState(false);
   useEffect(() => {

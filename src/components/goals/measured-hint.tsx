@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Gauge } from "lucide-react";
@@ -10,6 +10,7 @@ import { useT } from "@/lib/i18n/client";
 import { detectMeasured, targetWeight } from "@/modules/goals/measured";
 import { saveBodyGoals } from "@/app/(app)/body/actions";
 import { deleteGoal } from "@/app/(app)/plan/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export type MeasuredContext = {
   ownerId: string;
@@ -30,7 +31,7 @@ export function MeasuredHint({ title, ctx, planGoalId, onDone }: { title: string
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const m = detectMeasured(title);

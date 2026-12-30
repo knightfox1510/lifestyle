@@ -4,17 +4,18 @@ import { AddButton } from "@/components/reveal";
 import { Sheet } from "@/components/sheet";
 
 import { useT } from "@/lib/i18n/client";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Button, Field, Input } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { COMMON_MARKERS } from "@/modules/medical/labs";
 import { addLabResult } from "../actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 export function AddLabForm({ ownerId }: { ownerId: string }) {
   const [open, setOpen] = useState(false);
   const t = useT();
   const [marker, setMarker] = useState("");
-  const [state, action] = useActionState(addLabResult, null);
+  const [state, action] = useSafeActionState(addLabResult, null);
   const known = COMMON_MARKERS.find((m) => m.marker.toLowerCase() === marker.trim().toLowerCase());
   const today = new Date().toLocaleDateString("en-CA");
 

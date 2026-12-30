@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { ChevronLeft, Minus, Plus, Search } from "lucide-react";
 import { Button, Input, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { addDays } from "@/lib/dates";
 import { DRINKS, DRINK_BY_ID, KIND_ICON, KIND_LABEL, MIXERS, drinkTotals, kcalForAbv, searchDrinks, servingsFor, type Drink, type DrinkKind, type MixerKey } from "@/modules/alcohol/drinks";
 import { addPrivateEntry, deletePrivateEntry } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const chip = (on: boolean) => cx("shrink-0 rounded-full px-3 py-1.5 text-sm", on ? "bg-accent font-medium text-accent-fg" : "bg-surface text-fg-muted shadow-[0_0_0_1px_var(--border)] hover:text-fg");
 const KINDS = Object.keys(KIND_LABEL) as DrinkKind[];
@@ -19,7 +20,7 @@ export type RecentDrink = { detail: string; ml: number };
  */
 export function DrinkPicker({ date, today, recent, onDone, quiet }: { date: string; today: string; recent: RecentDrink[]; onDone: (message: string) => void; quiet?: boolean }) {
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<DrinkKind | null>(null);
   const [drink, setDrink] = useState<Drink | null>(null);

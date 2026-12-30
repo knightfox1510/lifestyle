@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronRight, Search } from "lucide-react";
 import { Input } from "@/components/ui";
 import { searchPages, type PageEntry } from "@/modules/search";
+import { useT } from "@/lib/i18n/client";
 
 type Hit = { group: string; title: string; hint: string | null; href: string };
 
@@ -15,25 +16,28 @@ export function SearchBox({ pages, initial }: { pages: PageEntry[]; initial: str
   const [q, setQ] = useState(initial);
   const [hits, setHits] = useState<Hit[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState("");
   const seq = useRef(0);
+  const t = useT();
   const query = q.trim();
 
   useEffect(() => {
     if (query.length < 2) return;
     const id = ++seq.current;
-    const t = window.setTimeout(async () => {
+    const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+        if (!res.ok) throw new Error(String(res.status));
         const body = await res.json();
-        if (id === seq.current) setHits(body.results ?? []);
+        if (id === seq.current) { setHits(body.results ?? []); setFailed(""); }
       } catch {
-        if (id === seq.current) setHits([]);
+        if (id === seq.current) { setHits([]); setFailed(query); }
       } finally {
         if (id === seq.current) setLoading(false);
       }
     }, 250);
-    return () => window.clearTimeout(t);
+    return () => window.clearTimeout(timer);
   }, [query]);
 
   const pageHits = searchPages(pages, query);
@@ -73,7 +77,8 @@ export function SearchBox({ pages, initial }: { pages: PageEntry[]; initial: str
         </Section>
       ))}
 
-      {query.length >= 2 && !loading && !pageHits.length && !shown.length ? <p className="text-sm text-fg-muted">Nothing found for “{query}”.</p> : null}
+      {query.length >= 2 && !loading && failed === query ? <p role="alert" className="text-sm text-danger">{t("Couldn't search just now. Check your connection and type again.")}</p> : null}
+      {query.length >= 2 && !loading && failed !== query && !pageHits.length && !shown.length ? <p className="text-sm text-fg-muted">Nothing found for “{query}”.</p> : null}
       {loading && !shown.length ? <p className="text-xs text-fg-muted">Searching your data…</p> : null}
     </div>
   );

@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Card, Checkbox, Field, Input, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { addGift, addOccasion } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 export function OccasionForm() {
-  const [state, action] = useActionState(addOccasion, null);
+  const [state, action] = useSafeActionState(addOccasion, null);
   const [open, setOpen] = useState(false);
   if (!open) return <button onClick={() => setOpen(true)} className="w-full rounded-2xl border border-dashed border-border px-4 py-3 text-left text-sm text-fg-muted hover:bg-surface">+ Add a date</button>;
   return (
@@ -37,7 +38,7 @@ export function OccasionForm() {
 }
 
 export function GiftForm({ occasions }: { occasions: { id: string; title: string; person: string | null }[] }) {
-  const [state, action] = useActionState(addGift, null);
+  const [state, action] = useSafeActionState(addGift, null);
   return (
     <form action={action} className="grid gap-2 sm:grid-cols-6 sm:items-end">
       <Field label="For"><Input name="for_person" required maxLength={80} list="gift-people" /></Field>

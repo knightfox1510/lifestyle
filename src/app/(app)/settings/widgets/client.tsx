@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Field, Input, Notice, Select } from "@/components/ui";
 import { createWidgetToken } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export function PairPhone({ origin, suggested }: { origin: string; suggested: "ios" | "android" | "other" }) {
   const [label, setLabel] = useState("");
@@ -11,7 +12,7 @@ export function PairPhone({ origin, suggested }: { origin: string; suggested: "i
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const link = token ? `hearth-widget://pair?host=${encodeURIComponent(origin)}&token=${token}` : "";
 
   return (

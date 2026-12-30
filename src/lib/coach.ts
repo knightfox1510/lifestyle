@@ -13,6 +13,7 @@ import { TIMING_LABEL } from "@/modules/supplements/meta";
 import { drinksOf } from "@/modules/private-log/meta";
 import { PHASE_LABEL, cycleStats, cycleStatus, periodsFrom, type CycleDay, pregnancyStatus } from "@/modules/cycle/logic";
 import { aiCanCountDrinks, emptyKcalByDay } from "@/lib/empty-kcal";
+import { supplementNutrientsByDay, supplementRows } from "@/lib/supplement-nutrients";
 
 /** The sources this person's data can be included from (feature on, shared with the asker, not hidden). */
 export function coachSourcesFor(session: AppSession, ownerId: string): CoachSource[] {
@@ -196,7 +197,9 @@ export async function loadCoachCheckin(session: AppSession) {
     db.from("body_metrics").select("measured_at, weight_kg").eq("owner_id", session.userId).not("weight_kg", "is", null).gte("measured_at", startOfLocalDayIso(since)),
   ]);
   const byDay = new Map<string, { kcal: number; protein: number }>();
-  for (const f of (food ?? []) as { eaten_at: string; calories: number | null; protein_g: number | null }[]) {
+  const meals = (food ?? []) as { eaten_at: string; calories: number | null; protein_g: number | null }[];
+  const supps = session.isModuleEnabled("food_diary") ? await supplementNutrientsByDay(session, session.userId, since, today) : {};
+  for (const f of [...meals, ...supplementRows(supps, tz, meals)]) {
     const d = localDate(f.eaten_at, tz);
     if (d >= today) continue; // today isn't finished
     const x = byDay.get(d) ?? { kcal: 0, protein: 0 };

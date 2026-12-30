@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Button, Textarea, cx } from "@/components/ui";
 import { useToast, haptic } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { saveEntry } from "@/app/(app)/journal/actions";
 import { MOODS } from "@/modules/goals/review";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** One day's entry: how it felt (one tap) and a few words. Saved on the button, so nothing is lost by accident. */
 export function EntryForm({ date, initialBody, initialMood, canWrite, dayIndex }: { date: string; initialBody: string; initialMood: number | null; canWrite: boolean; dayIndex: number }) {
@@ -14,7 +15,7 @@ export function EntryForm({ date, initialBody, initialMood, canWrite, dayIndex }
   const [body, setBody] = useState(initialBody);
   const [mood, setMood] = useState<number | null>(initialMood);
   const [saved, setSaved] = useState({ body: initialBody, mood: initialMood });
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   // Typing before the page has loaded its script would be mixed with the saved text when it does, so the box waits.
   const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   const dirty = body.trim() !== saved.body.trim() || mood !== saved.mood;

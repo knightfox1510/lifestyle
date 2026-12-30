@@ -8,6 +8,7 @@ import { personFacts } from "@/lib/ai/person-facts";
 import { addDays, localDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import { totals } from "@/modules/food/meta";
 import type { DiningDish, DiningOrder, DiningPlace, FoodEntry } from "@/lib/types";
+import { supplementNutrientsByDay, supplementRows } from "@/lib/supplement-nutrients";
 
 /** Long AI jobs (documents, photos, whole-week plans) can take a while: up to 5 minutes on Vercel. */
 export const maxDuration = 300;
@@ -57,7 +58,9 @@ export async function POST(request: Request) {
         let eaten = "";
         if (session.isModuleEnabled("food_diary") && session.accessTo("food_diary", p.user_id) !== "none") {
           const { data } = await session.supabase.from("food_entries").select("eaten_at, calories, protein_g, carbs_g, fat_g, fiber_g").eq("owner_id", p.user_id).gte("eaten_at", startOfLocalDayIso(today));
-          const t = totals(((data ?? []) as FoodEntry[]).filter((e) => localDate(e.eaten_at, tz) === today));
+          const meals = ((data ?? []) as FoodEntry[]).filter((e) => localDate(e.eaten_at, tz) === today);
+          const supps = await supplementNutrientsByDay(session, p.user_id, today, today);
+          const t = totals([...meals, ...supplementRows(supps, tz, meals, today) as FoodEntry[]]);
           eaten = facts.nutrition?.calories ? `Eaten today: ${t.calories} of ${facts.nutrition.calories} kcal (${facts.nutrition.calories - t.calories} left), ${t.protein_g} g protein.` : `Eaten today: ${t.calories} kcal.`;
         }
         return { name: p.display_name, used: ctx.usedMedical, text: `### ${p.display_name}\n${eaten}\n${facts.text}\n${ctx.text}` };

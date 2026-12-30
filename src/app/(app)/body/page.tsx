@@ -19,6 +19,7 @@ import { ActionForm } from "@/components/action-form";
 import { loadMovers } from "@/lib/movers";
 import { emptyKcalByDay } from "@/lib/empty-kcal";
 import { SettingsText } from "@/components/settings-text";
+import { supplementNutrientsByDay, supplementRows } from "@/lib/supplement-nutrients";
 
 const BODY_FIELDS: EditField[] = [
   { name: "when", label: "Date & time", type: "datetime-local" },
@@ -79,7 +80,9 @@ export default async function BodyPage() {
   const progress = latest !== null && target !== null && start !== null && start !== target ? Math.max(0, Math.min(100, ((start - latest) / (start - target)) * 100)) : null;
 
   // Weekly (Mon–Sun) average intake vs weight change.
-  const entries = ((food.data ?? []) as Pick<FoodEntry, "eaten_at" | "calories" | "protein_g" | "carbs_g" | "fat_g" | "fiber_g">[]);
+  const meals = ((food.data ?? []) as Pick<FoodEntry, "eaten_at" | "calories" | "protein_g" | "carbs_g" | "fat_g" | "fiber_g">[]);
+  const supps = foodVisible ? await supplementNutrientsByDay(session, ownerId, addDays(today, -42), today) : {};
+  const entries = [...meals, ...supplementRows(supps, tz, meals)];
   const weekStart = (d: string) => addDays(d, -((dayOfWeek(d) + 6) % 7));
   const weeks = Array.from({ length: 6 }, (_, i) => addDays(weekStart(today), -7 * (5 - i)));
   // Drinks' empty calories (private log, number only) count towards intake too.

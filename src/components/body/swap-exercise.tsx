@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sheet } from "@/components/sheet";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { swapExercise } from "@/app/(app)/body/plan/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** "Swap" on a move: another exercise for the same muscle with your equipment (a machine taken, or one you dislike). */
 export function SwapExercise({ ownerId, dow, from, name, options }: { ownerId: string; dow: number; from: string; name: string; options: { id: string; name: string; equipment: string }[] }) {
@@ -13,7 +14,7 @@ export function SwapExercise({ ownerId, dow, from, name, options }: { ownerId: s
   const router = useRouter();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (!options.length) return null;
   const pick = (to: string) =>
     start(async () => {

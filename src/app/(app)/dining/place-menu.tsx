@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { Badge, Button, Input, Notice, Select, cx } from "@/components/ui";
 import type { DiningDish, Meal } from "@/lib/types";
 import { MEAL_META, MEAL_ORDER, mealForHour } from "@/modules/food/meta";
@@ -10,6 +10,7 @@ import { MenuImport } from "./menu-import";
 import { deleteDish, logDish, updateDish, updateDishNutrition } from "./actions";
 import { EditRecord } from "@/components/edit-record";
 import { ActionForm } from "@/components/action-form";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** A restaurant's saved menu: search, sections, log a dish, import more. */
 export function PlaceMenu({
@@ -34,7 +35,7 @@ export function PlaceMenu({
   const [portion, setPortion] = useState("full");
   const [meal, setMeal] = useState<Meal>(() => mealForHour(new Date().getHours()));
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const portions = portionOptions();
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? "";
 

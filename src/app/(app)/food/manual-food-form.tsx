@@ -1,20 +1,20 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { MEAL_META, MEAL_ORDER, eatenAtFor, mealForHour, type LogDay } from "@/modules/food/meta";
 import type { Meal } from "@/lib/types";
 import { useT } from "@/lib/i18n/client";
 import { addManualFood } from "./actions";
-import { safeAction } from "@/lib/offline-safe";
+import { useSafeTransition, useSafeActionState } from "@/lib/use-safe";
 
 export function ManualFoodForm({ ownerId, day, meal: preset }: { ownerId: string; day?: LogDay; meal?: Meal }) {
   const t = useT();
   const [meal, setMeal] = useState<Meal>(preset ?? mealForHour(new Date().getHours()));
-  const [state, action] = useActionState(safeAction(addManualFood), null);
+  const [state, action] = useSafeActionState(addManualFood, null);
   const form = useRef<HTMLFormElement>(null);
-  const [saving, start] = useTransition();
+  const [saving, start] = useSafeTransition();
   // Cleared only once it saved: with no signal, what you typed stays.
   useEffect(() => { if (state?.ok) form.current?.reset(); }, [state]);
   return (

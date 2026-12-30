@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
 import { useToast } from "@/components/toaster";
 import { moveLogTime } from "@/app/(app)/day-log-actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
@@ -15,7 +16,7 @@ export function WhenButton({ kind, ids, date, at, today, label }: { kind: "food"
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [time, setTime] = useState(at ?? "");
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const save = (value: string) =>
     start(async () => {
       const r = await moveLogTime({ kind, ids, date, time: value });

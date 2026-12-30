@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { SwipeRow } from "@/components/swipe-row";
 import { Pencil, Trash2 } from "lucide-react";
 import { Badge, Button, Field, Input, Select, Textarea, cx } from "@/components/ui";
@@ -8,6 +8,7 @@ import { useToast } from "@/components/toaster";
 import { BLADDER_KINDS, BLADDER_TRIGGERS, DRINKS, LEAK_AMOUNTS, type BladderEvent, type FluidIntake } from "@/lib/types";
 import { AMOUNT_LABEL, DRINK_META, KIND_META, TRIGGER_LABEL } from "@/modules/bladder/meta";
 import { deleteBladderEvent, deleteFluid, updateBladderEvent, updateFluid } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const chip = (on: boolean) => cx("rounded-full border px-3 py-1 text-xs", on ? "border-accent bg-accent-soft font-medium text-accent" : "border-border text-fg-muted");
 
@@ -96,7 +97,7 @@ export function BladderEventRow({ e, ownerId, date: d0, time: t0, today, canEdit
   const [triggers, setTriggers] = useState<string[]>(e.triggers);
   const [pad, setPad] = useState(e.pad_changed);
   const [notes, setNotes] = useState(e.notes ?? "");
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const reset = () => { setDate(d0); setTime(t0); setKind(e.kind); setAmount(e.amount ?? "small"); setUrgency(e.urgency ?? null); setTriggers(e.triggers); setPad(e.pad_changed); setNotes(e.notes ?? ""); };
 
   const summary = (
@@ -175,7 +176,7 @@ export function FluidRow({ f, ownerId, date: d0, time: t0, today, canEdit, canDe
   const [drink, setDrink] = useState(f.drink);
   const [volume, setVolume] = useState(String(f.volume_ml));
   const [caffeinated, setCaffeinated] = useState(f.caffeinated);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const reset = () => { setDate(d0); setTime(t0); setDrink(f.drink); setVolume(String(f.volume_ml)); setCaffeinated(f.caffeinated); };
 
   const summary = (

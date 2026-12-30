@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Field, Input, Notice, Select } from "@/components/ui";
 import { placeKey } from "@/modules/dining/bulk";
 import { placeFromTitle } from "@/modules/dining/bookmarklet";
 import { MenuImport } from "../menu-import";
 import { createPlaceQuick } from "../actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Grabbed = { title: string; url: string; text: string };
 
@@ -27,7 +28,7 @@ export function FromPage({ places }: { places: { id: string; name: string }[] })
   const [newName, setNewName] = useState("");
   const [chosen, setChosen] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   function receive(d: Grabbed) {
     const text = d.text.slice(0, 300000);

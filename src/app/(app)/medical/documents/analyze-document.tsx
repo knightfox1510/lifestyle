@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Notice } from "@/components/ui";
 import { CATEGORY_META, formatRange } from "@/modules/medical/meta";
@@ -8,6 +8,7 @@ import type { ExtractedEvent } from "@/lib/ai/schemas";
 import type { LabResultInput } from "@/lib/ai/phase2-schemas";
 import { refLabel, valueLabel } from "@/modules/medical/labs";
 import { importExtractedEvents } from "../actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Runs Gemini on a document and lets the user pick which entries go on the timeline. */
 export function AnalyzeDocument({ documentId, alreadyRead }: { documentId: string; alreadyRead: boolean }) {
@@ -18,7 +19,7 @@ export function AnalyzeDocument({ documentId, alreadyRead }: { documentId: strin
   const [labs, setLabs] = useState<LabResultInput[]>([]);
   const [labSelected, setLabSelected] = useState<Set<number>>(new Set());
   const [message, setMessage] = useState<{ tone: "danger" | "accent"; text: string } | null>(null);
-  const [saving, startSaving] = useTransition();
+  const [saving, startSaving] = useSafeTransition();
 
   async function analyze() {
     setLoading(true);

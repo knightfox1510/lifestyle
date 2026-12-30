@@ -8,6 +8,7 @@ import { Button, Card, Checkbox, Field, Input, Notice, Select, Textarea } from "
 import { DOC_TYPE_LABEL } from "@/modules/medical/meta";
 import { DOC_TYPES } from "@/lib/types";
 import { createMedicalDocument } from "../actions";
+import { safely } from "@/lib/offline-safe";
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif";
@@ -37,7 +38,7 @@ export function UploadDocument({ ownerId }: { ownerId: string }) {
       return setError("Upload failed. Check your connection and try again.");
     }
 
-    const res = await createMedicalDocument({
+    const res = await safely(() => createMedicalDocument({
       ownerId,
       title: String(form.get("title") || file.name),
       doc_type: form.get("doc_type") as (typeof DOC_TYPES)[number],
@@ -48,7 +49,7 @@ export function UploadDocument({ ownerId }: { ownerId: string }) {
       mime_type: file.type,
       size_bytes: file.size,
       include_in_ai: form.get("include_in_ai") === "on",
-    });
+    }));
     setBusy(false);
     if (res.error) {
       await supabase.storage.from("medical-documents").remove([path]);

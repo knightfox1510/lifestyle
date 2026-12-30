@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, EmptyState, Field, Input, Notice, Select } from "@/components/ui";
 import { MenuImport } from "../menu-import";
 import { BulkImport } from "../bulk-import";
 import { createPlaceQuick } from "../actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const SHARE_CACHE = "share-inbox";
 
@@ -33,7 +34,7 @@ export function ShareInbox({ places }: { places: { id: string; name: string }[] 
   const [chosen, setChosen] = useState<{ id: string; name: string } | null>(null);
   const [kind, setKind] = useState<"menu" | "orders" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   useEffect(() => {
     readShared().then(setFiles).catch(() => setFiles([]));

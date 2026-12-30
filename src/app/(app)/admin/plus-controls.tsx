@@ -1,15 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Select, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { grantPlus, setAiAccess, setTrialDays } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 function useRun() {
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return { pending, run: (f: () => Promise<{ error?: string; message?: string }>) => start(async () => { const r = await f(); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : undefined); router.refresh(); }) };
 }
 

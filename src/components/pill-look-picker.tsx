@@ -1,18 +1,19 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { PillIcon } from "@/components/pill-icon";
 import { PILL_COLORS, PILL_HEX, PILL_SHAPES, SHAPE_LABEL, type PillColor, type PillShape } from "@/modules/medicines/look";
 import { setPillLook } from "@/lib/pill-actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Tap the pill to set how it looks: shape and colour, saved as you pick. */
 export function PillLookPicker({ kind, id, ownerId, shape, color, canEdit }: { kind: "medicine" | "supplement"; id: string; ownerId: string; shape: string | null; color: string | null; canEdit: boolean }) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [look, setLook] = useState<{ shape: PillShape | null; color: PillColor | null }>({ shape: shape as PillShape | null, color: color as PillColor | null });
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   const save = (next: typeof look) => {
     const before = look;
     setLook(next);

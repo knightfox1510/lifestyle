@@ -2,7 +2,7 @@
 
 import { useToast } from "@/components/toaster";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Field, Input, Notice, Select } from "@/components/ui";
 import { PeoplePortions, type PersonPortion } from "@/components/nutrition-ui";
 import type { Meal } from "@/lib/types";
@@ -16,6 +16,7 @@ import { logFoodForPeople } from "./actions";
 import type { PlateItem } from "./plate";
 import { useT } from "@/lib/i18n/client";
 import { safely } from "@/lib/offline-safe";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Log an amount of a food with per-100 g data (packaged product, own food). */
 export function FoodAmountLogger({
@@ -65,7 +66,7 @@ export function FoodAmountLogger({
   const [who, setWho] = useState<Record<string, number>>({ [me]: 1 });
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const t = useT();
   const grams = toGrams(amount, unit);
   const n = forGrams(per100, grams);

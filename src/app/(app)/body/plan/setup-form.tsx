@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, Input, Select, cx } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
@@ -9,6 +9,7 @@ import { ACTIVITIES, planTargets, type Activity, type Limit, type Person, type S
 import type { Equipment } from "@/modules/fitness/library";
 import type { Cuisine, Diet } from "@/modules/recomp/meals";
 import { savePlan } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const WHERE: [Where, string][] = [["gym", "Gym"], ["home", "Home"], ["outdoors", "Outdoors"], ["classes", "Classes"]];
 const EQUIP: [Equipment, string][] = [["dumbbell", "Dumbbells"], ["band", "Resistance bands"], ["bar", "Pull-up bar"], ["kettlebell", "Kettlebell"], ["bench", "Bench"], ["mat", "Yoga mat"], ["barbell", "Barbell"], ["cardio", "Treadmill or cycle"]];
@@ -27,7 +28,7 @@ export function PlanSetupForm({ edited = false, ownerId, initialSetup, initialPe
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [s, setS] = useState<Setup>(initialSetup ?? { goal: "lose", pace: 0.5, where: ["gym"], equipment: [], days: 4, trainDays: [0, 1, 3, 4], minutes: 45, time: "evening", activities: ["walking"], limits: [], notes: "", diet: foodDefaults.diet, cuisines: foodDefaults.cuisines });
   const gymOnly = s.where.includes("gym") && !s.where.includes("home");
   const closed = new Set(gymOnly ? s.closedDays ?? [] : []);

@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { setModuleHiddenForMe } from "../actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export function MyFeatureToggle({ moduleKey, on, label }: { moduleKey: string; on: boolean; label: string }) {
   const { toast } = useToast();
   const [value, setValue] = useState(on);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <button
       type="button"

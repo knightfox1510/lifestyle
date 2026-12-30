@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui";
 import { generateDigestNow } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** "Update" builds this week's summary from the numbers (free); "Write with AI" uses one AI request. */
 export function GenerateButton() {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [error, setError] = useState<string | null>(null);
   const run = (ai: boolean) => start(async () => { const r = await generateDigestNow(ai); setError(r.error ?? null); });
   return (

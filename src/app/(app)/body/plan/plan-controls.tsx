@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, cx } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
 import { useToast } from "@/components/toaster";
 import { DAY_MODES, MODE_LABEL, type DayMode } from "@/modules/recomp/plan";
 import { applyCheckin, deletePlan, dismissCheckin, endPlan, moveSession, setDayMode, tweakPlan, undoCheckin } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 
 /** "Today is different": one tap changes today's targets and workout; tap again to undo. */
@@ -14,7 +15,7 @@ export function DayModePicker({ ownerId, date, mode, showPeriod }: { ownerId: st
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const pick = (m: DayMode) =>
     start(async () => {
       const r = await setDayMode(ownerId, date, mode === m ? null : m);
@@ -39,7 +40,7 @@ export function TweakTargets({ ownerId, kcal, protein, steps, floor }: { ownerId
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [v, setV] = useState({ kcal: String(kcal), protein: String(protein), steps: String(steps) });
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (!open) return <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>{t("Adjust numbers")}</Button>;
   const save = () =>
     start(async () => {
@@ -68,7 +69,7 @@ export function StopPlan({ ownerId }: { ownerId: string }) {
   const router = useRouter();
   const { toast } = useToast();
   const [sure, setSure] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (!sure) return <Button size="sm" variant="ghost" onClick={() => setSure(true)}>{t("Stop or delete")}</Button>;
   return (
     <div className="w-full space-y-2 rounded-2xl bg-surface-2/60 p-3 text-sm">
@@ -86,7 +87,7 @@ export function StopPlan({ ownerId }: { ownerId: string }) {
 export function TakeItEasy({ ownerId, date }: { ownerId: string; date: string }) {
   const t = useT();
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <Button size="sm" variant="secondary" disabled={pending} onClick={() => start(async () => { await setDayMode(ownerId, date, "easy"); router.refresh(); })}>
       {t("Take it easy today")}
@@ -100,7 +101,7 @@ export function MoveSession({ ownerId, date, label, options }: { ownerId: string
   const router = useRouter();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (!open) return <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>{t("Move or swap")}</Button>;
   return (
     <div className="space-y-1.5">
@@ -124,7 +125,7 @@ export function MoveSession({ ownerId, date, label, options }: { ownerId: string
 export function ClearDayMode({ ownerId, date }: { ownerId: string; date: string }) {
   const t = useT();
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <Button size="sm" variant="secondary" disabled={pending} onClick={() => start(async () => { await setDayMode(ownerId, date, null); router.refresh(); })}>
       {t("Back to normal")}
@@ -137,7 +138,7 @@ export function CheckinButtons({ ownerId, week, hasChange, applied }: { ownerId:
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const run = (f: () => Promise<{ error?: string; message?: string }>) =>
     start(async () => {
       const r = await f();

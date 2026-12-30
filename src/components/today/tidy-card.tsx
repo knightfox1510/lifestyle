@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, useTransition } from "react";
+import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui";
 import { useToast } from "@/components/toaster";
@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n/client";
 import { staleFeatures } from "@/modules/tidy";
 import { setModuleHiddenForMe } from "@/app/(app)/settings/actions";
 import { VISITS_KEY, VISITS_SINCE_KEY } from "@/components/visit-tracker";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const NOT_NOW = "hearth:suggest:notnow";
 const listeners = new Set<() => void>();
@@ -24,7 +25,7 @@ export function TidyCard({ features, suggestion }: { features: { key: string; na
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const visitsRaw = useSyncExternalStore(subscribe, () => read(VISITS_KEY), () => "");
   const since = useSyncExternalStore(subscribe, () => read(VISITS_SINCE_KEY), () => "");
   const notNowRaw = useSyncExternalStore(subscribe, () => read(NOT_NOW), () => "[]");

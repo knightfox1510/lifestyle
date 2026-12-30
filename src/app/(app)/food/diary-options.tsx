@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
 import { Sheet } from "@/components/sheet";
@@ -8,6 +8,7 @@ import { cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { setDiaryOption } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Key = "plan" | "ideas" | "water";
 const OPTIONS: { key: Key; name: string; hint: string }[] = [
@@ -26,7 +27,7 @@ export function DiaryOptions({ hidden }: { hidden: string[] }) {
   const asked = params.has("options");
   const [open, setOpen] = useState(false);
   const [off, setOff] = useOptimistic(hidden);
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
 
   useEffect(() => {
     if (!asked) return;

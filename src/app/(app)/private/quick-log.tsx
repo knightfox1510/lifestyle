@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { Button, Input, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
@@ -8,6 +8,7 @@ import { addDays } from "@/lib/dates";
 import { PRIVATE_KINDS, PRIVATE_META, type PrivateKind } from "@/modules/private-log/meta";
 import { addPrivateEntry, deletePrivateEntry, setAlcoholForAi } from "./actions";
 import { DrinkPicker, type RecentDrink } from "./drink-picker";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const chip = (on: boolean) => cx("rounded-full px-3 py-1.5 text-sm", on ? "bg-accent font-medium text-accent-fg" : "bg-surface-2 text-fg-muted hover:text-fg");
 
@@ -17,7 +18,7 @@ const chip = (on: boolean) => cx("rounded-full px-3 py-1.5 text-sm", on ? "bg-ac
  */
 export function QuickLog({ today, recentDrinks = [] }: { today: string; recentDrinks?: RecentDrink[] }) {
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [kind, setKind] = useState<PrivateKind | null>(null);
   const [date, setDate] = useState(today);
   const [detail, setDetail] = useState<string | null>(null);
@@ -115,7 +116,7 @@ export function QuickLog({ today, recentDrinks = [] }: { today: string; recentDr
 
 export function DeleteEntry({ id }: { id: string }) {
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <button
       type="button"
@@ -135,7 +136,7 @@ export function DeleteEntry({ id }: { id: string }) {
 export function AlcoholAiToggle({ on }: { on: boolean }) {
   const { toast } = useToast();
   const [value, setValue] = useState(on);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <label className="flex items-start gap-2 text-sm">
       <input

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Minus, Plus, X } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
 import { PeoplePortions, type PersonPortion } from "@/components/nutrition-ui";
@@ -13,12 +13,13 @@ import { amountText, quantityText, stepFor } from "@/modules/nutrition/amount";
 import { logFoodForPeople } from "./actions";
 import { plated, type PlateItem } from "./plate";
 import { safely } from "@/lib/offline-safe";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export function PlateView({ items, onChange, me, people, meal, day, onLogged }: { onLogged?: () => void; items: PlateItem[]; onChange: (items: PlateItem[]) => void; me: string; people: PersonPortion[]; meal: Meal; day: LogDay }) {
   const t = useT();
   const katori = useKatori();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [who, setWho] = useState<Record<string, number>>({ [me]: 1 });
   const [error, setError] = useState<string | null>(null);
   if (!items.length) return null;

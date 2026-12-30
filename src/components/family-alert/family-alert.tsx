@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { BellRing } from "lucide-react";
 import { Sheet } from "@/components/sheet";
@@ -10,6 +10,7 @@ import { useToast } from "@/components/toaster";
 import Link from "next/link";
 import type { FamilyAlertData, WatchKind, WatchRow } from "@/modules/family-watch";
 import { setFamilyAlert } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Choice = "off" | "ring_with" | "15" | "30" | "60";
 const choiceOf = (w?: WatchRow): Choice => (!w ? "off" : w.mode === "ring_with" ? "ring_with" : (["15", "30", "60"].includes(String(w.after_min)) ? String(w.after_min) : "30") as Choice);
@@ -25,7 +26,7 @@ export function FamilyAlert({ kind, itemId, itemName, fam }: { kind: WatchKind; 
   const router = useRouter();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (mode === "none") return null;
   const mine = watches.filter((w) => w.item_kind === kind && w.item_id === itemId);
   const label = (w: WatchRow) => (w.mode === "ring_with" ? t("rings with you") : t("if late {n} min", { n: w.after_min }));

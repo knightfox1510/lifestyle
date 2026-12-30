@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { Button, Card, Input, Notice, cx } from "@/components/ui";
@@ -10,6 +10,7 @@ import { addWatchSuggestion, setWatchStatus } from "./actions";
 import { InfoLine } from "./info-line";
 import type { WatchItem } from "@/lib/types";
 import { pickForTonight } from "@/modules/watchlist/logic";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const KINDS = [["", "Anything"], ["series", "Series"], ["movie", "Movie"], ["documentary", "Documentary"], ["anime", "Anime"]] as const;
 const TIME = [[null, "Any length"], [45, "~45 min"], [120, "~2 h"], [300, "A binge"]] as const;
@@ -27,7 +28,7 @@ export function WatchSuggest() {
   const [added, setAdded] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   async function ask() {
     setLoading(true);
@@ -220,7 +221,7 @@ export function PickTonight({ items }: { items: Pickable[] }) {
   const [shown, setShown] = useState<Pickable | null>(null);
   const [spinning, setSpinning] = useState(false);
   const [none, setNone] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const router = useRouter();
 
   async function pick() {

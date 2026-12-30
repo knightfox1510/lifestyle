@@ -1,18 +1,19 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { deleteMedicine } from "../actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Delete with a confirm step: removes the medicine and its dose history (for ones added by mistake). */
 export function DeleteMedicineButton({ id, ownerId, name }: { id: string; ownerId: string; name: string }) {
   const t = useT();
   const { toast } = useToast();
   const [confirm, setConfirm] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (!confirm) {
     return (
       <Button size="sm" variant="ghost" onClick={() => setConfirm(true)} className="text-danger">

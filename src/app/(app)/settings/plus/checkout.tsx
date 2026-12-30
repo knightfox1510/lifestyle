@@ -1,10 +1,11 @@
 "use client";
 
-import { useTransition } from "react";
+
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { cancelPlus, confirmPlus, startPlus } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type RzResponse = { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string };
 type RzCheckout = new (o: Record<string, unknown>) => { open: () => void; on: (e: string, f: (r: { error?: { description?: string } }) => void) => void };
@@ -25,7 +26,7 @@ function loadCheckout(): Promise<RzCheckout> {
 export function SubscribeButton({ price, period = "month", variant = "primary" }: { price: string; period?: "month" | "year"; variant?: "primary" | "secondary" }) {
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <Button
       variant={variant}
@@ -66,7 +67,7 @@ export function SubscribeButton({ price, period = "month", variant = "primary" }
 export function CancelButton() {
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <Button variant="ghost" pending={pending} onClick={() => { if (!confirm("Cancel Plus? It stays on until the end of the period you paid for.")) return; start(async () => { const r = await cancelPlus(); toast(r.error ?? r.message ?? "", r.error ? { tone: "error" } : undefined); router.refresh(); }); }}>
       Cancel Plus

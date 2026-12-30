@@ -9,6 +9,7 @@ import { addDays, localDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import { totals } from "@/modules/food/meta";
 import { daysUntil, inPantry } from "@/modules/pantry/match";
 import type { FoodEntry, PantryItem } from "@/lib/types";
+import { supplementNutrientsByDay, supplementRows } from "@/lib/supplement-nutrients";
 
 /** Long AI jobs (documents, photos, whole-week plans) can take a while: up to 5 minutes on Vercel. */
 export const maxDuration = 300;
@@ -42,7 +43,9 @@ export async function POST(request: Request) {
         : Promise.resolve({ data: [] }),
     ]);
     const pantry = (pantryRes.data ?? []) as PantryItem[];
-    const eaten = totals(((foodRes.data ?? []) as FoodEntry[]).filter((e) => localDate(e.eaten_at, tz) === today));
+    const meals = ((foodRes.data ?? []) as FoodEntry[]).filter((e) => localDate(e.eaten_at, tz) === today);
+    const supps = session.isModuleEnabled("food_diary") ? await supplementNutrientsByDay(session, input.subjectId, today, today) : {};
+    const eaten = totals([...meals, ...supplementRows(supps, tz, meals, today) as FoodEntry[]]);
     const target = facts.nutrition?.calories ?? null;
 
     const pantryText = pantry.length

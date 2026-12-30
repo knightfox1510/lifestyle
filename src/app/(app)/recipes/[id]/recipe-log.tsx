@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Card, Checkbox, Field, Input, Notice, Select } from "@/components/ui";
 import type { PersonPortion } from "@/components/nutrition-ui";
 import type { Meal, Recipe } from "@/lib/types";
 import { MEAL_META, MEAL_ORDER, mealForHour } from "@/modules/food/meta";
 import { cookedRecipe, logRecipeForPeople } from "../actions";
 import { PantryUsePrompt } from "@/components/pantry-use-prompt";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const KATORI_G = 150;
 
@@ -25,7 +26,7 @@ export function RecipeLog({ recipe, people, pantryOn }: { recipe: Recipe; people
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
   // After cooking: ask which pantry ingredients were used (nothing changes until tapped).
   const [usedNames, setUsedNames] = useState<string[] | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   const toServings = (v: number) => (unit === "serving" ? v : unit === "gram" ? v / (servingG ?? 1) : (v * KATORI_G) / (servingG ?? 1));
   const perServingKcal = recipe.nutrition?.calories ?? recipe.calories_per_serving ?? null;

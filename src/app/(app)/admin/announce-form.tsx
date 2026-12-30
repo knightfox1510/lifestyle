@@ -1,16 +1,17 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Checkbox, Field, Input, Textarea } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { postAnnouncement } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Write an announcement: a banner in the app, and a push to everyone who allows news if ticked. */
 export function AnnounceForm() {
   const router = useRouter();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [url, setUrl] = useState("");

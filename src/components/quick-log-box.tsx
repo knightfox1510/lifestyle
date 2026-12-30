@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { Button, Notice, Textarea } from "@/components/ui";
 import { VoiceButton } from "@/components/voice-input";
 import type { QuickLog } from "@/lib/ai/phase2-schemas";
 import { AMOUNT_LABEL, DRINK_META, KIND_META, TRIGGER_LABEL } from "@/modules/bladder/meta";
 import { MEAL_META } from "@/modules/food/meta";
 import { saveQuickLog } from "@/app/(app)/log/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** "HH:MM" today in the browser's timezone → ISO; null → now. Future times are taken as yesterday. */
 function toIso(time: string | null) {
@@ -24,7 +25,7 @@ export function QuickLogBox({ ownerId, compact = false, autoVoice = false }: { o
   const [result, setResult] = useState<QuickLog | null>(null);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{ tone: "accent" | "danger"; text: string } | null>(null);
-  const [saving, start] = useTransition();
+  const [saving, start] = useSafeTransition();
   const box = useRef<HTMLTextAreaElement>(null);
 
   async function parse(e?: React.FormEvent, said?: string) {

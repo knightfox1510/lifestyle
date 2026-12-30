@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Card, Field, Input, Notice, cx } from "@/components/ui";
 import { saveKegelSession } from "./actions";
+import { safely } from "@/lib/offline-safe";
 
 type Config = { sets: number; reps: number; hold: number; relax: number; flicks: number; rest: number };
 type Step = { phase: "ready" | "squeeze" | "relax" | "rest" | "flick" | "flick-relax"; seconds: number; set: number; rep: number };
@@ -85,7 +86,7 @@ export function KegelTrainer({ ownerId }: { ownerId: string }) {
       wakeLock.current?.release().catch(() => {});
       wakeLock.current = null;
       if (!completed && duration < 20) return;
-      const res = await saveKegelSession({
+      const res = await safely(() => saveKegelSession({
         ownerId,
         sets: config.sets,
         reps: config.reps,
@@ -94,7 +95,7 @@ export function KegelTrainer({ ownerId }: { ownerId: string }) {
         quick_flicks: config.flicks,
         completed,
         duration_seconds: duration,
-      });
+      }));
       setMessage(res.error ? { tone: "danger", text: res.error } : { tone: "accent", text: res.message ?? "Saved." });
     },
     [config, ownerId],

@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { SUPPLEMENT_TIMINGS } from "@/lib/types";
 import { TIMING_LABEL } from "@/modules/supplements/meta";
 import { FrequencyPicker, repeatColumns, type FrequencyValue } from "@/components/frequency-picker";
 import { addSupplement } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 const DAILY: FrequencyValue = { frequency: "daily", days: [0, 1, 2, 3, 4, 5, 6], every: 14 };
 
@@ -15,7 +16,7 @@ export function AddSupplementForm({ ownerId, today, startOpen = false }: { owner
   const [open, setOpen] = useState(startOpen);
   const [freq, setFreq] = useState<FrequencyValue>(DAILY);
   const [start, setStart] = useState(today);
-  const [state, action] = useActionState(async (prev: Awaited<ReturnType<typeof addSupplement>> | null, form: FormData) => {
+  const [state, action] = useSafeActionState(async (prev: Awaited<ReturnType<typeof addSupplement>> | null, form: FormData) => {
     const r = await addSupplement(prev, form);
     if (r.ok) setFreq(DAILY);
     return r;

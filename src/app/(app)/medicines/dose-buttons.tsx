@@ -1,11 +1,12 @@
 "use client";
 
-import { useTransition } from "react";
+
 import { runOrQueue } from "@/lib/offline-queue";
 import { Button } from "@/components/ui";
 import { logDose, undoDose } from "./actions";
 import { useT } from "@/lib/i18n/client";
 import { useToast } from "@/components/toaster";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export function DoseButtons({
   medicineId,
@@ -20,7 +21,7 @@ export function DoseButtons({
   time: string;
   doseId: string | null;
 }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const t = useT();
   const { toast } = useToast();
   const log = (status: "taken" | "skipped") =>
@@ -50,7 +51,7 @@ export function DoseButtons({
 }
 
 export function AsNeededButton({ medicineId, ownerId, date }: { medicineId: string; ownerId: string; date: string }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const t = useT();
   const { toast } = useToast();
   return (

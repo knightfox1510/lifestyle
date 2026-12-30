@@ -9,6 +9,7 @@ import { setsByMuscle, type StrengthSet } from "@/modules/body/muscles";
 import { camps, climbAt } from "@/modules/body/climb";
 import { proteinTarget } from "@/modules/body/recomp";
 import { weekStartOf } from "@/modules/fitness/goals";
+import { supplementNutrientsByDay, supplementRows } from "@/lib/supplement-nutrients";
 
 const BIG = ["chest", "lats", "upper_back", "shoulders", "quads", "hamstrings", "glutes"] as const;
 
@@ -68,7 +69,8 @@ export async function loadBadges(session: AppSession, today: string) {
   if (food.data) {
     const goalP = (ng.data as { protein_g: number | null } | null)?.protein_g ?? (latest !== null ? proteinTarget(latest) : null);
     const per = new Map<string, number>();
-    for (const e of food.data as { eaten_at: string; protein_g: number | null }[]) {
+    const rows = food.data as { eaten_at: string; protein_g: number | null }[];
+    for (const e of [...rows, ...supplementRows(await supplementNutrientsByDay(session, me, addDays(today, -400), today), tz, rows)]) {
       const d = localDate(e.eaten_at, tz);
       per.set(d, (per.get(d) ?? 0) + Number(e.protein_g ?? 0));
     }

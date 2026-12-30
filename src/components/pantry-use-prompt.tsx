@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { markUsedUp, pantryMatches, setRunningLow } from "@/app/(app)/pantry/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Match = { id: string; name: string; staple: boolean };
 
@@ -17,7 +18,7 @@ export function PantryUsePrompt({ names, onDone }: { names: string[]; onDone?: (
   const t = useT();
   const { toast } = useToast();
   const [items, setItems] = useState<Match[] | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const key = names.join("|");
 
   useEffect(() => {

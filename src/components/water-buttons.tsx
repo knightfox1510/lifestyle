@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+
 import { runOrQueue } from "@/lib/offline-queue";
 import { useRouter } from "next/navigation";
 import { Droplet } from "lucide-react";
@@ -8,10 +8,11 @@ import { Button } from "@/components/ui";
 import { logWater } from "@/lib/water-actions";
 import { undoQuickLog } from "@/lib/quick-actions";
 import { useToast } from "@/components/toaster";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** One-tap water logging for yourself, confirmed by a toast with Undo. */
 export function WaterButtons({ amounts = [250, 500], date, ownerId }: { amounts?: number[]; /** An earlier day to log for (default today). */ date?: string; /** Whose water (default yours). */ ownerId?: string }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const { toast } = useToast();
   const router = useRouter();
   return (

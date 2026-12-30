@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { useToast } from "@/components/toaster";
 import type { ActionResult, MedicalEvent } from "@/lib/types";
@@ -9,13 +9,14 @@ import { deleteMedicalEvent } from "./actions";
 import { ItemMenu } from "@/components/item-menu";
 import { Sheet } from "@/components/sheet";
 import { useT } from "@/lib/i18n/client";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** One delete row for an item menu: asks once, in place, before deleting. */
 export function MenuDelete({ what, onDelete }: { what: string; onDelete: () => Promise<ActionResult> }) {
   const { toast } = useToast();
   const t = useT();
   const [confirm, setConfirm] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (!confirm) {
     return (
       <button type="button" data-keep-open onClick={() => setConfirm(true)} className="!text-danger">

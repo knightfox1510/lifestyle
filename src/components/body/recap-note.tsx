@@ -1,18 +1,19 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Sparkles } from "lucide-react";
 import type { BodyRecapNote } from "@/lib/ai/body-recap-schema";
 import { buttonClass, cx } from "@/components/ui";
 import { InkCard } from "@/components/blocks";
 import { useT } from "@/lib/i18n/client";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** "What the coach thinks": an AI note on the month, written from the numbers only (never photos). */
 export function RecapNote({ month }: { month: string }) {
   const t = useT();
   const [note, setNote] = useState<BodyRecapNote | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const ask = () =>
     start(async () => {
       setError(null);

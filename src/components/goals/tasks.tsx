@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState } from "react";
 import { CalendarClock, Check, Plus, Repeat, Sparkles, Trash2, Video } from "lucide-react";
 import { Button, Card, Field, Input, Select, cx } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
@@ -11,6 +11,7 @@ import { addSubtask, addTask, autoPlanToday, deleteTask, planForToday, planTask,
 import { clockLabel } from "@/modules/goals/plan";
 import { REPEATS } from "@/modules/goals/repeat";
 import type { ActionResult } from "@/lib/types";
+import { useSafeTransition, useSafeActionState } from "@/lib/use-safe";
 
 export type TaskRow = {
   id: string;
@@ -38,7 +39,7 @@ const dur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 
 export function PlanMyDay({ connected }: { connected: boolean }) {
   const t = useT();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <Button
       size="sm"
@@ -99,7 +100,7 @@ export function TaskItem({ row, canWrite, clock }: { row: TaskRow; canWrite: boo
   const { toast } = useToast();
   const [done, setDone] = useOptimistic(row.done, (_, v: boolean) => v);
   const [burst, setBurst] = useState(0);
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   const subsDone = row.subs.filter((x) => x.done).length;
   return (
     <div className="rounded-2xl border border-border bg-surface">
@@ -175,7 +176,7 @@ export function TaskItem({ row, canWrite, clock }: { row: TaskRow; canWrite: boo
 function Subtasks({ parentId, subs, canWrite, color }: { parentId: string; subs: TaskRow["subs"]; canWrite: boolean; color: string }) {
   const t = useT();
   const { toast } = useToast();
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const submit = () => {
@@ -235,7 +236,7 @@ function Subtasks({ parentId, subs, canWrite, color }: { parentId: string; subs:
 export function AddTaskForm({ goals }: { goals: { id: string; title: string }[] }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const [state, action] = useActionState(async (prev: ActionResult | null, form: FormData) => addTask(prev, form), null);
+  const [state, action] = useSafeActionState(async (prev: ActionResult | null, form: FormData) => addTask(prev, form), null);
   if (!open) {
     return (
       <button onClick={() => setOpen(true)} className="pressable flex w-full items-center gap-2 rounded-[20px] border border-dashed border-border px-4 py-3.5 text-left text-[15px] text-fg-muted hover:bg-surface">

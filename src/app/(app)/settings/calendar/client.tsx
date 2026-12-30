@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+
 import { Field, Input } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { connectCalendar } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 export function ConnectForm({ connected }: { connected: boolean }) {
-  const [state, action] = useActionState(connectCalendar, null);
+  const [state, action] = useSafeActionState(connectCalendar, null);
   return (
     <form action={action} className="space-y-3">
       <Field label={connected ? "Replace the link" : "Calendar ICS link"}>

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sheet } from "@/components/sheet";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { cx } from "@/components/ui";
 import { changeDay } from "@/app/(app)/body/workout/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 type Choice = Parameters<typeof changeDay>[2];
 const SESSIONS = [["full", "Full body"], ["upper", "Upper body"], ["lower", "Lower body"], ["push", "Push"], ["pull", "Pull"], ["legs", "Legs"]] as const;
@@ -18,7 +19,7 @@ export function ChangeDay({ ownerId, date, isToday, days, changed }: { ownerId: 
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<"session" | "day" | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const pick = (choice: Choice) => start(async () => {
     try {
       const r = await changeDay(ownerId, date, choice);

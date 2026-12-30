@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Flame, Mountain, Pause, Play } from "lucide-react";
 import { Button, Card, Field, Select, cx } from "@/components/ui";
 import { useToast, haptic } from "@/components/toaster";
@@ -10,6 +10,7 @@ import { FocusScene } from "@/components/goals/focus-scene";
 import { finishFocus, startFocus } from "@/app/(app)/plan/tasks-actions";
 import { STOPS, clockMMSS, secondsLeft, sessionProgress } from "@/modules/goals/plan";
 import type { FocusTheme } from "@/lib/types";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export type RunningFocus = { id: string; started_at: string; planned_minutes: number; theme: FocusTheme; goalId: string | null; taskId: string | null };
 export type FocusGoal = { id: string; title: string; color: string; stop: number; summits: number };
@@ -37,7 +38,7 @@ export function FocusTimer({
 }) {
   const t = useT();
   const { toast } = useToast();
-  const [pending, startT] = useTransition();
+  const [pending, startT] = useSafeTransition();
   const [theme, setTheme] = useState<FocusTheme>(running?.theme ?? defaultTheme);
   const [goalId, setGoalId] = useState<string>(running?.goalId ?? "");
   const [taskId, setTaskId] = useState<string>(running?.taskId ?? "");

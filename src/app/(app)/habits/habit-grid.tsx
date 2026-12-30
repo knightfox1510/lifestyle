@@ -1,9 +1,10 @@
 "use client";
 
-import { Fragment, useOptimistic, useTransition } from "react";
+import { Fragment, useOptimistic } from "react";
 import { cx } from "@/components/ui";
 import type { Habit } from "@/lib/types";
 import { toggleHabit } from "@/app/(app)/habits/actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Habit rows with tappable day cells. Used by the page (7 days) and the widget (today only). */
 export function HabitGrid({
@@ -21,7 +22,7 @@ export function HabitGrid({
   ownerId: string;
   canWrite: boolean;
 }) {
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   const [set, update] = useOptimistic(new Set(done), (s, c: { key: string; on: boolean }) => {
     const n = new Set(s);
     if (c.on) n.add(c.key);

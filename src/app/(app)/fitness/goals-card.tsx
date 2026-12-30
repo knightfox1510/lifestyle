@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Flame, Plus, Trash2 } from "lucide-react";
 import { Button, Card, Input, Select, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
@@ -8,6 +8,7 @@ import { WORKOUT_KINDS } from "@/lib/types";
 import { KIND_META } from "@/modules/fitness/meta";
 import { GOAL_STATE_TEXT, type GoalProgress } from "@/modules/fitness/goals";
 import { deleteGoal, deleteWorkout, logGoalSession, saveGoal } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 export type GoalRow = { id: string; kind: string; times_per_week: number; min_minutes: number | null; progress: GoalProgress };
 
@@ -22,7 +23,7 @@ const TONE: Record<GoalProgress["state"], string> = { met: "text-accent", on_tra
  */
 export function GoalsCard({ ownerId, today, goals, canWrite, isSelf }: { ownerId: string; today: string; goals: GoalRow[]; canWrite: boolean; isSelf: boolean }) {
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<string>(WORKOUT_KINDS.find((k) => !goals.some((g) => g.kind === k)) ?? "any");
   const [times, setTimes] = useState(3);

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const THRESHOLD = 72;
 
@@ -14,7 +15,7 @@ export function PullToRefresh({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [pull, setPull] = useState(0);
   const [enabled, setEnabled] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const from = useRef<number | null>(null);
   const pullRef = useRef(0);
 
@@ -62,7 +63,7 @@ export function PullToRefresh({ children }: { children: ReactNode }) {
       window.removeEventListener("touchend", up);
       window.removeEventListener("touchcancel", up);
     };
-  }, [router]);
+  }, [router, start]);
 
   const shown = pending ? THRESHOLD * 0.75 : pull;
   return (

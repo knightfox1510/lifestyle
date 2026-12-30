@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { Volume2, VolumeX, X } from "lucide-react";
@@ -12,6 +12,7 @@ import { cx } from "@/components/ui";
 import { logCircuit } from "@/app/(app)/body/workout/actions";
 import { deleteWorkout } from "@/app/(app)/fitness/actions";
 import { clockText, positionAt, startOf, timeline, totalSeconds, type Routine } from "@/modules/fitness/circuit";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const PENDING = "hearth:circuit-pending";
 const MUTED = "hearth:circuit-muted";
@@ -44,7 +45,7 @@ export function Circuits({ ownerId, date, routines, today, canEdit, done }: { ow
   const { toast } = useToast();
   const [running, setRunning] = useState<{ routine: Routine; sound: AudioContext | null } | null>(null);
   const [waiting, setWaiting] = useState<Run[]>([]);
-  const [busy, startBusy] = useTransition();
+  const [busy, startBusy] = useSafeTransition();
 
   // Anything done with no signal is sent when there is one.
   const flush = useCallback(async () => {

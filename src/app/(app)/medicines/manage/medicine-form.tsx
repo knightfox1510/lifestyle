@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { Button, Card, Checkbox, Field, Input, Select, Textarea, cx } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
@@ -11,6 +11,7 @@ import { saveMedicine } from "../actions";
 import { MedicineLookupButtons, MedicineNutrientFields } from "./medicine-lookup";
 import { DoseSteps } from "./dose-steps";
 import type { DoseStep } from "@/modules/medicines/cycle";
+import { useSafeActionState } from "@/lib/use-safe";
 
 const PRESETS: Record<string, string[]> = {
   "Once a day": ["08:00"],
@@ -76,7 +77,7 @@ export function MedicineForm({
     formRef.current?.reset();
     setFormKey((k) => k + 1);
   };
-  const [state, action] = useActionState(async (prev: Awaited<ReturnType<typeof saveMedicine>> | null, form: FormData) => {
+  const [state, action] = useSafeActionState(async (prev: Awaited<ReturnType<typeof saveMedicine>> | null, form: FormData) => {
     const res = await saveMedicine(prev, form);
     if (res.ok && !medicine) clear(true);
     return res;

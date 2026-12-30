@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+
 import { Card, Field, Input, Select } from "@/components/ui";
 import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { addPantryItem } from "./actions";
+import { useSafeActionState } from "@/lib/use-safe";
 
 export function AddPantryForm() {
-  const [state, action] = useActionState(addPantryItem, null);
+  const [state, action] = useSafeActionState(addPantryItem, null);
   return (
     <Card>
       <form action={action} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] sm:items-end">

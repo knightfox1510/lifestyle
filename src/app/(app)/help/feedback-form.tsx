@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button, Field, Textarea, cx } from "@/components/ui";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { sendFeedback } from "./actions";
+import { useSafeTransition } from "@/lib/use-safe";
 
 const KINDS = [["idea", "💡 Idea"], ["problem", "🐞 Something's wrong"], ["question", "❓ Question"], ["other", "💬 Other"]] as const;
 
@@ -12,7 +13,7 @@ const KINDS = [["idea", "💡 Idea"], ["problem", "🐞 Something's wrong"], ["q
 export function FeedbackForm({ from }: { from?: string }) {
   const t = useT();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [kind, setKind] = useState<(typeof KINDS)[number][0]>("idea");
   const [message, setMessage] = useState("");
   return (

@@ -1,12 +1,13 @@
 "use client";
 
-import { useTransition } from "react";
+
 import Link from "next/link";
 import { Flame } from "lucide-react";
 import { sendCheer } from "@/lib/engagement-actions";
 import { useToast } from "@/components/toaster";
 import { useT } from "@/lib/i18n/client";
 import { RING_META } from "@/components/today/day-views";
+import { useSafeTransition } from "@/lib/use-safe";
 
 /** Partner's streak and whether they logged today (dates only), with cheers. */
 type MiniRing = { key: "water" | "food" | "meds" | "check"; pct: number };
@@ -40,7 +41,7 @@ export function PartnerCard({
 }) {
   const t = useT();
   const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <section className="rounded-[20px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
       {cheers.length ? (

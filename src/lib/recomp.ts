@@ -1,6 +1,5 @@
 import "server-only";
 
-import { supplementNutrientsByDay } from "@/lib/supplement-nutrients";
 import type { AppSession } from "@/lib/session";
 import { addDays, localDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import type { DayMode, Person, PlanDay, Setup, Targets } from "@/modules/recomp/plan";
@@ -8,6 +7,7 @@ import { avoidTerms } from "@/modules/recomp/avoid";
 import { dayMeals, type DayRule, type Slot } from "@/modules/recomp/meals";
 import { weekCheckin, type Checkin } from "@/modules/recomp/checkin";
 import { dayWithMode, stepsForWeek, swapDay, type DaySwap } from "@/modules/recomp/plan";
+import { supplementNutrientsByDay, supplementRows } from "@/lib/supplement-nutrients";
 
 /** A week's check-in as decided: applied (with the numbers before → after, for Undo) or dismissed. */
 export type CheckinRecord = { week: number; date: string; applied?: { kcal?: [number, number]; steps?: [number, number] }; dismissed?: boolean };
@@ -181,7 +181,9 @@ export async function planCheckin(session: AppSession, plan: BodyPlan, today: st
     ...((ss.data ?? []) as { performed_on: string }[]).map((x) => x.performed_on),
   ]);
   const byDay = new Map<string, { kcal: number; protein: number }>();
-  for (const r of (f.data ?? []) as { eaten_at: string; calories: number | null; protein_g: number | null }[]) {
+  const eatenRows = (f.data ?? []) as { eaten_at: string; calories: number | null; protein_g: number | null }[];
+  const supps = can("food_diary") ? await supplementNutrientsByDay(session, ownerId, from7, today) : {};
+  for (const r of [...eatenRows, ...supplementRows(supps, tz, eatenRows)]) {
     const d = localDate(r.eaten_at, tz);
     const cur = byDay.get(d) ?? { kcal: 0, protein: 0 };
     byDay.set(d, { kcal: cur.kcal + (r.calories ?? 0), protein: cur.protein + Number(r.protein_g ?? 0) });

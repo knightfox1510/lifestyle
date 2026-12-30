@@ -16,3 +16,9 @@ export function ignorable(message: string, stack?: string | null) {
   if (isNetworkError(message)) return true;
   return /reading 'parentNode'|parentNode/.test(message) && /\$R[SCX]\b/.test(stack ?? "");
 }
+
+/** Errors that a fresh page load fixes: a new version was deployed while the page was open. */
+export function isStaleDeployError(error: unknown) {
+  const msg = String((error as { message?: string })?.message ?? error ?? "").toLowerCase();
+  return msg.includes("failed to find server action") || (msg.includes("server action") && msg.includes("not found")) || msg.includes("chunkloaderror") || msg.includes("loading chunk") || msg.includes("failed to fetch dynamically imported module");
+}
