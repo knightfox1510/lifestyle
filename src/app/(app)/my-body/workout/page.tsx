@@ -12,6 +12,7 @@ import { WorkoutLogCard } from "@/components/workout/today-log";
 import { Circuits } from "@/components/workout/circuits";
 import { routinesOf } from "@/modules/fitness/circuit";
 import { dowOf } from "@/lib/recomp";
+import { ChangeDay } from "@/components/workout/change-day";
 
 export const metadata = { title: "Workout" };
 
@@ -39,14 +40,22 @@ export default async function WorkoutPage({ searchParams }: PageProps<"/my-body/
           <h2 className="font-display text-[24px] leading-tight">{t(data.day.title)}</h2>
           <p className="text-[12.5px] text-fg-muted">{date === today ? t("Today") : t("Filling in {day}", { day: `${shortDay(date)} ${shortDate(date)}` })}{data.day.minutes ? ` · ${t("{n} min", { n: data.day.minutes })}` : ""}</p>
         </div>
-        <Link href="/my-body" className="rounded-full bg-surface-2 px-3 py-1.5 text-[13px]">{t("Close")}</Link>
+        <div className="flex gap-2">
+          {data.ownerId === data.me && session.accessTo("body_recomp", data.me) === "write" ? (
+            <ChangeDay ownerId={data.me} date={date} isToday={date === today} changed={Boolean(plan.day_swaps?.[date]) || plan.day_moves?.[date] !== undefined}
+              days={plan.week.filter((d) => d.kind === "strength" && d.dow !== (plan.day_moves?.[date] ?? dowOf(date))).map((d) => ({ dow: d.dow, label: `${shortDay(addDays(date, d.dow - dowOf(date)))} · ${t(d.title)}` }))} />
+          ) : null}
+          <Link href="/my-body" className="rounded-full bg-surface-2 px-3 py-1.5 text-[13px]">{t("Close")}</Link>
+        </div>
       </div>
       {missed ? <DoToday ownerId={data.me} from={missed.date} label={`${shortDay(missed.date)} · ${t(missed.title)}`} /> : null}
       {instead ? <p className="rounded-[22px] bg-accent-soft px-4 py-3 text-[14px] font-semibold">✓ {t("Done today: {x} instead", { x: instead.title })}</p> : null}
       {gymDay ? (
-        <WorkoutScreen key={`${data.ownerId}:${date}`} data={data} />
+        <WorkoutScreen key={`${data.ownerId}:${date}:${data.day.title}`} data={data} />
       ) : data.day.kind === "rest" ? (
         <Card><p className="text-sm">{t("Recover: sleep well, a short walk is fine")}</p></Card>
+      ) : data.day.cardioOnly && !sessionDone(data.day, { lifted: false, logs: data.logs }) ? (
+        <Card><p className="text-sm text-fg-muted">{t("Start a routine below. It counts as this day's workout.")}</p></Card>
       ) : (
         <Card className="space-y-3">
           {sessionDone(data.day, { lifted: false, logs: data.logs }) ? (

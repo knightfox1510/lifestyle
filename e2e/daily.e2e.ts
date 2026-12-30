@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { expectToast, openSetForm, ready, signIn } from "./helpers";
 
 test.skip(!ready, "Set E2E_BASE_URL, NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and E2E_EMAIL to run these.");
@@ -102,14 +102,23 @@ test("water: undo really removes it", async ({ page }) => {
   await expectToast(page, /^Undone$/);
 });
 
+/** The log form opens with three lines: keep one. */
+async function oneSet(page: Page) {
+  for (const n of [3, 2]) {
+    const remove = page.getByRole("button", { name: `Remove set ${n}` });
+    if (await remove.count()) await remove.click();
+  }
+}
+
 test("strength: log sets and see the body map", async ({ page }) => {
   await page.goto("/fitness/strength");
   await openSetForm(page);
   await page.getByLabel("Exercise", { exact: true }).fill("Bench press");
-  await page.getByLabel("Weight (kg)", { exact: true }).fill("50");
-  await page.getByLabel("Reps", { exact: true }).fill("8");
-  await page.getByLabel("Sets", { exact: true }).fill("2");
-  await page.getByRole("button", { name: "Log sets" }).click();
+  // Three lines to start with; each takes its own weight and reps.
+  await page.getByRole("button", { name: "Remove set 3" }).click();
+  await page.getByLabel("Weight, set 1").fill("50");
+  await page.getByLabel("Weight, set 2").fill("55");
+  await page.getByRole("button", { name: "Log 2 sets" }).click();
   await expectToast(page, /2 sets logged/);
   await expect(page.getByText("Sets by muscle").first()).toBeVisible();
 });
@@ -118,9 +127,9 @@ test("a quick delete that can't reach the server says so", async ({ page, contex
   await page.goto("/fitness/strength");
   await openSetForm(page);
   await page.getByLabel("Exercise", { exact: true }).fill("Plank");
-  await page.getByLabel("Reps", { exact: true }).fill("1");
-  await page.getByLabel("Sets", { exact: true }).fill("1");
-  await page.getByRole("button", { name: "Log sets" }).click();
+  await oneSet(page);
+  await page.getByLabel("Reps, set 1").fill("1");
+  await page.getByRole("button", { name: "Log 1 sets" }).click();
   await expectToast(page, /Set logged/);
   await page.reload();
   await context.setOffline(true);
@@ -136,10 +145,10 @@ test("strength: beating your best shows a new record", async ({ page }) => {
   const log = async (kg: string) => {
     await page.getByLabel("Exercise", { exact: true }).fill(name);
     await page.locator("select[name=muscle]").selectOption("chest");
-    await page.getByLabel("Weight (kg)", { exact: true }).fill(kg);
-    await page.getByLabel("Reps", { exact: true }).fill("5");
-    await page.getByLabel("Sets", { exact: true }).fill("1");
-    await page.getByRole("button", { name: "Log sets" }).click();
+    await oneSet(page);
+    await page.getByLabel("Weight, set 1").fill(kg);
+    await page.getByLabel("Reps, set 1").fill("5");
+    await page.getByRole("button", { name: "Log 1 sets" }).click();
   };
   await log("40");
   await expectToast(page, /Set logged/);
@@ -192,11 +201,20 @@ test("strength: pick from the exercise library and log it", async ({ page }) => 
   await sheet.getByRole("button", { name: /^Overhead press/ }).click();
   await expect(sheet.getByRole("radio", { name: /Dumbbell shoulder/ })).toBeVisible();
   await expect(sheet.getByText("Press straight up, head through at the top")).toBeVisible();
-  await sheet.getByLabel("Weight (kg)").fill("30");
-  await sheet.getByLabel("Reps").fill("6");
-  await sheet.getByLabel("Sets").fill("3");
-  await sheet.getByRole("button", { name: "Log sets" }).click();
+  // However many lines it opened with, make it three.
+  const lines = sheet.getByLabel(/^Reps, set /);
+  while ((await lines.count()) > 3) await sheet.getByRole("button", { name: `Remove set ${await lines.count()}` }).click();
+  while ((await lines.count()) < 3) await sheet.getByRole("button", { name: "Add set" }).click();
+  for (const n of [1, 2, 3]) {
+    await sheet.getByLabel(`Weight, set ${n}`).fill(String(30 + n));
+    await sheet.getByLabel(`Reps, set ${n}`).fill("6");
+  }
+  await sheet.getByRole("button", { name: /^(Log|Save) 3 sets$/ }).click();
   await expectToast(page, /3 sets logged|New record/);
+  // Logged today: the same lines come back to change, and saving again doesn't double them.
+  await sheet.getByRole("button", { name: "Add set" }).click();
+  await sheet.getByRole("button", { name: "Save 4 sets" }).click();
+  await expectToast(page, /4 sets logged|New record/);
   await sheet.getByRole("button", { name: "All exercises" }).click();
   await sheet.getByRole("tab", { name: "By muscle" }).click();
   await expect(sheet.getByRole("button", { name: /Shoulders.*Recovering/ })).toBeVisible();
@@ -219,7 +237,7 @@ test("log: Workout → Lifted weights opens the exercise library; the old Streng
   await sheet.getByLabel("Search exercises").fill("deadlift");
   await sheet.getByRole("button", { name: /^Romanian deadlift/ }).click();
   await expect(sheet.getByRole("img", { name: /Romanian deadlift: Start/ })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Log sets" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /^(Log|Save) \d+ sets$/ })).toBeVisible();
 });
 
 // A drink in the private log shows in Food only as "Empty calories"; a drink typed into Food counts in the private log.
@@ -573,6 +591,7 @@ test("today: opening the app again doesn't re-announce rings already closed", as
 test("body plan: setup, on Today, unwell day, days, move and delete", async ({ page }) => {
   await page.goto("/body/plan");
   // Start clean if an earlier run left a plan.
+  await expect(page.getByLabel("Weight now (kg)").or(page.getByText(/Week \d+ of/))).toBeVisible();
   if (await page.getByRole("button", { name: "Stop or delete" }).isVisible()) {
     await page.getByRole("button", { name: "Stop or delete" }).click();
     await page.getByRole("button", { name: "Delete for good" }).click();
@@ -771,8 +790,10 @@ test("today: this week counts from the logs", async ({ page }) => {
 });
 
 // The workout screen: filled in, one tap per exercise or one for the rest, 3D inside, then finish. Logging again never doubles.
-test("workout: log with one tap, finish, and find it saved", async ({ page }) => {
+/** A body plan to work from (an earlier test may have deleted it). */
+async function ensurePlan(page: Page) {
   await page.goto("/body/plan");
+  await expect(page.getByLabel("Weight now (kg)").or(page.getByText(/Week \d+ of/))).toBeVisible();
   if (await page.getByRole("button", { name: "Stop or delete" }).isVisible()) {
     await page.getByRole("button", { name: "Stop or delete" }).click();
     await page.getByRole("button", { name: "Delete for good" }).click();
@@ -783,7 +804,10 @@ test("workout: log with one tap, finish, and find it saved", async ({ page }) =>
   await page.getByLabel("Goal weight (kg)").fill("72");
   await page.getByRole("button", { name: "Make my plan" }).click();
   await expect(page.getByText(/Week 1 of/)).toBeVisible();
+}
 
+test("workout: log with one tap, finish, and find it saved", async ({ page }) => {
+  await ensurePlan(page);
   // A gym day: today, or the nearest earlier one (filled in afterwards).
   let url = "";
   for (let back = 0; back < 7; back++) {
@@ -825,6 +849,7 @@ test("workout: log with one tap, finish, and find it saved", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Go lighter" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Go lighter" }).click();
   // Cardio can be added by time.
+  await page.getByRole("button", { name: /Add exercise/ }).click();
   await page.getByRole("textbox", { name: "Add an exercise you did" }).fill("treadmill run");
   await page.getByRole("button", { name: /^Treadmill run/ }).click();
   await page.getByRole("button", { name: "10 min" }).click();
@@ -1105,4 +1130,36 @@ test("food: build a plate of two things and log it once, then hide the water but
   await expect(water).toHaveCount(0);
   await option.click();
   await expect(water).toBeVisible();
+});
+
+test("workout: change one day to your own, add exercises as you go, add a set, go back", async ({ page }) => {
+  // Any plan will do: make one only if there is none.
+  await page.goto("/body/plan");
+  const weight = page.getByLabel("Weight now (kg)");
+  await expect(weight.or(page.getByText(/Week \d+ of/))).toBeVisible();
+  if (await weight.isVisible()) await ensurePlan(page);
+  await page.goto("/my-body/workout");
+  const change = page.getByRole("button", { name: "Change this day", exact: true });
+  await expect(async () => {
+    await change.click();
+    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15000 });
+  await page.getByRole("dialog").getByRole("button", { name: /^Build my own/ }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Own workout" })).toBeVisible();
+  await page.getByRole("button", { name: /Add exercise/ }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: "Back", exact: true }).click();
+  await sheet.getByRole("button", { name: "Smith machine", exact: true }).click();
+  await sheet.getByRole("button", { name: /^Smith machine row/ }).click();
+  const card = page.getByRole("region", { name: "Smith machine row", exact: true });
+  await expect(card).toBeVisible();
+  const sets = card.getByRole("button", { name: /^Set \d of / });
+  const before = await sets.count();
+  await card.getByRole("button", { name: "Add a set to Smith machine row" }).click();
+  await expect(sets).toHaveCount(before + 1);
+  await card.getByRole("button", { name: "Remove this set" }).click();
+  await expect(sets).toHaveCount(before);
+  await change.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Back to the plan" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Own workout" })).toHaveCount(0);
 });

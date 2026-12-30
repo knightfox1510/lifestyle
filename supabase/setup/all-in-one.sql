@@ -4906,3 +4906,10 @@ alter table public.food_entries add column if not exists measure jsonb check (me
 -- Food diary options: what a person has chosen not to see there.
 alter table public.profiles add column if not exists diary_hidden text[] not null default '{}'
   check (diary_hidden <@ array['plan', 'ideas', 'water']::text[]);
+
+-- ============================================================
+-- 20270205000001_day_swaps.sql
+-- ============================================================
+
+-- What someone chose to do on one date instead of their week's plan (another session, their own, cardio, walk, rest).
+alter table public.body_plans add column if not exists day_swaps jsonb not null default '{}' check (jsonb_typeof(day_swaps) = 'object');

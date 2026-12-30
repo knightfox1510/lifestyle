@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bmrOf, dayWithMode, planTargets, planWeek, stepsForWeek, strengthDays, type Person, type Setup } from "./plan";
+import { bmrOf, dayWithMode, planTargets, planWeek, stepsForWeek, strengthDays, type Person, type Setup, swapDay } from "./plan";
 
 const man: Person = { sex: "male", age: 34, heightCm: 172, weightKg: 82.1, targetKg: 65, avgSteps: 5800 };
 const setup: Setup = { goal: "lose", pace: 0.5, where: ["gym"], equipment: [], days: 4, minutes: 45, activities: ["walking", "badminton"], limits: [] };
@@ -100,5 +100,20 @@ describe("which days you train", () => {
     expect(strengthDays({ ...base, trainDays: [0, 2, 4], closedDays: [0] })).toEqual([2, 4]);
     // Training at home as well: a closed gym doesn't matter.
     expect(strengthDays({ ...base, where: ["gym", "home"], closedDays: [0] })).toContain(0);
+  });
+});
+
+describe("doing something else on one day", () => {
+  const day = { dow: 2, kind: "walk" as const, title: "Brisk walk", minutes: 30, circuits: ["a"] };
+  const setup = { where: ["gym" as const], equipment: [], limits: [], hurts: [], minutes: 45 } as unknown as Parameters<typeof swapDay>[2];
+  it("builds another session with exercises, keeping the weekday's cardio", () => {
+    const d = swapDay(day, { type: "session", session: "pull" }, setup);
+    expect(d).toMatchObject({ kind: "strength", title: "Gym · Pull (back, biceps)", circuits: ["a"] });
+    expect(d.exercises!.length).toBeGreaterThan(2);
+  });
+  it("starts your own workout empty, and marks a cardio day", () => {
+    expect(swapDay(day, { type: "own" }, setup)).toMatchObject({ kind: "strength", title: "Own workout", exercises: [] });
+    expect(swapDay(day, { type: "cardio" }, setup)).toMatchObject({ kind: "activity", cardioOnly: true });
+    expect(swapDay(day, { type: "rest" }, setup)).toMatchObject({ kind: "rest", minutes: 0 });
   });
 });

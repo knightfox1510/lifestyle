@@ -19,7 +19,7 @@ const exerciseSchema = z.object({
   exerciseId: z.string().max(60),
   sets: z.array(setShape).max(10),
   /** What the screen believed was saved (any of these). Anything else on the server means the screen is out of date. */
-  seen: z.array(z.array(setShape).max(10)).max(30),
+  seen: z.array(z.array(setShape).max(40)).max(30),
 });
 
 function refresh() {
@@ -205,4 +205,39 @@ export async function doToday(ownerId: string, from: string): Promise<ActionResu
   }
   refresh();
   return { ok: true, message: "Moved to today." };
+}
+
+const choiceSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("plan") }),
+  z.object({ type: z.literal("day"), dow: z.number().int().min(0).max(6) }),
+  z.object({ type: z.literal("session"), session: z.enum(["upper", "lower", "full", "push", "pull", "legs"]) }),
+  z.object({ type: z.literal("own") }),
+  z.object({ type: z.literal("cardio") }),
+  z.object({ type: z.literal("walk") }),
+  z.object({ type: z.literal("rest") }),
+]);
+
+/** Do something else on one date ("plan" goes back). The week's plan stays as it is. */
+export async function changeDay(ownerId: string, date: string, choice: z.input<typeof choiceSchema>): Promise<ActionResult> {
+  const parsed = choiceSchema.safeParse(choice);
+  if (!parsed.success || !day.safeParse(date).success) return { error: "Couldn't save." };
+  try {
+    const session = await requireWrite("body_recomp", ownerId);
+    const plan = await loadPlan(session, ownerId);
+    if (!plan) return { error: "No plan yet." };
+    const today = todayIn(session.profile.timezone);
+    if (date > today || date < addDays(today, -60)) return { error: "Pick a day." };
+    const moves = { ...plan.day_moves };
+    const swaps = { ...plan.day_swaps };
+    delete moves[date];
+    delete swaps[date];
+    const c = parsed.data;
+    if (c.type === "day") moves[date] = c.dow;
+    else if (c.type !== "plan") swaps[date] = c;
+    saved(await session.supabase.from("body_plans").update({ day_moves: moves, day_swaps: swaps }).eq("owner_id", ownerId));
+  } catch (err) {
+    return { error: errorMessage(err) };
+  }
+  refresh();
+  return { ok: true, message: parsed.data.type === "plan" ? "Back to your plan." : "Changed for this day." };
 }

@@ -1,5 +1,7 @@
 "use server";
 
+import { sameSets } from "@/modules/fitness/workout";
+import { saved } from "@/lib/saved";
 import { z } from "zod";
 import { errorMessage, refreshModule, requireWrite } from "@/lib/guards";
 import { getSession } from "@/lib/session";
@@ -39,28 +41,61 @@ const setSchema = z.object({
   rpe: z.preprocess(blank, z.coerce.number().min(5).max(10).nullable()),
 });
 
-/** Logs one or more identical sets ("3 × 5 at 100 kg"). Known lifts fill in their muscle. */
+const rowsSchema = z.array(z.object({ weight: z.number().min(0, "Weight can't be negative").max(500, "That's too heavy").nullable(), reps: z.number({ message: "Enter the reps" }).int().min(1, "At least 1 rep").max(100, "That's a lot of reps") })).min(1).max(10);
+const seenSchema = z.array(z.object({ weight: z.number().nullable(), reps: z.number() })).max(40);
+const json = (v: FormDataEntryValue | null) => { try { return typeof v === "string" ? JSON.parse(v) : undefined; } catch { return undefined; } };
+
+/**
+ * Logs sets of one lift, each with its own weight and reps ("rows"), or several identical ones. With "replace"
+ * (what the screen showed as saved for that day), the rows take the place of the day's sets instead of adding to
+ * them. Known lifts fill in their muscle.
+ */
 export async function addSets(_: LiftResult | null, form: FormData): Promise<LiftResult> {
-  const parsed = setSchema.safeParse(Object.fromEntries(form));
+  const each = form.has("rows") ? rowsSchema.safeParse(json(form.get("rows"))) : null;
+  if (each && !each.success) return { error: each.error.issues[0].message };
+  const fields = Object.fromEntries(form);
+  const parsed = setSchema.safeParse(each ? { ...fields, weight_kg: each.data[0].weight ?? "", reps: each.data[0].reps } : fields);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { ownerId, sets, ...v } = parsed.data;
+  const seen = form.has("replace") ? seenSchema.safeParse(json(form.get("replace"))) : null;
+  if (seen && !seen.success) return { error: "Check the numbers." };
+  const { ownerId, sets, weight_kg, reps, ...v } = parsed.data;
   const muscle = v.muscle ?? exerciseInfo(v.exercise)?.muscle ?? null;
   if (!muscle) return { error: "Pick the main muscle for this exercise" };
   const name = exerciseInfo(v.exercise)?.name ?? v.exercise;
+  const list = each ? each.data : Array.from({ length: sets }, () => ({ weight: weight_kg, reps }));
   let record: LiftRecord | undefined;
   try {
     const session = await requireWrite("fitness", ownerId);
-    const prev = await bestBefore(session.supabase, ownerId, name);
-    const row = { ...v, exercise: name, muscle, owner_id: ownerId, household_id: session.household.id };
-    const { error } = await session.supabase.from("strength_sets").insert(Array.from({ length: sets }, () => row));
+    const db = session.supabase;
+    const prev = await bestBefore(db, ownerId, name);
+    let old: string[] = [];
+    if (seen) {
+      const { data, error } = await db.from("strength_sets").select("id, weight_kg, reps, logged_by").eq("owner_id", ownerId).eq("performed_on", v.performed_on).eq("exercise", name);
+      if (error) return { error: "Couldn't save the sets." };
+      const rows = (data ?? []) as { id: string; weight_kg: number | null; reps: number; logged_by: string | null }[];
+      if (!sameSets(rows.map((r) => ({ weight: r.weight_kg === null ? null : Number(r.weight_kg), reps: r.reps })), seen.data)) {
+        refreshModule("/body");
+        refreshModule("/fitness");
+        return { error: "This was changed somewhere else. Showing what's saved now." };
+      }
+      if (ownerId !== session.userId && rows.some((r) => r.logged_by !== session.userId)) return { error: "Already logged. They can change it from their own phone." };
+      old = rows.map((r) => r.id);
+    }
+    const base = { ...v, exercise: name, muscle, owner_id: ownerId, household_id: session.household.id };
+    const at = Date.now();
+    // New rows first, then the old ones go: a failure part-way never loses what was there.
+    const { error } = await db.from("strength_sets").insert(list.map((s, i) => ({ ...base, weight_kg: s.weight, reps: s.reps, created_at: new Date(at + i).toISOString() })));
     if (error) return { error: "Couldn't save the sets." };
-    record = recordOf(prev, name, muscle, v.weight_kg, v.reps);
+    if (old.length) saved(await db.from("strength_sets").delete().in("id", old));
+    const best = list.filter((s) => s.weight !== null).sort((a, b) => (e1rm(b.weight!, b.reps) ?? 0) - (e1rm(a.weight!, a.reps) ?? 0))[0] ?? list[0];
+    record = recordOf(prev, name, muscle, best.weight, best.reps);
   } catch (e) {
     return { error: errorMessage(e) };
   }
   refreshModule("/body");
   refreshModule("/fitness");
-  return { ok: true, message: sets === 1 ? "Set logged." : `${sets} sets logged.`, record };
+  refreshModule("/my-body");
+  return { ok: true, message: list.length === 1 ? "Set logged." : `${list.length} sets logged.`, record };
 }
 
 export async function deleteSet(id: string): Promise<ActionResult> {

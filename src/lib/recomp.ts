@@ -6,7 +6,7 @@ import type { DayMode, Person, PlanDay, Setup, Targets } from "@/modules/recomp/
 import { avoidTerms } from "@/modules/recomp/avoid";
 import { dayMeals, type DayRule, type Slot } from "@/modules/recomp/meals";
 import { weekCheckin, type Checkin } from "@/modules/recomp/checkin";
-import { dayWithMode, stepsForWeek } from "@/modules/recomp/plan";
+import { dayWithMode, stepsForWeek, swapDay, type DaySwap } from "@/modules/recomp/plan";
 
 /** A week's check-in as decided: applied (with the numbers before → after, for Undo) or dismissed. */
 export type CheckinRecord = { week: number; date: string; applied?: { kcal?: [number, number]; steps?: [number, number] }; dismissed?: boolean };
@@ -23,6 +23,8 @@ export type BodyPlan = {
   avoid?: string[];
   /** Sessions moved for a date: the weekday (Monday = 0) whose session that date does. */
   day_moves?: Record<string, number>;
+  /** What you chose to do on a date instead of the plan. */
+  day_swaps?: Record<string, DaySwap>;
   meal_picks?: Record<string, Partial<Record<Slot, string>>>;
   checkins?: CheckinRecord[];
   started_on: string;
@@ -83,7 +85,11 @@ export function planStepsToday(p: BodyPlan, today: string): number {
 
 /** The plan's day on a date: that weekday's session (or the one moved there), after any "today is different". */
 export function planDayOn(p: BodyPlan, date: string, mode: DayMode | null = p.day_modes?.[date] ?? null) {
-  return dayWithMode(effectiveTargets(p), p.week[p.day_moves?.[date] ?? dowOf(date)], mode, planWeekNo(p, date), { limits: p.setup.limits, hurts: p.setup.hurts });
+  const planned = p.week[p.day_moves?.[date] ?? dowOf(date)];
+  const day = dayWithMode(effectiveTargets(p), planned, mode, planWeekNo(p, date), { limits: p.setup.limits, hurts: p.setup.hurts });
+  // Your own choice for the date wins over what the day's mode would do to the workout.
+  const swap = p.day_swaps?.[date];
+  return swap ? { ...day, workout: swapDay(planned, swap, p.setup) } : day;
 }
 
 /** Monday = 0. */

@@ -5,7 +5,7 @@
  */
 import type { Muscle } from "@/modules/body/muscles";
 
-export type Equipment = "barbell" | "dumbbell" | "kettlebell" | "machine" | "cable" | "smith" | "ez_bar" | "trap_bar" | "band" | "bodyweight" | "bar" | "bench" | "mat" | "cardio";
+export type Equipment = "barbell" | "dumbbell" | "kettlebell" | "machine" | "cable" | "smith" | "ez_bar" | "trap_bar" | "band" | "bodyweight" | "bar" | "bench" | "mat" | "cardio" | "ball" | "rope" | "belt";
 export type Setting = "gym" | "home" | "calisthenics" | "yoga" | "cardio";
 /** How it's logged: sets of reps (strength), or minutes (cardio, yoga, stretching) as a workout. */
 export type Unit = "reps" | "time";
@@ -30,12 +30,13 @@ export type Family = { id: string; name: string; cues: string[] };
 
 export const EQUIPMENT_LABEL: Record<Equipment, string> = {
   barbell: "Barbell", dumbbell: "Dumbbells", kettlebell: "Kettlebell", machine: "Machine", cable: "Cable", smith: "Smith machine", ez_bar: "EZ bar",
-  trap_bar: "Trap bar", band: "Band", bodyweight: "Bodyweight", bar: "Pull-up bar", bench: "Bench", mat: "Mat", cardio: "Cardio",
+  trap_bar: "Trap bar", band: "Band", bodyweight: "Bodyweight", bar: "Pull-up bar", bench: "Bench", mat: "Mat", cardio: "Cardio", ball: "Ball / BOSU", rope: "Battle ropes", belt: "Weight belt",
 };
 export const SETTING_LABEL: Record<Setting, string> = { gym: "Gym", home: "Home", calisthenics: "Calisthenics", yoga: "Yoga & mobility", cardio: "Cardio" };
 
 /* Families: one movement, its form tips (shared by every variation). */
 const F: [string, string, string][] = [
+  ["ropes", "Battle ropes", "Soft knees, hips back a little|Drive from the arms, keep the trunk still|Short hard bursts"],
   ["bench", "Bench press", "Feet flat, shoulder blades pinched|Lower to mid-chest, elbows about 45°|Press up and slightly back"],
   ["incline", "Incline press", "Bench at 30°: the upper chest|Lower to the top of the chest|Keep your hips on the bench"],
   ["decline", "Decline press", "Hook your feet in|Lower to the bottom of the chest|Press up over the chest"],
@@ -330,6 +331,61 @@ Chest stretch|chest||bodyweight|stretch|lateral||time:other
 Foam rolling|quads||mat|stretch|plank|Foam roller|time:other
 Pilates hundred|abs||mat|pilates|hollow|The hundred|time:pilates
 Pilates roll-up|abs||mat|pilates|crunch|Roll up|time:pilates
+Smith machine incline press|chest|shoulders,triceps|smith|incline|incline|Smith incline press
+Smith machine shoulder press|shoulders|triceps|smith|ohp|press_seat|Smith overhead press
+Smith machine row|upper_back|lats,biceps|smith|row|row_bb|
+Smith machine Romanian deadlift|hamstrings|glutes,lower_back|smith|rdl|rdl|Smith RDL
+Smith machine hip thrust|glutes|hamstrings|smith|hip_thrust|hip_thrust|
+Smith machine split squat|quads|glutes|smith|split_squat|split_squat|
+Smith machine shrug|traps|forearms|smith|shrug|shrug|
+Smith machine calf raise|calves||smith|calf|calf|
+Smith machine close-grip press|triceps|chest,shoulders|smith|close_grip|bench|
+Cable chest press|chest|triceps,shoulders|cable|bench|chest_machine|
+High-to-low cable fly|chest|shoulders|cable|fly|cable_fly|
+Low-to-high cable fly|chest|shoulders|cable|fly|cable_fly|
+Cable front raise|shoulders||cable|front_raise|front_raise|
+Cable rear delt fly|shoulders|upper_back|cable|rear_delt|rear_delt|Cable reverse fly
+Cable upright row|shoulders|traps|cable|upright_row|upright_row|
+Cable shrug|traps|forearms|cable|shrug|shrug|
+Single-arm lat pulldown|lats|biceps|cable|pulldown|pulldown|
+Single-arm cable row|lats|upper_back,biceps|cable|cable_row|cable_row|
+Cable pull-through|glutes|hamstrings,lower_back|cable|hip_thrust|swing|
+Cable hip abduction|glutes||cable|abduction|abduction|
+Bayesian cable curl|biceps|forearms|cable|curl|curl|
+Cable reverse curl|forearms|biceps|cable|wrist|curl|
+Cable side bend|obliques|abs|cable|woodchop|woodchop|
+Seated dumbbell shoulder press|shoulders|triceps|dumbbell|ohp|press_seat|
+Incline dumbbell row|upper_back|lats,biceps|dumbbell|row|row_db|
+Renegade row|upper_back|lats,abs|dumbbell|row|row_db|
+Incline rear delt fly|shoulders|upper_back|dumbbell|rear_delt|rear_delt|Chest-supported rear delt fly
+Zottman curl|biceps|forearms|dumbbell|curl|curl|
+Dumbbell sumo squat|quads|glutes|dumbbell|goblet|goblet|
+Dumbbell front squat|quads|glutes,abs|dumbbell|front_squat|squat_front|
+Dumbbell hip thrust|glutes|hamstrings|dumbbell|hip_thrust|hip_thrust|
+Dumbbell close-grip press|triceps|chest|dumbbell|close_grip|bench_db|
+Rack pull|upper_back|hamstrings,glutes,traps,lower_back|barbell|deadlift|deadlift|
+Landmine row|upper_back|lats,biceps|barbell|row|row_bb|
+Landmine squat|quads|glutes|barbell|squat|goblet|
+EZ-bar upright row|shoulders|traps|ez_bar|upright_row|upright_row|
+Pendulum squat|quads|glutes|machine|squat|squat|
+Belt squat|quads|glutes|machine|squat|squat|
+Leg press calf raise|calves||machine|calf|leg_press|
+Machine back extension|lower_back|glutes|machine|back_ext|back_ext|
+Machine ab crunch|abs||machine|crunch|crunch|Ab crunch machine
+Weighted dip|triceps|chest,shoulders|belt|dip|dip|
+Weighted pull-up|lats|biceps,upper_back|belt|pullup|pullup|
+Band chest press|chest|triceps,shoulders|band|bench|chest_machine|
+Band squat|quads|glutes|band|squat|squat_bw|
+Band overhead press|shoulders|triceps|band|ohp|press|
+Band Pallof press|obliques|abs|band|woodchop|woodchop|
+Band good morning|hamstrings|glutes,lower_back|band|good_morning|good_morning|
+BOSU squat|quads|glutes,calves|ball|squat|squat_bw|
+BOSU push-up|chest|triceps,abs|ball|pushup|pushup|
+Stability ball crunch|abs||ball|crunch|crunch|Ball crunch
+BOSU plank|abs|obliques,shoulders|ball|plank|plank|
+BOSU pike|abs|shoulders|ball|rollout|pike|
+Battle rope waves|shoulders|abs,forearms|rope|ropes|swing||time:other
+Battle rope slams|shoulders|abs,lats|rope|ropes|swing||time:other
 `;
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
