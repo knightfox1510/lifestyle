@@ -82,7 +82,7 @@ object HealthSync {
         try {
             val result = read(ctx, kinds, days)
             val body = HealthDays.toJson(result.days, result.sources, kinds, result.workouts)
-            Api.post(creds, "/api/widget/health", body.toString())
+            Api.post(creds, "/api/widget/health", body.toString(), readMs = 60_000)
             val last = HealthDays.lastDataDay(result.days)
             HealthStatus.saveSuccess(ctx, result.sources, last, kinds)
             if (days >= 30) HealthStatus.caughtUp(ctx)

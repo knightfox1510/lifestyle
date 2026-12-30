@@ -15,14 +15,15 @@ class ApiError(val status: Int, message: String) : Exception(message) {
 
 object Api {
     fun get(c: Creds, path: String): JSONObject = call(c, "GET", path, null)
-    fun post(c: Creds, path: String, body: String): JSONObject = call(c, "POST", path, body)
+    /** [readMs]: how long to wait for the answer; longer for big uploads the server has work to do on. */
+    fun post(c: Creds, path: String, body: String, readMs: Int = 12_000): JSONObject = call(c, "POST", path, body, readMs)
 
-    private fun call(c: Creds, method: String, path: String, body: String?): JSONObject {
+    private fun call(c: Creds, method: String, path: String, body: String?, readMs: Int = 12_000): JSONObject {
         val conn = URL(c.host.trimEnd('/') + path).openConnection() as HttpURLConnection
         try {
             conn.requestMethod = method
             conn.connectTimeout = 8_000
-            conn.readTimeout = 12_000
+            conn.readTimeout = readMs
             conn.setRequestProperty("Authorization", "Bearer ${c.token}")
             conn.setRequestProperty("Accept", "application/json")
             conn.setRequestProperty("User-Agent", "HearthWidgets/1.0")
@@ -37,7 +38,7 @@ object Api {
             val msg = runCatching { JSONObject(text).optString("error") }.getOrNull().orEmpty().ifBlank { "HTTP $code" }
             throw ApiError(code, msg)
         } catch (e: IOException) {
-            throw ApiError(0, e.message ?: "No connection")
+            throw ApiError(0, if (e is java.net.SocketTimeoutException) "Daybeat took too long to answer. Try Sync now again." else e.message ?: "No connection")
         } finally {
             conn.disconnect()
         }

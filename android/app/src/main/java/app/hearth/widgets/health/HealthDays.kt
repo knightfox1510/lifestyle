@@ -65,7 +65,8 @@ object HealthDays {
         "com.garmin.android.apps.connectmobile" -> "Garmin Connect"
         "com.xiaomi.wearable", "com.mi.health" -> "Mi Fitness"
         "com.google.android.apps.healthdata", "android" -> "Phone"
-        else -> pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+        // Some apps' ids end in a random string, which means nothing to anyone.
+        else -> pkg.substringAfterLast('.').let { last -> if (last.length > 20 && last.any { it.isDigit() }) "Another app" else last.replaceFirstChar { it.uppercase() } }
     }
 
     /** What's posted to /api/widget/health: only the fields that were read. */
