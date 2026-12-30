@@ -10,6 +10,7 @@ import { AddButton } from "@/components/reveal";
 import { useT } from "@/lib/i18n/client";
 import { ExerciseFigure, ExerciseMotion } from "@/components/fitness/exercise-figure";
 import { SetForm } from "@/components/body/set-form";
+import { SetRows, fromRows, toRows } from "@/components/body/set-rows";
 import { celebrateRecord } from "@/components/body/record-moment";
 import { addSets } from "@/app/(app)/body/strength-actions";
 import { logWorkout } from "@/app/(app)/fitness/actions";
@@ -20,10 +21,10 @@ import {
 } from "@/modules/fitness/library";
 
 export type Recency = Record<Muscle, { daysAgo: number | null; week: number; status: "recovering" | "ready" | "due" | "never" }>;
-export type History = Record<string, { when: string; last: string; best: string | null; weight: number | null; reps: number }>;
+export type History = Record<string, { when: string; last: string; best: string | null; date: string; sets: { weight: number | null; reps: number }[] }>;
 
 const SETTINGS: Setting[] = ["gym", "home", "calisthenics", "yoga", "cardio"];
-const EQUIPMENT: Equipment[] = ["barbell", "dumbbell", "kettlebell", "machine", "cable", "smith", "ez_bar", "trap_bar", "band", "bodyweight", "bar", "bench", "mat", "cardio"];
+const EQUIPMENT: Equipment[] = ["barbell", "dumbbell", "kettlebell", "machine", "cable", "smith", "ez_bar", "trap_bar", "band", "bodyweight", "bar", "bench", "mat", "cardio", "ball", "rope", "belt"];
 const STATUS_TONE: Record<Recency[Muscle]["status"], string> = { recovering: "bg-lilac text-lilac-ink", ready: "bg-accent-soft text-fg", due: "bg-yellow text-yellow-ink", never: "bg-surface-2 text-fg-muted" };
 const PAGE = 48;
 
@@ -252,6 +253,18 @@ function LogIt({ e, ownerId, today, history }: { e: Exercise; ownerId: string; t
   const [state, action] = useActionState(addSets, null);
   const [wState, wAction] = useActionState(logWorkout, null);
   useEffect(() => celebrateRecord(state?.record), [state]);
+  const [date, setDate] = useState(today);
+  const [rows, setRows] = useState(() => (history?.sets.length ? toRows(history.sets.slice(0, 10)) : toRows(Array.from({ length: 3 }, () => ({ weight: null, reps: 8 })))));
+  // What this sheet has saved since it opened: its history doesn't reload.
+  const [sent, setSent] = useState<{ date: string; sets: { weight: number | null; reps: number }[] } | null>(null);
+  const [just, setJust] = useState<typeof sent>(null);
+  const [answered, setAnswered] = useState(state);
+  if (answered !== state) {
+    setAnswered(state);
+    if (state?.ok) setSent(just);
+  }
+  // Already logged that day: the rows are those sets, and saving changes them.
+  const saved = sent?.date === date ? sent.sets : history?.date === date ? history.sets : null;
   const head = (
     <div className="flex justify-between gap-2 text-[13px] text-fg-muted">
       <span>{history ? <>{t("Last time")} ({history.when}): <b className="font-semibold text-fg">{history.last}</b></> : t("First time: start light")}</span>
@@ -274,18 +287,15 @@ function LogIt({ e, ownerId, today, history }: { e: Exercise; ownerId: string; t
     );
   }
   return (
-    <form action={action} className="space-y-2.5 rounded-[20px] bg-surface p-3.5 shadow-[0_0_0_1px_var(--border)]">
+    <form action={action} onSubmit={() => setJust({ date, sets: fromRows(rows) })} className="space-y-2.5 rounded-[20px] bg-surface p-3.5 shadow-[0_0_0_1px_var(--border)]">
       {head}
       <input type="hidden" name="ownerId" value={ownerId} />
       <input type="hidden" name="exercise" value={e.name} />
       <input type="hidden" name="muscle" value={e.muscle} />
-      <div className="grid grid-cols-3 gap-2">
-        <Field label={e.equipment === "bodyweight" || e.equipment === "bar" ? t("Extra kg") : t("Weight (kg)")}><Input name="weight_kg" type="number" step="0.5" min={0} max={500} defaultValue={history?.weight ?? ""} placeholder="0" className="text-center text-[18px] font-semibold" /></Field>
-        <Field label={t("Reps")}><Input name="reps" type="number" min={1} max={100} required defaultValue={history?.reps ?? 8} className="text-center text-[18px] font-semibold" /></Field>
-        <Field label={t("Sets")}><Input name="sets" type="number" min={1} max={10} defaultValue={3} className="text-center text-[18px] font-semibold" /></Field>
-      </div>
-      <Field label={t("Date")}><Input name="performed_on" type="date" max={today} defaultValue={today} /></Field>
-      <SubmitButton className="w-full">{t("Log sets")}</SubmitButton>
+      {saved && saved.length <= 10 ? <input type="hidden" name="replace" value={JSON.stringify(saved)} /> : null}
+      <SetRows rows={rows} onChange={setRows} weightLabel={e.equipment === "bodyweight" || e.equipment === "bar" ? t("Extra kg") : t("Weight (kg)")} />
+      <Field label={t("Date")}><Input name="performed_on" type="date" max={today} value={date} onChange={(x) => setDate(x.target.value)} /></Field>
+      <SubmitButton className="w-full">{saved && saved.length <= 10 ? t("Save {n} sets", { n: rows.length }) : t("Log {n} sets", { n: rows.length })}</SubmitButton>
       <ActionMessage state={state} toast={!state?.record} />
     </form>
   );

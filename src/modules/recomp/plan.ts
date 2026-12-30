@@ -143,6 +143,8 @@ export type PlanDay = {
   edited?: boolean;
   /** Cardio routines on this weekday (ids in the setup's routines). */
   circuits?: string[];
+  /** Chosen for one date: a cardio routine in place of the session. */
+  cardioOnly?: boolean;
 };
 
 const SPLIT: Record<number, { days: number[]; kinds: SessionKind[] }> = {
@@ -174,7 +176,7 @@ const AVOID: Record<Limit, string[]> = {
 /** Equipment this person can use. A gym has everything; at home, what they ticked; outdoors, the body (and a bar). */
 export function availableEquipment(s: Setup): Set<Equipment> {
   const have = new Set<Equipment>(["bodyweight"]);
-  if (s.where.includes("gym")) for (const e of ["barbell", "dumbbell", "kettlebell", "machine", "cable", "smith", "ez_bar", "trap_bar", "band", "bar", "bench", "mat", "cardio"] as Equipment[]) have.add(e);
+  if (s.where.includes("gym")) for (const e of ["barbell", "dumbbell", "kettlebell", "machine", "cable", "smith", "ez_bar", "trap_bar", "band", "bar", "bench", "mat", "cardio", "ball", "rope", "belt"] as Equipment[]) have.add(e);
   if (s.where.includes("home")) for (const e of s.equipment) have.add(e);
   return have;
 }
@@ -200,6 +202,27 @@ export function sessionExercises(kind: SessionKind, minutes: number, have: Set<E
     out.push({ id: pick.id, name: pick.name, sets: 3, reps: core ? (pick.family === "plank" ? "30–45 s" : "12–15") : small ? "10–15" : "8–12" });
   }
   return out;
+}
+
+/** What you chose to do on one date instead of the week's plan. */
+export type DaySwap = { type: "session"; session: SessionKind } | { type: "own" } | { type: "cardio" } | { type: "walk" } | { type: "rest" };
+
+/** The day as chosen: only that date changes, the week stays. */
+export function swapDay(day: PlanDay, swap: DaySwap, s: Setup): PlanDay {
+  const base = { dow: day.dow, circuits: day.circuits };
+  const minutes = s.minutes || 45;
+  switch (swap.type) {
+    case "session":
+      return { ...base, kind: "strength", title: s.where.includes("gym") ? `Gym · ${SESSION_TITLE[swap.session]}` : `${SESSION_TITLE[swap.session]} at home`, minutes, session: swap.session, exercises: sessionExercises(swap.session, minutes, availableEquipment(s), s.limits, 0, s.hurts) };
+    case "own":
+      return { ...base, kind: "strength", title: "Own workout", minutes, exercises: [] };
+    case "cardio":
+      return { ...base, kind: "activity", title: "Cardio routine", minutes: 30, cardioOnly: true };
+    case "walk":
+      return { ...base, kind: "walk", title: "Brisk walk", minutes: 30 };
+    case "rest":
+      return { ...base, kind: "rest", title: "Rest", minutes: 0 };
+  }
 }
 
 const ACTIVITY_TITLE: Record<Activity, string> = { walking: "Brisk walk", running: "Easy run", cycling: "Cycle ride", swimming: "Swim", badminton: "Badminton", cricket: "Cricket", football: "Football", tennis: "Tennis", yoga: "Yoga", dance: "Dance" };

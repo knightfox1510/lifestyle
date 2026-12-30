@@ -17,10 +17,11 @@ export function exerciseContext(rows: LoggedSet[], today: string, t: T): Exercis
   for (const name of new Set(rows.map((s) => s.exercise))) {
     const h = exerciseHistory(rows, name);
     if (!h) continue;
+    // Rows come newest first; a session reads in the order it was done.
+    const lastSets = [...h.lastSets].reverse();
     const key = findExercise(name)?.id ?? name.toLowerCase();
     if (history[key]) continue;
-    const top = h.lastSets[0];
-    history[key] = { when: ago(h.lastDate), last: sessionLabel(h.lastSets), best: h.bestWeight ? `${h.bestWeight} kg` : `${h.bestReps} reps`, weight: top?.weight_kg ?? null, reps: top?.reps ?? 8 };
+    history[key] = { when: ago(h.lastDate), last: sessionLabel(lastSets), best: h.bestWeight ? `${h.bestWeight} kg` : `${h.bestReps} reps`, date: h.lastDate, sets: lastSets.map((s) => ({ weight: s.weight_kg === null ? null : Number(s.weight_kg), reps: s.reps })) };
   }
   return { recent: [...new Set(rows.map((s) => s.exercise))].slice(0, 8), recency, history };
 }

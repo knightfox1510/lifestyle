@@ -1,3 +1,4 @@
+import { findExercise } from "@/modules/fitness/library";
 import "server-only";
 
 import type { AppSession } from "@/lib/session";
@@ -11,6 +12,7 @@ import { toLogged, type LogRow, type LoggedWorkout } from "@/modules/fitness/log
 
 export type Spec = { id: string; name: string; sets: number; reps: string };
 export type WorkoutData = {
+  past: { day: string; ids: string[] }[];
   date: string;
   today: string;
   ownerId: string;
@@ -36,6 +38,19 @@ export type WorkoutData = {
   logged: LoggedWorkout[];
   weekSets: Partial<Record<string, number>>;
 };
+
+/** The last few days of lifting, to do one again. */
+function recentSessions(sets: StrengthSet[], before: string) {
+  const days = new Map<string, Set<string>>();
+  for (const s of sets) {
+    if (s.performed_on >= before) continue;
+    const e = findExercise(s.exercise);
+    if (!e) continue;
+    const list = days.get(s.performed_on) ?? days.set(s.performed_on, new Set()).get(s.performed_on)!;
+    list.add(e.id);
+  }
+  return [...days].slice(0, 4).map(([day, ids]) => ({ day, ids: [...ids] }));
+}
 
 /** Everything the workout screen needs for a day: yours, or your partner's when they let you log for them. */
 export async function loadWorkout(session: AppSession, date: string, who: string | null): Promise<{ plan: BodyPlan; data: WorkoutData } | null> {
@@ -79,6 +94,7 @@ export async function loadWorkout(session: AppSession, date: string, who: string
       plan: (day.exercises ?? []).filter((x) => !plan.setup.hurts?.includes(x.id)).map(spec),
       away: day.session ? (sessionExercises(day.session, day.minutes, new Set(["bodyweight", "dumbbell"]), plan.setup.limits, 0, plan.setup.hurts) ?? []).map(spec) : [],
       history, done,
+      past: recentSessions(sets, date),
       gym: plan.setup.gym ?? DEFAULT_GYM,
       notes: plan.setup.exerciseNotes ?? {},
       hurts: plan.setup.hurts ?? [],
