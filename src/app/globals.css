@@ -716,3 +716,6 @@ input[type="checkbox"]:checked { animation: pop .28s ease-out; }
 :root { --br-card: radial-gradient(120% 80% at 50% 10%, #fbeef2 0%, #f3e7f3 45%, #ece6f6 100%); --tone-good: #1b7f5f; --tone-low: #a26f05; --tone-high: #b8362b; }
 :root[data-theme="dark"] { --br-card: radial-gradient(120% 80% at 50% 10%, #2c1f33 0%, #1d1726 55%, #15121c 100%); --tone-good: #5fd3a9; --tone-low: #f3c25a; --tone-high: #ff8a7e; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --br-card: radial-gradient(120% 80% at 50% 10%, #2c1f33 0%, #1d1726 55%, #15121c 100%); --tone-good: #5fd3a9; --tone-low: #f3c25a; --tone-high: #ff8a7e; } }
+
+/* Something finished for the day: the same green tint and ring everywhere. Unlayered, so it wins over a card's own colour. */
+.is-done { background: color-mix(in oklab, var(--accent) 18%, var(--surface)); color: var(--fg); box-shadow: 0 0 0 1.5px var(--accent); }

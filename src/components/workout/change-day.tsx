@@ -24,8 +24,12 @@ export function ChangeDay({ ownerId, date, isToday, days, changed }: { ownerId: 
       const r = await changeDay(ownerId, date, choice);
       toast(t(r.error ?? r.message ?? "Saved."), r.error ? { tone: "error" } : undefined);
       if (r.error) return;
-      // What was swapped, skipped or added belonged to the old session.
-      try { localStorage.removeItem(`hearth:workout:${ownerId}:${date}`); } catch { /* private mode */ }
+      // Swaps and skips belonged to the old session; what you added yourself and typed comes along.
+      try {
+        const key = `hearth:workout:${ownerId}:${date}`;
+        const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+        if (saved) localStorage.setItem(key, JSON.stringify({ extra: saved.extra, values: saved.values, started: saved.started, away: saved.away }));
+      } catch { /* private mode */ }
       setOpen(false);
       setList(null);
       router.refresh();

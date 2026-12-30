@@ -15,6 +15,7 @@ import { FoodAmountLogger } from "./food-logger";
 import { repeatFood, undoFoodEntries } from "./actions";
 import { fromRecent, type PlateItem } from "./plate";
 import type { Measure } from "@/modules/nutrition/amount";
+import { safely } from "@/lib/offline-safe";
 
 export type RecentFood = { id: string; description: string; quantity: string | null; calories: number | null; meal: Meal; grams?: number | null; /** How many times it has been had at this meal. */ times?: number; measure?: Measure | null; protein_g?: number | null; carbs_g?: number | null; fat_g?: number | null; fiber_g?: number | null; micros?: Record<string, number> | null; accuracy?: "calculated" | "label" | "estimated" | null; irritants?: string[] | null; recipe_id?: string | null; dish_id?: string | null };
 
@@ -29,6 +30,7 @@ export function FoodQuickSearch({ ownerId, people, day, meal, recent, actions, p
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<FoodHit[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState("");
   const [picked, setPicked] = useState<FoodHit | null>(null);
   const [pending, start] = useTransition();
   const seq = useRef(0);
@@ -42,10 +44,11 @@ export function FoodQuickSearch({ ownerId, people, day, meal, recent, actions, p
       setLoading(true);
       try {
         const res = await fetch(`/api/food/search?q=${encodeURIComponent(q.trim())}`);
+        if (!res.ok) throw new Error("search");
         const body = await res.json();
-        if (id === seq.current) setHits(body.results ?? []);
+        if (id === seq.current) { setHits(body.results ?? []); setFailed(""); }
       } catch {
-        if (id === seq.current) setHits([]);
+        if (id === seq.current) { setHits([]); setFailed(q.trim().toLowerCase()); }
       } finally {
         if (id === seq.current) setLoading(false);
       }
@@ -63,7 +66,7 @@ export function FoodQuickSearch({ ownerId, people, day, meal, recent, actions, p
     start(async () => {
       const ids: string[] = [];
       for (const r of regular) {
-        const res = await repeatFood(r.id, ownerId, meal, eatenAtFor(day, meal));
+        const res = await safely(() => repeatFood(r.id, ownerId, meal, eatenAtFor(day, meal)));
         if (res.error) {
           toast(res.error, { tone: "error" });
           break;
@@ -80,7 +83,7 @@ export function FoodQuickSearch({ ownerId, people, day, meal, recent, actions, p
       return;
     }
     start(async () => {
-      const res = await repeatFood(r.id, ownerId, meal, eatenAtFor(day, meal));
+      const res = await safely(() => repeatFood(r.id, ownerId, meal, eatenAtFor(day, meal)));
       if (res.error) return toast(res.error, { tone: "error" });
       toast(`${r.description} added to ${MEAL_META[meal].label}${r.calories != null ? ` · ${r.calories} kcal` : ""}`, { kind: "food", undo: res.id ? () => undoFoodEntries([res.id!]) : undefined });
       setQ("");
@@ -155,6 +158,7 @@ export function FoodQuickSearch({ ownerId, people, day, meal, recent, actions, p
         </div>
       ) : null}
       {loading ? <p className="text-xs text-fg-muted">Searching…</p> : null}
+      {query.length >= 2 && !loading && failed === query ? <p role="alert" className="text-xs text-danger">{t("Couldn't search just now. Check your connection and type again.")}</p> : null}
       {query.length >= 2 && (recentHits.length || hits.length) ? (
         <ul className="max-h-72 divide-y divide-border overflow-auto rounded-xl border border-border bg-surface text-sm">
           {recentHits.map((r) => (
@@ -176,7 +180,7 @@ export function FoodQuickSearch({ ownerId, people, day, meal, recent, actions, p
             </li>
           ))}
         </ul>
-      ) : query.length >= 2 && !loading ? (
+      ) : query.length >= 2 && !loading && failed !== query ? (
         <p className="text-xs text-fg-muted">Nothing found. Tap Describe and AI will work it out.</p>
       ) : null}
     </div>

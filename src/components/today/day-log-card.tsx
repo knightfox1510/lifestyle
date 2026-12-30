@@ -1,5 +1,6 @@
 import type { LogEntry } from "@/lib/day-log";
 import { WhenButton } from "./when-button";
+import { MoreRows } from "./more-rows";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 const DOT: Record<LogEntry["kind"], string> = { food: "var(--orange)", water: "var(--blue)", dose: "var(--cat-meds)", supplement: "var(--cat-meds)", weight: "var(--accent)", workout: "var(--accent)", lifts: "var(--accent)", sleep: "#5a9ef0", nap: "#5a9ef0" };
@@ -41,10 +42,7 @@ export function DayLogCard({ entries, date, today, t }: { entries: LogEntry[]; d
       </div>
       <ol>{first.map(row)}</ol>
       {rest.length ? (
-        <details className="group">
-          <summary className="cursor-pointer list-none py-1 text-[13px] font-medium text-accent [&::-webkit-details-marker]:hidden">{t("Show {n} more", { n: rest.length })}</summary>
-          <ol>{rest.map((x, i) => row(x, i + 8))}</ol>
-        </details>
+        <MoreRows more={t("Show {n} more", { n: rest.length })} less={t("Show less")}>{rest.map((x, i) => row(x, i + 8))}</MoreRows>
       ) : null}
     </section>
   );

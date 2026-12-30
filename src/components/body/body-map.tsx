@@ -18,7 +18,7 @@ const BAND_LABEL = { none: "Not trained", low: "A little", some: "Some", good: "
 const BODY = outline();
 
 /** Theme colours as plain hex for the 3D view (it can't read CSS variables or color-mix). */
-function readColors(): Body3DColors {
+export function readColors(): Body3DColors {
   const css = getComputedStyle(document.documentElement);
   const v = (n: string, f: string) => css.getPropertyValue(n).trim() || f;
   const hex = (h: string) => { const x = h.replace("#", ""); return [0, 2, 4].map((i) => parseInt(x.length === 3 ? x[i / 2] + x[i / 2] : x.slice(i, i + 2), 16)); };
@@ -95,10 +95,29 @@ const savedFigure = (): FigureKind | null => {
   try { const v = localStorage.getItem(FIGURE_KEY); return v === "male" || v === "female" ? v : null; } catch { return null; }
 };
 
+/** Light or dark, and whichever theme is picked: the 3D view repaints with it. */
+export function useBodyColors() {
+  const [colors, setColors] = useState<Body3DColors | null>(null);
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const read = () => setColors(readColors());
+    read();
+    mq.addEventListener("change", read);
+    window.addEventListener("hearth-theme", read);
+    return () => { mq.removeEventListener("change", read); window.removeEventListener("hearth-theme", read); };
+  }, []);
+  return colors;
+}
+
+/** The 3D figure to show: the one picked on this device, else by the medical profile's sex. */
+export function useFigure(sex?: "female" | "male" | "other" | null): FigureKind {
+  return useSyncExternalStore(subscribeFigure, savedFigure, () => null) ?? (sex === "female" ? "female" : "male");
+}
+
 export function BodyMap({ sets, weeks = 4, footer, sex, records = [] }: { sets: Record<Muscle, number>; weeks?: number; footer?: ReactNode; sex?: "female" | "male" | "other" | null; /** Muscles with a fresh personal best: they glow. */ records?: Muscle[] }) {
   const t = useT();
   // The 3D figure: from the medical profile's sex unless you've picked one on this device.
-  const figure = useSyncExternalStore(subscribeFigure, savedFigure, () => null) ?? (sex === "female" ? "female" : "male");
+  const figure = useFigure(sex);
   const chooseFigure = (f: FigureKind) => {
     if (f === figure) return;
     setThree(null);
@@ -112,15 +131,7 @@ export function BodyMap({ sets, weeks = 4, footer, sex, records = [] }: { sets: 
   // The real 3D figure loads after the page; until then (or without WebGL) the drawn figure flips instead.
   const [three, setThree] = useState<boolean | null>(null);
   const [turns, setTurns] = useState(0);
-  const [colors, setColors] = useState<Body3DColors | null>(null);
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const read = () => setColors(readColors());
-    read();
-    mq.addEventListener("change", read);
-    window.addEventListener("hearth-theme", read);
-    return () => { mq.removeEventListener("change", read); window.removeEventListener("hearth-theme", read); };
-  }, []);
+  const colors = useBodyColors();
   const perWeek = Object.fromEntries(MUSCLES.map((m) => [m, Math.round((sets[m] / weeks) * 10) / 10])) as Record<Muscle, number>;
   const back = Math.abs((((angle % 360) + 360) % 360) - 180) < 90;
   const ranked = [...MUSCLES].sort((a, b) => perWeek[b] - perWeek[a]);

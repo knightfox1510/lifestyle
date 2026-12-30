@@ -1,5 +1,6 @@
 import "server-only";
 
+import { supplementNutrientsByDay } from "@/lib/supplement-nutrients";
 import type { AppSession } from "@/lib/session";
 import { addDays, localDate, startOfLocalDayIso, todayIn } from "@/lib/dates";
 import type { DayMode, Person, PlanDay, Setup, Targets } from "@/modules/recomp/plan";
@@ -114,10 +115,12 @@ export async function planToday(session: AppSession, ownerId: string) {
     bySlot[r.meal] = { kcal: cur.kcal + (r.calories ?? 0), protein: Math.round(cur.protein + Number(r.protein_g ?? 0)) };
   }
   const b = band.data as { steps: number | null; calories_burned: number | null } | null;
+  // Protein and calories in supplements you ticked (whey) count, as in the Food diary.
+  const supp = rows ? (await supplementNutrientsByDay(session, ownerId, today, today))[today] ?? {} : {};
   return {
     today,
-    kcal: rows ? rows.reduce((a, r) => a + (r.calories ?? 0), 0) : null,
-    protein: rows ? Math.round(rows.reduce((a, r) => a + Number(r.protein_g ?? 0), 0)) : null,
+    kcal: rows ? rows.reduce((a, r) => a + (r.calories ?? 0), 0) + Math.round(supp.calories ?? 0) : null,
+    protein: rows ? Math.round(rows.reduce((a, r) => a + Number(r.protein_g ?? 0), 0) + (supp.protein_g ?? 0)) : null,
     steps: b?.steps ?? null,
     burn: b?.calories_burned ?? null,
     bySlot: rows ? bySlot : null,

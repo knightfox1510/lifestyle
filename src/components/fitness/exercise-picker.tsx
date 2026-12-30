@@ -19,6 +19,7 @@ import {
   EQUIPMENT_LABEL, EXERCISE_BY_ID, FAMILY_BY_ID, LIBRARY, SETTING_LABEL, alternativesFor, findExercise, searchLibrary, variationsOf,
   type Equipment, type Exercise, type Setting,
 } from "@/modules/fitness/library";
+import { safeAction } from "@/lib/offline-safe";
 
 export type Recency = Record<Muscle, { daysAgo: number | null; week: number; status: "recovering" | "ready" | "due" | "never" }>;
 export type History = Record<string, { when: string; last: string; best: string | null; date: string; sets: { weight: number | null; reps: number }[] }>;
@@ -250,8 +251,8 @@ function ExerciseDetail({ e, ownerId, today, history, recency, onBack, onPick }:
 /** Log it: sets of reps (weight from last time), or minutes for cardio, yoga and stretching. */
 function LogIt({ e, ownerId, today, history }: { e: Exercise; ownerId: string; today: string; history: History[string] | undefined }) {
   const t = useT();
-  const [state, action] = useActionState(addSets, null);
-  const [wState, wAction] = useActionState(logWorkout, null);
+  const [state, action] = useActionState(safeAction(addSets), null);
+  const [wState, wAction] = useActionState(safeAction(logWorkout), null);
   useEffect(() => celebrateRecord(state?.record), [state]);
   const [date, setDate] = useState(today);
   const [rows, setRows] = useState(() => (history?.sets.length ? toRows(history.sets.slice(0, 10)) : toRows(Array.from({ length: 3 }, () => ({ weight: null, reps: 8 })))));

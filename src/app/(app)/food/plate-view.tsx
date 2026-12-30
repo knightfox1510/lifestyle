@@ -12,8 +12,9 @@ import { MEAL_META, eatenAtFor, type LogDay } from "@/modules/food/meta";
 import { amountText, quantityText, stepFor } from "@/modules/nutrition/amount";
 import { logFoodForPeople } from "./actions";
 import { plated, type PlateItem } from "./plate";
+import { safely } from "@/lib/offline-safe";
 
-export function PlateView({ items, onChange, me, people, meal, day }: { items: PlateItem[]; onChange: (items: PlateItem[]) => void; me: string; people: PersonPortion[]; meal: Meal; day: LogDay }) {
+export function PlateView({ items, onChange, me, people, meal, day, onLogged }: { onLogged?: () => void; items: PlateItem[]; onChange: (items: PlateItem[]) => void; me: string; people: PersonPortion[]; meal: Meal; day: LogDay }) {
   const t = useT();
   const katori = useKatori();
   const { toast } = useToast();
@@ -28,7 +29,7 @@ export function PlateView({ items, onChange, me, people, meal, day }: { items: P
 
   const log = () =>
     start(async () => {
-      const r = await logFoodForPeople(
+      const r = await safely(() => logFoodForPeople(
         Object.entries(who).filter(([, f]) => f > 0).map(([ownerId, factor]) => ({ ownerId, factor })),
         meal,
         rows.map(({ item, unit, grams, nutrients, measure }) => ({
@@ -44,11 +45,12 @@ export function PlateView({ items, onChange, me, people, meal, day }: { items: P
           source: "manual" as const,
         })),
         eatenAtFor(day, meal),
-      );
-      if (r.error) return setError(r.error);
+      ));
+      if (r.error) return setError(t(r.error));
       setError(null);
       toast(r.message ?? t("Logged."), { kind: "food" });
       onChange([]);
+      onLogged?.();
     });
 
   return (

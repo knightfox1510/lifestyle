@@ -8,11 +8,12 @@ import { addSets } from "@/app/(app)/body/strength-actions";
 import { SetRows, type SetRow } from "@/components/body/set-rows";
 import { useT } from "@/lib/i18n/client";
 import { celebrateRecord } from "@/components/body/record-moment";
+import { safeAction } from "@/lib/offline-safe";
 
 /** Log sets: pick or type the exercise (known lifts fill in the muscle), then each set's weight and reps. */
 export function SetForm({ ownerId, today, recent }: { ownerId: string; today: string; /** Exercises you logged lately, first in the list. */ recent: string[] }) {
   const t = useT();
-  const [state, action] = useActionState(addSets, null);
+  const [state, action] = useActionState(safeAction(addSets), null);
   // A new personal best gets its own moment (the page's RecordMomentHost shows it).
   useEffect(() => celebrateRecord(state?.record), [state]);
   const [exercise, setExercise] = useState(recent[0] ?? "");

@@ -2,9 +2,9 @@ import { QuickDone } from "@/components/workout/quick";
 import { SwapExercise } from "@/components/body/swap-exercise";
 import { Show3D } from "@/components/fitness/exercise-3d";
 import Link from "next/link";
-import { Card } from "@/components/ui";
+import { Card, cx } from "@/components/ui";
 import type { getT } from "@/lib/i18n/server";
-import { SessionFigures } from "@/components/body/session-figures";
+import { SessionBody } from "@/components/body/session-body";
 import { MUSCLE_LABEL, type Muscle } from "@/modules/body/muscles";
 import type { Gap } from "@/modules/body/training";
 import type { PlanDay } from "@/modules/recomp/plan";
@@ -14,16 +14,30 @@ const DOW = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
 export type SessionMove = { alternatives: { id: string; name: string; equipment: string }[]; id: string; name: string; sets: number; reps: string; weight: number | null; up: boolean; last: string | null; muscle: Muscle | null };
 
 /** Today's session: the muscles it works on a front and back figure, each move with today's weight and last time's. */
-export function SessionCard({ ownerId, date, w, moves, main, help, done, t }: { ownerId: string; date: string; w: PlanDay; moves: SessionMove[]; main: Muscle[]; help: Muscle[]; done: boolean; t: T }) {
+export function SessionCard({ ownerId, date, w, moves, main, help, worked = false, sex = null, done, t }: { ownerId: string; date: string; w: PlanDay; moves: SessionMove[]; main: Muscle[]; help: Muscle[]; /** The muscles are from what you logged today, not the plan. */ worked?: boolean; sex?: "female" | "male" | "other" | null; done: boolean; t: T }) {
+  const names = (ms: Muscle[]) => ms.map((m) => t(MUSCLE_LABEL[m])).join(", ") || "–";
+  const figure = (
+    <>
+      <SessionBody main={main} help={help} sex={sex} labels={{ front: t("Front"), back: t("Back"), aria: t("Works {main}; helped by {help}", { main: names(main), help: names(help) }) }} />
+      <div className="flex flex-wrap gap-3 text-[12px] text-fg-muted">
+        <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-green" />{t("Main work")}</span>
+        <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-lilac" />{t("Helps")}</span>
+      </div>
+      {worked ? <p className="text-[12.5px]"><b className="font-semibold">{t("Worked today")}:</b> {names([...main, ...help])}</p> : null}
+    </>
+  );
   if (w.kind !== "strength") {
     return (
-      <Card className="flex flex-wrap items-center gap-3">
+      <Card className={cx("space-y-3", done && "is-done")}>
+        <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-fg-muted">{t("Today's session")}</p>
           <p className="text-[16px] font-semibold">{w.kind === "rest" ? t("Rest day") : `${t(w.title)} · ${t("{n} min", { n: w.minutes })}`}</p>
           <p className="text-[12px] text-fg-muted">{w.kind === "rest" ? t("Recover: sleep well, a short walk is fine") : done ? t("Done today") : w.kind === "walk" ? t("Log your walk here and it's ticked off") : t("Counts toward your workouts this week")}</p>
         </div>
         {done ? <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-fg">✓</span> : w.kind !== "rest" ? <QuickDone ownerId={ownerId} date={date} day={w} /> : null}
+        </div>
+        {worked ? figure : null}
       </Card>
     );
   }
@@ -32,13 +46,9 @@ export function SessionCard({ ownerId, date, w, moves, main, help, done, t }: { 
     <section aria-label={t("Today's session")} className="space-y-3 rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-[13px] font-semibold">{t("Today's session")} · {t(w.title)}</h2>
-        <span className="text-[12px] text-fg-muted">{done ? t("done today") : t("{n} min", { n: w.minutes })}</span>
+        <span className={cx("text-[12px]", done ? "font-semibold text-accent" : "text-fg-muted")}>{done ? `✓ ${t("done today")}` : t("{n} min", { n: w.minutes })}</span>
       </div>
-      <SessionFigures main={main} help={help} labels={{ front: t("Front"), back: t("Back"), aria: t("Works {main}; helped by {help}", { main: main.map((m) => t(MUSCLE_LABEL[m])).join(", "), help: help.map((m) => t(MUSCLE_LABEL[m])).join(", ") || "–" }) }} />
-      <div className="flex flex-wrap gap-3 text-[12px] text-fg-muted">
-        <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-green" />{t("Main work")}</span>
-        <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-lilac" />{t("Helps")}</span>
-      </div>
+      {figure}
       <ol className="divide-y divide-border">
         {moves.map((m, i) => (
           <li key={`${m.name}-${i}`} className="flex items-center gap-3 py-2.5">

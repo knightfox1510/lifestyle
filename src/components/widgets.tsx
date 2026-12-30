@@ -60,7 +60,7 @@ export function WidgetSkeleton({ size }: { size: WidgetSize }) {
   );
 }
 
-export async function WidgetFrame({ size, title, href, children, tone, quiet = false }: { size: WidgetSize; title: string; href?: string; children: React.ReactNode; tone?: Tone; quiet?: boolean }) {
+export async function WidgetFrame({ size, title, href, children, tone, quiet = false, done = false }: { size: WidgetSize; title: string; href?: string; children: React.ReactNode; tone?: Tone; quiet?: boolean; /** Today's part of it is finished. */ done?: boolean }) {
   const t = await getT(await getSession());
   // Quiet look: no emoji in titles, a small muted heading and a chevron link.
   title = t(title).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, "");
@@ -68,7 +68,7 @@ export async function WidgetFrame({ size, title, href, children, tone, quiet = f
   // (A half-width card keeps its normal look: one short row is too narrow to say anything.)
   if (quiet && size !== "sm") {
     return (
-      <Card tone={tone} className="col-span-2 flex min-w-0 items-center gap-3 !py-3 md:col-span-2">
+      <Card tone={tone} className={cx("col-span-2 flex min-w-0 items-center gap-3 !py-3 md:col-span-2", done && "is-done [&_p]:!text-accent [&_p]:font-semibold")}>
         <h2 className="shrink-0 text-[13px] font-semibold text-fg-muted">{title}</h2>
         <div className="min-w-0 flex-1 truncate text-right text-[13px] text-fg-muted [&_p]:inline [&_p]:text-[13px]">{children}</div>
         {href ? (
@@ -80,7 +80,7 @@ export async function WidgetFrame({ size, title, href, children, tone, quiet = f
     );
   }
   return (
-    <Card tone={tone} className={cx(span[size], "flex min-w-0 flex-col gap-3")}>
+    <Card tone={tone} className={cx(span[size], "flex min-w-0 flex-col gap-3", done && "is-done")}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[13px] font-semibold text-fg-muted">{title}</h2>
         {href ? (
@@ -551,7 +551,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
       const classes = classesOn((c ?? []) as FitnessClass[], today);
       const logs = (l ?? []) as WorkoutLog[];
       return (
-        <WidgetFrame tone={tone} size={size} title="Workout today" href="/fitness" quiet={!classes.length}>
+        <WidgetFrame tone={tone} size={size} title="Workout today" href="/fitness" quiet={!classes.length} done={classes.length ? classes.every((cl) => logs.some((x) => x.class_id === cl.id && x.status === "done")) : logs.some((x) => x.status === "done")}>
           {classes.length ? (
             <ul className="space-y-2 text-sm">
               {classes.map((cl) => {
@@ -568,7 +568,7 @@ export async function Widget({ widgetKey, size, session }: { widgetKey: string; 
               })}
             </ul>
           ) : (
-            <p className="text-sm text-fg-muted">{logs.length ? `✓ ${logs.filter((x) => x.status === "done").length} workout logged today.` : "Rest day. Nothing scheduled."}</p>
+            <p className="text-sm text-fg-muted">{logs.length ? `✓ ${logs.filter((x) => x.status === "done").length} ${logs.filter((x) => x.status === "done").length === 1 ? "workout" : "workouts"} logged today.` : "Rest day. Nothing scheduled."}</p>
           )}
         </WidgetFrame>
       );

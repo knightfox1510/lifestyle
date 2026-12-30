@@ -1,6 +1,6 @@
 import "server-only";
 
-import { EQUIPMENT_LABEL, EXERCISE_BY_ID, alternativesFor } from "@/modules/fitness/library";
+import { EQUIPMENT_LABEL, EXERCISE_BY_ID, LIBRARY, alternativesFor } from "@/modules/fitness/library";
 import { alsoWorked } from "@/modules/fitness/circuit-muscles";
 import { routinesOf } from "@/modules/fitness/circuit";
 import type { AppSession } from "@/lib/session";
@@ -17,10 +17,12 @@ const SHOWN: Muscle[] = ["chest", "upper_back", "lats", "shoulders", "quads", "h
 /** Today's session moves with weights from your history, and this week's sets per muscle with the gaps. Your own. */
 export async function loadTraining(session: AppSession, today: string, plan: BodyPlan | null, w: PlanDay | null) {
   const monday = addDays(today, -dowOf(today));
-  const [{ data }, { data: circuits }] = await Promise.all([
+  const [{ data }, { data: circuits }, { data: medical }] = await Promise.all([
     session.supabase.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps").eq("owner_id", session.userId).gte("performed_on", addDays(today, -60)).limit(5000),
-    session.supabase.from("workout_logs").select("kind, title, external_id").eq("owner_id", session.userId).eq("status", "done").eq("kind", "other").gte("performed_on", monday).lte("performed_on", today).limit(500),
+    session.supabase.from("workout_logs").select("performed_on, kind, title, external_id").eq("owner_id", session.userId).eq("status", "done").eq("kind", "other").gte("performed_on", monday).lte("performed_on", today).limit(500),
+    session.isModuleEnabled("medical_records") ? session.supabase.from("medical_profiles").select("sex").eq("owner_id", session.userId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  const sex = (medical as { sex: "female" | "male" | "other" | null } | null)?.sex ?? null;
   const sets = ((data ?? []) as StrengthSet[]).filter((s) => isMuscle(s.muscle));
 
   // Today's moves: last time's sets of the same lift (by the library's name, so aliases match), and today's weight.
@@ -33,10 +35,19 @@ export async function loadTraining(session: AppSession, today: string, plan: Bod
     const nw = nextWeight(x.reps, last, muscle ? LOWER.includes(muscle) : false);
     const best = last.length ? last.reduce((a, s) => (s.weight > a.weight || (s.weight === a.weight && s.reps > a.reps) ? s : a)) : null;
     const lib = EXERCISE_BY_ID.get(x.id);
-    const alternatives = lib && plan ? alternativesFor(lib, [...availableEquipment(plan.setup)]).filter((a) => !plan.setup.hurts?.includes(a.id) && !w?.exercises?.some((y) => y.id === a.id)).slice(0, 8).map((a) => ({ id: a.id, name: a.name, equipment: EQUIPMENT_LABEL[a.equipment] })) : [];
+    // A day changed to another session has nothing to swap in the week's plan.
+    const alternatives = lib && plan && !plan.day_swaps?.[today] ? alternativesFor(lib, [...availableEquipment(plan.setup)]).filter((a) => !plan.setup.hurts?.includes(a.id) && !w?.exercises?.some((y) => y.id === a.id)).slice(0, 8).map((a) => ({ id: a.id, name: a.name, equipment: EQUIPMENT_LABEL[a.equipment] })) : [];
     return { alternatives, id: x.id, name: x.name, sets: x.sets, reps: x.reps, weight: nw?.weight ?? null, up: nw?.up ?? false, last: best ? `${best.weight} × ${best.reps}` : null, muscle };
   });
-  const { main, help } = sessionMuscles(w?.exercises);
+  // Once anything is logged today the figure shows what you actually worked; until then, what the session will.
+  const did = sets.filter((s) => s.performed_on === today);
+  const lifted = sessionMuscles(did.map((s) => ({ id: LIBRARY.find((e) => e.name === (exerciseInfo(s.exercise)?.name ?? s.exercise))?.id ?? "" })));
+  const own = did.filter((s) => !LIBRARY.some((e) => e.name === (exerciseInfo(s.exercise)?.name ?? s.exercise))).map((s) => s.muscle as Muscle);
+  const circuit = alsoWorked(((circuits ?? []) as { performed_on: string; kind: string; title: string; external_id: string | null }[]).filter((x) => x.performed_on === today), routinesOf(plan?.setup.routines));
+  const workedMain = [...new Set([...lifted.main, ...own])];
+  const workedHelp = [...new Set([...lifted.help, ...circuit])].filter((m) => !workedMain.includes(m));
+  const worked = workedMain.length + workedHelp.length > 0;
+  const { main, help } = worked ? { main: workedMain, help: workedHelp } : sessionMuscles(w?.exercises);
 
   // This week: sets done since Monday, and what the plan's remaining days add.
   const done = setsByMuscle(sets, monday);
@@ -47,5 +58,5 @@ export async function loadTraining(session: AppSession, today: string, plan: Bod
   const rows = SHOWN.map((m) => ({ muscle: m, done: done[m], planned: coming[m] })).filter((r) => r.done + r.planned > 0 || plan);
   const gaps = weekGaps(done, rest, plan ? availableEquipment(plan.setup) : null, plan?.setup.hurts);
   const also = alsoWorked((circuits ?? []) as { kind: string; title: string; external_id: string | null }[], routinesOf(plan?.setup.routines));
-  return { moves, main, help, also, rows: rows.length && (sets.some((s) => s.performed_on >= monday) || plan) ? rows : [], gaps: plan || sets.length ? gaps : [] };
+  return { moves, main, help, worked, sex, also, rows: rows.length && (sets.some((s) => s.performed_on >= monday) || plan) ? rows : [], gaps: plan || sets.length ? gaps : [] };
 }
