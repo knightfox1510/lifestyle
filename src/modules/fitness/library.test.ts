@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MUSCLES } from "@/modules/body/muscles";
-import { FAMILY_BY_ID, LIBRARY, alternativesFor, findExercise, searchLibrary, variationsOf } from "@/modules/fitness/library";
+import { CORE_LIBRARY, FAMILY_BY_ID, LIBRARY, alternativesFor, findExercise, searchLibrary, variationsOf } from "@/modules/fitness/library";
 import { POSES } from "@/components/fitness/figure-poses";
 import { exerciseHistory, muscleRecency, sessionLabel } from "@/modules/fitness/recency";
 
@@ -14,6 +14,12 @@ describe("the exercise library", () => {
       expect(FAMILY_BY_ID.has(e.family)).toBe(true);
       expect(POSES[e.pose], e.name).toBeTruthy();
     }
+  });
+  it("has a move for every 3D demonstration, and plans keep to the everyday ones", () => {
+    expect(findExercise("Bodyweight calf raise")?.muscle).toBe("calves");
+    expect(CORE_LIBRARY.length).toBeLessThan(300);
+    expect(CORE_LIBRARY.some((e) => e.equipment === "suspension")).toBe(false);
+    expect(LIBRARY.length).toBeGreaterThan(700);
   });
   it("still knows every lift people logged before, with the same muscle", () => {
     // The 37 lifts the app knew before the library, with the muscle their sets were counted under.

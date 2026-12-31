@@ -4,8 +4,9 @@
  * Gym, home, calisthenics, yoga, Pilates, mobility and cardio. Pure data and lookups.
  */
 import type { Muscle } from "@/modules/body/muscles";
+import { FROM_3D } from "./library-3d";
 
-export type Equipment = "barbell" | "dumbbell" | "kettlebell" | "machine" | "cable" | "smith" | "ez_bar" | "trap_bar" | "band" | "bodyweight" | "bar" | "bench" | "mat" | "cardio" | "ball" | "rope" | "belt";
+export type Equipment = "barbell" | "dumbbell" | "kettlebell" | "machine" | "cable" | "smith" | "ez_bar" | "trap_bar" | "band" | "bodyweight" | "bar" | "bench" | "mat" | "cardio" | "ball" | "rope" | "belt" | "suspension";
 export type Setting = "gym" | "home" | "calisthenics" | "yoga" | "cardio";
 /** How it's logged: sets of reps (strength), or minutes (cardio, yoga, stretching) as a workout. */
 export type Unit = "reps" | "time";
@@ -30,7 +31,7 @@ export type Family = { id: string; name: string; cues: string[] };
 
 export const EQUIPMENT_LABEL: Record<Equipment, string> = {
   barbell: "Barbell", dumbbell: "Dumbbells", kettlebell: "Kettlebell", machine: "Machine", cable: "Cable", smith: "Smith machine", ez_bar: "EZ bar",
-  trap_bar: "Trap bar", band: "Band", bodyweight: "Bodyweight", bar: "Pull-up bar", bench: "Bench", mat: "Mat", cardio: "Cardio", ball: "Ball / BOSU", rope: "Battle ropes", belt: "Weight belt",
+  trap_bar: "Trap bar", band: "Band", bodyweight: "Bodyweight", bar: "Pull-up bar", bench: "Bench", mat: "Mat", cardio: "Cardio", ball: "Ball / BOSU", rope: "Battle ropes", belt: "Weight belt", suspension: "Suspension straps",
 };
 export const SETTING_LABEL: Record<Setting, string> = { gym: "Gym", home: "Home", calisthenics: "Calisthenics", yoga: "Yoga & mobility", cardio: "Cardio" };
 
@@ -115,6 +116,14 @@ const F: [string, string, string][] = [
   ["backbend", "Backbend", "Lengthen before you lift|Shoulders away from the ears|Only as far as is comfortable"],
   ["stretch", "Stretch", "Ease into it, no bouncing|Hold 30 seconds|Breathe out to go a little further"],
   ["pilates", "Pilates", "Slow and controlled|Core switched on|Breathe out on the effort"],
+  ["mobility", "Mobility", "Move slowly through a comfortable range|Breathe out as you go further|Never force or bounce"],
+  ["neck", "Neck", "Start with very light resistance|Move slowly, chin gently tucked|Stop if it hurts or you feel dizzy"],
+  ["tib", "Tibialis raise", "Heels down, toes up|Lift as high as you can|Lower slowly"],
+  ["rotator", "Shoulder rotation", "Light weight or band|Elbow stays put|Slow both ways"],
+  ["getup", "Get-ups and complexes", "Learn each step without weight first|Eyes on the weight overhead|Move under control"],
+  ["snatch", "Snatch", "Flat back off the floor|Drive with legs and hips|Learn it light, from a coach if you can"],
+  ["throw", "Medicine ball throw", "Brace before you throw|Drive from the legs and hips|Catch softly or let it bounce"],
+  ["sled", "Sled", "Lean into it, back flat|Short, strong steps|Keep breathing"],
 ];
 export const FAMILIES: Family[] = F.map(([id, name, cues]) => ({ id, name, cues: cues.split("|") }));
 export const FAMILY_BY_ID = new Map(FAMILIES.map((f) => [f.id, f]));
@@ -391,16 +400,16 @@ Battle rope slams|shoulders|abs,lats|rope|ropes|swing||time:other
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 
 function settingsFor(eq: Equipment, unit: Unit, family: string): Setting[] {
-  if (["sun", "down_dog", "warrior", "balance", "child", "backbend", "stretch", "pilates"].includes(family)) return ["yoga", "home"];
+  if (["sun", "down_dog", "warrior", "balance", "child", "backbend", "stretch", "pilates", "mobility"].includes(family)) return ["yoga", "home"];
   if (eq === "cardio") return ["cardio"];
   if (unit === "time") return ["cardio", "home"];
   if (["barbell", "machine", "cable", "smith", "ez_bar", "trap_bar"].includes(eq)) return ["gym"];
-  if (["dumbbell", "kettlebell", "band", "bench"].includes(eq)) return ["gym", "home"];
+  if (["dumbbell", "kettlebell", "band", "bench", "suspension"].includes(eq)) return ["gym", "home"];
   if (eq === "bar") return ["calisthenics", "gym"];
   return ["home", "calisthenics", "gym"];
 }
 
-export const LIBRARY: Exercise[] = X.trim().split("\n").map((line) => {
+export const LIBRARY: Exercise[] = `${X.trim()}\n${FROM_3D.trim()}`.split("\n").map((line) => {
   const [name, muscle, helpers, equipment, family, pose, aliases = "", time = ""] = line.split("|");
   const unit: Unit = time.startsWith("time") ? "time" : "reps";
   return {
@@ -419,6 +428,8 @@ export const LIBRARY: Exercise[] = X.trim().split("\n").map((line) => {
 });
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** The everyday moves: what plans and suggestions choose from. The rest of the library is there to search and add. */
+export const CORE_LIBRARY = LIBRARY.slice(0, X.trim().split("\n").length);
 const BY_KEY = new Map<string, Exercise>();
 for (const e of LIBRARY) {
   for (const k of [e.name, ...e.aliases]) if (!BY_KEY.has(norm(k))) BY_KEY.set(norm(k), e);

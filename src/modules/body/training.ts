@@ -1,5 +1,5 @@
 /** Training on the Body tab: today's muscles, the week's planned sets, gaps to fill and the next weight. Pure. */
-import { LIBRARY, type Exercise } from "@/modules/fitness/library";
+import { CORE_LIBRARY, LIBRARY, type Exercise } from "@/modules/fitness/library";
 import { MUSCLES, weeklyBand, type Muscle } from "@/modules/body/muscles";
 import type { Equipment } from "@/modules/fitness/library";
 import type { PlanDay, SessionKind } from "@/modules/recomp/plan";
@@ -66,7 +66,7 @@ export function weekGaps(done: Record<Muscle, number>, rest: PlanDay[], have: Se
     .slice(0, 3)
     .map(({ m }) => {
       const fams = FILL[m] ?? [];
-      const move = fams.flatMap((f) => LIBRARY.filter((e) => e.family === f && e.unit === "reps" && !hurts.includes(e.id) && (!have || have.has(e.equipment)))).at(0) ?? null;
+      const move = fams.flatMap((f) => CORE_LIBRARY.filter((e) => e.family === f && e.unit === "reps" && !hurts.includes(e.id) && (!have || have.has(e.equipment)))).at(0) ?? null;
       const day = rest.find((d) => d.kind === "strength" && d.session && COVERS[d.session].includes(m)) ?? null;
       return { muscle: m, sets: Math.round(done[m] * 10) / 10, move, day };
     });

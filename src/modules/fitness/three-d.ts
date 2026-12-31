@@ -1,9 +1,11 @@
+import { THREE_D_MORE } from "./three-d-more";
 /**
  * Which of our exercises have a 3D demonstration (generated from the TalktoFit catalogue, matched by movement and
  * equipment): the clip, the strength of each muscle it colours, and the common mistakes it can show.
  */
 export type ThreeD = [clip: string, muscles: number[], mistakes: [id: string, region: string, label: string][]];
 export const THREE_D: Record<string, ThreeD> = {
+  ...THREE_D_MORE,
   archer_push_up: ["archer-push-up", [1.0, 0.8, 0.7, 0.5], [["sag", "hips", "Hips sag"], ["pike", "hips", "Hips are too high"], ["half", "elbows", "Only half of the way down"]]],
   arnold_press: ["arnold-press", [1.0, 0.7, 0.7, 0.3], [["arch", "back", "Lower back arches"], ["half", "elbows", "Arms stop short"], ["front", "arms", "Weight drifts forward"]]],
   assisted_pull_up: ["machine-assisted-pull-up", [1.0, 0.8, 0.7, 0.4, 0.5, 0.3], [["half", "elbows", "Chin stays below the bar"], ["neck", "neck", "Chin reaches for the bar"], ["tempo", "torso", "Rushing the reps"]]],
