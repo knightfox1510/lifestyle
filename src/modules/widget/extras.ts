@@ -13,6 +13,8 @@ import { classesOn } from "@/modules/fitness/meta";
 import { occasionInfo } from "@/modules/occasions/logic";
 import { daysUntil } from "@/modules/pantry/match";
 import { camps, climbAt } from "@/modules/body/climb";
+import { goalPace, recompVerdict, type GoalPace, type Verdict } from "@/modules/body/recomp";
+import { prEvents, type LiftRow } from "@/modules/body/records";
 
 export type FoodBlock = { kcal: number; goal: number | null; protein: number; proteinGoal: number | null; carbs: number; fat: number };
 export type WeightBlock = { kg: number | null; target: number | null; /** Change over about a week (newer apps). */ change7?: number | null; /** The body plan's session today ("Upper body · 45 min", "Rest day"). */ session?: string | null };
@@ -45,13 +47,56 @@ export type BodyBlock = {
   readiness: number | null; call: "hard" | "normal" | "easy" | null; protein: number; proteinGoal: number | null; kgPerWeek: number | null; liftDays: number;
   /** The goal as a climb: how far up (0–100), the summit and the next camp. Null without a goal. */
   climb: { pct: number; target: number; nextCamp: number | null } | null;
+  /** The 4-week fat-loss verdict (see recompVerdict). */
+  verdict?: Verdict;
+  /** Against the goal's date: status, expected finish and the pace needed. Null without a goal. */
+  pace?: { status: GoalPace["status"]; eta: string | null; needKgPerWeek: number | null; kgToGo: number } | null;
+  /** The newest lifting record of the last 7 days, by estimated one-rep max. */
+  record?: { exercise: string; e1rm: number; weight: number; reps: number; date: string } | null;
+  /** The last 8 weeks, oldest first: W lost weight, D held (within 0.1 kg), L gained, "-" no weigh-ins. */
+  weeks?: string[];
 };
 
-export function buildBody(o: { readiness: number | null; protein: number; proteinGoal: number | null; kgPerWeek: number | null; liftDays: number; goal?: { start: number; target: number; latest: number; milestones: number[] } | null }): BodyBlock {
+export function buildBody(o: {
+  readiness: number | null; protein: number; proteinGoal: number | null; kgPerWeek: number | null; liftDays: number;
+  goal?: { start: number; target: number; latest: number; milestones: number[]; targetDate?: string | null } | null;
+  /** For the extra fields; leave out to get the original block. */
+  today?: string; latest?: number | null; weights?: { date: string; value: number }[]; lifts?: LiftRow[];
+}): BodyBlock {
   const call = o.readiness === null ? null : o.readiness >= 70 ? "hard" : o.readiness >= 50 ? "normal" : "easy";
   const g = o.goal && o.goal.start !== o.goal.target ? o.goal : null;
   const climb = g ? { pct: Math.round(climbAt(g.start, g.target, g.latest) * 100), target: g.target, nextCamp: camps(g.start, g.target, g.latest, g.milestones).find((c) => !c.reached)?.kg ?? null } : null;
-  return { readiness: o.readiness, call, protein: Math.round(o.protein), proteinGoal: o.proteinGoal, kgPerWeek: o.kgPerWeek, liftDays: o.liftDays, climb };
+  const base: BodyBlock = { readiness: o.readiness, call, protein: Math.round(o.protein), proteinGoal: o.proteinGoal, kgPerWeek: o.kgPerWeek, liftDays: o.liftDays, climb };
+  if (!o.today) return base;
+  const latest = o.latest ?? null;
+  const pace = g && latest !== null
+    ? (({ status, eta, needKgPerWeek, kgToGo }) => ({ status, eta, needKgPerWeek, kgToGo }))(goalPace({ latest, target: g.target, targetDate: g.targetDate ?? null, today: o.today, rate: o.kgPerWeek, bodyFat: null, targetBodyFat: null }))
+    : null;
+  const recent = prEvents(o.lifts ?? []).filter((e) => e.date >= addDays(o.today!, -6)).at(-1);
+  return {
+    ...base,
+    verdict: recompVerdict({ weightRate: o.kgPerWeek, weightKg: latest, fatRate: null }),
+    pace,
+    record: recent ? { exercise: recent.exercise, e1rm: Math.round(recent.e1rm * 10) / 10, weight: recent.weight, reps: recent.reps, date: recent.date } : null,
+    weeks: weekResults(o.weights ?? [], o.today),
+  };
+}
+
+/** Eight weeks of weigh-ins as results, oldest first: each week's average against the week before. */
+export function weekResults(points: { date: string; value: number }[], today: string): string[] {
+  const avg = (from: string, to: string) => {
+    const v = points.filter((p) => p.date >= from && p.date <= to).map((p) => p.value);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  };
+  const out: string[] = [];
+  for (let i = 7; i >= 0; i--) {
+    const end = addDays(today, -7 * i);
+    const now = avg(addDays(end, -6), end);
+    const before = avg(addDays(end, -13), addDays(end, -7));
+    if (now === null || before === null) out.push("-");
+    else out.push(now - before <= -0.1 ? "W" : now - before >= 0.1 ? "L" : "D");
+  }
+  return out;
 }
 
 // ---- planner blocks. Goals, jars and books are not redacted in "private" mode: they hold no health data.

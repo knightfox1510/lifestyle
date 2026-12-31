@@ -5,6 +5,7 @@ import type { Chore, ChoreLog, FitnessClass, FocusSession, Goal, GoalMilestone, 
 import { weekTally } from "@/modules/chores/logic";
 import { minutesOn } from "@/modules/goals/plan";
 import { proteinTarget, readiness, readinessReasons, reasonShort, weeklyRate } from "@/modules/body/recomp";
+import type { LiftRow } from "@/modules/body/records";
 import { planStepsToday, type BodyPlan, planDayOn } from "@/lib/recomp";
 
 import { buildBody, buildChores, buildCooking, buildFitness, buildFood, buildGoals, buildJars, buildPlan, buildReading, buildUpcoming, type ExtraSection, type Extras } from "@/modules/widget/extras";
@@ -159,14 +160,18 @@ async function loadBody(ctx: WidgetCtx, today: string) {
     db.from("wearable_daily").select("day, hrv_ms, resting_hr, sleep_minutes").eq("owner_id", userId).gte("day", addDays(today, -70)).order("day"),
     db.from("food_entries").select("eaten_at, protein_g").eq("owner_id", userId).gte("eaten_at", startOfLocalDayIso(today)),
     db.from("nutrition_goals").select("protein_g").eq("owner_id", userId).maybeSingle(),
-    db.from("body_metrics").select("measured_at, weight_kg").eq("owner_id", userId).not("weight_kg", "is", null).gte("measured_at", startOfLocalDayIso(addDays(today, -28))).order("measured_at"),
-    db.from("strength_sets").select("performed_on").eq("owner_id", userId).gte("performed_on", monday),
-    db.from("body_goals").select("start_weight_kg, target_weight_kg, milestones").eq("owner_id", userId).maybeSingle(),
+    // 63 days: 4 weeks for the trend, and 8 weeks plus one for the week results.
+    db.from("body_metrics").select("measured_at, weight_kg").eq("owner_id", userId).not("weight_kg", "is", null).gte("measured_at", startOfLocalDayIso(addDays(today, -63))).order("measured_at"),
+    // A year of lifts, so a record this week is measured against everything before it.
+    db.from("strength_sets").select("performed_on, exercise, muscle, weight_kg, reps").eq("owner_id", userId).not("weight_kg", "is", null).gte("performed_on", addDays(today, -365)).limit(20000),
+    db.from("body_goals").select("start_weight_kg, target_weight_kg, milestones, target_date").eq("owner_id", userId).maybeSingle(),
   ]);
   const w = (wear ?? []) as { day: string; hrv_ms: number | null; resting_hr: number | null; sleep_minutes: number | null }[];
   const fresh = w.at(-1) && w.at(-1)!.day >= addDays(today, -1);
-  const pts = [...new Map(((weights ?? []) as { measured_at: string; weight_kg: number }[]).map((r) => [localDate(r.measured_at, tz), Number(r.weight_kg)])).entries()].map(([date, value]) => ({ date, value }));
+  const all = [...new Map(((weights ?? []) as { measured_at: string; weight_kg: number }[]).map((r) => [localDate(r.measured_at, tz), Number(r.weight_kg)])).entries()].map(([date, value]) => ({ date, value }));
+  const pts = all.filter((p) => p.date >= addDays(today, -28));
   const latest = pts.at(-1)?.value ?? null;
+  const liftRows = (lifts ?? []) as LiftRow[];
   const protein = ((food ?? []) as { eaten_at: string; protein_g: number | null }[]).filter((e) => localDate(e.eaten_at, tz) === today).reduce((a, e) => a + Number(e.protein_g ?? 0), 0)
     + ((await supplementNutrients(db, userId, today, today))[today]?.protein_g ?? 0);
   return buildBody({
@@ -174,10 +179,11 @@ async function loadBody(ctx: WidgetCtx, today: string) {
     protein,
     proteinGoal: (ng as { protein_g: number | null } | null)?.protein_g ?? (latest !== null ? proteinTarget(latest) : null),
     kgPerWeek: weeklyRate(pts),
-    liftDays: new Set(((lifts ?? []) as { performed_on: string }[]).map((r) => r.performed_on)).size,
+    liftDays: new Set(liftRows.filter((r) => r.performed_on >= monday).map((r) => r.performed_on)).size,
     goal: (() => {
-      const g = goal as { start_weight_kg: number | null; target_weight_kg: number | null; milestones: number[] | null } | null;
-      return g?.start_weight_kg != null && g.target_weight_kg != null && latest !== null ? { start: Number(g.start_weight_kg), target: Number(g.target_weight_kg), latest, milestones: (g.milestones ?? []).map(Number) } : null;
+      const g = goal as { start_weight_kg: number | null; target_weight_kg: number | null; milestones: number[] | null; target_date: string | null } | null;
+      return g?.start_weight_kg != null && g.target_weight_kg != null && latest !== null ? { start: Number(g.start_weight_kg), target: Number(g.target_weight_kg), latest, milestones: (g.milestones ?? []).map(Number), targetDate: g.target_date } : null;
     })(),
+    today, latest, weights: all, lifts: liftRows,
   });
 }

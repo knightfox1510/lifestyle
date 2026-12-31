@@ -272,3 +272,31 @@ describe("tasks in the widget's Next up", () => {
     expect(parseSections("rings,next,tasks").has("tasks")).toBe(true);
   });
 });
+
+describe("body extras for the phone launcher", () => {
+  it("adds verdict, goal pace, this week's record and eight weeks of results", async () => {
+    const { buildBody, weekResults } = await import("@/modules/widget/extras");
+    const today = "2026-12-30";
+    const weights = [
+      { date: "2026-12-14", value: 86.0 }, { date: "2026-12-16", value: 85.9 },
+      { date: "2026-12-22", value: 85.5 }, { date: "2026-12-29", value: 85.0 },
+    ];
+    const lifts = [
+      { performed_on: "2026-11-01", exercise: "Squat", muscle: "legs", weight_kg: 80, reps: 5 },
+      { performed_on: "2026-12-28", exercise: "Squat", muscle: "legs", weight_kg: 85, reps: 5 },
+    ] as never[];
+    const b = buildBody({
+      readiness: null, protein: 0, proteinGoal: null, kgPerWeek: -0.5, liftDays: 1,
+      goal: { start: 90, target: 80, latest: 85, milestones: [], targetDate: "2027-04-30" },
+      today, latest: 85, weights, lifts,
+    });
+    expect(b.verdict).toBe("on_track");
+    expect(b.pace?.kgToGo).toBe(5);
+    expect(b.pace?.status).toBe("ahead"); // 0.5 kg a week against about 0.29 needed
+    expect(b.record?.exercise).toBe("Squat");
+    expect(b.weeks).toHaveLength(8);
+    expect(weekResults(weights, today).slice(-2)).toEqual(["W", "W"]);
+    // Without "today" the block is exactly what older phones got.
+    expect(buildBody({ readiness: null, protein: 0, proteinGoal: null, kgPerWeek: null, liftDays: 0 }).weeks).toBeUndefined();
+  });
+});
