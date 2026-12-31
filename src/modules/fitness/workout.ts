@@ -12,7 +12,7 @@ export const DEFAULT_GYM: Gym = { barKg: 20, plateKg: 1.25, dumbbellKg: 2.5 };
 
 const BARBELL: Equipment[] = ["barbell", "smith", "ez_bar", "trap_bar"];
 export const usesPlates = (e: Equipment) => BARBELL.includes(e);
-export const usesWeight = (e: Equipment) => !["bodyweight", "band", "bar", "mat", "cardio", "bench", "ball", "rope"].includes(e);
+export const usesWeight = (e: Equipment) => !["bodyweight", "band", "bar", "mat", "cardio", "bench", "ball", "rope", "suspension"].includes(e);
 
 /** The smallest change in weight this equipment can make. */
 export function stepFor(e: Equipment, gym: Gym): number {

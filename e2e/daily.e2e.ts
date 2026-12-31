@@ -279,7 +279,7 @@ test("log: Workout → Lifted weights opens the exercise library; the old Streng
   await sheet.getByRole("button", { name: "Workout", exact: true }).click();
   await sheet.getByRole("button", { name: /Lifted weights/ }).click();
   await sheet.getByLabel("Search exercises").fill("deadlift");
-  await sheet.getByRole("button", { name: /^Romanian deadlift/ }).click();
+  await sheet.getByRole("button", { name: /^Romanian deadlift/ }).first().click(); // the everyday one is listed first
   await expect(sheet.getByRole("img", { name: /Romanian deadlift: Start/ })).toBeVisible();
   await expect(sheet.getByRole("button", { name: /^(Log|Save) \d+ sets$/ })).toBeVisible();
 });

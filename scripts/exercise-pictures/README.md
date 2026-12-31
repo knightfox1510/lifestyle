@@ -12,3 +12,6 @@ added, and rendered with a transparent background.
   `src/components/fitness/exercise-images.ts`.
 
 Needs `library.json`: `npx tsx -e "import('./src/modules/fitness/library.ts').then(m=>require('fs').writeFileSync('library.json', JSON.stringify(m.LIBRARY)))"`.
+
+The exercises that came with the 3D demonstrations have their pictures taken from those instead
+(`scripts/exercise-3d`), so `batch.cjs all` should not be run over them.

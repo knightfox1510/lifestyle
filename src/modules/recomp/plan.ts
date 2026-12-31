@@ -3,7 +3,7 @@
  * limits, and a weekly schedule built from what they have (where they train, equipment, days, minutes, activities
  * they enjoy, things to work around). Pure; unit-tested.
  */
-import { LIBRARY, type Equipment, type Exercise } from "@/modules/fitness/library";
+import { CORE_LIBRARY, type Equipment, type Exercise } from "@/modules/fitness/library";
 
 export type Goal = "lose" | "gain" | "recomp";
 export type Where = "gym" | "home" | "outdoors" | "classes";
@@ -176,7 +176,7 @@ const AVOID: Record<Limit, string[]> = {
 /** Equipment this person can use. A gym has everything; at home, what they ticked; outdoors, the body (and a bar). */
 export function availableEquipment(s: Setup): Set<Equipment> {
   const have = new Set<Equipment>(["bodyweight"]);
-  if (s.where.includes("gym")) for (const e of ["barbell", "dumbbell", "kettlebell", "machine", "cable", "smith", "ez_bar", "trap_bar", "band", "bar", "bench", "mat", "cardio", "ball", "rope", "belt"] as Equipment[]) have.add(e);
+  if (s.where.includes("gym")) for (const e of ["barbell", "dumbbell", "kettlebell", "machine", "cable", "smith", "ez_bar", "trap_bar", "band", "bar", "bench", "mat", "cardio", "ball", "rope", "belt", "suspension"] as Equipment[]) have.add(e);
   if (s.where.includes("home")) for (const e of s.equipment) have.add(e);
   return have;
 }
@@ -193,7 +193,7 @@ export function sessionExercises(kind: SessionKind, minutes: number, have: Set<E
     if (out.length >= count) break;
     const options = families
       .filter((f) => !avoid.has(f))
-      .flatMap((f) => LIBRARY.filter((e) => e.family === f && e.unit === "reps" && have.has(e.equipment) && !used.has(e.id) && !hurts.includes(e.id)).sort((a, b) => rank(a) - rank(b)));
+      .flatMap((f) => CORE_LIBRARY.filter((e) => e.family === f && e.unit === "reps" && have.has(e.equipment) && !used.has(e.id) && !hurts.includes(e.id)).sort((a, b) => rank(a) - rank(b)));
     const pick = options[Math.min(variant, options.length - 1)];
     if (!pick) continue;
     used.add(pick.id);

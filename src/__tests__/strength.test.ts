@@ -17,7 +17,7 @@ describe("strength", () => {
     expect(m.quads).toBe(0);
   });
   it("custom exercises count for their muscle only", () => {
-    expect(setsByMuscle([set("2026-03-02", "Cossack squat", "quads", null, 10)], "2026-03-01").glutes).toBe(0);
+    expect(setsByMuscle([set("2026-03-02", "Zigzag squat", "quads", null, 10)], "2026-03-01").glutes).toBe(0);
   });
   it("bands weekly sets", () => {
     expect([0, 2, 6, 12, 25].map(weeklyBand)).toEqual(["none", "low", "some", "good", "high"]);

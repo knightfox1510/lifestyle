@@ -25,7 +25,7 @@ export type Recency = Record<Muscle, { daysAgo: number | null; week: number; sta
 export type History = Record<string, { when: string; last: string; best: string | null; date: string; sets: { weight: number | null; reps: number }[] }>;
 
 const SETTINGS: Setting[] = ["gym", "home", "calisthenics", "yoga", "cardio"];
-const EQUIPMENT: Equipment[] = ["barbell", "dumbbell", "kettlebell", "machine", "cable", "smith", "ez_bar", "trap_bar", "band", "bodyweight", "bar", "bench", "mat", "cardio", "ball", "rope", "belt"];
+const EQUIPMENT: Equipment[] = ["barbell", "dumbbell", "kettlebell", "machine", "cable", "smith", "ez_bar", "trap_bar", "band", "bodyweight", "bar", "bench", "mat", "cardio", "ball", "rope", "belt", "suspension"];
 const STATUS_TONE: Record<Recency[Muscle]["status"], string> = { recovering: "bg-lilac text-lilac-ink", ready: "bg-accent-soft text-fg", due: "bg-yellow text-yellow-ink", never: "bg-surface-2 text-fg-muted" };
 const PAGE = 48;
 
