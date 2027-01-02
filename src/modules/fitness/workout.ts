@@ -14,6 +14,9 @@ const BARBELL: Equipment[] = ["barbell", "smith", "ez_bar", "trap_bar"];
 export const usesPlates = (e: Equipment) => BARBELL.includes(e);
 export const usesWeight = (e: Equipment) => !["bodyweight", "band", "bar", "mat", "cardio", "bench", "ball", "rope", "suspension"].includes(e);
 
+/** Held one in each hand, or on its own: the weight to enter is that of one of them. */
+export const weightNote = (e: Equipment | null | undefined) => (e === "dumbbell" ? "Enter the weight of one dumbbell, not both added together." : e === "kettlebell" ? "Enter the weight of one kettlebell, not both added together." : null);
+
 /** The smallest change in weight this equipment can make. */
 export function stepFor(e: Equipment, gym: Gym): number {
   if (usesPlates(e)) return gym.plateKg * 2;

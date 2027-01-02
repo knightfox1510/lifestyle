@@ -10,7 +10,7 @@ export const toRows = (sets: { weight: number | null; reps: number }[]): SetRow[
 export const fromRows = (rows: SetRow[]) => rows.map((r) => ({ weight: r.weight === "" ? null : Number(r.weight), reps: Number(r.reps) }));
 
 /** One line per set, each with its own weight and reps. A new line copies the one above. Sent as the "rows" field. */
-export function SetRows({ rows, onChange, weightLabel }: { rows: SetRow[]; onChange: (rows: SetRow[]) => void; weightLabel: string }) {
+export function SetRows({ rows, onChange, weightLabel, note }: { rows: SetRow[]; onChange: (rows: SetRow[]) => void; weightLabel: string; note?: string | null }) {
   const t = useT();
   const edit = (i: number, patch: Partial<SetRow>) => {
     // A weight typed on one set carries to the sets after it that still had the old one.
@@ -22,6 +22,7 @@ export function SetRows({ rows, onChange, weightLabel }: { rows: SetRow[]; onCha
     <div className="space-y-1.5">
       <input type="hidden" name="rows" value={JSON.stringify(fromRows(rows))} />
       <div className={`${cols} text-[12px] text-fg-muted`} aria-hidden><span className="text-center">{t("Set")}</span><span className="text-center">{weightLabel}</span><span className="text-center">{t("Reps")}</span><span /></div>
+      {note ? <p className="text-[12px] text-fg-muted">{note}</p> : null}
       {rows.map((r, i) => (
         <div key={i} className={cols}>
           <b className="text-center text-[13px]">{i + 1}</b>

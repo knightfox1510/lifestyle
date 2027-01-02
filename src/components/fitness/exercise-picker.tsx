@@ -11,6 +11,7 @@ import { useT } from "@/lib/i18n/client";
 import { ExerciseFigure, ExerciseMotion } from "@/components/fitness/exercise-figure";
 import { SetForm } from "@/components/body/set-form";
 import { SetRows, fromRows, toRows } from "@/components/body/set-rows";
+import { weightNote } from "@/modules/fitness/workout";
 import { celebrateRecord } from "@/components/body/record-moment";
 import { addSets } from "@/app/(app)/body/strength-actions";
 import { logWorkout } from "@/app/(app)/fitness/actions";
@@ -294,7 +295,7 @@ function LogIt({ e, ownerId, today, history }: { e: Exercise; ownerId: string; t
       <input type="hidden" name="exercise" value={e.name} />
       <input type="hidden" name="muscle" value={e.muscle} />
       {saved && saved.length <= 10 ? <input type="hidden" name="replace" value={JSON.stringify(saved)} /> : null}
-      <SetRows rows={rows} onChange={setRows} weightLabel={e.equipment === "bodyweight" || e.equipment === "bar" ? t("Extra kg") : t("Weight (kg)")} />
+      <SetRows rows={rows} onChange={setRows} weightLabel={e.equipment === "bodyweight" || e.equipment === "bar" ? t("Extra kg") : weightNote(e.equipment) ? t("Kg each") : t("Weight (kg)")} note={weightNote(e.equipment) ? t(weightNote(e.equipment)!) : null} />
       <Field label={t("Date")}><Input name="performed_on" type="date" max={today} value={date} onChange={(x) => setDate(x.target.value)} /></Field>
       <SubmitButton className="w-full">{saved && saved.length <= 10 ? t("Save {n} sets", { n: rows.length }) : t("Log {n} sets", { n: rows.length })}</SubmitButton>
       <ActionMessage state={state} toast={!state?.record} />

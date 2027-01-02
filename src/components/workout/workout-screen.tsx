@@ -11,7 +11,7 @@ import { useAwake } from "@/components/use-awake";
 import { THREE_D } from "@/modules/fitness/three-d";
 import { EXERCISE_BY_ID, EQUIPMENT_LABEL, FAMILY_BY_ID, LIBRARY, alternativesFor, type Equipment, type Exercise } from "@/modules/fitness/library";
 import { MUSCLE_LABEL, weeklyBand, type Muscle } from "@/modules/body/muscles";
-import { dequeue, enqueue, isHold, lighter, platesPerSide, stalled, stepFor, suggest, usesPlates, usesWeight, warmups, type LiftSet, type Suggestion, type Waiting, type QuickKind } from "@/modules/fitness/workout";
+import { dequeue, enqueue, isHold, lighter, platesPerSide, stalled, stepFor, suggest, usesPlates, usesWeight, warmups, type LiftSet, type Suggestion, type Waiting, type QuickKind, weightNote } from "@/modules/fitness/workout";
 import { shortDate, shortDay, todayIn } from "@/lib/dates";
 import { AddExercise } from "@/components/workout/add-exercise";
 import { finishWorkout, markHurts, quickDone, saveExercise, saveWorkoutPrefs } from "@/app/(app)/body/workout/actions";
@@ -339,9 +339,10 @@ export function WorkoutScreen({ data }: { data: WorkoutData }) {
             {active && edit ? (
               <div className="mt-2 space-y-2 rounded-2xl bg-surface p-2.5 shadow-[0_0_0_1px_var(--border)]">
                 <div className={cx("grid gap-2", usesWeight(eq) ? "grid-cols-2" : "grid-cols-1")}>
-                  {usesWeight(eq) ? step(t("weight"), `${active.weight ?? 0} kg`, () => change(i, edit.set, { weight: Math.max(0, Math.round(((active.weight ?? 0) - stepFor(eq, gym)) * 100) / 100) }), () => change(i, edit.set, { weight: active.weight ? Math.round((active.weight + stepFor(eq, gym)) * 100) / 100 : usesPlates(eq) ? gym.barKg : stepFor(eq, gym) })) : null}
+                  {usesWeight(eq) ? step(t("weight"), `${active.weight ?? 0} kg${weightNote(eq) ? ` ${t("each")}` : ""}`, () => change(i, edit.set, { weight: Math.max(0, Math.round(((active.weight ?? 0) - stepFor(eq, gym)) * 100) / 100) }), () => change(i, edit.set, { weight: active.weight ? Math.round((active.weight + stepFor(eq, gym)) * 100) / 100 : usesPlates(eq) ? gym.barKg : stepFor(eq, gym) })) : null}
                   {step(isHold(i.spec.name) ? t("seconds") : t("reps"), String(active.reps), () => change(i, edit.set, { reps: Math.max(1, active.reps - (isHold(i.spec.name) ? 5 : 1)) }), () => change(i, edit.set, { reps: Math.min(100, active.reps + (isHold(i.spec.name) ? 5 : 1)) }))}
                 </div>
+                {weightNote(eq) ? <p className="text-[12px] text-fg-muted">{t(weightNote(eq)!)}</p> : null}
                 {sets.length > 1 ? <div className="flex gap-2">{chip(false, t("Remove this set"), () => { const next = sets.filter((_, k) => k !== edit.set); setEdit(null); keep(i, next); if (isDone) save(i, next); })}</div> : null}
               </div>
             ) : null}

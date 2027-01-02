@@ -1,7 +1,7 @@
 import { FALLBACK, POSES, type Frame, type Pose } from "@/components/fitness/figure-poses";
 import { EXERCISE_FRAMES } from "@/components/fitness/exercise-images";
 
-/** Rendered from the anatomy model (public/exercises): the target muscle red, helpers orange. */
+/** Rendered from the 3D demonstration (public/exercises): the muscles worked in red, deeper where they work harder. */
 const src = (id: string, frame: number) => `/exercises/${id}-${frame}.webp`;
 
 function FrameSvg({ pose, frame, label, className }: { pose: Pose; frame: Frame; label: string; className?: string }) {
