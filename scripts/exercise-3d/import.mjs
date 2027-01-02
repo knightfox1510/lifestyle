@@ -42,6 +42,14 @@ const ATTACH = {
 /* Same exercise as one that already has its animation. */
 const SAME = new Set(["hamstring-curl", "bayesian-curl"]);
 
+/* Our exercises shown by our own movements (daybeat_moves.py, built by build-moves.sh) or by one of theirs that looks the same. */
+const OWN = catalog.filter((x) => x.set === "t_daybeat");
+const LINK = {
+  cable_shrug: "cable-30-degree-shrug", incline_rear_delt_fly: "dumbbell-laying-reverse-fly", landmine_row: "single-arm-landmine-row",
+  band_pallof_press: "pallof-press", cobra: "prone-press-up-spinal-extension", bridge_pose: "glute-bridge",
+  chest_dip: "parallel-bar-dips", chest_stretch: "standing-wall-shoulder-opening-stretch", foam_rolling: "thoracic-extension-over-foam-roller", hiit: "burpee",
+};
+
 /* Sentence case, keeping names. */
 const PROPER = ["Bulgarian", "Romanian", "Nordic", "Zercher", "Smith", "EZ", "JM", "Z", "L-Sit", "T-Bar", "V-Squat", "Turkish", "Meadows", "Yates", "Cossack", "Cuban", "Bradford", "Tate", "Bayesian", "Zottman", "Pallof", "Jefferson", "Pilates", "Y", "T", "W", "I", "Hammer Strength", "Thomas", "VersaClimber", "SkiErg", "Arc"];
 const RENAME = {
@@ -208,6 +216,7 @@ const demo = (id, x) => {
   used.push(x.id);
 };
 for (const x of catalog) {
+  if (x.set === "t_daybeat") continue;
   if (have.has(x.id)) { used.push(x.id); continue; }
   if (attached.has(x.id)) {
     for (const [id, clip] of Object.entries(ATTACH)) if (clip === x.id && !linked.has(id)) demo(id, x);
@@ -225,6 +234,16 @@ for (const x of catalog) {
   const time = timed(x, family);
   rows.push([name, main, helpers.join(","), equipment(x, gearOf(header(x.id))), family, pose, "", ...(time ? [time] : [])].join("|"));
   demo(slug(name), x);
+}
+for (const [id, clip] of Object.entries(LINK)) {
+  const x = catalog.find((c) => c.id === clip);
+  if (!x) throw new Error(`no clip ${clip}`);
+  demo(id, x);
+}
+for (const x of OWN) {
+  const id = ours.get(norm(x.name));
+  if (!id) throw new Error(`${x.name}: not an exercise of ours`);
+  demo(id, x);
 }
 /* The plain standing calf raise on both feet. */
 const calf = catalog.find((x) => x.id === "eccentric-calf-lowers");
@@ -248,7 +267,8 @@ ${Object.entries(demos).sort(([a], [b]) => a.localeCompare(b)).map(([id, v]) => 
 /* The files each demonstration needs. */
 const copy = (rel) => {
   const to = path.join("public/exercise3d", rel);
-  if (!fs.existsSync(to)) fs.copyFileSync(path.join(source, rel), to);
+  // Our own movements are rebuilt now and then, so a file that differs is copied again.
+  if (!fs.existsSync(to) || !fs.readFileSync(to).equals(fs.readFileSync(path.join(source, rel)))) fs.copyFileSync(path.join(source, rel), to);
 };
 for (const id of new Set(used)) {
   for (const sex of ["male", "female"]) copy(`clips/${id}-${sex}.bin`);

@@ -6,6 +6,8 @@ import { ActionMessage, SubmitButton } from "@/components/form-status";
 import { EXERCISES, MUSCLES, MUSCLE_LABEL, exerciseInfo } from "@/modules/body/muscles";
 import { addSets } from "@/app/(app)/body/strength-actions";
 import { SetRows, type SetRow } from "@/components/body/set-rows";
+import { findExercise } from "@/modules/fitness/library";
+import { weightNote } from "@/modules/fitness/workout";
 import { useT } from "@/lib/i18n/client";
 import { celebrateRecord } from "@/components/body/record-moment";
 import { useSafeActionState } from "@/lib/use-safe";
@@ -18,6 +20,7 @@ export function SetForm({ ownerId, today, recent }: { ownerId: string; today: st
   useEffect(() => celebrateRecord(state?.record), [state]);
   const [exercise, setExercise] = useState(recent[0] ?? "");
   const known = exerciseInfo(exercise);
+  const note = weightNote(findExercise(exercise)?.equipment);
   const [rows, setRows] = useState<SetRow[]>(() => Array.from({ length: 3 }, () => ({ weight: "", reps: "8" })));
   const names = [...new Set([...recent, ...EXERCISES.map((e) => e.name)])];
   return (
@@ -32,7 +35,7 @@ export function SetForm({ ownerId, today, recent }: { ownerId: string; today: st
           <Input name="performed_on" type="date" max={today} defaultValue={today} />
         </Field>
       </div>
-      <SetRows rows={rows} onChange={setRows} weightLabel={t("Weight (kg)")} />
+      <SetRows rows={rows} onChange={setRows} weightLabel={note ? t("Kg each") : t("Weight (kg)")} note={note ? t(note) : null} />
       <div className="flex flex-wrap items-end gap-2.5">
         <Field label={known ? t("Muscle (from the lift)") : t("Main muscle")} className="min-w-40 flex-1">
           <Select name="muscle" key={known?.muscle ?? "custom"} defaultValue={known?.muscle ?? ""} required={!known}>
