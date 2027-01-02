@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, daySchedule, fill } from "./schedule";
+import { clock, daySchedule, fill, mealOver } from "./schedule";
 
 const h = (x: number, m = 0) => x * 60 + m;
 const at = (items: ReturnType<typeof daySchedule>, kind: string) => items.find((x) => x.kind === kind);
@@ -39,6 +39,17 @@ describe("the day scheduled around meetings", () => {
     const lastWalk = Math.max(...s.filter((x) => x.kind === "walk").map((x) => x.at + x.minutes));
     expect(at(s, "steps")!.at).toBeGreaterThanOrEqual(lastWalk);
     expect(fill(s.at(-1)!.title, s.at(-1)!.vars)).toBe("Bed by 10:30 pm");
+  });
+
+  it("keeps a meal you haven't logged until the next one is due", () => {
+    const late = daySchedule({ busy: [], now: h(11) });
+    expect(at(late, "breakfast")).toMatchObject({ late: true, why: "not logged yet" });
+    expect(at(daySchedule({ busy: [], now: h(13, 5) }), "breakfast")).toBeUndefined();
+    // No walk is planned after a breakfast that may not have happened.
+    expect(daySchedule({ busy: [], now: h(11), stepsTarget: 8000 }).filter((x) => x.why?.startsWith("after breakfast"))).toEqual([]);
+    expect(mealOver("breakfast", h(12, 59))).toBe(false);
+    expect(mealOver("lunch", h(17))).toBe(true);
+    expect(mealOver("dinner", h(23, 30))).toBe(false);
   });
 
   it("keeps what's done at the time it happened and drops what's past", () => {

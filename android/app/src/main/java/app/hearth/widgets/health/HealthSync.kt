@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.Period
 import java.time.ZoneId
 import kotlin.reflect.KClass
@@ -122,7 +123,9 @@ object HealthSync {
         }
         if (metrics.isNotEmpty()) {
             val groups = c.aggregateGroupByPeriod(
-                AggregateGroupByPeriodRequest(metrics, TimeRangeFilter.between(first.atStartOfDay(), today.plusDays(1).atStartOfDay()), Period.ofDays(1)),
+                // Up to now, not midnight: Health Connect adds resting calories for every minute asked about, so a
+                // range reaching into tonight counts calories you haven't burned yet.
+                AggregateGroupByPeriodRequest(metrics, TimeRangeFilter.between(first.atStartOfDay(), LocalDateTime.now(zone)), Period.ofDays(1)),
             )
             for (g in groups) {
                 val day = g.startTime.toLocalDate()

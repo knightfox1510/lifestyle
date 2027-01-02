@@ -21,6 +21,8 @@ export type ScheduleItem = {
   done?: boolean;
   /** A logged workout, which can be edited. */
   workout?: boolean;
+  /** A meal whose usual time has passed without being logged: still shown. */
+  late?: boolean;
 };
 
 export type ScheduleInput = {
@@ -54,6 +56,11 @@ const MEAL: Record<"breakfast" | "lunch" | "snack" | "dinner", { ideal: number; 
   snack: { ideal: 17 * 60, from: 16 * 60, to: 18 * 60 + 30, minutes: 15, title: "Snack" },
   dinner: { ideal: 20 * 60, from: 19 * 60, to: 22 * 60, minutes: 30, title: "Dinner" },
 };
+/** A meal you haven't logged stays "next" until it's time for the one after it; dinner stays for the rest of the day. */
+export function mealOver(slot: keyof typeof MEAL, now: number): boolean {
+  const after = { breakfast: MEAL.lunch, lunch: MEAL.snack, snack: MEAL.dinner, dinner: null }[slot];
+  return after !== null && now >= after.ideal;
+}
 const WINDOWS = { morning: [6 * 60, 10 * 60], lunch: [11 * 60 + 30, 14 * 60 + 30], evening: [17 * 60, 21 * 60 + 30], any: [6 * 60, 21 * 60 + 30] } as const;
 const STEPS_PER_MIN = 100;
 
@@ -143,7 +150,11 @@ export function daySchedule(o: ScheduleInput): ScheduleItem[] {
     if (slot === "dinner") { ideal = Math.min(m.ideal, bed - 150); to = Math.min(m.to, bed - 90); }
     if (slot === "breakfast") ideal = Math.max(ideal, wake + 45);
     const from = Math.max(m.from, o.now);
-    if (from + m.minutes > to) continue; // its time has passed
+    if (from + m.minutes > to) {
+      // Its time has passed. Unless the next meal is due, it stays in the day as not logged.
+      if (!mealOver(slot, o.now)) out.push({ kind: slot, at: Math.min(ideal, to - m.minutes), minutes: m.minutes, title: m.title, why: "not logged yet", late: true });
+      continue;
+    }
     const at = nearestFree(busy, taken, Math.max(ideal, from), from, to, m.minutes);
     if (at === null) {
       out.push({ kind: slot, at: Math.max(ideal, from), minutes: m.minutes, title: m.title, why: "no gap, so something quick between meetings" });
@@ -171,7 +182,7 @@ export function daySchedule(o: ScheduleInput): ScheduleItem[] {
   const lengthFor = (cap: number) => Math.max(5, Math.min(cap, Math.ceil(left / STEPS_PER_MIN / 5) * 5));
   const AFTER = { breakfast: "after breakfast, about {s} steps", lunch: "after lunch, about {s} steps", dinner: "after dinner, about {s} steps" } as const;
   for (const slot of ["lunch", "dinner", "breakfast"] as const) {
-    const meal = out.find((x) => x.kind === slot);
+    const meal = out.find((x) => x.kind === slot && !x.late);
     if (!meal || left <= 300) continue;
     const start = meal.at + meal.minutes;
     const mins = lengthFor(15);
@@ -204,7 +215,7 @@ export function daySchedule(o: ScheduleInput): ScheduleItem[] {
   for (const { m, n } of slots.values()) out.push({ kind: "meeting", at: m.start, minutes: m.end - m.start, title: n > 1 ? "{n} meetings" : "Meeting", vars: n > 1 ? { n } : undefined, why: "until {at}", whyVars: { at: clock(m.end) } });
 
   out.push({ kind: "bed", at: bed, minutes: 0, title: "Bed by {at}", vars: { at: clock(bed) }, why: "for 7 hours or more" });
-  return out.filter((x) => x.done || x.at + x.minutes >= o.now || x.kind === "bed").sort((a, b) => a.at - b.at);
+  return out.filter((x) => x.done || x.late || x.at + x.minutes >= o.now || x.kind === "bed").sort((a, b) => a.at - b.at);
 }
 
 /** An item's text with its values filled in (for tests and plain text; screens translate the key first). */
