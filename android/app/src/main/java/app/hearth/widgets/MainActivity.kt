@@ -65,7 +65,6 @@ import app.hearth.widgets.widget.FitnessWidgetReceiver
 import app.hearth.widgets.widget.ComingUpWidgetReceiver
 import app.hearth.widgets.widget.MeetingsWidgetReceiver
 import app.hearth.widgets.widget.WaterWidgetReceiver
-import app.hearth.widgets.ringer.SoundModeTile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -157,7 +156,6 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
         } else {
             AlarmSettingsCard()
             HealthCard()
-            SoundModeCard()
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Add a widget", style = MaterialTheme.typography.titleMedium)
@@ -203,18 +201,6 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
                     ) { Text("Unpair this phone") }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun SoundModeCard() {
-    val ctx = LocalContext.current
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Sound mode button", style = MaterialTheme.typography.titleMedium)
-            Text("A button in the pull-down panel that goes Ring → Vibrate → Silent. Or add it yourself: pull down twice, edit the buttons, and drag in “Sound mode”.", style = MaterialTheme.typography.bodySmall)
-            if (SoundModeTile.canOffer) OutlinedButton(onClick = { SoundModeTile.offer(ctx) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Add to the pull-down panel") }
         }
     }
 }

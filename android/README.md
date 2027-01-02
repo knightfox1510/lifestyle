@@ -24,8 +24,6 @@ Home-screen widgets for Hearth (Kotlin, Jetpack Glance). Built for a Samsung Gal
 | Savings jars | 4×2 | How full each jar is. View only: nothing here moves money. |
 | Reading now | 4×2 | Books and courses in progress with their percent. |
 
-**Sound mode button** (pull-down panel, not a widget): Ring → Vibrate → Silent. Add it from Alarms & widgets → Sound mode button, or by editing the panel. Asks for Do Not Disturb access the first time.
-
 The app asks the server only for the extra data of widgets you have actually placed.
 
 Taps change the widget at once and are delivered by a background worker. Each request carries its own id, so a retry never logs twice. If you're offline they wait and go when you're back.
