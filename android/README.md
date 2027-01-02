@@ -6,7 +6,6 @@ Home-screen widgets for Hearth (Kotlin, Jetpack Glance). Built for a Samsung Gal
 
 | Widget | Size | What it does |
 | --- | --- | --- |
-| Sound mode | 1×1 | One button: Ring → Vibrate → Silent. Asks for Do Not Disturb access the first time. Works without pairing. |
 | Today | 4×2 | Goal rings (water, meals, doses, check-in), streak, and the next thing to do with a **Take** / **+250 ml** / **Log** button. A taller widget shows up to three. |
 | Water | 2×2 | Progress ring with **+250** and **+500 ml** buttons. |
 | Groceries | 2×3 | The shared list. Tap an item to tick it off, **+** to add one. |
@@ -24,6 +23,8 @@ Home-screen widgets for Hearth (Kotlin, Jetpack Glance). Built for a Samsung Gal
 | Chores | 4×2 | Chores due with **Done**, whose turn it is, and this week's points. |
 | Savings jars | 4×2 | How full each jar is. View only: nothing here moves money. |
 | Reading now | 4×2 | Books and courses in progress with their percent. |
+
+**Sound mode button** (pull-down panel, not a widget): Ring → Vibrate → Silent. Add it from Alarms & widgets → Sound mode button, or by editing the panel. Asks for Do Not Disturb access the first time.
 
 The app asks the server only for the extra data of widgets you have actually placed.
 
