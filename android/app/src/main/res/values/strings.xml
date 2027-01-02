@@ -47,4 +47,6 @@
     <string name="widget_jars_desc">How full each savings jar is. View only.</string>
     <string name="widget_reading">Daybeat · Reading now</string>
     <string name="widget_reading_desc">Books and courses in progress, with their percent.</string>
+    <string name="widget_sound">Daybeat · Sound mode</string>
+    <string name="widget_sound_desc">One button to switch between Ring, Vibrate and Silent.</string>
 </resources>

@@ -65,6 +65,7 @@ import app.hearth.widgets.widget.FitnessWidgetReceiver
 import app.hearth.widgets.widget.ComingUpWidgetReceiver
 import app.hearth.widgets.widget.MeetingsWidgetReceiver
 import app.hearth.widgets.widget.WaterWidgetReceiver
+import app.hearth.widgets.ringer.SoundModeWidgetReceiver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -160,6 +161,7 @@ private fun Screen(link: Creds?, consumeLink: () -> Unit) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Add a widget", style = MaterialTheme.typography.titleMedium)
                     Text("Your launcher asks where to put it. You can also touch and hold the home screen → Widgets → Daybeat.", style = MaterialTheme.typography.bodySmall)
+                    PinButton("Sound: Ring / Vibrate / Silent (1×1)", SoundModeWidgetReceiver::class.java)
                     PinButton("Today (4×2)", TodayWidgetReceiver::class.java)
                     PinButton("Water (2×2)", WaterWidgetReceiver::class.java)
                     PinButton("Groceries (2×3)", GroceryWidgetReceiver::class.java)

@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The sound mode button: Silent counts as Do Not Disturb, so Android asks you to allow it once. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Health Connect: read what Zepp (Amazfit) and other apps write there. Read only; nothing is written back. -->
@@ -210,6 +212,17 @@
         <receiver android:name=".widget.RecompWidgetReceiver" android:exported="true" android:label="@string/widget_recomp">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/recomp_widget_info" />
+        </receiver>
+
+        <activity
+            android:name=".ringer.SoundModeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="app.hearth.widgets.sound"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <receiver android:name=".ringer.SoundModeWidgetReceiver" android:exported="true" android:label="@string/widget_sound">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/sound_widget_info" />
         </receiver>
     </application>
 </manifest>
