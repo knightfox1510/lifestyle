@@ -4,6 +4,9 @@ import { Badge, Card, PageHeader, buttonClass } from "@/components/ui";
 import { PairPhone } from "./client";
 import { revokeWidgetToken, setWidgetPrivacy } from "./actions";
 import { ActionForm } from "@/components/action-form";
+import { latestRelease } from "@/lib/app-release";
+import { releasedAt } from "@/lib/app-version";
+import { AppVersion } from "./app-version";
 
 export const metadata = { title: "Phone alarms & widgets" };
 
@@ -18,11 +21,13 @@ export default async function WidgetsPage() {
   const suggested = /iPhone|iPad/i.test(ua) ? "ios" : /Android/i.test(ua) ? "android" : "other";
   const { data } = await session.supabase.from("widget_tokens").select("id, label, platform, privacy, created_at, last_used_at").eq("user_id", session.userId).order("created_at");
   const rows = (data ?? []) as Row[];
+  const release = await latestRelease();
 
   return (
     <>
       <PageHeader title="Phone alarms & widgets" subtitle="Medicine alarms that ring even on silent, and water, doses and groceries on your home screen (Android app)." />
       <div className="space-y-4">
+        {suggested === "ios" ? null : <AppVersion latest={release} released={release ? releasedAt(release.publishedAt, session.profile.timezone) : null} />}
         <Card className="space-y-3">
           <h2 className="font-semibold">Pair a phone</h2>
           <p className="text-sm text-fg-muted">

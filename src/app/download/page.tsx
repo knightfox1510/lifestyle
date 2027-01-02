@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { LogoMark } from "@/components/logo";
 import { BRAND } from "@/lib/brand";
 import { latestRelease } from "@/lib/app-release";
+import { releasedAt } from "@/lib/app-version";
 
 export const metadata: Metadata = { title: `Get the Android app · ${BRAND.name}` };
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: `Get the Android app · ${BRAND.name}
 export default async function Download() {
   const r = await latestRelease();
   const mb = r ? Math.round((r.size / 1048576) * 10) / 10 : null;
-  const date = r ? new Date(r.publishedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : null;
+  const date = r ? `${releasedAt(r.publishedAt, "Asia/Kolkata")} IST` : null;
   return (
     <main className="min-h-dvh bg-bg text-fg">
       <header className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
