@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n/client";
 import { useToast } from "@/components/toaster";
 import { deleteFood } from "@/app/(app)/food/actions";
 import type { DayMealSlot, Meal, Slot } from "@/modules/recomp/meals";
+import { mealOver } from "@/modules/recomp/schedule";
 import { logPlanMeal, setMealPick } from "./actions";
 import { useSafeTransition } from "@/lib/use-safe";
 
@@ -16,14 +17,14 @@ const SLOT_LABEL: Record<Slot, string> = { breakfast: "Breakfast", lunch: "Lunch
  * The plan's meals for today: what to eat at each meal, Swap for something similar, Log it into Food. Logged meals
  * show what was really eaten; the rest rebalance around it. `compact` (Today) shows the next meal, the rest folded.
  */
-export function MealList({ slots, extras = [], ownerId, date, canSwap, canLog, compact = false }: { slots: DayMealSlot[]; extras?: Meal[]; ownerId: string; date: string; canSwap: boolean; canLog: boolean; compact?: boolean }) {
+export function MealList({ slots, extras = [], ownerId, date, canSwap, canLog, compact = false, now }: { slots: DayMealSlot[]; extras?: Meal[]; ownerId: string; date: string; canSwap: boolean; canLog: boolean; compact?: boolean; /** Minutes from midnight: a meal long past is not offered as the next one. */ now?: number }) {
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
   const [pending, start] = useSafeTransition();
   const [swapping, setSwapping] = useState<Slot | null>(null);
   const [all, setAll] = useState(!compact);
-  const next = slots.find((s) => s.state === "planned");
+  const next = slots.find((s) => s.state === "planned" && (now === undefined || !mealOver(s.slot, now))) ?? slots.find((s) => s.state === "planned");
   const shown = all ? slots : next ? [next] : [];
 
   const swap = (slot: Slot, id: string | null) =>

@@ -8,7 +8,7 @@ import { MODE_LABEL } from "@/modules/recomp/plan";
 import { ClearDayMode, DayModePicker, TakeItEasy } from "@/app/(app)/body/plan/plan-controls";
 
 type T = Awaited<ReturnType<typeof getT>>;
-type Now = { today: string; kcal: number | null; protein: number | null; steps: number | null; burn: number | null; bySlot: Partial<Record<Slot, { kcal: number; protein: number }>> | null };
+type Now = { minute?: number; today: string; kcal: number | null; protein: number | null; steps: number | null; burn: number | null; bySlot: Partial<Record<Slot, { kcal: number; protein: number }>> | null };
 
 /**
  * The body plan on Today, while it's active: today's workout, and calories, protein, steps and burn so far against
@@ -81,7 +81,7 @@ export function PlanTodayCard({ plan, now, ownerId, canWrite, canLogFood, t, tuc
           {meals.drinksKcal ? t("Drinks tonight: about {k} kcal set aside from the meals ({n} drinks). Water between each one, and a walk after dinner.", { k: meals.drinksKcal, n: food.drinks }) : null}
         </p>
       ) : null}
-      {meals ? <MealList slots={meals.slots} extras={meals.extras} ownerId={ownerId} date={now.today} canSwap={canWrite} canLog={canLogFood} compact /> : null}
+      {meals ? <MealList slots={meals.slots} extras={meals.extras} ownerId={ownerId} date={now.today} canSwap={canWrite} canLog={canLogFood} compact now={now.minute} /> : null}
 
       {bars ? <div className="space-y-2.5">
         {bar(t("Calories"), now.kcal, day.kcal, "kcal", (left) => (left >= 0 ? t("{n} kcal left today", { n: left.toLocaleString() }) : t("{n} kcal over: a lighter next meal and a walk even it out", { n: (-left).toLocaleString() })), "var(--orange)")}

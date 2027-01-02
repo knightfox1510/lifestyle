@@ -18,7 +18,7 @@ const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slic
 const field = "w-full rounded-xl border border-border bg-bg px-3 py-2 text-[14px]";
 
 /** A day's logged workouts: tap one to change its time or minutes, or remove it. */
-export function WorkoutLogCard({ title, items, addHref, lifted = false }: { title: string; items: LoggedWorkout[]; addHref: string | null; /** Sets logged with no finished gym session to show. */ lifted?: boolean }) {
+export function WorkoutLogCard({ title, items, addHref, lifted = false, liftedAt = null }: { title: string; items: LoggedWorkout[]; addHref: string | null; /** Sets logged with no finished gym session to show. */ lifted?: boolean; /** When the first of those sets was logged, and the minutes to the last. */ liftedAt?: { at: number; minutes: number } | null }) {
   const t = useT();
   const router = useRouter();
   const { toast } = useToast();
@@ -50,7 +50,7 @@ export function WorkoutLogCard({ title, items, addHref, lifted = false }: { titl
       </div>
       {count ? null : <p className="text-[13px] text-fg-muted">{t("Nothing logged yet.")}</p>}
       <ul className="space-y-2">
-        {lifted ? <li className="text-[14px]">✓ <Link href="/my-body/workout" className="underline">{t("Lifting")}</Link></li> : null}
+        {lifted ? <li className="text-[14px]">✓ <Link href="/my-body/workout" className="underline">{t("Lifting")}</Link>{liftedAt ? <span className="text-[12.5px] tabular-nums text-fg-muted"> · {[clock(liftedAt.at), liftedAt.minutes >= 5 ? t("{n} min", { n: liftedAt.minutes }) : null].filter(Boolean).join(" · ")}</span> : null}</li> : null}
         {items.map((x) => (
           <li key={x.id} className="space-y-2">
             <div className="flex items-center gap-2 text-[14px]">

@@ -1018,7 +1018,7 @@ test("cardio instead: mark a routine done without the timer, the day counts, und
   // The starter circuit's muscles show as also worked, apart from the set counts.
   if (name === "Cardio circuit") {
     await page.goto("/my-body");
-    await expect(page.getByText("Stripes: also worked by your cardio routines. Not counted as sets.")).toBeVisible();
+    await expect(page.getByText("Striped mark: also worked by your cardio routines. Not counted as sets.")).toBeVisible();
     await page.goto("/my-body/workout");
   }
   // A rest day has no session to stand in for.

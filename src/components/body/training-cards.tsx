@@ -27,15 +27,17 @@ export function SessionCard({ ownerId, date, w, moves, main, help, worked = fals
     </>
   );
   if (w.kind !== "strength") {
+    // A rest day is never "done": training on it gets said, not ticked.
+    const rest = w.kind === "rest";
     return (
-      <Card className={cx("space-y-3", done && "is-done")}>
+      <Card className={cx("space-y-3", done && !rest && "is-done")}>
         <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-fg-muted">{t("Today's session")}</p>
           <p className="text-[16px] font-semibold">{w.kind === "rest" ? t("Rest day") : `${t(w.title)} · ${t("{n} min", { n: w.minutes })}`}</p>
-          <p className="text-[12px] text-fg-muted">{w.kind === "rest" ? t("Recover: sleep well, a short walk is fine") : done ? t("Done today") : w.kind === "walk" ? t("Log your walk here and it's ticked off") : t("Counts toward your workouts this week")}</p>
+          <p className="text-[12px] text-fg-muted">{rest ? (done ? t("You trained today anyway. Now rest and sleep well") : t("Recover: sleep well, a short walk is fine")) : done ? t("Done today") : w.kind === "walk" ? t("Log your walk here and it's ticked off") : t("Counts toward your workouts this week")}</p>
         </div>
-        {done ? <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-fg">✓</span> : w.kind !== "rest" ? <QuickDone ownerId={ownerId} date={date} day={w} /> : null}
+        {rest ? null : done ? <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-fg">✓</span> : <QuickDone ownerId={ownerId} date={date} day={w} />}
         </div>
         {worked ? figure : null}
       </Card>
@@ -73,7 +75,7 @@ export function SessionCard({ ownerId, date, w, moves, main, help, worked = fals
 }
 
 /** This week's hard sets per muscle against the 10–20 that grow muscle, with what the rest of the plan adds and the gaps. */
-/** Light stripes: worked by a cardio routine, which isn't counted as sets. */
+/** A striped mark: worked by a cardio routine, which isn't counted as sets. */
 const STRIPES = { backgroundImage: "repeating-linear-gradient(135deg, color-mix(in oklab, var(--orange) 32%, transparent) 0 2px, transparent 2px 7px)" };
 
 export function WeekMusclesCard({ rows, gaps, also = [], t }: { rows: { muscle: Muscle; done: number; planned: number }[]; gaps: Gap[]; /** Worked by cardio routines this week. */ also?: Muscle[]; t: T }) {
@@ -87,9 +89,8 @@ export function WeekMusclesCard({ rows, gaps, also = [], t }: { rows: { muscle: 
       <ul className="space-y-1.5">
         {rows.map((r) => (
           <li key={r.muscle} className="grid grid-cols-[88px_1fr_64px] items-center gap-2.5 text-[13px]">
-            <span>{t(MUSCLE_LABEL[r.muscle])}</span>
+            <span className="flex items-center gap-1.5">{t(MUSCLE_LABEL[r.muscle])}{also.includes(r.muscle) ? <span role="img" aria-label={t("also worked by cardio")} className="h-2 w-3.5 shrink-0 rounded-full bg-surface-2" style={STRIPES} /> : null}</span>
             <div className="relative h-2.5 overflow-hidden rounded-full bg-surface-2">
-              {also.includes(r.muscle) ? <div role="img" aria-label={t("also worked by cardio")} className="absolute inset-0" style={STRIPES} /> : null}
               <div aria-hidden className="absolute inset-y-0 left-1/2 right-0 rounded-r-full bg-green/15" />
               <div aria-hidden className="absolute inset-y-0 left-0 rounded-full bg-green/35" style={{ width: `${pct(r.done + r.planned)}%` }} />
               <div aria-hidden className="absolute inset-y-0 left-0 rounded-full bg-green" style={{ width: `${pct(r.done)}%` }} />
@@ -99,7 +100,7 @@ export function WeekMusclesCard({ rows, gaps, also = [], t }: { rows: { muscle: 
         ))}
       </ul>
       <p className="text-[12px] text-fg-muted">{t("Hard sets done, then what the rest of your plan adds. The shaded half is the 10–20 that grow muscle.")}</p>
-      {rows.some((r) => also.includes(r.muscle)) ? <p className="flex items-center gap-2 text-[12px] text-fg-muted"><span aria-hidden className="h-2.5 w-6 shrink-0 rounded-full bg-surface-2" style={STRIPES} />{t("Stripes: also worked by your cardio routines. Not counted as sets.")}</p> : null}
+      {rows.some((r) => also.includes(r.muscle)) ? <p className="flex items-center gap-2 text-[12px] text-fg-muted"><span aria-hidden className="h-2.5 w-6 shrink-0 rounded-full bg-surface-2" style={STRIPES} />{t("Striped mark: also worked by your cardio routines. Not counted as sets.")}</p> : null}
       {gaps.length ? (
         <div className="space-y-1 rounded-2xl bg-yellow p-3 text-yellow-ink">
           <p className="text-[12px] font-semibold uppercase tracking-[0.06em] opacity-75">{t("Fill the gaps")}</p>

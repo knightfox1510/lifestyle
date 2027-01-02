@@ -144,7 +144,7 @@ export default async function BodyScreen({ searchParams }: { searchParams: Promi
         </section>
       ) : null}
 
-      {b.on.fit ? <WorkoutLogCard key={b.today} title={b.past ? t("Workouts") : t("Workouts today")} items={b.workouts} lifted={b.liftedOnly && !b.past} addHref={b.past ? null : "/my-body/add"} /> : null}
+      {b.on.fit ? <WorkoutLogCard key={b.today} title={b.past ? t("Workouts") : t("Workouts today")} items={b.workouts} lifted={b.liftedOnly && !b.past} liftedAt={b.lifting} addHref={b.past ? null : "/my-body/add"} /> : null}
       {b.past && b.liftedList.length ? (
         <Card className="space-y-2">
           <h2 className="text-[13px] font-semibold">{t("Lifting")}</h2>
@@ -162,6 +162,7 @@ export default async function BodyScreen({ searchParams }: { searchParams: Promi
             <div className="space-y-1">
               <p className="text-[12.5px]">{t("Step goal {goal} · {done} done", { goal: b.steps.target.toLocaleString("en-IN"), done: (b.steps.value ?? 0).toLocaleString("en-IN") })}</p>
               <div className="h-1.5 rounded-full bg-surface-2"><div className="h-1.5 rounded-full bg-orange" style={{ width: `${Math.min(100, Math.round(((b.steps.value ?? 0) / b.steps.target) * 100))}%` }} /></div>
+              {b.sync ? <p className="text-[12px] text-fg-muted">{t("Phone last synced {when}", { when: b.sync.at })}{b.sync.old ? ` · ${t("open the Daybeat app to update")}` : ""}</p> : null}
             </div>
           ) : null}
           <ol className="space-y-1.5">

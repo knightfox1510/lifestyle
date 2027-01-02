@@ -2,6 +2,7 @@ import "server-only";
 
 import { supplementNutrientsByDay } from "@/lib/supplement-nutrients";
 import { sessionDone } from "@/modules/recomp/done";
+import { clock, mealOver } from "@/modules/recomp/schedule";
 import { toLogged } from "@/modules/fitness/log";
 import type { AppSession } from "@/lib/session";
 import { addDays, lastNDays, localDate, localTime, startOfLocalDayIso, todayIn } from "@/lib/dates";
@@ -50,10 +51,13 @@ export async function loadBodyScreen(session: AppSession, date?: string) {
     on("body_recomp") ? session.supabase.from("body_metrics").select("measured_at, weight_kg, body_fat_pct, waist_cm").eq("owner_id", me).gte("measured_at", startOfLocalDayIso(addDays(today, -60))).lt("measured_at", end).order("measured_at") : none,
     session.supabase.from("fluid_intake").select("volume_ml, occurred_at").eq("owner_id", me).gte("occurred_at", startOfLocalDayIso(today)).lt("occurred_at", end).limit(500),
     on("fitness") ? session.supabase.from("workout_logs").select("id, performed_on, title, kind, status, duration_minutes, notes, external_id, started_at, created_at, treadmill").eq("owner_id", me).gte("performed_on", monday).lte("performed_on", today) : none,
-    on("fitness") ? session.supabase.from("strength_sets").select("performed_on, exercise, weight_kg, reps").eq("owner_id", me).gte("performed_on", monday).lte("performed_on", today).order("created_at") : none,
+    on("fitness") ? session.supabase.from("strength_sets").select("performed_on, exercise, weight_kg, reps, created_at").eq("owner_id", me).gte("performed_on", monday).lte("performed_on", today).order("created_at") : none,
     on("body_recomp") ? loadPlan(session, me).then((p) => (p && past && today < p.started_on ? null : p)) : Promise.resolve(null as BodyPlan | null),
     waterSettings(session.supabase, me),
   ]);
+  // When the phone last sent its numbers: steps and calories are only as new as that.
+  const { data: sync } = !past && on("wearables") ? await session.supabase.from("health_connect_syncs").select("last_run_at, via").eq("user_id", me).maybeSingle() : { data: null };
+  const synced = sync?.via === "app" && sync.last_run_at ? (sync.last_run_at as string) : null;
   const rows = (wear.data ?? []) as Wear[];
   const byDay = new Map(rows.map((r) => [r.day, r]));
   const last = rows.at(-1);
@@ -105,7 +109,7 @@ export async function loadBodyScreen(session: AppSession, date?: string) {
     a[e.meal] = { kcal: c.kcal + Number(e.calories ?? 0), protein: c.protein + Number(e.protein_g ?? 0) };
     return a;
   }, {}) as never) : null;
-  const nextMeal = meals?.slots.find((s) => s.state === "planned" && s.meal);
+  const nextMeal = meals?.slots.find((s) => s.state === "planned" && s.meal && !mealOver(s.slot, hourNow * 60));
 
   const next: NextUp[] = nextUp({
     hour: hourNow,
@@ -124,6 +128,11 @@ export async function loadBodyScreen(session: AppSession, date?: string) {
   const todayLog = logs.filter((l) => l.performed_on === today && l.status === "done").map((l) => toLogged(l, tz)).sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
   for (const w of todayLog) if (w.time) logged.push({ at: minutesOf(w.time), title: w.minutes ? "{x} · {n} min" : "{x}", vars: { x: w.title, n: w.minutes ?? 0 }, workout: true });
   if (todayRow?.nap_minutes) logged.push({ at: minutesOf(todayRow.nap_at ?? "14:00"), title: "Nap {d}", vars: { d: `${todayRow.nap_minutes} min` } });
+  // Sets with no finished gym session: the lifting shows at the time the sets were logged (not if logged on a later day).
+  const liftOnly = liftDays.has(today) && !todayLog.some((w) => w.kind === "gym");
+  const setTimes = liftOnly ? ((lifts.data ?? []) as { performed_on: string; created_at: string }[]).filter((x) => x.performed_on === today && localDate(x.created_at, tz) === today).map((x) => minutesOf(localTime(x.created_at, tz))) : [];
+  const lifting = setTimes.length ? { at: Math.min(...setTimes), minutes: Math.max(...setTimes) - Math.min(...setTimes) } : null;
+  if (lifting) logged.push({ at: lifting.at, title: lifting.minutes >= 5 ? "Lifting · {n} min" : "Lifting", vars: { n: lifting.minutes }, workout: true });
   if (weight && weight.day === today) logged.push({ at: minutesOf(localTime(weight.measured_at, tz)), title: "Weighed {kg} kg", vars: { kg: Number(weight.weight_kg) } });
   const mealNames = Object.fromEntries((meals?.slots ?? []).filter((s) => s.state === "planned" && s.meal).map((s) => [s.slot, s.meal!.name])) as Record<string, string>;
 
@@ -150,8 +159,12 @@ export async function loadBodyScreen(session: AppSession, date?: string) {
     activity.push({ key: "active", label: "Active", value: todayRow?.active_minutes != null ? `${todayRow.active_minutes} min` : "–", ...vsBand(todayRow?.active_minutes, band("active_minutes"), true, " min"), href: "/wearables", spark: spark(series("active_minutes"), band("active_minutes")) });
     activity.push({ key: "burn", label: "Burned", value: todayRow?.calories_burned != null ? todayRow.calories_burned.toLocaleString("en-IN") : "–", vs: past ? "kcal" : "kcal so far", tone: "ok", href: "/wearables", spark: spark(series("calories_burned"), band("calories_burned")) });
   }
-  if (on("fitness")) activity.push({ key: "workouts", label: "Workouts", value: planSessions ? `${weekSessions} of ${planSessions}` : String(weekSessions), vs: past ? "that week" : doneToday ? "done today" : w && hard ? `${w.title} today` : "this week", tone: doneToday ? "good" : "ok", href: "/fitness", spark: null });
-  if (activity.length) groups.push({ title: "Activity", note: past ? "" : "today so far", rows: activity });
+  // Past the plan's number, "5 of 3" reads like a mistake: say what was done and what the goal was.
+  const over = Boolean(planSessions && weekSessions > planSessions);
+  const when = past ? "that week" : doneToday ? "done today" : w && hard ? `${w.title} today` : "this week";
+  if (on("fitness")) activity.push({ key: "workouts", label: "Workouts", value: planSessions && !over ? `${weekSessions} of ${planSessions}` : over ? `${weekSessions} done` : String(weekSessions), vs: over ? `goal ${planSessions} · ${when}` : when, tone: doneToday ? "good" : "ok", href: "/fitness", spark: null });
+  const syncedAt = synced ? (localDate(synced, tz) === today ? clock(minutesOf(localTime(synced, tz))) : new Date(synced).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: tz })) : null;
+  if (activity.length) groups.push({ title: "Activity", note: past ? "" : syncedAt ? `phone synced ${syncedAt}` : "today so far", rows: activity });
   if (on("food_diary")) {
     groups.push({ title: "Fuel", note: target.kcal ? `target ${target.kcal.toLocaleString("en-IN")} kcal · ${target.protein ?? "–"} g` : past ? "" : "today", rows: [
       { key: "water", label: "Water", value: `${(waterMl / 1000).toLocaleString("en-IN", { maximumFractionDigits: 1 })} L`, vs: `of ${(target.waterMl / 1000).toLocaleString("en-IN", { maximumFractionDigits: 1 })} L`, tone: waterMl >= target.waterMl ? "good" : "ok", href: "/food", spark: null },
@@ -181,6 +194,9 @@ export async function loadBodyScreen(session: AppSession, date?: string) {
     ready: r ? { score: r.score, reason: readinessReasons(r)[0] ?? null as ReadinessReason | null } : null,
     steps: { value: todayRow?.steps ?? null, target: target.steps },
     sleep: fresh?.sleep_minutes ?? null,
+    /** When the phone last synced (a time, or a date if not today), and whether that's over an hour ago. */
+    sync: syncedAt ? { at: syncedAt, old: Date.now() - Date.parse(synced!) > 60 * 60000 } : null,
+    lifting,
     /** Last night's row hasn't arrived yet: sleep and readiness are from the night before. */
     stale: Boolean(fresh && fresh.day < today),
     eaten, target, burned: todayRow?.calories_burned ?? null, waterMl,
@@ -196,7 +212,7 @@ export async function loadBodyScreen(session: AppSession, date?: string) {
     }, {}),
     next, logged, mealNames, groups,
     workouts: todayLog,
-    liftedOnly: liftDays.has(today) && !todayLog.some((w) => w.kind === "gym"),
+    liftedOnly: liftOnly,
     on: { food: on("food_diary"), wear: on("wearables"), body: on("body_recomp"), fit: on("fitness") },
   };
 }
